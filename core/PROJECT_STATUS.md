@@ -1,4 +1,4 @@
-# Stochastic Fast OGDA / Fast KM 项目状态
+# Stochastic Fast RFB 项目状态
 
 所有 agent 的项目入口。研究问题、主线和调研口径见同目录 `定位.md`。本文件于 2026-11-29 由 `paper/README.md` 的状态部分与 Claude 项目记忆合并而成，以本文件为准。
 
@@ -6,6 +6,7 @@
 
 - 阶段：推导与写作并行；与 Boţ 合作。
 - **主线**：Stochastic Fast RFB，求解 $0\in F+A$（2026-12-03 定，取代 12-02 的「复合情形不进第一版」）。论证顺序为先必要性、后充分性（2026-12-05 定，稿件已按此重排）：§3 Noise entry and necessity，§4 Convergence analysis。Fast OGDA 旧稿在 `main.tex` 中以 `\iffalse` 归档，正文不再作对照，§3.2 的结果只作留档。核心问题、Q1/Q2、机制与论文结构见 `定位.md`「研究故事线（2026-12-05 定）」与「投稿与表述」；结构交接见 `handoff/paper-structure.md`。
+- **记号引入位置（2026-12-06 定）**：§2.2 两种 estimator 之后定义 deterministic 初值、natural filtration、batch sampling noise 与 conditional moment bounds；§3 不设统一记号段，§3.1 使用指定引导句后直接进入含 bilinear 实例设定的 Proposition；§4 开头定义 $\zeta_{k+1}$、$\varepsilon_k$、$v_k$，明确 $\varepsilon_0=\delta_0(w_0)$ 并统一误差递推。
 - **Fast KM 线**：退出论文正文（2026-12-01 定）；结果留档，见 §3 与 `memory/notes/`。
 - 近期节点：2026-11-30 当周与 Boţ 会面，回答 arXiv:2604.22581 与 arXiv:2611.13846 和已有结果的关系（口径见 §4.1）。
 - 稿件由老大本人修改；agent 只做文献调研与核对（2026-12-01 定）。论文结构与表述口径见 `定位.md`「投稿与表述」。
@@ -14,7 +15,7 @@
 
 | 对象 | 路径 | 状态 |
 |---|---|---|
-| 合并稿（唯一稿件） | `paper/main.tex` | 2026-12-06 按「先必要性、后充分性」重排（`定位.md`「论文结构（2026-12-05 定）」），`main.pdf` **38 页，日志零告警**；行文母本仍是 BCH26（arXiv:2612.00366）、Zotero 最新版 Lee–Kim（`U9S6DMZC`）与 Fast RFB JSC 版（`YLIN9W8S`）。§1 `sec:introduction`（`subsec:motivating`、`subsec:background` Related work、`subsec:summary` Main contributions，含 `alg:sfrfb` 与 Table 1；12-05 晚已由 Antigravity 重写：related work 四段（deterministic accelerated splitting、error accumulation、oracle lower bounds、increasing-batch and VR）后接 `questionbox` core question 与 Q1/Q2，Nesterov、`attouch2026ravine`、`trandinh2025vapeg` 的速率句已标蓝；待核：`alacaoglu2026anytime`、`foster2019complexity` 等引用的原文定理，Yoon–Loizou 与 Devolder 尚未引用）；§2 `sec:problem-alg-class`（`ass:op`、`ass:bv`、`ass:mss`、`rem:noise-conditions`、问题类与算法类定义）；§3 `sec:necessity` Noise entry and necessity：3.1 `prop:sfrfb-equiv`、`rem:sfrfb-regimes`、`lem:sfrfb-reformulation`、`lem:sfrfb-energy`；3.2 Fixed-batch barrier `lem:app-injection`、`prop:sfrfb-floor`（本算法不收敛）；3.3 Oracle lower bounds `thm:lb-ms`、`thm:lb-as` 与两个推论（任意算法达不到加速速率）；§4 `sec:analysis-sfrfb`：4.1 `prop:sfrfb-pathwise`（两条线共用的 two-λ 与 Opial 论证）；4.2 `lem:sfrfb-sbp`、`prop:sfrfb-bv-lyap`、`thm:sfrfb-bv`（$q>3$）；4.3 `lem:sfrfb-storm`、`prop:sfrfb-lyap`、`rem:sfrfb-no-mss`、`thm:sfrfb-storm`（$q>1$）、`prop:lb-sfrfb`、`rem:sfrfb-readout`、`rem:sharpness`；§5 `sec:applications`（`cor:app-comp`、`thm:app-saddle`、`thm:pd`）；App A Missing proofs（`lem:sfrfb-energy` 证明、`prop:app-init`、下界证明 `lem:reduction`/`lem:vantrees`/`lem:small-ball`）；App B Auxiliary results。旧 Fast KM 与 Fast OGDA 稿保留于 `\iffalse` 块。数值实验与结论节未写 |
+| 合并稿（唯一稿件） | `paper/main.tex` | 2026-12-06 按「先必要性、后充分性」重排（`定位.md`「论文结构（2026-12-05 定）」），`main.pdf` **40 页，编译成功、无未定义引用；作者地址有一处 Underfull hbox**；行文母本仍是 BCH26（arXiv:2612.00366）、Zotero 最新版 Lee–Kim（`U9S6DMZC`）与 Fast RFB JSC 版（`YLIN9W8S`）。§1 `sec:introduction`（`subsec:motivating`、`subsec:background` Related work、`subsec:summary` Main contributions，含 `alg:sfrfb` 与 Table 1；12-05 晚已由 Antigravity 重写：related work 四段（deterministic accelerated splitting、error accumulation、oracle lower bounds、increasing-batch and VR）后接 `questionbox` core question 与 Q1/Q2，Nesterov、`attouch2026ravine`、`trandinh2025vapeg` 的速率句已标蓝；待核：`alacaoglu2026anytime`、`foster2019complexity` 等引用的原文定理，Yoon–Loizou 与 Devolder 尚未引用）；§2 `sec:problem-alg-class`（`ass:op`、`ass:bv`、`ass:mss`、`rem:noise-conditions`、问题类与算法类定义）；§3 `sec:necessity` Noise entry and necessity：3.1 `prop:sfrfb-equiv`、`rem:sfrfb-regimes`、`lem:sfrfb-reformulation`、`lem:sfrfb-energy`；3.2 Fixed-batch barrier `lem:app-injection`、`prop:sfrfb-floor`（本算法不收敛）；3.3 Oracle lower bounds `thm:lb-ms`、`thm:lb-as` 与两个推论（任意算法达不到加速速率）；§4 `sec:analysis-sfrfb`：4.1 `prop:sfrfb-pathwise`（两条线共用的 two-λ 与 Opial 论证）；4.2 `lem:sfrfb-sbp`、`prop:sfrfb-bv-lyap`、`thm:sfrfb-bv`（$q>3$）；4.3 `lem:sfrfb-storm`、`prop:sfrfb-lyap`、`rem:sfrfb-no-mss`、`thm:sfrfb-storm`（$q>1$）、`prop:lb-sfrfb`、`rem:sfrfb-readout`、`rem:sharpness`；§5 `sec:applications`（`cor:app-comp`、`thm:app-saddle`、`thm:pd`）；App A Missing proofs（`lem:sfrfb-energy` 证明、`prop:app-init`、下界证明 `lem:reduction`/`lem:vantrees`/`lem:small-ball`）；App B Auxiliary results。旧 Fast KM 与 Fast OGDA 稿保留于 `\iffalse` 块。数值实验与结论节未写 |
 | Fast OGDA 推导与审查 | `memory/notes/overnight-20261029/`，从 `SUMMARY.md`「第二轮」读起 | A 主定理、B 下界、C 固定 batch、E 复合情形 |
 | Fast OGDA 写作参照与 TODO | `core/writing-sources.md` | — |
 | 核心写作范文清单 | `core/文献清单.md` | Boţ 三部曲 + Attouch 离散/随机范文 + 随机单调/下界参照 |
@@ -37,7 +38,7 @@ mkdir -p /tmp/biber-fresh && cd paper && TMPDIR=/tmp/biber-fresh latexmk -pdf -i
 
 | 结果 | 内容 | 状态 |
 |---|---|---|
-| 固定 batch 下底 | 方差有界、$\gamma_k\equiv1$：旋转实例上 residual 有正下底 $s^2L^2\sigma^2/b_k$（`prop:sfrfb-floor`） | 已证，只对 plain 估计量 |
+| plain mini-batching 的必要 batch 增长 | `prop:sfrfb-floor`：(i) 旋转实例的 mean-square residual 下界为 $s^2L^2\sigma^2/b_k$；加 Gaussian noise 后，(ii) $\liminf b_k<\infty$ 排除 residual a.s. 趋零，(iii) $\liminf b_k/k^2<\infty$ 排除 a.s. $o(1/k)$；相应必要条件为 $b_k=\Omega(k^2)$ 与 $b_k/k^2\to\infty$ | 2026-12-06 按用户给定证明写入 §3.1；conditional Borel–Cantelli 引 Williams Theorem 12.15 |
 | plain，batch 增长 | 对任意 $(b_k)$ 有加性分离期望界，部分和权重 $(j+1)^2$；$q>3$ 时 a.s. $o(1/k)$ 与迭代点 a.s. 弱收敛（`thm:sfrfb-bv`）；$O(1/k^2)$ 需 $q\ge2$；$2\le q\le3$ 开放 | 期望界已有；**(ii) 的 a.s. 部分是 Gemini 12-03 新推导，待逐行复核** |
 | MSS + STORM | 指数因子 $\exp(C_8L_\Delta^2S_{\nu,k})$ 乘加性括号，部分和权重 $(j+\alpha)^\nu$；门槛 $q>1$（`thm:sfrfb-storm`，源自 `E-composite.md` Thm 6.1） | G1–G7 已修订，修订后未再送审；指数因子在 $b_k\ge c_0L_\Delta^2kt_k^\nu$ 时可消去（未逐行审，只进 remark） |
 | 下界 | 任意算法 $q\le1$ 时得不到 a.s. $o(1/k)$；困难实例属 $A=0$ 子类 | 已证（沿用 Fast OGDA 的 B）；$q>1$ 可作为本文结果陈述 |

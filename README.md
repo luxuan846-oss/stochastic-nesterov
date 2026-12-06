@@ -21,5 +21,5 @@
 ## 使用说明
 
 - `paper/` 有独立的 git 历史：修改后在该目录提交并 `git push` 到 Overleaf；协作者在 Overleaf 上改过时先 `git pull`。外层仓库不跟踪 `paper/`。
-- `paper/main.pdf` 是本地编译结果，不上传 Overleaf；`paper/main (1).pdf` 是 11 月 9 日的旧编译，不是当前稿件。
+- `paper/main.pdf` 是本地编译结果，不上传 Overleaf。
 - 2026 年 10 月的 Fast KM 与 Fast OGDA 材料（`memory/meetings/261016-*`、`memory/readings/261014-*`）是历史记录，结论以 `core/` 为准。
