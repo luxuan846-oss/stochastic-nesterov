@@ -1,11 +1,32 @@
 # Stochastic Fast KM 初稿
 
-主文件：`main.tex`。参考文献：`references.bib`。编译结果：`main.pdf`。
+> 2026-11-29：本文件的进展、待办、待验证和当前状态各节已并入 `../core/PROJECT_STATUS.md` 与 `../core/定位.md`，以 core 为准。本文件保留编译说明、术语对照和文献来源。
+
+主文件：`main.tex`（Fast KM 与 Fast OGDA 合并稿）。参考文献：`references.bib`。
 
 ```bash
 cd paper
 latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex
 ```
+
+## 本周任务（2026-11-02 起）
+
+背景：Boţ 10-30 转来 Nguyen-Trung–Necoara–Tran-Dinh, *Optimistic Gradient Algorithms with Randomized Coordinate and Variance Reduction Strategies for Composite Inclusions*（OMS 投稿稿，未发表）。对照与 Tran-Dinh 组主线见 `../memory/notes/tran-dinh-roadmap-20261102.md`。
+
+### Fast KM
+
+1. 在 $T$ nonexpansive 的固定假设下，分别在 N1、N2、N3 中判断 last iterate 能否达到 $\mathbb{E}\lVert x_K-Tx_K\rVert^2\lesssim\frac{D^2}{K^2}+\frac{\sigma^2}{K}$；如果不能，给出原因。
+2. N1：确定固定参数（不收敛）和依赖 horizon 的参数（Yang，可达）之间的界线。
+3. N3：判断加速只需要 MSS，还是需要 OMS 那样的 average co-coercivity。
+4. 借 OMS 第 4 章的 Lyapunov 构造，把现有 draft 写清楚。
+
+### Fast OGDA
+
+1. 固定 batch：判断 $\mathbb{E}\lVert V(z^K)\rVert^2\lesssim\frac{L^2D^2}{K^2}+\frac{\sigma^2}{bK}$ 能否达到，分 $L_\Delta=0$ 和 $L_\Delta>0$ 两种情形；如果不能，给出机制。
+2. 把速率分成确定项和随机项，说明 momentum 加速的是哪一项、是否放大了噪声。
+3. 增长 batch：和 VAPEG Cor 3.4 对照，查清普通 mini-batch 在我们的框架下只能证到 $q>4$、而 VAPEG 是 $q>3$ 的原因。
+4. STORM（N3）：把已有的 $q>1$ 加紧下界，作为"最少需要什么条件"的答案写进稿子。
+5. 读 VAPEG：判断它的 fast OG 和 Fast OGDA 是否等价。
 
 ## 当前进展（2026-10-22）
 
@@ -46,7 +67,7 @@ latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex
 
 ## 核心数学内容
 
-本文的推导见 `lem:noise` 和 `prop:fixed`；来源与结构对照见 `../notes/writing-phrasebook.md`。
+本文的推导见 `lem:noise` 和 `prop:fixed`；来源与结构对照见 `../core/writing-phrasebook.md`。
 
 新噪声同时进入 relaxation step 与 momentum term：
 
@@ -69,7 +90,7 @@ $$
 
 stored error 的净系数为 $O(k^{-2})$，new error 的系数 $1-\rho_k/2\to1$。关于 $v_k$ 的衰减仍须结合 noise 条件分析。
 
-Proposition 4.1：对 $T=0$ 和 $\mathbb E\sigma_k^2\geq\sigma^2>0$，
+Proposition 4.1：对 $T=0$，在 Assumption 3.2 下取 $\sigma_k^2=\sigma^2>0$，
 
 $$
 \mathbb E\lVert x_{k+1}-Tx_{k+1}\rVert^2\geq\frac{\sigma^2}{4},\qquad k\geq1.
@@ -130,7 +151,7 @@ Q3 涉及两个不同结论：
 
 没有作为原文固定表达引用的内容：`retains the preceding evaluation` 和关于 `stored response` 的句子是对式 (3.1) 实现方式的描述；N6 的候选地位、研究目标、噪声组合恒等式和 prox 反例是本稿的数学说明，不作为已有文献定理归因。
 
-已核对表达同步保存于 `../notes/writing-phrasebook.md`。
+已核对表达同步保存于 `../core/writing-phrasebook.md`。
 
 ## 文献来源
 
@@ -140,3 +161,25 @@ Q3 涉及两个不同结论：
 - Nguyen-Trung–Tran-Dinh：arXiv `2512.13547` 官方 BibTeX；已有几乎必然结果核对 v1 Theorem 2。这里只陈述原文提供的结果，不声称其全部证明已经独立验证。
 
 参考文献仅规范化 citation key、TeX 重音和数学标题标记，没有自行补造书目字段。
+
+## 当前状态（2026-10-29，方向已转向）
+
+主线改为：Fast OGDA 加 mini-batch STORM 求解随机单调方程，研究 almost-sure 加速所需的 batch 增长门槛。旧稿 `main.tex`（stochastic Fast KM）暂停，内容作为动机保留。
+
+- **新稿**：`main.tex`，39 页，可编译（natbib + BibTeX）。参照与 TODO 见 `../core/writing-sources.md`。
+- **推导与核对**：`notes/overnight-20261029/`，从 `SUMMARY.md` 读起。
+
+| 结果 | 状态 |
+|---|---|
+| 主定理：$\gamma_k=c/(k+\alpha)$，$c>1$，$b_k\asymp k^q$，$q>1$ ⇒ $\mathbb E\lVert V(z^k)\rVert^2=O(1/k^2)$，$k\lVert V(z^k)\rVert\to0$ a.s.，迭代点 a.s. 弱收敛（文献需 $q>3$） | 已证；Opus 核对与 Codex 审查均为小修，已改入新稿 |
+| 下界：任何算法，$q\le1$ 时 a.s. $o(1/k)$ 概率为 0；均方 $\ge\sigma^2/(n_k+\cdots)$ | 已证并核对；紧性只对 a.s. $o(1/k)$，不对 (b) 的求和 |
+| 固定 batch 不相容（$L_\Delta>0$，退化方向再注入） | 已证并核对，单个实例 |
+| 复合情形 $0\in F+A$，模板 Fast RFB（Fast FB 需 cocoercive） | 已推导（`E-composite.md`）；Codex 审查进行中，结果见 `E-codex-review.md`；未并入新稿 |
+
+## 下一步
+
+1. 读 `E-codex-review.md`，复合情形并入新稿。
+2. 系统查新：凸极小化中"加速 + STORM"的已有工作。
+3. 去掉 $\nu$：$b_k\asymp k\log^pk$ 是否足够，若成立则复杂度 $\epsilon^{-2}\log^p$，接近 Lee–Kim 下界（最值得推）。
+4. 连续时间对应（消失阻尼 $c/t$，接 Boţ–Schindler），面向 FoCM/MP。
+5. 新稿 TODO：Yoon–Ryu 下界定理号与算法类；书目细节；致谢。
