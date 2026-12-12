@@ -1,0 +1,2778 @@
+Solving Stochastic Fixed-Point Equations with High Probability
+Jelena Diakonikolas
+Department of Computer Sciences
+University of Wisconsin-Madison
+jelena@cs.wisc.edu
+
+arXiv:2607.09097v1 [math.OC] 10 Jul 2026
+
+Abstract
+We study stochastic fixed-point equations T (x) = x over normed spaces (E, ∥·∥), where the operator T is
+nonexpansive or contractive and is accessed only through unbiased stochastic evaluations with bounded second central
+moment. Given ϵ > 0, δ ∈ (0, 1), the goal is to output x ∈ E such that ∥T (x) − x∥ ≤ ϵ with probability at least
+1 − δ. We introduce VR-GHAL, a variance-reduced gradual Halpern method for quadratically smoothable Banach
+spaces. The key algorithmic ingredient is a recursive stochastic estimator based on clipped differences of oracle
+evaluations: instead of clipping τ (x; ξ) itself, we clip stochastic differences at the Lipschitz scale γ ∥x − y∥. This
+makes the estimator pathwise Lipschitz along the algorithmic trajectory while permitting martingale concentration
+under finite second moments in the native norm. Our main theorem gives an anytime high-probability residual bound:
+on a single event of probability at least 1 − δ, the residual decreases nearly geometrically across epochs, up to lowerorder logarithmic factors. Under only bounded variance, displaying only the dependence on the target error ϵ and
+Lipschitz constant γ ∈ (0, 1] of T , the resulting oracle complexity is min{ϵ−5 , (1 − γ)−3 ϵ−2 }. Under a Lipschitzin-expectation oracle, the dependence improves to the corresponding ϵ−3 nonexpansive rate (i.e., for γ = 1), and
+under samplewise nonexpansiveness to ϵ−2 .
+
+1
+
+Introduction
+
+Fixed-point operator equations T (x) = x are pervasive across scientific disciplines. For instance, they are central to
+game theory and mathematical programming [FP07, Yan09, CLY25, Tod13, BC17, PB14], they arise as primitives in
+equilibrium problems describing solutions to partial differential equations (PDEs) central to scientific computing [Dud,
+AAH+ 24,LTT21,ELSV26], and appear in both classical (e.g., reinforcement learning [Bel57,Put94,BT96,SB18]) and
+emerging (e.g., deep equilibrium models [BKK19] and consistency models [SDCS23]) areas of machine learning. In
+many such settings, access to exact operator T evaluations is not available due to either computational considerations
+or the statistical nature of the problem; instead, the operator is accessed through noisy simulations, sampling, or data.
+Concrete examples include (i) Bellman equations in reinforcement learning (RL) and stochastic dynamic programming
+[Bel57, Put94, BT96, SB18], (ii) deep equilibrium models and related implicit-layer architectures in deep learning
+[BKK19,EGGT+ 21,WK20], which define their output as the solution to a fixed-point equation solved through a noisy
+(minibatch) oracle, and (iii) a broad range of applications in extreme-scale scientific computing, such as, for example,
+self-consistent field calculations used across materials science and chemistry [KL23, KS65].
+Motivated by these applications, we consider the problem of computing an approximate fixed point of an operator
+T : E → E on a real normed vector space (E, ∥·∥):
+find x ∈ E such that x = T (x),
+
+(1)
+
+where T is accessed only through an unbiased stochastic oracle τ (x; ξ) with bounded variance (more precisely,
+bounded second central moment), and where ξ ∼ D models the underlying randomness from an unknown distribution
+D. In particular, we assume
+Eξ∼D [τ (x; ξ)] = T (x),
+
+Eξ∼D [∥τ (x; ξ) − T (x)∥2 ] ≤ σ 2 ,
+
+∀x ∈ E.
+
+(2)
+
+We study such problems in standard settings where the unknown operator T is γ-Lipschitz with γ ∈ (0, 1], meaning
+that for any x, y ∈ E, we have ∥T (x) − T (y)∥ ≤ γ ∥x − y∥. In particular, the operator is assumed to be either
+
+1
+
+γ-contractive (γ ∈ (0, 1)) or nonexpansive (γ = 1) with respect to ∥·∥. Our goal is to return a point x̂ whose fixedpoint residual ∥T (x̂) − x̂∥1 is at most a target ϵ > 0 with high probability, i.e., with probability at least 1 − δ for a
+prescribed confidence δ ∈ (0, 1), using as few stochastic oracle queries as possible.
+There are three requirements for solving such stochastic fixed-point equations that are both natural and, in combination, largely open. First, the aforementioned high-probability guarantee should incur (poly-)logarithmic dependence
+on the inverse confidence parameter 1/δ in the sample and computational complexities of utilized algorithms to be
+truly a “high probability” guarantee. The reason is that polynomial dependence on 1/δ implied by in-expectation guarantees via Markov inequality leads to either excessively large sample complexity for truly high-probability guarantees,
+or otherwise forces failure probability δ to be large, which can hide heavy upper tails in the fixed-point residual.
+Second, both variance and contraction should be measured in the native norm ∥·∥ of the space, rather than in ℓ2 .
+Operators arising in applications are frequently nonexpansive in a norm other than ℓ2 —most prominently the ℓ∞ norm
+in RL [Bel57, Put94, BT96, SB18]. Beyond finite-dimensional ℓ∞ problems, fixed-point formulations are a standard
+language for nonlinear operator equations on function spaces, including differential and integral equations; stochastic
+fixed-point and splitting methods in Hilbert and Banach spaces likewise model settings where only noisy operator
+evaluations are available [Zei86, Dei85, CP15, RVV16, MKW+ 22]. Observe here that for finite-dimensional ℓp spaces
+1
+1
+with p > 2, classical inequalities relating ℓp norms give ∥·∥p ≤ ∥·∥2 ≤ d 2 − p ∥·∥p , where d is the dimension of
+the space. Thus, the variance measured in the ℓ2 norm can be larger by factors polynomial in the dimension. This
+is precisely the regime one wants to avoid for large state spaces (as in RL applications) and which precludes infinitedimensional spaces altogether.
+Finally, we ask for a parameter-free, anytime algorithm: beyond the confidence parameter δ, total number of
+iterations/epochs K, and the Lipschitz constant γ, the method should require no knowledge of problem parameters
+such as the variance proxy or the distance to a solution, and the guarantee on the residual should hold for whatever
+number of epochs the algorithm is run, without fixing the target error ϵ upfront.
+
+1.1
+
+Technical Overview & Contributions
+
+This paper introduces a new variance reduction strategy that satisfies all three requirements listed above, while leading
+to the (sample/stochastic oracle) complexity guarantees on par with the lowest available in the literature [BC26] (which
+apply in expectation, under bounded ℓ2 variance, explicitly assume that the iterates remain in a bounded set, and are
+not parameter-free as defined above). The algorithmic methodology we employ builds upon the Gradual Halpern
+Algorithm (GHAL), recently introduced in [Dia25]. GHAL uses, as a subroutine, an iteration defined by:
+xk+1 = λx0 + (1 − λ)T (xk ).
+
+(FixHal)
+
+There are two ways to interpret this iteration. First is as a special case of classical Halpern iteration xk+1 = λk x0 +
+(1 − λk )Te(xk ) [Hal67], where instead of a decreasing schedule, the step size λk ∈ (0, 1) is forced to be constant. The
+second is as solving a “regularized” problem, applying Banach-Picard iteration to the operator F (x) = λx0 + (1 −
+λ)T (x). Observe that if T is γ-Lipschitz, then F is (1 − λ)γ-Lipschitz (more contractive).
+GHAL alternates between decreasing λ by a fixed constant factor and running (FixHal) until the fixed-point residual decreases by a constant factor. In that sense, it can be viewed as a Halpern-style iteration with a gradual step size
+decrease, or as an inexact proximal point (or resolvent)-style method with a geometrically decreasing regularization
+schedule. Regarding the latter interpretation, it is worth noting that in the present context of fixed-point equations and
+unlike in minimization contexts where proximal point-based strategies are traditionally used, this methodology applies
+to arbitrary normed spaces and even generalizes to metric spaces with a convex metric; see [Dia25].
+Our approach is based on using GHAL with a novel variance-reduced estimator for T introduced in this work.
+We note here that simply bounding the error of the estimator and plugging it into the existing analysis of GHAL
+is insufficient here. The reason is that GHAL (or its adaptive version AdaGHAL) relies on the algorithm iterates
+remaining in a bounded set (with AdaGHAL adaptively estimating its diameter), which is guaranteed for nonexpansive
+operators under exact operator evaluations as none of the updates can increase the iterate distance to the operator fixed
+points. However, under inexact/stochastic operator evaluations, it is unclear how to guarantee that the iterates remain
+in a bounded set without imposing additional assumptions on the problem. This issue is particularly pronounced when
+the operator is nonexpansive (or when its contraction factor is close to one), due to the inability to rely on contraction
+1 For contractive operators, ϵ fixed-point residual implies ϵ distance to the fixed point. For nonexpansive operators, bounding the distance to
+1−γ
+fixed points is impossible in general without additional assumptions; see [CLY25, Theorem 2].
+
+2
+
+to correct for stochastic errors. The reason is that the stochastic operator evaluations are not necessarily nonexpansive
+or even Lipschitz continuous. Controlling stability and boundedness of stochastic iterates is a classical difficulty in
+stochastic approximation for nonexpansive maps and Q-learning [ABB02], and it also appears explicitly in recent
+stochastic fixed-point analyses [BC24, BC26].
+The first technical contribution is showing that convergence of GHAL can be guaranteed without knowledge or
+explicit estimation of the iterate distance to fixed points (or any bound on the diameter of the set containing the
+algorithm iterates), while remaining robust to (sufficiently slow) iterate drifts away from the fixed points. This is
+achieved through an intricate inductive argument ensuring that the iterate drift is offset by the progress in reducing the
+fixed-point residual. Thus, even if the stochastic operator were to be replaced by an exact one, the provided analysis
+would still be new, as it does not require either knowledge (as in GHAL) or estimation (as in AdaGHAL) of the
+diameter of the set containing the iterates.
+A core contribution of this paper is the design of a new variance-reduced operator (Section 4.2). The broad
+structure of the estimator is built on recursive variance reduction of SARAH/SPIDER type, originally developed for
+stochastic gradient estimation to solve minimization problems [NLST17, FLLZ18]. This estimator is compatible with
+the GHAL architecture, as both GHAL and SARAH/SPIDER estimators operate in epochs. In particular, high accuracy estimation can naturally coincide with the GHAL epoch starts, while the estimation based on the differences
+of minibatch stochastic estimators can be combined with the analysis of (FixHal) over the epoch, which tracks successive iterate distances. The key idea in our work is the use of a clipped difference estimator. Rather than clipping
+stochastic operator values τ (x; ξ) directly (as is common in the literature employing gradient clipping in optimization [GDG20, NNEN23, CM21, ZC22, SDG+ 23]), we estimate differences of operator evaluations between successive
+iterates yj−1 , yj ; namely T (yj ) − T (yj−1 ), through stochastic differences ∆(yj , yj−1 ) = τ (yj ; ξ1 ) − τ (yj−1 ; ξ2 ),
+and clip these differences at a radius dictated by the Lipschitz bound on T : γ∥yj − yj−1 ∥. This choice is crucial.
+It makes the stochastic estimator behave, pathwise, like a Lipschitz operator along the algorithm trajectory, which is
+exactly the property needed by the GHAL analysis. At the same time, it allows martingale-based concentration arguments under only finite second moments in the native norm. We note here that while clipping of a difference operator
+on a fixed clipping schedule appears in the context of distributed stochastic convex optimization and monotone variational inequalities [GSD+ 24], we are not aware of prior work explicitly leveraging Lipschitz properties to perform the
+clipping and carry out the stochastic error analysis.
+Our main result, stated in Theorem 1, is a master theorem for high-probability convergence of the resulting
+variance-reduced GHAL (VR-GHAL, Algorithm 3), in quadratically smoothable spaces (see Definition 1; these
+spaces include separable smooth Banach spaces of possibly infinite dimension and all finite-dimensional spaces using
+a quantifiable notion of regularity introduced in [JN08]). The theorem provides sufficient conditions on the variance
+of clipped difference operators that lead to near-geometric reduction in the fixed-point residual over the algorithm
+epochs, which further translates into the number of epochs to reach fixed-point residual of order ϵ > 0 being the sum
+of a logarithmic in 1/ϵ term (with leading constant one) and lower order (log-log and constant) terms. The theorem
+is proved using an intricate inductive argument coupling the control of the stochastic error (in high probability) with
+a near-geometrically decreasing bound on the residual. The established guarantee is anytime—the algorithm succeeds
+with probability 1 − δ over any number of epochs with a near-geometric decrease in the residual, without the need to
+pre-determine the target residual ϵ. Further, the only problem parameters needed in the algorithm are the number of
+epochs for which it is run (or, alternatively, an exit criterion based on target error), the failure probability δ, and the
+Lipschitz constant γ ∈ (0, 1].
+To obtain sample/oracle complexity results, it then suffices to apply Theorem 1, showing that the sufficient condition on the difference operator variance can be satisfied using simple minibatching. In particular, without any
+additional assumptions about the stochastic oracle beyond what is stated in (2), the sample complexity of VR-GHAL
+
+e D22 + min{ D56 , D33 2 } (Corollary 1), where D = ∥x∗ − x0 ∥ + σ. Assuming, in addition, that the operator
+is O
+ϵ
+ϵ
+(1−γ) ϵ
+is Lipschitz in expectation (see Assumption 2), the scaling with ϵ improves to order-ϵ−3 for nonexpansive operators
+(Corollary 2). This scaling improves to ϵ−2 for operators that are nonexpansive per sample (Section 4.5). All bounds
+apply to quadratically smoothable spaces, as noted above. In particular, for standard ℓp spaces with p ≥ 2, the bounds
+scale polynomially with min{p − 1, ln(d)}, where d is the ambient dimension.
+
+1.2
+
+Related Work
+
+Our work is related to literature in several distinct areas, including fixed-point solvers, robust mean estimation, concentration in Banach spaces, gradient clipping in stochastic optimization, and recent work on solving stochastic Bellman
+3
+
+equations. Below, we review those works that are most closely related to ours.
+Halpern iteration and related methods. Classical Halpern iteration was introduced in [Hal67]. Its convergence
+properties for solving deterministic fixed-point equations with access to exact operator evaluations have been established in recent literature, over two lines of work: considering general Banach spaces [SS17, Koh11, Leu07, CKL23,
+CC23] and considering the special case of Euclidean/Hilbert spaces [Lie21, TDL21, LK21, Dia20, Kim21, HXDM24,
+YR21, DW22], where connection to monotone variational inequalities can be exploited. On the algorithm side, our
+work builds on the recently introduced gradual Halpern framework [Dia25], as discussed in Section 1.1.
+Stochastic fixed-point problems and algorithms. Stochastic fixed-point equations arise naturally when the operator defining the problem is an expectation over simulation randomness. This viewpoint includes Bellman equations
+in dynamic programming and RL [Bel57, Put94, BT96, SB18]. Classical stochastic-approximation analyses for nonexpansive maps include [ABB02], which proves almost-sure convergence via ODE/stability arguments and applies
+the framework to Q-learning. These results are asymptotic and rely on stability/boundedness arguments, whereas our
+goal is a finite-sample high-probability residual guarantee. Much of the recent work on solving stochastic fixed-point
+equations with formal sample complexity guarantees has been tailored to RL applications, on one end addressing ℓ∞
+settings (going beyond the usual Euclidean-based arguments), but on the other crucially exploiting strong additional
+structural properties of such problems such as samplewise nonexpansiveness [LR25, LBC25, Wai19b]. The goal of
+our work is not to develop new RL algorithms, but to address general stochastic fixed-point equations with high probability. We note however that under samplewise nonexpansiveness, our sample complexity scales with ϵ−2 , as in the
+aforementioned line of work.
+Several works give finite-sample guarantees for stochastic approximation for contractive operators (γ < 1) in
+non-Euclidean geometries. For example, [CMSS20] analyze stochastic approximation with contractive operators in
+arbitrary norms using a generalized Moreau-envelope Lyapunov function, with applications to RL and with logarithmic
+dimension dependence in ℓ∞ settings. [MKW+ 22] develop a broad variance-reduced stochastic approximation theory
+for contractive fixed-point equations in separable Banach spaces, with instance-dependent nonasymptotic guarantees
+in arbitrary seminorms and applications to several RL problems. Their framework is closest to ours in its use of
+Banach-space geometry, but it is centered on contractive operators (or multi-step contractivity for linear operators)
+and assumes sample-level Lipschitzness together with bounded noise at the fixed point. Our focus is different: we
+allow merely nonexpansive operators, require only bounded second central moment in the native norm in the base
+model, and obtain high-probability residual bounds through a clipped-difference estimator.
+A separate line of work has addressed stochastic monotone inclusion problems in Euclidean spaces, which (for
+Euclidean/Hilbert spaces only) are closely related (equivalent up to translation and rescaling) to fixed-point equations
+with monotone operators. In particular, under a condition comparable to (2) and additional Lipschitz-in-expectation
+assumption (see Assumption 2), [CSGD22] obtained sample complexity scaling with ϵ−3 for a guarantee that holds
+in expectation. We obtain the same sample complexity scaling under effectively equivalent assumptions, but in much
+broader generality: applying with high probability and in general quadratically smoothable spaces. We also note that
+for Euclidean spaces, lower sample complexity of the order ϵ−2 was obtained in [CL24] without requiring Lipschitzness in expectation2 . It is unclear whether such scaling can be transferred to other norms; in fact, there is evidence that
+this may not be possible [BC26].
+The works most closely related to ours are [BC24, BC26]. Both works allow the operator to be nonexpansive in a
+general finite-dimensional norm, but the stochastic noise is controlled through Euclidean second moments. Their explicit high-probability consequences are Markov-based and therefore have polynomial, rather than (poly-)logarithmic,
+dependence on the failure probability. In terms of the sample complexity results, and suppressing the dependence
+on other problem parameters, [BC24] leads to sample complexity of the order ϵ−6 for nonexpansive operators. The
+subsequent work [BC26] improves this scaling to ϵ−5 for nonexpansive operators and (1 − γ)−3 ϵ−2 for γ-contractive
+operators, which is of the same order as the bounds we obtain with high probability and with variance measured in the
+native norm. We further note that unlike [BC26], we do not assume that the iterates remain in a bounded set.
+2 [CL24] writes their results in the context of monotone variational inequalities, with a guarantee on the operator norm, which is precisely the
+setting of monotone inclusion. Since every cocoercive operator is monotone and Lipschitz operator, and since minimizing the norm of a cocoercive
+operator is equivalent to minimizing the residual of a nonexpansive operator (see, e.g., the discussion in [Dia20]), their result also implies the stated
+sample complexity for stochastic fixed-point equations with nonexpansive operators.
+
+4
+
+High-probability guarantees and clipping under heavy tails. Gradient clipping is the standard mechanism for
+converting bounded- or heavy-tailed-variance assumptions into high-probability guarantees with logarithmic confidence dependence, rooted in the statistical literature on trimmed/truncated mean estimation [CG18, LM21, OO19,
+TM63]. It has been employed in a series of works on stochastic optimization and variational inequalities to obtain
+such high-probability guarantees [GDG20, NNEN23, SDG+ 23, GDD+ 22, GSD+ 24, ZC22, CM21]. Our estimator is
+most directly related to the difference-clipping in [GSD+ 24], where stochastic gradient differences are clipped to preserve convergence in composite and distributed problems. We depart from this literature in two ways. First, all of
+these analyses are carried out in standard Euclidean space; we work in the native norm of a quadratically smoothable
+space, which requires Banach-space martingale concentration [Pin94, JN08, WCMTR24] in place of the usual ℓ2 arguments. Second, and more fundamentally, prior difference-clipping sets the clipping threshold from the noise scale,
+whereas we set it from the operator’s Lipschitz constant: because E[∆(x, y)] = T (x) − T (y) has norm at most
+γ ∥x − y∥, clipping ∆(x, y) at radius γ ∥x − y∥ controls the bias and variance while exploiting structure that the
+optimization-side clipping methods do not have access to.
+High-probability and concentration guarantees have also been developed for contractive stochastic approximation. For instance, [CBD22] derived martingale-based concentration bounds for stochastic approximation with contractive maps and martingale-difference or Markov noise, with applications to asynchronous Q-learning. More recently, [CMZ25] proved maximal concentration inequalities for contractive stochastic approximation in arbitrary
+norms under sub-Gaussian additive noise or bounded multiplicative noise. These results are closest in spirit to our
+high-probability objective, but they rely on contractivity and stronger tail/noise structure, while our bounds allow for
+merely finite second moments in the native norm and cover nonexpansive operators.
+Mean estimation and concentration in Banach spaces. Our high-probability analysis rests on concentration for
+vector-valued martingales in smooth Banach spaces. We use the supermartingale construction of [Pin94] and its recent
+adaptation for infinite-variance and martingale-dependent data by [WCMTR24], together with the 2-smooth / κ-regular
+space machinery of [JN08, JN25], which motivated the quadratically smoothable abstraction. At each epoch start, our
+algorithm uses the classical median-of-means estimator [NY83,AMS96,HS16], while we note that geometric-mediantype estimators [Min15, WCMTR24] with better universal constants can be substituted without changing the rates.
+
+2
+
+Preliminaries
+
+Throughout the paper, we use (E, ∥·∥) to denote a real normed vector space. We use boldface notation to denote the
+elements of E, and, in particular, 0 to denote the zero element of this space. We define [m] := {1, . . . , m}.
+
+2.1
+
+Problem Setup
+
+As stated in the introduction, the central goal is to solve a fixed point operator equation (1), where T is either a
+contractive or a nonexpansive operator. Whenever T is nonexpansive,3 we assume that the set of solutions to (1) is
+nonempty and denote a generic fixed point by x∗ . None of the results are specific to the choice of a fixed point; thus
+all will apply to any chosen fixed point.
+Normed vector space. We consider stochastic fixed-point equations defined on a real normed vector space (E, ∥·∥)
+that is quadratically smoothable, as defined below.
+Definition 1 (Quadratically Smoothable Space). We say that (E, ∥·∥) is quadratically smoothable if it is a real separable Banach space and the following conditions both hold:
+• There exists a compatible norm ∥·∥+ and a constant C ≥ 1 such that
+∥x∥ ≤ ∥x∥+ ≤ C ∥x∥ ,
+
+∀x ∈ E.
+
+(3)
+
+2
+
+• The map x 7→ ∥x∥+ is continuously Fréchet differentiable and satisfies for some fixed B ≥ 1 and all x, y ∈ E :
+2
+
+2
+
+2
+
+2
+
+∥x + y∥+ ≤ ∥x∥+ + D(∥·∥+ )(x)[y] + B ∥y∥+ ,
+3 For contractive operators, existence of fixed points is guaranteed by the classical Banach theorem [Ban22].
+
+5
+
+(4)
+
+2
+
+2
+
+where D(∥·∥+ )(x)[y] denotes the Fréchet derivative of ∥·∥+ evaluated at x, in the direction of y.
+We refer to κE := BC 2 as the smoothness parameter of (E, ∥·∥), provided this space is quadratically smoothable.
+Throughout the paper, whenever we make the assumption that (E, ∥·∥) is quadratically smoothable, we fix a witness
+(∥·∥+ , B, C) satisfying (3), (4), and write κE := BC 2 for the associated smoothness parameter.
+Definition 1 covers a broad range of real vector spaces. In particular, it encompasses all (2, B)-smooth separable
+Banach spaces in the special case of ∥·∥ = ∥·∥+ and C = 1 (in this case, Definition 1 reduces to the definition of
+(2, B)-smooth separable Banach spaces). Additionally, Definition 1 includes all (finite-dimensional) κ-regular spaces
+as defined by [JN08]. As a result, all of the following example spaces are covered by our results:
+• All finite-dimensional normed vector spaces of dimension d; in this case κE ≤ d [JN08, Example 3.1];
+• All finite-dimensional ℓp spaces with p ≥ 2 and d ≥ 3; here, κE ≤ min{p − 1, 2 ln(d)} [JN08, Example 3.2];
+• All (finite-dimensional) Schatten-p spaces (spaces of real k × d matrices with Schatten-p norm defined as the ℓp
+norm of the matrix singular values) with p ≥ 2; in this case κE ≤ min{max{2, p − 1}, (2 ln(min{k, d} + 2) −
+1) exp(1)} [JN08, Example 3.3];
+• All infinite-dimensional ℓp spaces and separable Lp (µ) spaces with p ∈ [2, ∞); in this case one can take
+B = p − 1, C = 1 and thus κE = p − 1 [Pin94].
+We also refer to [JN25] for additional examples in finite-dimensional spaces and their generalizations.
+Throughout the paper, whenever we work with any random variables in E, we assume that they are Bochner
+integrable, and that all (conditional) expectations are Bochner expectations. This is a standard technical assumption
+employed for Banach spaces; see, e.g., [Pin94, WCMTR24].
+Stochastic oracle. As mentioned earlier, we consider stochastic operator evaluations, where we have access to a
+stochastic oracle τ (x; ξ) with ξ drawn i.i.d. from an unknown distribution D and independently of the algorithmic
+past, where (x, ξ) 7→ τ (x; ξ) is jointly measurable and such that for some constant σ 2 ≥ 0, (2) holds.
+We emphasize here, that unlike prior work [BC26], we do not require that the variance is bounded w.r.t. the ℓ2
+norm; instead, we can use the norm associated with the considered space. This is essential for avoiding (polynomially)
+dimension-dependent factors resulting from the conversion between the ℓ2 norm and the vector space-endowed norm
+∥·∥ and for handling even potentially infinite-dimensional vector spaces.
+We provide results considering different assumptions on τ , from no additional assumption compared to (2), over
+mild assumptions such as the ability to query two points x, y with the same random seed ξ and requiring “Lipschitzness in expectation” for the operator estimate τ , to assumptions imposing nonexpansivity or even contractivity of
+τ (·; ξ) for any fixed random seed ξ, motivated by applications in reinforcement learning. These optional and often
+mild additional assumptions are summarized below.
+Whenever we make additional assumptions about the regularity (Lipschitzness) of the stochastic oracle, we assume
+that we have access to a multi-query oracle, as summarized below.
+Assumption 1 (Multi-query Stochastic Oracle). It is possible to query the stochastic oracle τ at two or more x, y ∈ E
+using the same random seed ξ.
+The two optional assumptions about regularity of the stochastic oracle are summarized in the following.
+Assumption 2 (Lipschitzness in Expectation). There exists L ∈ (0, +∞) such that Eξ∼D [∥τ (x; ξ) − τ (y; ξ)∥2 ] ≤
+L2 ∥x − y∥2 , ∀x, y ∈ E.
+Assumption 3 (Nonexpansive/Contractive Stochastic Oracle). For D-almost every ξ and any x, y ∈ E, ∥τ (x; ξ) −
+τ (y; ξ)∥ ≤ γ∥x − y∥, where γ ∈ (0, 1].
+
+2.2
+
+Estimating the Norm of Sample Averages and Sums
+
+We first state the following simple lemma, which establishes that in the considered quadratically smoothable vector
+spaces, minibatching reduces the variance. This is essential for establishing concentration results needed for our
+analysis. The proof of the lemma is provided in Section A, for completeness.
+6
+
+Lemma 1. Let (E, ∥·∥) be a quadratically smoothable space (Definition 1). Let F0 ⊆ F1 ⊆ · · · ⊆ Fm be a
+filtration, P
+and let ηi ∈ L2 (Ω; E) be Fi -measurable random variables that satisfy E[ηi |Fi−1 ] = 0, i ∈ 1, . . . , m. Let
+m
+1
+η̂m = m i=1 ηi . Then:
+m
+
+κE  1 X
+E[∥η̂m ∥2 |F0 ] ≤
+E[∥ηi ∥2 |F0 ] .
+m m i=1
+More generally, if there are nonnegative, integrable, Fi−1 -measurable σi2 , i ∈ [m], such that E[∥ηi ∥2 |Fi−1 ] ≤ σi2
+almost surely; then
+m
+
+κE  1 X
+E[∥η̂m ∥2 |F0 ] ≤
+E[σi2 |F0 ] .
+m m i=1
+To obtain our high-probability results, we rely upon concentration results for martingale sequences in smooth
+Banach spaces; namely on [Pin94, Theorem 3.2] and its recent adaptation in [WCMTR24, Proposition 3.3]. Since
+neither reference provides a concentration bound in a form that is used in our work, we state it in Proposition 1 below,
+and prove it, for completeness, in Section A. This specific form allows us to obtain a time-uniform bound (based on an
+application of classical Ville’s inequality), which in turn is useful for avoiding applications of a union bound to bound
+the joint probability of a sequence of martingales exceeding a pre-specified quantity.
+Proposition 1. Let (E, ∥·∥) be a quadratically smoothable space (Definition 1), and fix the associated constants
+C, κE . Let n ≥ 1 and let ηi ∈ E, i ∈ [n], define a stochastic process adapted to filtration {Fi }0≤i≤n , such that
+E[ηi |Fi−1 ] = 0 and for F0 -measurable
+σi2 and bi , it holds almost surely that E[∥ηi ∥2 |Fi−1 ] ≤ σi2 < ∞ and
+Pm
+∥ηi ∥ ≤ bi < ∞. Define S0 = 0, Sm = i=1 ηi for m ≥ 1, and ∥b1:n ∥∞ := max1≤i≤n bi . Then, for any δ ∈ (0, 1)
+and any n ≥ 1, we have that with probability at least 1 − δ for all m ∈ [n] simultaneously:
+v
+u
+n
+X
+u
+C ln(2/δ) ∥b1:n ∥∞
+.
+σi2 +
+∥Sm ∥ ≤ t2κE ln(2/δ)
+3
+i=1
+
+2.3
+
+Median-of-Means Estimator
+
+The median-of-means estimator (MoME) is a classical estimator originally introduced in [NY83] (although not known
+under this name until it was rediscovered later; see [AMS96, HS16]). MoME can be seen as a form of “boosting” a
+weak estimator that succeeds with constant probability to one that succeeds with probability 1 − δ, for δ ∈ (0, 1),
+at logarithmic cost in 1/δ. We summarize here known results about the MoME, using a strengthening of the results
+to the “unknown” error margin and slightly tighter constants presented in [HS16], which is useful for developing a
+parameter-free algorithm. More detailed statements and proofs can be found in [HS16].
+One-dimensional MoME The MoME utilizes i.i.d. samples split into k = Θ(log(1/δ)) ‘buckets,’ each containing
+m samples (so the total number of samples is mk). The estimator is summarized in Algorithm 1. Notation η̂med :=
+median(η̂1 , η̂2 , . . . , η̂k ) refers to any median (if not unique).
+Algorithm 1 Median-of-Means Estimator, 1D version (MoME-1D)
+Input: m ≥ 4, δ ∈ (0, 1), sample access to ηi ∼ D drawn i.i.d., where E[ηi ] = η, E[(ηi − η)2 ] = σ 2
+k = ⌈4.5 ln(1/δ)⌉
+for j = 1 to k do
+Draw m i.i.d. samples from D and let η̂j be their empirical average
+return η̂med := median(η̂1 , η̂2 , . . . , η̂k )
+
+Lemma 2. Given m ≥ 4, δ ∈ (0, 1), and sample access to i.i.d. examples from some distribution D, consider the
+output η̂med := median(η̂1 , η̂2 , . . . , η̂k ) of Algorithm 1. Then, with probability at least 1 − δ,
+r
+⌈ln(1/δ)⌉
+|η̂med − η| ≤ 6σ
+.
+mk
+7
+
+MoME in Banach Spaces The variant of MoME presented in [HS16] does not explicitly use Chebyshev’s inequality,
+since the property that the variance of a sample average of m i.i.d. samples scales with 1/m only holds for Rademacher
+type-2 spaces. In particular, this is true for quadratically smoothable spaces (as in Lemma 1), but fails in infinitedimensional ℓp spaces with p < 2. The algorithmic procedure from [HS16] is summarized in Algorithm 2. We state
+the result from [HS16] assuming access to weak estimators η̂1 , η̂2 , . . . , η̂k , which estimate the mean to error ϵ > 0
+with constant probabilities. We then apply Lemma 1 to argue such estimators can be obtained using sample averages.
+Algorithm 2 Median-of-Means Estimator (MoME)
+Input: δ ∈ (0, 1), independent estimators η̂1 , . . . , η̂k such that ∀i ∈ [k], P[∥η̂i − η∥ ≥ ϵ] ≤ 1/3
+Let H := {η̂1 , η̂2 , . . . , η̂k }
+For each i ∈ [k], let ri := inf{r ≥ 0 : #{j ∈ [k] : ∥η̂j − η̂i ∥ ≤ r} > k/2}
+Let i∗ ∈ arg mini∈[k] ri , choosing the lowest such i∗ if not unique
+return η̂ := η̂i∗
+The boosting result from [HS16] is summarized in the following lemma.
+Lemma 3 (Proposition 9 in [HS16]). If k ≥ 18 ln(1/δ), then with probability at least 1 − δ, the output of Algorithm 2
+satisfies ∥η̂ − η∥ ≤ 3ϵ.
+To apply Lemma 3, we use it in conjunction with Lemma 1, which provides weak estimators based on simple
+sample averages. The final guarantee used in our results is stated below.
+Proposition 2. Let (E, ∥·∥) be a quadratically smoothable space (Definition 1). Given m = nk i.i.d. samples
+Pin
+2
+η1 , η2 , . . . , ηm , let η̂i := n1 j=(i−1)n+1 ηj , for i ∈ [k], suppose that E[ηj ] = η and E[∥ηj − η∥ ] ≤ σ 2 < ∞
+for j ∈ [m]. If k ≥ 18 ln(1/δ), then q
+with probability at least 1 − δ, the output η̂ of MoME (Algorithm 2) applied
+
+to η̂1 , . . . , η̂k satisfies ∥η̂ − η∥ ≤ 3σ 3κnE . As a result, given ϵ > 0 and δ ∈ (0, 1), and choosing n = ⌈ 27
+ϵ2 ⌉ and
+√
+k = ⌈18 ln(1/δ)⌉, we have that with probability at least 1 − δ, ∥η̂ − η∥ ≤ ϵ κE σ. The total number of samples
+utilized in this case is m = nk = O( ln(1/δ)
+).
+ϵ2
+Proof. For quadratically smoothable spaces and under the stated variance assumption, Lemma 1 applies to centered
+2
+2
+random variables ηi − η. Thus, for each η̂i , we have E[∥η̂i − η∥ ] ≤ κEnσ . By Chebyshev inequality, P[∥η̂i − η∥ ≥
+p
+p
+3κE σ 2 /n] ≤ 31 . It remains to apply Lemma 3 with ϵ = 3κE σ 2 /n. The remaining claims follow as a consequence,
+by a simple calculation.
+We remark here that there exist alternative estimators such as those from [Min15,WCMTR24] that can be computed
+in time usually polynomial in the sample size (generally requiring higher computational effort than the median-ofmeans estimator described in Algorithm 24 ) but that allow for better universal constants in the sample size O( ln(1/δ)
+)
+ϵ2
+(with the same dependence on ϵ, δ). Any of those estimators can be used in place of median-of-means in our results.
+
+3
+
+Variance-Reduced Gradual Halpern Algorithm
+
+In this section, we provide results on the convergence of a variant of GHAL [Dia25], under assumptions we later show
+are satisfied by our variance-reduced estimator Tek−1,j . The variant of GHAL that we use is slightly different than the
+algorithms in [Dia25], for two main reasons that have to do with the stochastic nature of the algorithm: (1) we do not
+want to assume that Te maps a convex set of known diameter to itself (so [Dia25, GHAL] is not directly applicable),
+and (2) even if we proved that the algorithm iterates stay within a bounded set with high probability, we do not want
+to make step size updates based on algorithm iterates, which themselves are random variables (so [Dia25, AdaGHAL]
+is not directly applicable). The considered variant of GHAL that incorporates variance reduction (VR-GHAL) is
+summarized in Algorithm 3. We highlight here that the only problem parameter that the algorithm needs to know
+(apart from target δ ∈ (0, 1) and the number of epochs K that, as is standard, are part of the input) is the Lipschitz
+constant γ ∈ (0, 1]. We also stress that the algorithm guarantee is anytime: instead of fixing the target value of ϵ, the
+algorithm can be run for any number of epochs k, after which error ϵ = ϵ(k) is attained with probability at least 1 − δ.
+4 For instance, [Min15] requires solving the convex program min
+
+x∈E
+
+subgroups of samples.
+
+8
+
+Pm
+
+i=1 ∥x − η̂i ∥, where, as in Algorithm 2, η̂i are empirical means of
+
+Algorithm 3 Variance-Reduced Gradual Halpern Algorithm (VR-GHAL)
+Input: x0 ∈ E, β ∈ (0, 1), δ ∈ (0, 1), γ ∈ [γ, 1], K ≥ 1
+Initialization: δ0 = (1 − β)δ/β, ϵ0 = 1, λ0 = 1, k ← 0, x̂0 ← x0 , Te0,0 = MoME(βϵ0 /2, βδ0 /2, x̂0 )
+1: for k = 1 to K do
+2:
+ϵk ← βϵk−1
+λk ← βλk−1 , λk = λk /(1 + λk )
+3:
+4:
+δk = βδk−1
+5:
+y0 = x̂k−1 , Jk = ⌈ln(β)/ ln((1 − λk )γ)⌉
+6:
+for j = 0 to Jk − 1 do
+7:
+yj+1 = λk y0 + (1 − λk )Tek−1,j
+8:
+Compute Tek−1,j+1 , a stochastic estimate of T (yj+1 )
+x̂k = yJk
+10:
+Tek,0 = MoME(ϵk+1 /2, δk+1 /2, x̂k )
+11: return x̂k
+9:
+
+Below, we state and prove a simple lemma that is useful for tracking the algorithm’s per-epoch progress. We defer
+the complete convergence analysis to Section 4, where we fully specify the MoME call in Algorithm 3 and where our
+variance-reduced estimator Tek−1,j is introduced and its properties are analyzed in detail.
+Lemma 4. Let T : E → E be a γ-Lipschitz operator with γ ∈ (0, 1]. Fix any outer iteration k ≥ 1 in Algorithm 3 and
+consider the algorithm states inside it. Let γ ∈ [γ, 1]. Suppose that for all indices j ∈ [Jk ] of the for loop, we have
+∥Tek−1,j − Tek−1,j−1 ∥ ≤ γ ∥yj − yj−1 ∥ and that there exists a sequence εek,j such that ∥Tek−1,j − T (yj )∥ ≤ εek,j , for
+all j ∈ {0, 1, . . . , Jk }. Then both of the following two statements hold:
+∥Tek−1,Jk − x̂k ∥ ≤ β∥Tek−1,0 − x̂k−1 ∥ +
+
+λk
+∥x̂k − x̂k−1 ∥, and
+1 − λk
+
+∥x̂k − x∗ ∥ ≤ ∥x̂k−1 − x∗ ∥ + εek ,
+PJk −1
+λk
+where εek := (1 − λk ) j=0 ((1 − λk )γ)Jk −j−1 εek,j . In particular, denoting λk = 1−λ
+, we have
+k
+k−1
+
+X 
+∥T (x̂k ) − x̂k ∥ ≤ β∥Tek−1,0 − x̂k−1 ∥ + εek,Jk + λk εek + 2λk ∥x0 − x∗ ∥ +
+εei .
+
+(5)
+
+i=1
+
+Proof. The first claim is a direct consequence of [Dia25, Lemma 1] and we provide the proof for completeness. In
+particular, by the definition of yj and the lemma assumption, we have that ∥y1 − y0 ∥ = (1 − λk )∥Tek−1,0 − y0 ∥ =
+(1 − λk )∥Tek−1,0 − x̂k−1 ∥, while for j ≥ 1:
+∥yj+1 − yj ∥ = (1 − λk )∥Tek−1,j − Tek−1,j−1 ∥
+≤ (1 − λk )γ∥yj − yj−1 ∥
+≤ (1 − λk )j+1 γ j ∥Tek−1,0 − x̂k−1 ∥,
+where the first inequality holds by the lemma assumption, and the second inequality is obtained by recursively applying
+the first one. In particular, ∥yJk+1 − yJk ∥ ≤ (1 − λk )Jk +1 γ Jk ∥Tek−1,0 − x̂k−1 ∥ ≤ (1 − λk )β∥Tek−1,0 − x̂k−1 ∥,
+where the last inequality follows by the choice of Jk in the algorithm statement, and for the analysis only we define
+yJk +1 = λk y0 + (1 − λk )Tek−1,Jk . Further, subtracting yJk from both sides of yJk+1 = λk y0 + (1 − λk )Tek−1,Jk ,
+λk
+1
+after elementary algebra, we have ∥Tek−1,Jk − yJk ∥ ≤ 1−λ
+∥yJk+1 −yJk ∥ + 1−λ
+∥yJk − y0 ∥, which leads to the
+k
+k
+e
+first claim after using ∥yJk+1 − yJk ∥ ≤ (1 − λk )β∥Tk−1,0 − x̂k−1 ∥ that we have already derived and yJk = x̂k ,
+y0 = x̂k−1 . Note that this first claim did not make use of any probabilistic assumptions.
+For the second claim, assume that ∥Tek−1,j − T (yj )∥ ≤ εek,j , for all j ∈ {0, 1, . . . , Jk }, which holds by the lemma
+statement. By the definition of yj+1 and triangle inequality, we have that for all j ≥ 1,
+∥yj − x∗ ∥ ≤ λk ∥y0 − x∗ ∥ + (1 − λk )∥Tek−1,j−1 − T (yj−1 )∥ + (1 − λk )∥T (yj−1 ) − T (x∗ )∥
+≤ λk ∥y0 − x∗ ∥ + (1 − λk )e
+εk,j−1 + (1 − λk )γ∥yj−1 − x∗ ∥,
+9
+
+(6)
+
+where we used x∗ = T (x∗ ), ∥Tek−1,j−1 − T (yj−1 )∥ ≤ εek,j−1 , and ∥T (yj−1 ) − T (x∗ )∥ ≤ γ∥yj−1 − x∗ ∥ ≤
+∥yj−1 − x∗ ∥, all of which hold by assumption. Let ρk := (1 − λk )γ. Observe that (6) is a recursive inequality for
+∥yj − x∗ ∥ and unroll the recursion to get:
+∥yj − x∗ ∥ ≤
+
+ρjk + λk
+
+j−1
+X
+
+ρik
+
+
+
+j−1
+X
+
+∥y0 − x∗ ∥ + (1 − λk )
+ρj−i−1
+εek,i .
+k
+
+i=0
+
+i=0
+
+j
+Pj−1
+Pj−1
+k)
+, so the
+Since γ ≤ 1, we have ρk ≤ 1 − λk , and so ρjk ≤ (1 − λk )j and i=0 ρik ≤ i=0 (1 − λk )i ≤ 1−(1−λ
+λk
+term multiplying ∥y0 − x∗ ∥ is at most one. It remains to set j = Jk , recall that x̂k = yJk , y0 = x̂k−1 , and use the
+definition of εek .
+
+4
+
+Clipped Difference Operator and Convergence of VR-GHAL
+
+In this section, we introduce our clipped variance-reduced estimator Te(x) and analyze its properties that determine our
+stochastic oracle complexity results. One of the core contributions is an estimator that is based on clipping the iteratedifference stochastic oracle ∆(x, y) = τ (x; ξ1 ) − τ (y; ξ2 ). To our knowledge, while clipped (or trimmed) mean
+estimators based on constant-value or fixed-schedule clipping of the random variable/stochastic oracle τ (x; ξ) itself
+are common in the literature [GDG20,NNEN23,CM21,ZC22,GSD+ 24,SDG+ 23], we are not aware of estimators that
+explicitly utilize the Lipschitzness of the expected operator to perform the clipping dependent on the iterate-distance
+bound implied by Lipschitzness while yielding an implementable algorithm.
+We begin the section by providing general, auxiliary results for the properties of the introduced clipped difference
+operator (Section 4.1). We then define our variance-reduced estimator and analyze its properties in Section 4.2, leading
+to our Master Theorem (Theorem 1). In Section 4.3–Section 4.5 we then apply the Master Theorem to the different
+stochastic oracle models (bounded variance only, Lipschitz in expectation, other models) to yield quantitative sample
+complexity results.
+
+4.1
+
+Clipped Difference Operator
+
+A basic ingredient of our stochastic estimator is a truncation (or clipping) operator, which differs from the use of
+“gradient clipping” in the recent literature in two important aspects. First, unlike the recent literature on “gradient
+clipping,” we do not perform the clipping operation directly on the operator (or on Te(x) − x), but on a difference
+operator ∆(x, y) that satisfies E[∆(x, y)] = T (x) − T (y). For instance, an operator defined by
+∆(x, y) := τ (x; ξ1 ) − τ (y; ξ2 ),
+
+(7)
+
+or by an empirical average of such operators—where we take ξ1 = ξ2 ∼ D whenever Assumption 1 is made and otherwise draw ξ1 , ξ2 i.i.d. from D—would satisfy such a requirement. Second, we crucially leverage the Lipschitzness
+of T to determine how to clip the difference operator ∆. In particular, the clipped value of the ∆ operator is defined
+by
+n γ∥x − y∥ o
+∆(x, y),
+(8)
+Clγ ∆(x, y) = min 1,
+∥∆(x, y)∥
+where we interpret the above equation as assigning Clγ ∆(x, y) = 0 whenever ∆(x, y) = 0.
+The following lemma summarizes the basic properties of this clipped difference estimator that will be used in
+the subsequent analysis. The proof is provided in Section B. For similar properties of the constant-clipped gradient
+estimator, see, e.g., [NNEN23, Lemma 2.1].
+Lemma 5. Given a stochastic difference operator ∆(x, y) that satisfies ∥E[∆(x, y)]∥ ≤ γ∥x − y∥ for some γ > 0
+and let the clipped difference operator be defined by (8) for some γ ≥ γ. Given any x, y, suppose further that
+2
+E[∥∆(x, y) − E[∆(x, y)]∥2 ] ≤ σxy
+< ∞. Then:
+1. ∥Clγ ∆(x, y) − E[Clγ ∆(x, y)]∥ ≤ 2γ∥x − y∥;
+2. ∥E[Clγ ∆(x, y)] − E[∆(x, y)]∥ ≤ σxy ; and
+2
+3. E[∥Clγ ∆(x, y) − E[Clγ ∆(x, y)]∥2 ] ≤ 9σxy
+.
+
+10
+
+4.2
+
+Variance-Reduced Estimator and Master Theorem
+
+(k)
+Our stochastic variance-reduced estimator Tej is defined recursively over each epoch, as described below. Given a
+fixed epoch k ≥ 1, let yj denote iterates of the inner for loop (see Algorithm 3). For j ≥ 1, define the minibatch
+difference operator ∆k,j as
+mk,j
+1 X
+(1)
+(2)
+(ℓ)
+(τ (yj , ξi ) − τ (yj−1 , ξi )),
+(9)
+∆k,j :=
+mk,j i=1
+(1)
+
+(2)
+
+(ι)
+
+(ι)
+
+(ι)
+
+where, as described in Section 4.1, ξi = ξi under Assumption 1 and are otherwise i.i.d.; all samples ξ1 , ξ2 , . . . , ξmk,ι
+(ℓ)
+(ℓ)
+for ι ∈ {1, 2} are i.i.d. Notice that ∆k,j is itself a random variable. We draw nk i.i.d. copies ∆k,j , ℓ ∈ [nk ], for each
+j ≥ 1 and define the stochastic variance-reduced operator Tek,j as:
+Tek−1,j :=
+
+(
+Tbk−1 (y0 ; ϵk /2, δk /2) = Tbk−1 (x̂k−1 ; ϵk /2, δk /2),
+Pnk
+(ℓ)
+Clγ ∆k,j ,
+Tek−1,j−1 + n1k ℓ=1
+
+if j = 0,
+if j ≥ 1.
+
+(10)
+
+√
+Above, Tbk−1 can be any high-probability estimator for T (x̂k−1 ) that ensures ∥T (x̂k−1 ) − Tbk−1 ∥ ≤ (ϵk /2) κE σ
+with probability at least 1 − δk /2. For concreteness, let Tbk := MoME(ϵk+1 /2, δk+1 /2, x̂k ), as in Algorithm 3. In the
+algorithm, MoME(ϵk+1 /2, δk+1 /2, x̂k ) refers to the call of the median-of-means estimator discussed in Section 2.3
+for stochastic estimation on T (x̂k ) based on calls to τ (x̂k ; ξi ), i ∈ [Nk ], for failure probability δk+1 /2 and target
+√
+k)
+error ∥Tek,0 − T (x̂k )∥ ≤ (ϵk+1 /2) κE σ. Based on Proposition 2, Nk = O( ln(1/δ
+) oracle calls to τ suffice.
+ϵ2k
+In the rest of the section, we establish properties of the estimator (10) that are needed for carrying out our analysis.
+The first property used in Algorithm 3—that ∥Tek−1,j − Tek−1,j−1 ∥ ≤ γ ∥yj − yj−1 ∥ for j ≥ 1—is immediate by its
+Pnk
+(ℓ)
+(ℓ)
+definition, since Tek−1,j − Tek−1,j−1 = n1k ℓ=1
+Clγ ∆k,j , where each Clγ ∆k,j is a clipped difference operator (thus
+(ℓ)
+
+it satisfies ∥Clγ ∆k,j ∥ ≤ γ ∥yj − yj−1 ∥).
+The less immediate property concerns bounding ∥Tek−1,j − T (yj )∥ with high probability for j ≥ 1 (for j = 0,
+the result is immediate, as Tek−1,0 is a high-probability estimator of T (y0 ) by its definition), which requires more
+technical effort. This result is summarized in the following proposition.
+Proposition 3. Let (E, ∥·∥) be a quadratically smoothable space (Definition 1). Fix k ≥ 1 and consider the k th
+(ℓ)
+epoch of GHAL (Algorithm 3). Let Fk,i denote the natural filtration, containing all algorithm randomness up to and
+including epoch k, inner iteration i, and random draw ℓ (i = 0 is the beginning of the epoch, and ℓ = 0 denotes the
+ek−1 := ∥Tek−1,0 − y0 ∥ < ∞ and that ∥Tek−1,0 − T (y0 )∥ ≤
+state before any samples are drawn). Suppose that R
+√
+(ℓ)
+(ℓ)
+(0) 2
+(0)
+(0)
+2
+2
+(ϵk /2) κE σ. Let E[∥∆k,i − E[∆k,i |Fk,i ]∥ |Fk,i ] ≤ σk,i
+< ∞ a.s., ∀ℓ ∈ [nk ], where σk,i
+is Fk,0 -measurable. Then,
+(0)
+
+conditionally on Fk,0 , with probability 1 − δk /2, the following holds simultaneously for all j ∈ [Jk ]:
+v
+u
+
+Jk
+ek−1 ln 4/δk
+u 2κE ln(4/δk ) X
+2C(1
+−
+λ
+)γ
+R
+√
+k
+t
+2
+∥Tek−1,j − T (yj )∥ ≤ (ϵk /2) κE σ +
+σk,i + 3
+σk,i +
+.
+nk
+3nk
+i=1
+i=1
+j
+X
+
+Proof. As a first step, we use the recursive nature of the definition of Tek−1,j to write it in a form that includes a
+martingale (for which we can use Proposition 1) and other terms that can be bounded using properties of clipped
+
+11
+
+operators stated in Lemma 5. In particular, observe that we can write for j ≥ 1
+1
+Tek−1,j − T (yj ) = Tek−1,j−1 +
+nk
+
+n
+k
+X
+
+(ℓ)
+
+Clγ ∆k,j − T (yj )
+
+ℓ=1
+n
+
+= Tek−1,j−1 − T (yj−1 ) +
+
+k
+1 X
+(ℓ)
+Clγ ∆k,j − (T (yj ) − T (yj−1 ))
+nk
+
+ℓ=1
+
+= Tek−1,0 − T (y0 ) +
+= Tek−1,0 − T (y0 ) +
+
++
+
+j
+X
+i′ =1
+
+1
+nk
+
+n
+k
+X
+
+j X
+nk
+X
+
+1
+nk i=1
+
+(ℓ)
+
+Clγ ∆k,i − (T (yi ) − T (yi−1 ))
+
+ℓ=1
+
+j X
+nk
+X
+
+1
+nk i=1
+
+
+
+(ℓ)
+(ℓ)
+(0) 
+Clγ ∆k,i − E[Clγ ∆k,i |Fk,i ]
+
+ℓ=1
+
+(ℓ)
+(0)
+(ℓ)
+(0) 
+E[Clγ ∆k,i′ |Fk,i′ ] − E[∆k,i′ |Fk,i′ ] ,
+
+ℓ=1
+
+where the third equality comes from unrolling the recursion from the second equality and the last equality uses T (yi )−
+(ℓ)
+(0)
+(ℓ)
+T (yi−1 ) = E[∆k,i |Fk,i ], which holds by the definition of ∆k,i . Thus, by the triangle inequality,
+∥Tek−1,j − T (yj )∥ ≤ ∥Tek−1,0 − T (y0 )∥ +
+
+j nk
+1 XX
+(ℓ)
+(ℓ)
+(0) 
+Clγ ∆k,i − E[Clγ ∆k,i |Fk,i ]
+nk i=1
+ℓ=1
+
+1
++
+nk
+
+j
+nk X
+X
+
+γ
+
+E[Cl
+
+(ℓ)
+(0)
+(ℓ)
+(0)
+∆k,i′ |Fk,i′ ] − E[∆k,i′ |Fk,i′ ]
+
+(11)
+
+.
+
+ℓ=1 i′ =1
+
+To prove the claimed bound, we bound each of the terms on the right-hand side of (11) separately. First, by the
+proposition statement, we have that
+√
+∥Tek−1,0 − T (y0 )∥ ≤ (ϵk /2) κE σ.
+(12)
+(0)
+
+The last summation contains conditional expectations that are Fk,i′ -measurable, thus we can bound each summation
+(0)
+term a.s. using Lemma 5, Part 2, applied conditionally on Fk,i′ by
+
+we can conclude that:
+n
+
+(ℓ)
+
+(0)
+
+(ℓ)
+
+(0)
+
+E[Clγ ∆k,i′ |Fk,i′ ]−E[∆k,i′ |Fk,i′ ] ≤ σk,i′ . Thus,
+j
+
+j
+
+k X
+X
+1 X
+(ℓ)
+(0)
+(ℓ)
+(0)
+E[Clγ ∆k,i′ |Fk,i′ ] − E[∆k,i′ |Fk,i′ ] ≤
+σk,i .
+nk
+′
+i=1
+
+(13)
+
+ℓ=1 i =1
+
+(ℓ)
+
+To apply Proposition 1, we need to verify its assumptions. Recall that Fk,i denotes the natural filtration, containing
+(n )
+
+(0)
+
+k
+all algorithm randomness up to and including epoch k, inner iteration i, and random draw ℓ. Note that Fk,i−1
+= Fk,i .
+
+(1)
+(1)
+(0)
+(nk )
+(ℓ)
+(ℓ)
+(0)
+(ℓ−1)
+Then, E[Clγ ∆k,i − E[Clγ ∆k,i |Fk,i ]|Fk,i−1
+] = 0 and E[Clγ ∆k,i − E[Clγ ∆k,i |Fk,i ]|Fk,i ]
+immediate. Thus, using indexing ι = (i − 1)nk + ℓ,
+
+Mι :=
+
+= 0 for ℓ ≥ 2 is
+
+nk
+i−1 X
+X
+
+ℓ
+X
+(ℓ′ )
+(ℓ′ )
+(0) 
+(ℓ′′ )
+(ℓ′′ )
+(0) 
+Clγ ∆k,i − E[Clγ ∆k,i |Fk,i ]
+Clγ ∆k,i′ − E[Clγ ∆k,i′ |Fk,i′ ] +
+
+i′ =1 ℓ′ =1
+
+ℓ′′ =1
+
+defines a martingale. Further, by Lemma 5, Part 1, for all ℓ ∈ [nk ]:
+(ℓ)
+
+(ℓ)
+
+(0)
+
+∥Clγ ∆k,i − E[Clγ ∆k,i |Fk,i ]∥ ≤ 2γ∥yi − yi−1 ∥
+≤ 2γ∥Tek−1,0 − y0 ∥(1 − λk )i
+ek−1 (1 − λk )i =: bi ,
+= 2γ R
+where in the second inequality we dropped the factor γ i , since γ ≤ 1. It remains to bound the variance, which follows
+by Lemma 5, Part 3:
+(ℓ)
+
+(ℓ)
+
+(0)
+
+(0)
+
+2
+E[∥Clγ ∆k,i − E[Clγ ∆k,i |Fk,i ]∥2 |Fk,i ] ≤ 9σk,i
+.
+
+12
+
+Thus, Proposition 1 implies that with probability 1 − δk /2, for all j ∈ [Jk ] simultaneously,
+v
+u
+
+j nk
+Jk
+ek−1 ln 4/δk
+u 2κE ln(4/δk ) X
+
+2C(1 − λk )γ R
+1 XX
+(0)
+γ (ℓ)
+γ (ℓ)
+t
+2
+. (14)
+σk,i +
+Cl ∆k,i − E[Cl ∆k,i |Fk,i ] ≤ 3
+nk i=1
+nk
+3nk
+i=1
+ℓ=1
+
+To complete the proof, it remains to combine (11) with (12), (13), and (14).
+Our main result, Theorem 1, is based on the following condition on the variance of clipped difference estimators,
+stated in Assumption 4. To obtain specific results on sample complexity, in the remaining subsections, we then provide
+sufficient bounds on the sample sizes mk,j for which Assumption 4 holds.
+Assumption 4. The per-iteration sample sizes mk,j ’s are chosen such that
+v
+u
+J
+J
+k
+k
+u
+X
+X
+√
+2 ≤ ϵ (a + a
+σk,i
+σk,i + 3t2κE ln(4/δk )
+k 0
+1 k),
+
+∀k ≥ 1,
+
+(15)
+
+i=1
+
+i=1
+
+where a0 , a1 are potentially dependent on (fixed) problem parameters σ, δ, κE .
+Theorem 1 (Master Theorem). Let (E, ∥·∥) be a quadratically smoothable space (Definition 1). Given input parameters ϵ > 0, δ ∈ (0, 1) and access to a stochastic oracle τ (x; ξ), ξ ∼ D, for a γ-Lipschitz operator T with γ ≤ 1 that
+
+e
+ln(4/δk )
+satisfies (2), consider VR-GHAL (Algorithm 3) iterations. Let nk = max 1, ⌈ 2(1−λk )γ R3ϵk−1
+⌉ and suppose
+k
+that Assumption 4 holds. Let K satisfy
+l
+n
+om
+K≥
+max
+Lp + p log1/β Lp + Oβ (1) ,
+(16)
+p∈{0,1,2,5/2}
+
+where Oβ (1) is a universal constant whenever β is a constant away from one; Lp = max{1, log1/β (8Ap /ϵ)}, and
+constants Ap are defined as
+√
+A1 = 2λ0 ∥x∗ − x0 ∥ + βϵ0 κE σ/2,
+√
+A5/2 = (4 2/5)ϵ0 a1 .
+
+√
+A0 = ∥T (x̂0 ) − x̂0 ∥ + βϵ0 κE σ/2,
+√
+A2 = ϵ0 (C + κE σ/2 + a0 ),
+
+(17)
+
+Then, with probability at least 1 − δ, the output x̂K of Algorithm 3 satisfies ∥T (x̂K ) − x̂K ∥ ≤ ϵ. Moreover, the
+event on which the guarantee holds may be chosen independently of K; hence, on an event of probability at least 1−δ,
+the bound holds for every epoch k satisfying the inequality in (16).
+ek := ∥Tek,0 − x̂k ∥. Let εek,j := ∥Tek−1,j − T (yj )∥. Define events Ek by
+Proof. For each k ≥ 0, define R
+√
+E0 := {e
+ε1,0 ≤ (ϵ1 /2) κE σ},
+√
+
+√
+√
+Ek := Ek−1 ∩ εek+1,0 ≤ (ϵk+1 /2) κE σ and εek,j ≤ ϵk (C + κE σ/2 + a0 + a1 k), ∀j ∈ [Jk ] , k ≥ 1
+
+(18)
+
+Observe that if event Ek is true, then all events Ei , i ≤ k − 1, must be true as well, by definition. To establish a
+ek := ∥Tek,0 − x̂k ∥, which is needed for bounding the probability of event Ek+1 (as εek+1,j ’s are bounded
+bound on R
+ek ), we carry out an inductive argument sequentially conditioning on events Ek . Along the way, we
+dependent on R
+Pk
+Pk
+inductively argue P[Ek ] ≥ 1 − i=1 δi − δk+1 /2. Let us immediately notice here that P[Ek ] ≥ 1 − i=1 δi − δk+1 /2
+immediately implies P[Ek ] ≥ 1 − δ no matter how large k is, since
+k
+X
+i=1
+
+δi ≤
+
+∞
+X
+
+δi = (1 − β)δ
+
+i=1
+
+∞
+X
+
+β i ≤ δ.
+
+(19)
+
+i=0
+
+Thus, the claimed success probability of the algorithm immediately follows from the inductive proof below.
+Our proof by induction will establish:
+ek ≤ β k (A0 + A1 k + A2 (k + 2)2 + A5/2 (k + 2)5/2 ),
+R
+13
+
+(20)
+
+where A0 , A1 , A2 , and A5/2 are defined as in the theorem statement.
+For the base case, it is immediate (from the definition of Te0,0 ) that event E0 holds with probability 1 − δ1 /2, as
+the guarantee holds from the first call to the MoME in Algorithm 3. Under the event E0 , we have
+e0 := ∥Te0,0 − x̂0 ∥ ≤ ∥T (x̂0 ) − x̂0 ∥ + (ϵ1 /2)√κE σ = A0 .
+R
+(21)
+Pk−1
+Suppose now that for k ≥ 1, Ek−1 holds with probability at least 1 − i=1 δi − δk /2, and, under Ek−1 , we have
+ek−1 ≤ β k−1 (A0 + A1 (k − 1) + A2 (k + 1)2 + A5/2 (k + 1)5/2 ).
+R
+
+(22)
+
+Then, by Proposition 3, under Ek−1 , simultaneously for all j ∈ [Jk ], with probability 1 − δk /2, we have that
+v
+u
+√
+j
+j
+u
+X
+X
+e
+κ
+σ
+ϵ
+E
+k
+2 + 2C(1 − λk )γ Rk−1 ln(4/δk ) .
+σk,i
+εek,j := ∥Tek−1,j − T (yj )∥ ≤
++
+σk,i + 3t2κE ln(4/δk )
+2
+3nk
+i=1
+i=1
+(23)
+e
+ek−1 ln(4/δk )
+2C(1−λk )γ R
+ln(4/δk )
+⌉,
+we
+have
+that
+≤
+Cϵ
+.
+Further,
+by
+Lemma
+1
+and
+using
+For nk = ⌈ 2(1−λk )γ R3ϵk−1
+k
+3nk
+k
+properties of quadratically smoothable spaces and the definition of σk,j , we have that
+2
+σk,j
+≤
+
+mk,j
+2
+κE  1 X
+(1)
+(2)
+.
+E τ (yj , ξi ) − τ (yj−1 , ξi ) − (T (yj ) − T (yj−1 ))
+mk,j mk,j i=1
+
+(24)
+
+Because the minimum assumption that we make is that the variance is bounded, each summation term in (24) is
+bounded, which justifies the statement
+choose sufficiently large (but finite) mk,i ’s ensuring σk,i ’s are
+q that we can P
+√
+Pj
+j
+2 ≤ ϵ (a + a
+suitably small so that i=1 σk,i + 3 2κE ln(4/δk ) i=1 σk,i
+k 0
+1 k).
+ek−1 , with probability 1 − δk /2, we have that for all j ∈ [Jk ],
+Thus, under Ek−1 and ∥Tek−1,0 − x̂k−1 ∥ ≤ R
+√
+√
+εek,j ≤ ϵk (C + κE σ/2 + a0 + a1 k). Additionally, by the MoME guarantee, we have that ∥Tek,0 − T (x̂k )∥ ≤
+√
+(ϵk+1 /2) κE σ, with probability at least 1 − δk+1 /2. Thus, by the union bound, event Ek holds with probability at
+Pk−1
+Pk
+least 1 − i=1 δi − δk /2 − δk /2 − δk+1 /2 = 1 − i=1 δi − δk+1 /2, as needed for the inductive claim.
+ek−1 , we
+To complete the inductive proof, it remains to argue that under event Ek and ∥Tek−1,0 − x̂k−1 ∥ ≤ R
+e
+e
+additionally have ∥Tk,0 − x̂k ∥ ≤ Rk . Observe that under this hypothesis, Lemma 4 applies, and, additionally, ∥Tek,0 −
+√
+T (x̂k )∥ ≤ (ϵk+1 /2) κE σ. Thus:
+k−1
+
+
+X 
+√
+∥Tek,0 − x̂k ∥ ≤ β∥Tek−1,0 − x̂k−1 ∥ + (ϵk+1 /2) κE σ + εek,Jk + λk εek + 2λk ∥x0 − x∗ ∥ +
+εei ,
+
+(25)
+
+i=1
+
+where, as derived above, for all j ∈ [Jk ],
+εek,j ≤ ϵk (C +
+
+√
+
+√
+κE σ/2 + a0 + a1 k),
+
+and by the notation in Lemma 4,
+εek := (1 − λk )
+
+Jk
+−1
+X
+
+((1 − λk )γ)Jk −j−1 εek,j
+
+j=0
+
+√
+√
+1 − λk
+≤
+ϵk (C + κE σ/2 + a0 + a1 k),
+λk
+PJk −1
+where we have used γ ≤ 1 to crudely bound j=0
+((1 − λk )γ)Jk −j−1 ≤ λ1k and the above bound on εek,j . Using
+k
+k
+ek = ∥Tek,0 − x̂k ∥, we can now simplify (25) as follows:
+that ϵk = ϵ0 β and λk = λ0 β , and recalling the notation R
+
+
+√ 
+ek ≤ β R
+ek−1 + 2λ0 β k ∥x0 − x∗ ∥ + β k ϵ0 β √κE σ/2 + 2 C + √κE σ/2 + a0 + a1 k (k + 1))
+R
+√
+5
+ek−1 + β k (A1 + 2A2 (k + 1) + √
+= βR
+A5/2 (k + 1) k).
+(26)
+2 2
+14
+
+Plugging in the inductive hypothesis (22), we now have
+
+ 5
+√
+ek ≤ β k A0 + A1 k + A2 ((k + 1)2 + 2(k + 1)) + A5/2 √
+(k + 1) k + (k + 1)5/2
+R
+2 2
+
+k
+2
+5/2
+≤ β A0 + A1 k + A2 (k + 2) + A5/2 (k + 2)
+,
+
+(27)
+(28)
+
+R k+2
+where in the last line we used (k + 2)2 − (k + 1)2 = 2k + 3 ≥ 2(k + 1) and (k + 2)5/2 − (k + 1)5/2 = k+1 52 t3/2 dt ≥
+√
+5
+5
+3/2
+≥ 2√
+(k + 1) k, completing the proof by induction.
+2 (k + 1)
+2
+ek ≤ ϵ/2. To do so,
+To complete the proof of the theorem, it remains to bound the number of iterations k until R
+8A
+
+we enforce β k Ap k p ≤ ϵ/8 for each p ∈ {0, 1, 2, 5/2}. Let Lp := max{1, log1/β ϵ p }. Then β k Ap k p ≤ ϵ/8 for
+k ≥ Lp + p log1/β Lp + Oβ (1), where Oβ (1) is a small universal constant as long as β is not trivially close to one.
+This leads to the claimed bound on k.
+Finally, on the event Ek ,
+ek + ∥Tek,0 − T (x̂k )∥ < R
+ek + ϵk+1 √κE σ.
+∥T (x̂k ) − x̂k ∥ ≤ R
+2
+ek ≤ ϵ/2, while the same choice also implies (ϵk+1 /2)√κE σ ≤
+By the choice of k in (16), the induction bound gives R
+ϵ/2. Thus ∥T (x̂k ) − x̂k ∥ ≤ ϵ.
+Although the bound on k may appear somewhat complicated, the important part is that the leading term is logarithmic (with constant one) in 1/ϵ. All remaining terms are lower-order (constant or log log). This is important for
+bounding the polynomial growth in 1/ϵ in the sample complexity bounds derived in the upcoming subsections. Addiek = O(β k poly(k)) and ϵk = ϵ0 β k , we have that nk is polynomial in k, thus it can only
+tionally, observe that since R
+contribute poly-logarithmic factors in the resulting sample complexity bounds.
+For completeness, we also bound the total number of samples utilized in the calls to MoME.
+Lemma 6. The total number of samples that Algorithm 3 uses in calls to MoME (over all epochs) is at most
+e
+O
+
+2
+p∈{0,1,2,5/2} Ap
+.
+ϵ2
+
+ ln(1/δ) max
+
+ln(1/β)
+k)
+Proof. By Proposition 2, a call to MoME in epoch k costs O( ln(1/δ
+). The total number
+) = O( ln(1/δ)+(k−1)
+(β k ϵ0 )2
+ϵ2
+k
+
+A
+
+of epochs k until Algorithm 3 halts, by Theorem 1 is bounded by ⌈maxp∈{0,1,2,5/2} log1/β ( ϵp )⌉ plus lower-order
+A2p 
+e maxp∈{0,1,2,5/2}
+(log-log and constant) terms, thus 12k = O
+, leading to the claimed sample complexity bound.
+2
+ϵ
+
+β
+
+4.3
+
+General, Bounded-Variance Setting
+
+Let us consider first the most general setting, under which we only make the basic assumption stated in (2). To
+bound the sample complexity of Algorithm 3, we primarily need to bound the sample sizes mk,j . The reason is that, as
+already remarked at the end of the previous subsection, nk is logarithmic in 1/δ and polynomial in k, thus it contributes
+polylogarithmic factors that get absorbed in the tilde-Oh notation, while the number of samples consumed by MoME
+calls was already bounded in Lemma 6. The per-iteration number of samples mk,j needed to satisfy the condition
+in Theorem 1 is bounded in the following lemma. To avoid overcomplicating expressions, since there is no apparent
+benefit to choosing β as anything other than a universal constant within (0, 1) (e.g., β = 1/2), in the rest of this section
+we state all the complexity results treating 1/β and 1/(1−β) as constants, so they are absorbed in the big-Oh notation.
+Lemma 7. Suppose that the stochastic oracle τ (x; ξ) satisfies (2) and consider any epoch k ≥ 1 and iteration j ≥ 1
+in Algorithm 3. Let ρk = γ(1 − λk ). Then taking
+mk,i :=
+
+l 4J 2 m
+k
+ϵ2k
+
+=O
+
+
+
+
+1
+ϵ2k max{(1 − γ)2 , λ2k }
+
+for all k ≥ 1, i ∈ [Jk ], is sufficient to satisfy Assumption 4 used in Theorem 1, with
+p
+p
+√
+√
+√
+a0 = κE σ(1 + 3 2κE ln(4/((1 − β)δ))), a1 = 3 2κE σ ln(1/β).
+15
+
+(29)
+
+Proof. Fix k ≥ 1, i ∈ [Jk ]. Recall that by Lemma 1 and the definition of σk,i , we have
+mk,i
+
+2
+κE  1 X
+(1)
+(2)
+.
+E τ (yi , ξℓ ) − τ (yi−1 , ξℓ ) − (T (yi ) − T (yi−1 ))
+mk,i mk,i
+
+2
+σk,i
+≤
+
+ℓ=1
+
+By Young’s inequality and the bounded variance assumption in (2), we have that
+(1)
+
+2
+
+(2)
+
+E τ (yi , ξℓ ) − τ (yi−1 , ξℓ ) − (T (yi ) − T (yi−1 ))
+thus:
+2
+σk,i
+≤
+
+≤ 4σ 2 ;
+
+4κE σ 2
+.
+mk,i
+
+(30)
+
+4J 2
+
+2
+Consider mk,i = ⌈ ϵ2k ⌉. From (30), under the stated choice of mk,i , we have σk,i
+≤ κE σ 2 ϵ2k /Jk2 . Thus:
+k
+
+Jk
+X
+
+√
+σk,i ≤ ϵk κE σ.
+
+(31)
+
+i=1
+
+Notice similarly that
+
+Pj
+
+2
+2
+2
+k−1
+, we have
+i=1 σk,i ≤ ϵk κE σ . Thus, recalling that δk = (1 − β)δβ
+
+v
+u
+j
+u
+X
+p
+√
+2 ≤ 3 2κ σϵ
+σk,i
+ln(4/((1 − β)δ)) + (k − 1) ln(1/β)
+3t2κE ln(4/δk )
+E
+k
+i=1
+
+p
+p
+√
+
+ln(4/((1 − β)δ)) + (k − 1) ln(1/β) .
+≤ 3 2κE σϵk
+
+(32)
+
+To complete the proof, it remains to combine (31) and (32).
+Using Theorem 1 and Lemma 7, we can now bound the total sample complexity of Algorithm 3 as follows.
+Corollary 1. Let ϵ > 0 and δ ∈ (0, 1) be given parameters and suppose that τ (x; ξ) satisfies (2). Define D :=
+∥x∗ − x0 ∥ + σ. Then, the total number of samples utilized by Algorithm 3 invoked with γ = γ, ϵ0 = λ0 = 1, and
+β = 1/2 is
+ 2
+n 6
+o
+D3
+eκ ,ln(1/δ) D + min D ,
+O
+.
+(33)
+E
+ϵ2
+ϵ5 (1 − γ)3 ϵ2
+Proof. Since ∥T (x0 ) − x0 ∥ ≤ 2∥x0 − x∗ ∥, under the stated parameter setting, we have that maxp∈{0,1,2,5/2} Ap =
+OκE ,ln(1/δ) (∥x0 − x∗ ∥ + σ). Observe
+ 2  first that, using Lemma 6 and Theorem 1, the total number of samples utilized
+e
+by calls to MoME is OκE ,ln(1/δ) Dϵ2 , thus it is absorbed by the bound stated in (33).
+
+
+1
+Observe further that Jk = O(max λ1k , 1−γ
+. Thus, using Lemma 7,
+Jk
+X
+
+mk,j = O
+
+j=1
+
+1
+
+n 1
+o
+n
+n 1
+oo
+1
+1
+min
+,
+=
+O
+min
+,
+.
+ϵ2k
+λ3k (1 − γ)3
+β 5k β 2k (1 − γ)3
+
+(34)
+
+eκ ,ln(1/δ) ((∥x∗ − x0 ∥ +
+Further, using the results of Theorem 1, we have nk = O(poly(k) maxp∈{0,1,2,5/2} Ap ) = O
+E
+σ) ln(1/ϵ)). Multiplying (34) by nk , we get
+nk
+
+Jk
+X
+j=1
+
+mk,j = min
+
+n 1
+β 5k
+
+,
+
+1
+β 2k (1 − γ)3
+
+o
+eκ ,ln(1/δ) ((∥x∗ − x0 ∥ + σ) ln(1/ϵ)),
+O
+E
+
+(35)
+
+so now the only terms dependent on k are of the form 1/β αk for α ∈ {2, 5}. Since the total number of epochs K until
+the algorithm terminates is equal to ⌈log1/β (8 maxp∈{0,1,2,5/2} Ap /ϵ)⌉ plus lower-order (log-log and constant) terms,
+ 
+PK
+1
+e maxp∈{0,1,2,5/2} Ap α . The claimed bound on the sample complexity now follows by
+we have that k=1 β αk
+=O
+ϵ
+summing (35) over k.
+16
+
+It is worth pointing out here that we do not expect the true complexity to have a higher polynomial scaling with
+ek /ϵk . It seems
+∥x∗ − x0 ∥ + σ than it does with 1/ϵ. The technical reason for this comes from the choice of nk ∝ R
+ek might lead to the same polynomial scaling in both ∥x∗ − x0 ∥ + σ and 1/ϵ; however,
+plausible that taking nk ∝ R
+ek than (26), involving all prior R
+ei , i ≤ k − 1
+such a choice would result in a much more complicated recursion on R
+e
+instead of just Rk−1 . While we see this as a possible path towards tightening the stated complexity, we do not pursue
+it in this work.
+
+4.4
+
+Convergence of VR-GHAL under Expected Lipschitzness
+
+Consider now the setting where, in addition to (2), the stochastic oracle τ also satisfies the multi-point oracle and
+expected Lipschitzness assumptions stated in Assumption 1 and Assumption 2. We argue that in this case, the sample
+complexity can be improved, as stated in Corollary 2.
+As before, to apply Theorem 1, we first need to bound the sample sizes mk,j , which is done in the following
+lemma.
+Lemma 8. Suppose that the stochastic oracle τ (x; ξ) satisfies (2), Assumption 1, and Assumption 2. Consider epochs
+k ≥ 1 and iterations j ≥ 1 in Algorithm 3. Let ρk = γ(1 − λk ). Then taking
+mk,j :=
+
+l
+
+m
+ max
+
+2
+e2
+4R
+p∈{0,1,2,5/2} (Ap /ϵ0 ) poly(k)
+k−1
+=
+O
+ϵ2k (1 − ρk )2
+max{(1 − γ)2 , λ2k }
+
+(36)
+
+for all k ≥ 1, j ∈ [Jk ], is sufficient to satisfy Assumption 4 with
+p
+p
+√
+√ p
+√
+a0 = L2 + γ 2 κE (1 + 3 2κE ln(4/((1 − β)δ))), a1 = 3 κE 2(L2 + γ 2 ) ln(1/β).
+(1)
+
+Proof. Recall that under Assumptions 1 and 2, ξℓ
+consequence, we have that:
+
+(2)
+
+= ξℓ
+
+in the definition of the difference operator (see (9)). As a
+
+mk,i
+
+2
+σk,i
+≤
+
+2
+κE  1 X
+(1)
+(1)
+E τ (yi , ξℓ ) − τ (yi−1 , ξℓ ) − (T (yi ) − T (yi−1 ))
+mk,i mk,i
+ℓ=1
+
+mk,i
+
+
+2κE  1 X 
+(1)
+(1)
+E ∥τ (yi , ξℓ ) − τ (yi−1 , ξℓ )∥2 + ∥T (yi ) − T (yi−1 ))∥2
+≤
+mk,i mk,i
+ℓ=1
+
+2
+
+≤
+
+2
+
+2
+
+4κE (L + γ ) ∥yi − yi−1 ∥
+.
+mk,i
+
+(37)
+
+where the second inequality is by Young’s inequality, and the third inequality follows from γ-Lipschitzness of T and
+expected Lipschitzness of τ (Assumption 2).
+2(i−1)
+2
+e2 . Let mk,i be defined as in the lemma
+Recall (from proof of Lemma 4) that ∥yi − yi−1 ∥ ≤ ρk
+(1 − λk )2 R
+k−1
+statement. Then, (37) implies
+2(i−1)
+2
+σk,i
+≤ (L2 + γ 2 )κE ϵ2k ρk
+(1 − ρk )2 .
+p
+PJk
+PJk 2
+Thus, i=1
+σk,i ≤ ϵk κE (L2 + γ 2 ) and i=1
+σk,i ≤ ϵ2k κE (L2 + γ 2 ). The rest of the calculation is similar to the
+proof of Lemma 7, with σ 2 replaced by L2 + γ 2 , and is thus omitted.
+Using Lemma 8 to apply Theorem 1, we now get the following sample complexities.
+Corollary 2. Let ϵ > 0 and δ ∈ (0, 1) be givenpparameters and suppose that τ (x; ξ) satisfies (2), Assumption 1, and
+Assumption 2. Let DL := ∥x∗ − x0 ∥ + σ + L2 + γ 2 . Then, the total number of samples utilized by Algorithm 3
+invoked with γ = γ, ϵ0 = λ0 = 1, and β = 1/2 is
+ 2
+n 6
+o
+3
+DL
+eκ ,ln(1/δ) DL + min DL ,
+O
+.
+E
+ϵ2
+ϵ3 (1 − γ)3
+
+17
+
+(38)
+
+Proof. Similar to Corollary 1, under the stated parameter setting, we have that maxp∈{0,1,2,5/2} Ap = OκE ,ln(1/δ) (∥x0 −
+p
+x∗ ∥ + σ + L2 + γ 2 ). Using Lemma 6 and Theorem 1, the total number of samples utilized by calls to MoME is
+2
+eκ ,ln(1/δ) D2L , thus it is absorbed by the bound stated in (38).
+O
+E
+
+ϵ
+
+Thus,
+the proof, we focus on bounding the sample complexity of difference-based estimators, amountPKin the rest
+PJof
+k
+ing to k=1 nk j=1
+mk,j , where K is the total number of epochs, which we have already bounded in Theorem 1.
+Recall that K is equal to log1/β (8 maxp∈{0,1,2,5/2} Ap /ϵ) plus lower-order (constant and log-log) terms. Thus, any
+polynomial dependence on k ∈ [K] gets absorbed by the tilde-Oh notation in (38).
+eκ ,ln(1/δ) ((∥x∗ − x0 ∥ +
+By Theorem 1, we can conclude that nk = O(poly(k) maxp∈{0,1,2,5/2} Ap ) = O
+E
+p
+1
+2
+2
+σ + L + γ ) ln(1/ϵ)). Additionally, since for all k ≥ 1, Jk = O( max{1−γ,λk } ), we have, using Lemma 8,
+√
+
+
+PJk
+PK
+PJk
+(∥x∗ −x0 ∥+σ+ L2 +γ 2 )2 poly(K)
+. Observe that for 1 − γ = Ω(λk ), k=1 nk j=1
+that j=1 mk,j = O
+mk,j
+3
+3
+max{(1−γ) ,λ }
+k
+
+is independent of k; otherwise it scales with 1/β 3k due to the λ3k -dependence. As before, it remains to use that
+ 
+PK
+1 3K
+1
+, leading to the claimed bound.
+k=1 β 3k = O
+β
+
+4.5
+
+Convergence under Other Variance Models
+
+Finally, we briefly comment on other possible variance models that could be plausibly addressed using the techniques
+from this work.
+First, if each sample is γ-Lipschitz, then the clipping operation in the definition of Tek,j is not needed (or, if
+employed, the clipping would never occur). As a result, the bound in Proposition 3 can be strengthened so that it
+Pj
+(ℓ)
+(0)
+(ℓ)
+(0)
+does not include i=1 σk,i , which came from bounding the clipping bias terms E[Clγ ∆k,i |Fk,0 ] − E[∆k,i |Fk,0 ]
+l e2
+m
+4Rk−1
+that in this case are zero. It is not hard to verify that in this case it suffices to take mk,j := ϵ2 (1−ρ
+=
+k)
+k
+
+
+P∞ 2i
+maxp∈{0,1,2,5/2} (Ap /ϵ0 )2 poly(k)
+1
+to satisfy the requirement from Theorem 1, since i=1 ρk = O( 1−ρ
+). The result
+O
+max{(1−γ),λk }
+k
+is that the sample complexity corresponds to an improved version of what was obtained in Corollary 2, with ϵ3 replaced
+by ϵ2 , without needing Assumption 2 and with constants dependent only on the samplewise Lipschitz parameter. In
+other words, the sample complexity scaling with 1/ϵ improves to 1/ϵ2 for nonexpansive operators (for contractive
+operators, Corollary 2 already gives such a scaling). This result is summarized in the following corollary, the proof of
+which is omitted for brevity (it is immediate based on the aforementioned observations).
+Corollary 3. Let ϵ > 0 and δ ∈ (0, 1) be given parameters and suppose that τ (x; ξ) satisfies (2), Assumption 1,
+and Assumption 3. Let D := ∥x∗ − x0 ∥ + σ. Then, the total number of samples utilized by Algorithm 3 invoked with
+γ = γ, ϵ0 = λ0 = 1, and β = 1/2 is
+ 2
+n 4
+o
+3
+eκ ,ln(1/δ) D + min D , D
+O
+.
+E
+ϵ2
+ϵ (1 − γ)
+
+(39)
+
+Second, different “unbounded variance” models exist in the literature. For instance, models replacing the secondmoment bound in (2) by
+Eξ∼D [∥τ (x; ξ) − T (x)∥α ] ≤ σ α
+(40)
+for some α ∈ (1, 2), or
+2
+
+Eξ∼D [∥τ (x; ξ) − T (x)∥2 ] ≤ σ02 + σ12 ∥T (x) − T (x∗ )∥ .
+
+(41)
+
+It seems plausible that our techniques can be adapted to both models, for the following reasons. First, for the model in
+(40), there are recent results for mean estimation in Banach spaces that can be utilized in place of Proposition 1; see,
+for instance, [WCMTR24]. We expect the sample complexity to deteriorate in this case as α is decreased, due to the
+higher sample complexity of mean estimation appearing in such settings. Second, the model in (41) appears similarly
+possible to address because our analysis already deals with bounding the distance of the iterates to the fixed point (see
+ek . Thus, a more
+Lemma 4), which already had to be accounted for in the error budget in Theorem 1 when bounding R
+2
+2
+careful analysis additionally keeping track of terms resulting from the σ1 ∥T (x) − T (x∗ )∥ terms appears reachable.
+We leave such considerations to future work.
+
+18
+
+5
+
+Conclusion
+
+We introduced a high-probability framework for solving stochastic fixed-point equations in the native norm of a
+quadratically smoothable Banach space. The proposed VR-GHAL method combines the gradual Halpern framework from [Dia25] with a recursive variance-reduced estimator built from Lipschitz-clipped stochastic differences.
+This clipping rule is tailored to fixed-point problems: by clipping at the scale dictated by the operator Lipschitz bound,
+the estimator preserves the pathwise stability needed by the gradual Halpern analysis, while Banach-space martingale
+concentration yields (poly-)logarithmic dependence on the failure probability under only finite second moments.
+The resulting guarantees address three limitations of prior stochastic fixed-point methods simultaneously. They are
+high-probability rather than merely expectation-based, they measure both variance and contraction in the native norm
+rather than through Euclidean reductions, and they are anytime/parameter-free with respect to problem quantities such
+as the variance proxy and the distance to a fixed point. In the general bounded-variance setting, the method matches the
+best known polynomial dependence on the target accuracy up to logarithmic factors while strengthening the guarantee
+to high probability and extending the geometry beyond finite-dimensional Euclidean variance assumptions. Under
+additional oracle regularity, the rates improve, recovering ϵ−2 -type behavior in the samplewise nonexpansive regime.
+Several questions remain open. First, the dependence on the initial distance and variance proxy in the most general
+bounded-variance bound is likely not tight; improving the recursion for the epoch-start estimator may reduce the
+current higher-order dependence on D = ∥x∗ − x0 ∥ + σ. Second, it would be valuable to establish matching lower
+bounds in native Banach-space geometries, especially for nonexpansive operators under finite second moments. Third,
+the same clipped-difference approach may extend to heavier-tailed oracle models with only finite α-moments, statedependent variance, or Markovian sampling. Finally, developing fully explicit implementations for reinforcement
+learning and scientific-computing fixed-point problems would help clarify when the native-norm high-probability
+theory leads to practical improvements over Euclidean variance-reduction methods.
+
+References
+[AAH+ 24]
+
+Nicola C Amorisco, A Agnello, G Holt, M Mars, J Buchanan, and S Pamela. FreeGSNKE: A Pythonbased dynamic free-boundary toroidal plasma equilibrium solver. Physics of Plasmas, 31(4), 2024.
+
+[ABB02]
+
+Jinane Abounadi, Dimitri P Bertsekas, and Vivek Borkar. Stochastic approximation for nonexpansive
+maps: Application to Q-learning algorithms. SIAM Journal on Control and Optimization, 41(1):1–22,
+2002.
+
+[AMS96]
+
+Noga Alon, Yossi Matias, and Mario Szegedy. The space complexity of approximating the frequency
+moments. In Proceedings of the twenty-eighth annual ACM symposium on Theory of computing, pages
+20–29, 1996.
+
+[Ban22]
+
+Stefan Banach. Sur les opérations dans les ensembles abstraits et leur application aux équations
+intégrales. Fundamenta mathematicae, 3(1):133–181, 1922.
+
+[BC17]
+
+Heinz H. Bauschke and Patrick L. Combettes. Convex Analysis and Monotone Operator Theory in
+Hilbert Spaces. CMS Books in Mathematics. Springer, second edition, 2017.
+
+[BC24]
+
+Mario Bravo and Roberto Cominetti. Stochastic fixed-point iterations for nonexpansive maps: Convergence and error bounds. SIAM Journal on Control and Optimization, 62(1):191–219, 2024.
+
+[BC26]
+
+Mario Bravo and Juan Pablo Contreras. Stochastic Halpern iteration in normed spaces and applications
+to reinforcement learning. Mathematical Programming, pages 1–39, 2026.
+
+[Bel57]
+
+Richard Bellman. Dynamic Programming. Princeton University Press, Princeton, NJ, 1957.
+
+[BKK19]
+
+Shaojie Bai, J. Zico Kolter, and Vladlen Koltun. Deep equilibrium models. In Advances in Neural
+Information Processing Systems (NeurIPS), volume 32, pages 688–699, 2019.
+
+[BT96]
+
+Dimitri P. Bertsekas and John N. Tsitsiklis. Neuro-Dynamic Programming. Athena Scientific, Belmont,
+MA, 1996.
+
+19
+
+[CBD22]
+
+Siddharth Chandak, Vivek S Borkar, and Parth Dodhia. Concentration of contractive stochastic approximation and reinforcement learning. Stochastic Systems, 12(4):411–430, 2022.
+
+[CC23]
+
+Juan Pablo Contreras and Roberto Cominetti. Optimal error bounds for non-expansive fixed-point
+iterations in normed spaces. Mathematical Programming, 199(1):343–374, 2023.
+
+[CG18]
+
+Olivier Catoni and Ilaria Giulini. Dimension-free PAC-Bayesian bounds for the estimation of the mean
+of a random vector. arXiv preprint arXiv:1802.04308, 2018.
+
+[CKL23]
+
+Horia Cheval, Ulrich Kohlenbach, and Laurenţiu Leuştean. On modified Halpern and Tikhonov–Mann
+iterations. Journal of Optimization Theory and Applications, 197:233–251, 2023.
+
+[CL24]
+
+Lesi Chen and Luo Luo. Near-optimal algorithms for making the gradient small in stochastic minimax
+optimization. Journal of Machine Learning Research, 25(387):1–44, 2024.
+
+[CLY25]
+
+Xi Chen, Yuhao Li, and Mihalis Yannakakis. Computing a fixed point of contraction maps in polynomial queries. Journal of the ACM, 72(4):1–20, 2025.
+
+[CM21]
+
+Ashok Cutkosky and Harsh Mehta. High-probability bounds for non-convex stochastic optimization
+with heavy tails. In Advances in Neural Information Processing Systems, volume 34, pages 4883–
+4895, 2021.
+
+[CMSS20]
+
+Zaiwei Chen, Siva Theja Maguluri, Sanjay Shakkottai, and Karthikeyan Shanmugam. Finite-sample
+analysis of contractive stochastic approximation using smooth convex envelopes. Advances in Neural
+Information Processing Systems, 33:8223–8234, 2020.
+
+[CMZ25]
+
+Zaiwei Chen, Siva Theja Maguluri, and Martin Zubeldia. Concentration of contractive stochastic approximation: Additive and multiplicative noise. The Annals of Applied Probability, 35(2):1298–1352,
+2025.
+
+[CP15]
+
+Patrick L. Combettes and Jean-Christophe Pesquet. Stochastic quasi-Fejér block-coordinate fixed point
+iterations with random sweeping. SIAM Journal on Optimization, 25(2):1221–1248, 2015.
+
+[CSGD22]
+
+Xufeng Cai, Chaobing Song, Cristóbal Guzmán, and Jelena Diakonikolas. Stochastic Halpern iteration with variance reduction for stochastic monotone inclusions. In Advances in Neural Information
+Processing Systems, volume 35, pages 24766–24779, 2022.
+
+[Dei85]
+
+Klaus Deimling. Nonlinear Functional Analysis. Springer, 1985.
+
+[Dia20]
+
+Jelena Diakonikolas. Halpern iteration for near-optimal and parameter-free monotone inclusion and
+strong solutions to variational inequalities. In Conference on Learning Theory, pages 1428–1451.
+PMLR, 2020.
+
+[Dia25]
+
+Jelena Diakonikolas. Pushing the complexity boundaries of fixed-point equations: Adaptation to contraction and controlled expansion. arXiv preprint arXiv:2506.17698, 2025. To appear in SIAM Journal
+on Optimization.
+
+[Dud]
+
+Ben Dudson.
+FreeGS: Free boundary Grad–Shafranov solver in Python.
+GitHub repository.
+https://github.com/freegs-plasma/freegs; documentation https://
+freegs.readthedocs.io. Accessed: May 27, 2026.
+
+[DW22]
+
+Jelena Diakonikolas and Puqian Wang. Potential function-based framework for minimizing gradients
+in convex and min-max optimization. SIAM Journal on Optimization, 32(3):1668–1697, 2022.
+
+[EGGT+ 21] Laurent El Ghaoui, Fangda Gu, Bertrand Travacca, Armin Askari, and Alicia Tsai. Implicit deep
+learning. SIAM Journal on Mathematics of Data Science, 3(3):930–958, 2021.
+[ELSV26]
+
+Howard C Elman, Jiaxing Liang, and Tonatiuh Sánchez-Vizuet. Surrogate-based multilevel Monte
+Carlo methods for uncertainty quantification in the Grad-Shafranov free boundary problem. Computer
+Physics Communications, 324:110133, 2026.
+20
+
+[FLLZ18]
+
+Cong Fang, Chris Junchi Li, Zhouchen Lin, and Tong Zhang. Spider: Near-optimal non-convex optimization via stochastic path-integrated differential estimator. Advances in Neural Information Processing Systems, 2018.
+
+[FP07]
+
+Francisco Facchinei and Jong-Shi Pang. Finite-dimensional variational inequalities and complementarity problems. Springer Science & Business Media, 2007.
+
+[GDD+ 22]
+
+Eduard Gorbunov, Marina Danilova, David Dobre, Pavel Dvurechensky, Alexander Gasnikov, and Gauthier Gidel. Clipped stochastic methods for variational inequalities with heavy-tailed noise. In Advances
+in Neural Information Processing Systems (NeurIPS), volume 35, pages 31319–31332, 2022.
+
+[GDG20]
+
+Eduard Gorbunov, Marina Danilova, and Alexander Gasnikov. Stochastic optimization with heavytailed noise via accelerated gradient clipping. In Advances in Neural Information Processing Systems,
+volume 33, pages 15042–15053, 2020.
+
+[GSD+ 24]
+
+Eduard Gorbunov, Abdurakhmon Sadiev, Marina Danilova, Samuel Horváth, Gauthier Gidel, Pavel
+Dvurechensky, Alexander Gasnikov, and Peter Richtárik. High-probability convergence for composite
+and distributed stochastic minimization and variational inequalities with heavy-tailed noise. In Proceedings of the 41st International Conference on Machine Learning. PMLR, 2024.
+
+[Hal67]
+
+Benjamin Halpern. Fixed points of nonexpanding maps. Bulletin of the American Mathematical Society,
+73(6):957–961, 1967.
+
+[HS16]
+
+Daniel Hsu and Sivan Sabato. Loss minimization and parameter estimation with heavy tails. Journal
+of Machine Learning Research, 17(18):1–40, 2016.
+
+[HXDM24]
+
+Songnian He, Hong-Kun Xu, Qiao-Li Dong, and Na Mei. Convergence analysis of the Halpern iteration
+with adaptive anchoring parameters. Mathematics of Computation, 93(345):327–345, 2024.
+
+[JN08]
+
+Anatoli Juditsky and Arkadii S Nemirovski. Large deviations of vector-valued martingales in 2-smooth
+normed spaces. arXiv preprint arXiv:0809.0813, 2008.
+
+[JN25]
+
+Anatoli Juditsky and Arkadi Nemirovski. Aggregating regular norms. Israel Journal of Mathematics,
+pages 1–30, 2025.
+
+[Kim21]
+
+Donghwan Kim. Accelerated proximal point method for maximally monotone operators. Mathematical
+Programming, 190(1):57–87, 2021.
+
+[KL23]
+
+Taehee Ko and Xiantao Li. Stochastic algorithms for self-consistent calculations of electronic structures. Mathematics of Computation, 92(342):1693–1728, 2023.
+
+[Koh11]
+
+Ulrich Kohlenbach. On quantitative versions of theorems due to F. E. Browder and R. Wittmann.
+Advances in Mathematics, 226(3):2764–2795, 2011.
+
+[KS65]
+
+Walter Kohn and Lu Jeu Sham. Self-consistent equations including exchange and correlation effects.
+Physical review, 140(4A):A1133, 1965.
+
+[LBC25]
+
+Jongmin Lee, Mario Bravo, and Roberto Cominetti. Near-optimal sample complexity for MDPs via
+anchoring. In Forty-second International Conference on Machine Learning, 2025.
+
+[Leu07]
+
+Laurentiu Leustean. Rates of asymptotic regularity for Halpern iterations of nonexpansive mappings.
+Journal of Universal Computer Science, 13(11):1680–1691, 2007.
+
+[Lie21]
+
+Felix Lieder. On the convergence rate of the Halpern-iteration. Optimization Letters, 15(2):405–418,
+2021.
+
+[LK21]
+
+Sucheol Lee and Donghwan Kim. Fast extra gradient methods for smooth structured nonconvexnonconcave minimax problems. In Advances in Neural Information Processing Systems, volume 34,
+pages 22588–22600, 2021.
+
+21
+
+[LM21]
+
+Gábor Lugosi and Shahar Mendelson. Robust multivariate mean estimation: The optimality of trimmed
+mean. Annals of Statistics, 49(1):393–410, 2021.
+
+[LR25]
+
+Jongmin Lee and Ernest K. Ryu. Optimal non-asymptotic rates of value iteration for average-reward
+Markov decision processes. In International Conference on Learning Representations (ICLR), 2025.
+
+[LTT21]
+
+Shuang Liu, Qi Tang, and Xian-zhu Tang. A parallel cut-cell algorithm for the free-boundary Grad–
+Shafranov problem. SIAM Journal on Scientific Computing, 43(6):B1198–B1225, 2021.
+
+[Min15]
+
+Stanislav Minsker. Geometric median and robust estimation in Banach spaces. Bernoulli, 21(4):2308–
+2335, 2015.
+
+[MKW+ 22]
+
+Wenlong Mou, Koulik Khamaru, Martin J Wainwright, Peter L Bartlett, and Michael I Jordan. Optimal
+variance-reduced stochastic approximation in Banach spaces. arXiv preprint arXiv:2201.08518, 2022.
+
+[NLST17]
+
+Lam M Nguyen, Jie Liu, Katya Scheinberg, and Martin Takáč. SARAH: A novel method for machine
+learning problems using stochastic recursive gradient. In International conference on machine learning,
+pages 2613–2621. PMLR, 2017.
+
+[NNEN23]
+
+Ta Duy Nguyen, Thien Hang Nguyen, Alina Ene, and Huy Le Nguyen. Improved convergence in high
+probability of clipped gradient methods with heavy tailed noise. In Advances in Neural Information
+Processing Systems, 2023.
+
+[NY83]
+
+Arkadii Semenovich Nemirovsky and David Borisovich Yudin. Problem complexity and method efficiency in optimization. 1983.
+
+[OO19]
+
+Roberto I Oliveira and Paulo Orenstein. The sub-gaussian property of trimmed means estimators.
+Unpublished, IMPA, 2019.
+
+[PB14]
+
+Neal Parikh and Stephen Boyd. Proximal algorithms. Foundations and Trends in Optimization,
+1(3):127–239, 2014.
+
+[Pin94]
+
+Iosif Pinelis. Optimum bounds for the distributions of martingales in Banach spaces. The Annals of
+Probability, 22(4):1679–1706, 1994.
+
+[Put94]
+
+Martin L. Puterman. Markov Decision Processes: Discrete Stochastic Dynamic Programming. Wiley
+Series in Probability and Statistics. Wiley, 1994.
+
+[RVV16]
+
+Lorenzo Rosasco, Silvia Villa, and Bang Công Vũ. Stochastic forward–backward splitting for monotone inclusions. Journal of Optimization Theory and Applications, 169(2):388–406, 2016.
+
+[SB18]
+
+Richard S. Sutton and Andrew G. Barto. Reinforcement Learning: An Introduction. MIT Press, Cambridge, MA, second edition, 2018.
+
+[SDCS23]
+
+Yang Song, Prafulla Dhariwal, Mark Chen, and Ilya Sutskever. Consistency models. In Proceedings of
+the 40th International Conference on Machine Learning, pages 32211–32252, 2023.
+
+[SDG+ 23]
+
+Abdurakhmon Sadiev, Marina Danilova, Eduard Gorbunov, Samuel Horváth, Gauthier Gidel, Pavel
+Dvurechensky, Alexander Gasnikov, and Peter Richtárik. High-probability bounds for stochastic optimization and variational inequalities: the case of unbounded variance. In Proceedings of the 40th
+International Conference on Machine Learning, volume 202, pages 29563–29648. PMLR, 2023.
+
+[SS17]
+
+Shoham Sabach and Shimrit Shtern. A first order method for solving convex bilevel optimization
+problems. SIAM Journal on Optimization, 27(2):640–660, 2017.
+
+[TDL21]
+
+Quoc Tran-Dinh and Yang Luo. Halpern-type accelerated and splitting algorithms for monotone inclusions. arXiv preprint arXiv:2110.08150, 2021.
+
+[TM63]
+
+John W Tukey and Donald H McLaughlin. Less vulnerable confidence and significance procedures
+for location based on a single sample: Trimming/winsorization 1. Sankhyā: The Indian Journal of
+Statistics, Series A, pages 331–352, 1963.
+22
+
+[Tod13]
+
+Michael J Todd. The computation of fixed points and applications, volume 124. Springer Science &
+Business Media, 2013.
+
+[Vil39]
+
+Jean Ville. Etude critique de la notion de collectif, Gauthier-Villars, paris, 1939. Monographies des
+Probabilités. Calcul des Probabilités et ses Applications, 1939.
+
+[Wai19a]
+
+Martin J Wainwright. High-dimensional statistics: A non-asymptotic viewpoint, volume 48. Cambridge
+university press, 2019.
+
+[Wai19b]
+
+Martin J Wainwright. Stochastic approximation with cone-contractive operators: Sharp ℓ∞ -bounds for
+Q-learning. arXiv preprint arXiv:1905.06265, 2019.
+
+[WCMTR24] Justin Whitehouse, Ben Chugg, Diego Martinez-Taboada, and Aaditya Ramdas. Mean estimation in
+Banach spaces under infinite variance and martingale dependence. arXiv preprint arXiv:2411.11271,
+2024.
+[WK20]
+
+Ezra Winston and J. Zico Kolter. Monotone operator equilibrium networks. In Advances in Neural
+Information Processing Systems (NeurIPS), pages 10718–10728, 2020.
+
+[Yan09]
+
+Mihalis Yannakakis. Equilibria, fixed points, and complexity classes. Computer Science Review,
+3(2):71–85, 2009.
+
+[YR21]
+
+TaeHo Yoon and Ernest K. Ryu. Accelerated algorithms for smooth convex-concave minimax problems
+with O(1/k 2 ) rate on squared gradient norm. In Proceedings of the 38th International Conference on
+Machine Learning (ICML), 2021.
+
+[ZC22]
+
+Jiujia Zhang and Ashok Cutkosky. Parameter-free regret in high probability with heavy tails. In Advances in Neural Information Processing Systems (NeurIPS), volume 35, pages 8000–8012, 2022.
+
+[Zei86]
+
+Eberhard Zeidler.
+Springer, 1986.
+
+A
+
+Nonlinear Functional Analysis and its Applications I: Fixed-Point Theorems.
+
+Omitted Proofs from Section 2
+
+In this section, we restate and prove auxiliary claims from Section 2.
+Lemma 1. Let (E, ∥·∥) be a quadratically smoothable space (Definition 1). Let F0 ⊆ F1 ⊆ · · · ⊆ Fm be a
+filtration, P
+and let ηi ∈ L2 (Ω; E) be Fi -measurable random variables that satisfy E[ηi |Fi−1 ] = 0, i ∈ 1, . . . , m. Let
+m
+1
+η̂m = m i=1 ηi . Then:
+m
+
+κE  1 X
+2
+E[∥ηi ∥2 |F0 ] .
+E[∥η̂m ∥ |F0 ] ≤
+m m i=1
+More generally, if there are nonnegative, integrable, Fi−1 -measurable σi2 , i ∈ [m], such that E[∥ηi ∥2 |Fi−1 ] ≤ σi2
+almost surely; then
+m
+
+κE  1 X
+E[∥η̂m ∥2 |F0 ] ≤
+E[σi2 |F0 ] .
+m m i=1
+Proof. Define S0 := 0, Si :=
+constants B, C ≥ 1 such that
+
+Pi
+
+j=1 ηj , for i ∈ [m]. By Definition 1, there exists a compatible norm ∥·∥+ and
+
+2
+
+2
+
+2
+
+2
+
+∥Si ∥+ ≤ ∥Si−1 ∥+ + D(∥·∥+ )(Si−1 )[ηi ] + B ∥ηi ∥+ .
+2
+
+(42)
+2
+
+By definition, Si−1 is Fi−1 -measurable, D(∥·∥+ ) is continuous, and E[ηi |Fi−1 ] = 0. Because ∥D(∥·∥+ )(x)∥+,∗ =
+2
+2 ∥x∥+ , it is integrable. Thus, E[D(∥·∥+ )(Si−1 )[ηi ]|Fi−1 ] = 0. Taking conditional expectations w.r.t. Fi−1 on both
+sides of (42), we thus have
+2
+
+2
+
+2
+
+E[∥Si ∥+ |Fi−1 ] ≤ E[∥Si−1 ∥+ |Fi−1 ] + BE[∥ηi ∥+ |Fi−1 ].
+23
+
+(43)
+
+By the tower property of expectation,
+2
+
+2
+
+2
+
+E[∥Si ∥+ |F0 ] ≤ E[∥Si−1 ∥+ |F0 ] + BE[∥ηi ∥+ |F0 ].
+Unrolling the recursion in the last inequality and using that ∥·∥ ≤ ∥·∥+ ≤ C ∥·∥, we get
+2
+
+2
+
+E[∥Si ∥ |F0 ] ≤ E[∥Si ∥+ |F0 ] ≤ B
+
+i
+X
+
+2
+
+E[∥ηj ∥+ |F0 ]
+
+j=1
+
+≤ BC 2
+
+i
+X
+
+2
+
+E[∥ηj ∥ |F0 ]
+
+j=1
+
+= κE
+
+i
+X
+
+2
+
+E[∥ηj ∥ |F0 ].
+
+j=1
+
+The first lemma statement now follows by taking i = m and dividing both sides by m2 .
+2
+2
+The remaining statement follows by plugging E[∥ηi ∥+ |Fi−1 ] ≤ C 2 E[∥ηi ∥ |Fi−1 ] ≤ C 2 σi2 into (43) and repeating the same argument.
+Proposition 1. Let (E, ∥·∥) be a quadratically smoothable space (Definition 1), and fix the associated constants
+C, κE . Let n ≥ 1 and let ηi ∈ E, i ∈ [n], define a stochastic process adapted to filtration {Fi }0≤i≤n , such that
+E[ηi |Fi−1 ] = 0 and for F0 -measurable
+σi2 and bi , it holds almost surely that E[∥ηi ∥2 |Fi−1 ] ≤ σi2 < ∞ and
+Pm
+∥ηi ∥ ≤ bi < ∞. Define S0 = 0, Sm = i=1 ηi for m ≥ 1, and ∥b1:n ∥∞ := max1≤i≤n bi . Then, for any δ ∈ (0, 1)
+and any n ≥ 1, we have that with probability at least 1 − δ for all m ∈ [n] simultaneously:
+v
+u
+n
+X
+u
+C ln(2/δ) ∥b1:n ∥∞
+σi2 +
+.
+∥Sm ∥ ≤ t2κE ln(2/δ)
+3
+i=1
+Proof. Because (E, ∥·∥) is quadratically smoothable, there exists a compatible norm ∥·∥+ and the associated constants
+B, C ≥ 1, κE := BC 2 , such that Definition 1 ensures that the space (E, ∥·∥+ ) is (2, κE )-smooth. Fix such a norm ∥·∥+
+and the associated constants. Assume that bi > 0; otherwise the corresponding summand ηi is a zero element of E
+almost surely, and can thus be omitted from the sum Sm (if all bi = 0, the claimed bound holds trivially). Throughout
+the proof, we condition on F0 , so the parameters bi , σi2 are fixed. This conditioning is w.l.o.g., as it suffices to use the
+tower property of expectation at the end to reach the claimed unconditional statement.
+The main idea in the proof, following [Pin94],5 is to fix an arbitrary ρ > 0 and construct
+a non-negative super
+martingale M0 , M1 , . . . , Mn defined by M0 = 1 and Mm := cosh(ρ ∥Sm ∥+ ) exp −Am for a suitable choice of a sequence Am . An application of Ville’s inequality, stated below, then leads to a time-uniform bound on Mm , 0 ≤ m ≤ n,
+which can then be translated into the claimed bound from the proposition statement.
+Fact 1 (Ville’s Inequality [Vil39]). Let M0 , M1 , . . . , Mn be a non-negative supermartingale. Then, for any t > 0,
+P[ sup Mm ≥ t] ≤
+0≤m≤n
+
+E[M0 ]
+.
+t
+
+Following similar arguments as in [Pin94, WCMTR24], we first bound E[cosh(ρ ∥Sm ∥+ )|Fm−1 ] by bounding
+ϕ(θ) := E[cosh(ρ ∥Sm−1 + θηm ∥+ )|Fm−1 ], ϕ : [0, 1] → [1, ∞), noting that ϕ(1) = E[cosh(ρ ∥Sm ∥+ )|Fm−1 ]. As
+argued in [Pin94], although the norm ∥·∥+ (and thus also ϕ) is not necessarily twice differentiable, it can effectively be
+treated as everywhere Fréchet-differentiable with Fréchet derivatives of arbitrary order, using an appropriate Gaussian
+smoothing with diminishing smoothing radius; see [Pin94, Lemma 2.2 and Remark 2.4]. In particular, the argument
+used in proving [Pin94, Theorem 3.2] (see also the proof of [WCMTR24, Proposition 3.3]) implies that ϕ′ (0) = 0 and
+2
+
+ϕ′′ (θ) ≤ ρ2 BE[∥ηm ∥+ cosh(ρ ∥Sm−1 + θηm ∥+ )|Fm−1 ]
+2
+
+≤ ρ2 BE[∥ηm ∥+ cosh(ρ ∥Sm−1 ∥+ )eρθ∥ηm ∥+ |Fm−1 ]
+2
+≤ ρ2 B cosh(ρ ∥Sm−1 ∥+ )eCbm ρθ C 2 σm
+,
+5 Here, we make use of the observation that (E, ∥·∥ ) defines a separable smooth Banach space, so the arguments of [Pin94] apply. Then, it
++
+
+suffices to use compatibility of ∥·∥ , ∥·∥+ from Definition 1 to translate the results to ∥·∥ . A similar idea is also used in [JN08].
+
+24
+
+2
+
+2
+
+where the last inequality follows from ∥ηm ∥+ ≤ C ∥ηm ∥ ≤ Cbm and E[∥ηm ∥+ |Fm−1 ] ≤ C 2 E[∥ηm ∥ |Fm−1 ] ≤
+2
+C 2 σm
+, which both hold by assumption. As a result, applying the second-order Taylor expansion to ϕ, we have
+E[cosh(ρ ∥Sm ∥+ )|Fm−1 ] = ϕ(1) = ϕ(0) + ϕ′ (0) +
+
+Z 1
+
+(1 − θ)ϕ′′ (θ)dθ
+
+0
+2
+
+2
+≤ cosh(ρ ∥Sm−1 ∥+ ) 1 + ρ BC 2 σm
+
+Z 1
+
+(1 − θ)eCbm ρθ dθ
+
+
+
+0
+
+
+bm ρ
+− Cbm ρ − 1 
+2 Ce
+≤ cosh(ρ ∥Sm−1 ∥+ ) 1 + ρ2 κE σm
+(Cbm ρ)2
+
+
+′
+≤ cosh(ρ ∥Sm−1 ∥+ ) exp κE (σm /b′m )2 ebm ρ − b′m ρ − 1 ,
+
+(44)
+
+R1
+a
+where we used that κE = BC 2 , 0 (1 − θ)eaθ dθ = e −a−1
+, and ex ≥ 1 + x, ∀x ∈ R, and we denoted for simplicity
+a2
+′
+bm := Cbm .
+Pm
+′
+Define A0 := 0, Am := κE i=1 (σi /b′i )2 (ebi ρ − b′i ρ − 1). A rearrangement of (44) now implies that
+
+Mm := cosh(ρ ∥Sm ∥+ ) exp − Am
+is a non-negative supermartingale with initial value M0 = 1. Thus, by Fact 1, P[supm≥0 Mm ≥ t] ≤ 1t , for any t > 0.
+Since cosh(ρ ∥Sm ∥+ ) ≥ 12 eρ∥Sm ∥+ and ∥Sm ∥ ≤ ∥Sm ∥+ , we get, as a consequence, that for any t > 0 and any fixed
+n ≥ 1,
+h
+i 1
+P sup eρ∥Sm ∥−Am ≥ 2t ≤ .
+(45)
+t
+1≤m≤n
+In particular, setting t = 1/δ, we have that with probability 1 − δ, for all m ∈ [n],
+Am + ln(2/δ)
+ρ
+Pm
+′
+κE i=1 (σi /b′i )2 (ebi ρ − b′i ρ − 1) + ln(2/δ)
+≤
+.
+ρ
+
+∥Sm ∥ ≤
+
+To simplify the last inequality, we use the standard derivation common to Bernstein-style inequalities; see, for example,
+t
+the proof of Proposition 2.1.4 in [Wai19a]. Note first that h(t) = e −t−1
+is increasing in t. As a consequence,
+t2
+′
+b
+ρ
+′
+e∥ 1:n ∥∞ −∥b′1:n ∥ ρ−1
+ebi ρ −b′i ρ−1
+∞
+≤
+, where ∥b′1:n ∥∞ = C ∥b1:n ∥∞ , and the above inequality simplifies to
+2
+(b′i )2
+∥b′1:n ∥∞
+∥Sm ∥ ≤
+
+κE
+
+′
+′
+2 ∥b1:n ∥∞ ρ
+− ∥b′1:n ∥∞ ρ − 1) + ln(2/δ)
+i=1 (σi / ∥b1:n ∥∞ ) (e
+
+Pm
+
+ρ
+
+.
+
+Further, for ρ ∥b′1:n ∥∞ = t < 3, we have that h(t) ≤ 21 (1 − t/3)−1 = 2(1−ρ b1′
+, and so we have
+∥ 1:n ∥∞ /3)
+κE
+
+1:n
+
+∥Sm ∥ ≤
+
+∞
+
+/3)
+
++ ln(2/δ)
+
+ρ
+κE
+
+≤
+
+σi 2 ρ2
+i=1 2(1−ρ∥b′ ∥
+
+Pm
+
+σi 2 ρ2
+i=1 2(1−ρ∥b′ ∥
+1:n
+
+Pn
+
+∞
+
+/3)
+
++ ln(2/δ)
+
+ρ
+2
+
+κE ∥σ∥2 ρ
+ln(2/δ)
+=
++
+,
+′
+2(1 − ρ ∥b1:n ∥∞ /3)
+ρ
+Pn
+2
+where, to simplify the notation, we denoted ∥σ∥2 := i=1 σi2 . It remains to choose ρ < 3/ ∥b′1:n ∥∞ and simplify
+2
+the above expression. If ∥σ∥2 = 0, then the claimed bound on ∥Sm ∥ holds trivially, so assume this is not the case.
+
+25
+
+√
+Choosing ρ =
+
+2 ln(2/δ)/(κE ∥σ∥22 )
+
+1+(∥b′1:n ∥
+
+we get
+
+∞
+
+√
+
+/3)
+
+2 ln(2/δ)/(κE ∥σ∥22 )
+
+∥Sm ∥ ≤
+
+q
+
+< 3/ ∥b′1:n ∥∞ , plugging into the above inequality, and simplifying,
+
+2
+
+2κE ∥σ∥2 ln(2/δ) +
+
+ln(2/δ) ∥b′1:n ∥∞
+,
+3
+
+completing the proof.
+
+B
+
+Omitted Proofs from Section 4
+
+This section restates and proves Lemma 5.
+Lemma 5. Given a stochastic difference operator ∆(x, y) that satisfies ∥E[∆(x, y)]∥ ≤ γ∥x − y∥ for some γ > 0
+and let the clipped difference operator be defined by (8) for some γ ≥ γ. Given any x, y, suppose further that
+2
+E[∥∆(x, y) − E[∆(x, y)]∥2 ] ≤ σxy
+< ∞. Then:
+1. ∥Clγ ∆(x, y) − E[Clγ ∆(x, y)]∥ ≤ 2γ∥x − y∥;
+2. ∥E[Clγ ∆(x, y)] − E[∆(x, y)]∥ ≤ σxy ; and
+2
+.
+3. E[∥Clγ ∆(x, y) − E[Clγ ∆(x, y)]∥2 ] ≤ 9σxy
+
+Proof. Part 1 is immediate by the triangle inequality and, since, by (8), ∥Clγ ∆(x, y)∥ ≤ γ∥x − y∥.
+For Parts 2 and 3, define χ = 1{∥∆(x, y)∥ > γ∥x − y∥}—this is the indicator of the event that the clipping
+operation has any effect on ∆(x, y), in which case ∆(x, y) gets truncated to a vector of length γ∥x − y∥ while not
+changing its direction. Observe that
+γ∥x − y∥
+∆(x, y)χ
+∥∆(x, y)∥
+ γ∥x − y∥
+
+= ∆(x, y) +
+− 1 ∆(x, y)χ.
+∥∆(x, y)∥
+
+Clγ ∆(x, y) = ∆(x, y)(1 − χ) +
+
+As a consequence,
+Clγ ∆(x, y) − ∆(x, y) =
+
+ γ∥x − y∥
+∥∆(x, y)∥
+
+
+− 1 ∆(x, y)χ.
+
+(46)
+
+Observe that, by the definition of χ, we have
+ γ∥x − y∥
+
+
+
+γ∥x − y∥ 
+− 1 ∆(x, y)χ = 1 −
+∥∆(x, y)∥χ
+∥∆(x, y)∥
+∥∆(x, y)∥
+
+= ∥∆(x, y)∥ − γ∥x − y∥ χ
+(i)
+
+≤ ∥∆(x, y)∥ − ∥E[∆(x, y)]∥ χ
+(ii)
+
+≤ ∥∆(x, y) − E[∆(x, y)]∥χ,
+
+(47)
+
+where (i) holds because E[∆(x, y)] is γ-Lipschitz and γ ≤ γ, thus γ∥x − y∥ ≥ ∥E[∆(x, y)]∥, and (ii) is by the
+triangle inequality (a rearrangement of ∥∆(x, y)∥ ≤ ∥E[∆(x, y)]∥ + ∥∆(x, y) − E[∆(x, y)]∥).
+To prove Part 2 of the lemma, notice that taking expectations on both sides of (46), we get E[Clγ ∆(x, y)] −
+
+26
+
+E[∆(x, y)] = E
+
+
+
+
+
+γ∥x−y∥
+∥∆(x,y)∥ − 1 ∆(x, y)χ . Thus, using (47), we have
+h γ∥x − y∥
+
+i
+∥E[Clγ ∆(x, y)] − E[∆(x, y)]∥ ≤ E
+− 1 ∆(x, y)χ
+∥∆(x, y)∥
+i
+h  γ∥x − y∥
+
+≤E
+− 1 ∆(x, y)χ
+∥∆(x, y)∥
+(i) 
+
+≤ E ∥∆(x, y) − E[∆(x, y)]∥χ
+(ii) q 
+≤ E ∥∆(x, y) − E[∆(x, y)]∥2 ]E[χ2 ]
+(iii)
+
+≤ σxy ,
+
+(48)
+
+where (i) is by (47), (ii) is by Cauchy-Schwarz inequality, and (iii) is by χ2 ≤ 1. This completes the proof of Part 2.
+Further, using (46), squaring both sides of (47) and taking expectations on both sides, we also have
+
+
+
+
+E ∥Clγ ∆(x, y) − ∆(x, y)∥2 ≤ E ∥∆(x, y) − E[∆(x, y)]∥2 χ2
+
+
+≤ E ∥∆(x, y) − E[∆(x, y)]∥2
+2
+≤ σxy
+.
+
+(49)
+
+For Part 3, by Young’s inequality,
+∥Clγ ∆(x, y) − E[Clγ ∆(x, y)]∥2 ≤ 3 ∥Clγ ∆(x, y) − ∆(x, y)∥2 + ∥∆(x, y) − E[∆(x, y)]∥2
+
++ ∥E[∆(x, y)] − E[Clγ ∆(x, y)]∥2 .
+Taking expectations on both sides of last inequality and using (48), (49), and the lemma assumptions, we get that each
+2
+, completing the proof of Part 3.
+summand is bounded by σxy
+
+27
+
+

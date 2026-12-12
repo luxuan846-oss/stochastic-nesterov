@@ -1,0 +1,4575 @@
+Revisiting Inexact Fixed-Point Iterations for Min-Max Problems:
+Stochasticity and Structured Nonconvexity
+
+arXiv:2402.05071v3 [math.OC] 26 Sep 2026
+
+Ahmet Alacaoglu∗
+
+Donghwan Kim†
+
+Stephen J. Wright‡
+
+Abstract
+We focus on constrained, L-smooth, potentially stochastic and nonconvex-nonconcave min-max
+problems either satisfying ρ-cohypomonotonicity or admitting a solution to the ρ-weakly Minty Variational
+Inequality (MVI), where larger values of the parameter ρ > 0 correspond to a greater degree of nonconvexity.
+These problem classes include examples in two player reinforcement learning, interaction dominant minmax problems, and certain synthetic test problems on which classical min-max algorithms fail. It has
+been conjectured that first-order methods can tolerate a value of ρ no larger than L1 , but existing results
+1
+in the literature have stagnated at the tighter requirement ρ < 2L
+. With a simple argument, we obtain
+optimal or best-known complexity guarantees with cohypomonotonicity or weak MVI conditions for
+ρ < L1 . First main insight for the improvements in the convergence analyses is to harness the recently
+proposed conic nonexpansiveness property of operators. Second, we provide a refined analysis for inexact
+Halpern iteration that relaxes the required inexactness level to improve some state-of-the-art complexity
+results even for constrained stochastic convex-concave min-max problems. Third, we analyze a stochastic
+inexact Krasnosel’skiı̆-Mann iteration with a multilevel Monte Carlo estimator when the assumptions
+only hold with respect to a solution.
+
+1
+
+Introduction
+
+We consider the problem
+min max f (u, v),
+u∈U v∈V
+
+(1.1)
+
+where U ⊆ Rm , V ⊆ Rn are closed convex sets admitting efficient projection operators and f : Rm × Rn → R
+is a function such that ∇u f (u, v) and ∇v f (u, v) are Lipschitz continuous. The general setting where f (u, v)
+is allowed to be nonconvex-nonconcave is extremely relevant in machine learning (ML), with applications in
+generative adversarial networks (GANs) [Goodfellow et al., 2014] and adversarial ML [Madry et al., 2018].
+Yet, at the same time, such problems are extremely challenging to solve, with documented hardness results,
+see e.g., Daskalakis et al. [2021]. As a result, an extensive literature has arisen about special cases of the
+nonconvex-nonconcave problem (1.1) for which algorithms with good convergence and complexity properties
+can be derived [Diakonikolas et al., 2021, Bauschke et al., 2021, Lee and Kim, 2021, Pethick et al., 2022,
+2023a,b, Gorbunov et al., 2023, Böhm, 2022, Cai et al., 2022b, Cai and Zheng, 2022, Hajizadeh et al., 2023,
+Kohlenbach, 2022, Lee and Kim, 2024, Fan et al., 2024, Grimmer et al., 2023, Tran-Dinh and Luo, 2023].
+To describe these special cases of (1.1), we state the following nonmonotone inclusion problem, which
+generalizes (1.1):
+Find x⋆ ∈ Rd such that 0 ∈ F (x⋆ ) + G(x⋆ ),
+(1.2)
+where F : Rd → Rd is L-Lipschitz and G : Rd ⇒ Rd is maximally
+monotone. Mapping this problem
+
+ to finding
+∇u f (u,v)
+∂ιU
+stationary points of (1.1) is standard by setting x = uv , F (x) = −∇
+and
+G(x)
+=
+∂ιV , where ιU is
+v f (u,v)
+the indicator function for set U . The nonmonotonicity in problem (1.2) is due to nonconvex-nonconcavity of
+problem (1.1).
+∗ Department of Mathematics, University of British Columbia and Wisconsin Institute for Discovery, University of Wisconsin–
+Madison. alacaoglu@math.ubc.ca
+† Department of Mathematical Sciences, KAIST. donghwankim@kaist.ac.kr
+‡ Department of Computer Sciences, University of Wisconsin–Madison. swright@cs.wisc.edu
+
+1
+
+The main additional assumption we make is that F + G is ρ-cohypomonotone. Recalling the standard
+definition gra(F + G) = {(x, u) ∈ Rd × Rd : u ∈ (F + G)(x)}, ρ-cohypomonotonicity is defined as
+⟨u − v, x − y⟩ ≥ −ρ∥u − v∥2
+
+∀(x, u) ∈ gra(F + G) and ∀(y, v) ∈ gra(F + G),
+
+(1.3)
+
+for ρ > 0, see [Bauschke et al., 2021, Def. 2.4]. When (1.3) holds only for y = x⋆ , it is also called the weak
+MVI condition or ρ-star-cohypomonotonicity, due to [Diakonikolas et al., 2021]. For ρ > 0, the weak MVI
+condition requires the existence of a solution x⋆ to the ρ-weakly MVI:
+⟨u, x − x⋆ ⟩ ≥ −ρ∥u∥2
+
+∀(x, u) ∈ gra(F + G).
+
+(1.4)
+
+For standard monotone operators (corresponding to convex-concave instances of (1.1)), the inner product
+in (1.3) is lower bounded by 0. The assumption (1.3) allows the right-hand side to be negative, allowing
+nonmonotonicity of F + G or nonconvex-nonconcavity of f (u, v), while the limit of nonmonotonicity is
+determined by ρ > 0. These two assumptions, cohypomonotonicity or weak MVI, are required in the extensive
+literature cited above.
+1
+As the first contribution of this paper, we extend the range of ρ, doubling the upper limit of 2L
+considered
+in the previous works, thus allowing a wider range of nonconvex problems of the form (1.1) to be solved by
+first-order algorithms, while ensuring optimal or best-known complexity guarantees.
+Motivation. Cohypomonotonicity and weak MVI conditions, defined in (1.3) and (1.4), allowed progress
+to be made in understanding the behavior of first-order algorithms for structured nonconvex-nonconcave
+problems, in a wide variety of works cited at the end of first paragraph. On the one hand, these assumptions
+are not as general as one might desire: They have not been shown to hold for problems arising in generative
+or adversarial ML. On the other hand, they have been proven to hold for other relevant problems in ML.
+Examples where cohypomonotonicity holds include the interaction dominant min-max problems (Example 1.1) and some stylized worst-case nonconvex-nonconcave instances [Hsieh et al., 2021, Pethick et al.,
+2023b] (see also [Bauschke et al., 2021, Sections 5, 6]). The relaxed assumption of having a weak MVI solution
+is implied by star (and quasi-strong) monotonicity [Loizou et al., 2021] or existence of a solution to MVI
+[Dang and Lan, 2015], the latter being relevant in the context of policy gradient algorithms for reinforcement
+learning (RL) [Lan, 2023]. Weak MVI condition is satisfied in the context of an RL problem described in
+Example 1.2.
+Example 1.1. Interaction dominant min-max problems
+[Grimmer et al., 2023]: We say that f in (1.1) is
+
+α(r)-interaction dominant if it satisfies for all z = uv ∈ Rn+m that
+∇2uu f (z) + ∇2uv f (z)(r−1 Id − ∇2vv f (z))−1 ∇2vu f (z) ⪰ α(r)Id,
+−∇2vv f (z) + ∇2vu f (z)(r−1 Id + ∇2uu f (z))−1 ∇2uv f (z) ⪰ α(r)Id.
+Interaction is captured by the second terms on the left-hand side of each condition. The problem is called
+(nonnegative) interaction dominant if these terms dominate the smallest eigenvalue of ∇2uu f and largest
+eigenvalue of ∇2vv f , i.e., α(r) ≥ 0. This is equivalent to the r-cohypomonotonicity of F [Hajizadeh et al.,
+2023, Proposition 1].
+♦
+Example 1.2. Instances of von Neumann’s ratio game: This is a simple two player stochastic game
+[Neumann, 1945, Daskalakis et al., 2020, Diakonikolas et al., 2021]. Using the standard definition of the
+Pd
+simplex ∆d = {x ∈ Rd : , x ≥ 0, i=1 xi = 1}, the problem is
+min max
+
+⟨x, Ry⟩
+
+x∈∆m y∈∆n ⟨x, Sy⟩
+
+,
+
+where R ∈ Rm×n , S ∈ Rm×n
+and ⟨x, Sy⟩ > 0 ∀(x, y) ∈ ∆m × ∆n . As described in Diakonikolas et al.
++
+[2021], it is easy to construct instances of this problem where it satisfies ρ-weakly MVI condition, but not
+cohypomonotonicity.
+♦
+The limit for the parameter ρ in (1.3) and (1.4) for which convergence first-order complexity results are
+1
+proven seems to have stagnated at ρ < 2L
+. Two exceptions exist for a special case of our setting when G ≡ 0,
+2
+
+Upper bound
+of ρ
+
+Constraints
+
+1
+60L
+
+✓
+
+Oracle
+complexity
+O(ε−1 )
+
+1
+2L
+
+✓
+
+O(ε−1 )
+
+0.7
+L
+
+×
+
+e
+O(ε−1 )
+
+1
+L
+1
+8L
+1
+2L
+1
+√
+12 3L
+
+✓
+×
+
+e
+O(ε−1 )
+O(ε−2 )
+
+×
+
+O(ε−2 )
+
+✓
+
+O(ε−2 )
+
+✓
+
+e
+O(ε−2 )
+
+✓
+
+O(ε−2 )
+
+Fan et al. [2024]
+
+1
+3L
+1
+2L
+0.63
+L
+
+×
+
+O(ε−2 )
+
+Theorem 3.1
+
+1
+L
+
+✓
+
+e −2 )
+O(ε
+
+Assumption
+
+Reference
+
+cohypomonotone
+
+Cai and Zheng [2022]
+Cai et al. [2022b], Pethick et al. [2023b]
+Lee and Kim [2021], Tran-Dinh [2023]
+Gorbunov et al. [2023]
+Cai et al. [2023]
+
+weak MVI
+
+Theorem 2.1
+Diakonikolas et al. [2021]‡
+Böhm [2022]‡
+Cai and Zheng [2022]
+Lee and Kim [2024]‡
+Pethick et al. [2022]
+
+Table 1: Comparison of first-order algorithms for deterministic problems. Complexity refers to the number of oracle calls
+to get dist(0, (F + G)(x)) ≤ ε. See also Remark 2.3. ‡ These works defined weak MVI as ⟨F (x), x − x⋆ ⟩ ≥ − γ2 ∥F (x)∥2 ,
+i.e., γ = 2ρ.
+
+which corresponds in view of (1.1) to an unconstrained problem. First is the recent work [Fan et al., 2024]
+that claimed to improve the limit of ρ for weak MVI to ≈ 0.63
+L with a rather complicated analysis. The
+rate obtained is also suboptimal under cohypomonotonicity. This work conjectured (but did not prove) L1
+as the maximum limit for ρ and also did not provide any algorithm achieving this. For an unconstrained
+cohypomonotone problem, [Cai et al., 2023, Corollary 4.5] also showed possibility of obtaining guarantees
+with ρ < √12L ≈ 0.7
+L . Relevant citations and discussions appear in Table 1 and Appendix D.
+First-order oracles. As standard in the operator splitting literature (see e.g., Bauschke and Combettes
+[2017]), a first-order oracle call for (1.2) consists of one evaluation of F and one resolvent of G (see (1.5)).
+In the context of the min-max problem (1.1), this requires computation of gradients ∇u f (u, v), ∇v f (u, v)
+together with projections on sets U, V . (All works in Table 1 have the same oracle access.) See Assumption 4
+for the oracles in the stochastic case.
+Contributions. We show how to increase the range of the cohypomonotonicity parameter to ρ < L1
+e −1 ) for finding a point x such that dist(0, (F + G)(x)) ≤ ε,
+while maintaining first-order oracle complexity O(ε
+in Section 2. Such a complexity is optimal (up to a log factor) even for monotone problems [Yoon and Ryu,
+2021, Section 3]. In Section 3, with weak MVI and the improved range of ρ < L1 , we show complexity e
+O(ε−2 )
+for dist(0, (F + G)(x)) ≤ ε which is the best-known (up to a log factor) under this assumption. Table 1
+summarizes known results on complexity and the upper bound of ρ.
+Thanks to the modularity of our approach, we extend our results to the stochastic case where F is accessed
+via unbiased oracles Fe(·) (that is, E[Fe(x)] = F (x)). These extensions require the development of further
+tools for stochastic min-max problems. First, in Section 2.2.1, we tighten the analysis of Halpern iteration
+with inexact resolvent computations. This leads to improvements for the existing complexities even for
+some classes of convex-concave problems, see Section 4.1. Second, to obtain the best-known complexity for
+stochastic problems under weak MVI, we incorporate the multilevel Monte Carlo estimator to KM iteration
+to control the bias in subproblem solutions, see Section 4.2.
+
+1.1
+
+Preliminaries
+
+Notation.
+We denote the ℓ2 norm as ∥ · ∥. Given G : Rd ⇒ Rd , we use standard definitions gra G =
+d
+{(x, u) ∈ R × Rd : u ∈ G(x)} and dist(0, G(x)) = minu∈G(x) ∥u∥. Domain of an operator is defined
+3
+
+as dom G = {x ∈ Rd : G(x) ̸= ∅}. The operator G is maximally monotone (resp. cohypomonotone or
+hypomonotone) if its graph is not strictly contained in the graph of any other monotone (resp. cohypomonotone
+or hypomonotone) operator.
+An operator F : Rd ⇒ Rd , given (x, u) ∈ gra F and (y, v) ∈ gra F , is (i) γ-strongly monotone if
+⟨u − v, x − y⟩ ≥ γ∥x − y∥2 with γ > 0 and monotone if the inequality holds with γ = 0; (ii) ρ-hypomonotone
+if ⟨u − v, x − y⟩ ≥ −ρ∥x − y∥2 with ρ > 0. An operator F : Rd → Rd is (iii) L-Lipschitz if ∥F (x) − F (y)∥ ≤
+L∥x − y∥; (iv) nonexpansive if F is 1-Lipschitz; (v) γ-cocoercive if ⟨F (x) − F (y), x − y⟩ ≥ γ∥F (x) − F (y)∥2
+with γ > 0. We refer to star variants of these properties (e.g., star-cocoercive) when they are required only
+at (y, v) = (x⋆ , 0) where 0 ∈ F (x⋆ ). Since it is a standard notion, we use quasi-nonexpansive instead of
+star-nonexpansive.
+The resolvent of an operator F : Rd ⇒ Rd is defined as
+JF = (Id + F )−1 .
+
+(1.5)
+
+The resolvent generalizes the well-known proximal operator that has been ubiquitous in optimization and
+ML, where F is typically the subdifferential of a regularizer function, e.g., ℓ1 norm. Favorable properties
+of the resolvent are well-known when F is monotone [Bauschke and Combettes, 2017]. Meanwhile, in our
+nonmonotone case, immense care must be taken in utilizing this object, as it might even be undefined. A
+comprehensive reference for the properties of resolvent of a nonmonotone operator is [Bauschke et al., 2021].
+We review and explain the results relevant to our work in the sequel.
+The algorithms we analyze are based on the classical Halpern [Halpern, 1967] and Krasnosel’skiı̆-Mann
+(KM) [Krasnosel’skii, 1955, Mann, 1953] iterations. Given an operator T : Rd → Rd , Halpern iteration is
+defined as
+xk+1 = βk x0 + (1 − βk )T (xk ),
+(1.6)
+for a decreasing sequence {βk } ∈ (0, 1) and initial point x0 . The KM iteration, with a fixed β ∈ (0, 1), is
+defined as
+xk+1 = βxk + (1 − β)T (xk ).
+(1.7)
+Conic nonexpansiveness. The key to relaxing the range of ρ parameter for both assumptions is to
+harness the algorithmic consequences of conic nonexpansiveness, the notion introduced by the influential
+work of Bauschke et al. [2021] that also inspired our developments. We say that T : Rd → Rd is λ-conically
+nonexpansive with λ > 0 when there exists a nonexpansive operator N : Rd → Rd such that T = (1−λ)Id+λN ,
+see [Bauschke et al., 2021, Def. 3.1]. This equivalently means that a particular combination of Id and T is
+nonexpansive: ∥((1 − λ−1 )Id + λ−1 T )(x − y)∥ ≤ ∥x − y∥. An important characterization of this property
+given in [Bauschke et al., 2021, Cor. 3.5(iii)] is that T is λ-conically nonexpansive if and only if Id − T is
+1
+2λ -cocoercive. We also consider the star variants (in the sense defined in the Notation paragraph) of these
+properties and characterizations, which are detailed in Appendix B.1.1.
+Assumption 1. The operator F : Rd → Rd is L-Lipschitz and G : Rd ⇒ Rd is maximally monotone. The
+solution set for the problem (1.2) is nonempty.
+Assumption 1 is standard, see Facchinei and Pang [2003], and is required throughout the text. Monotonicity
+is not assumed for F . Lipschitzness of F corresponds to smoothness of f in context of (1.1) and maximal
+monotonicity of G is satisfied when we have constraint sets given in (1.1) but also when we have convex
+regularizers added on (1.1) (e.g., ∥ · ∥1 ).
+Assumption 2. The operator F + G is maximally ρ-cohypomonotone (see (1.3) for the definition).
+Assumption 2 is abundant in the recent literature for nonconvex-nonconcave optimization [Lee and Kim,
+2021, Bauschke et al., 2021, Cai et al., 2022b, Cai and Zheng, 2022, Gorbunov et al., 2023, Pethick et al.,
+2023b]. An instance is provided in Example 1.1 with further pointers to related problems given in Section 1.
+Assumption 2 is required only for the results in Sections 2 and 4.1.
+Assumption 3. There exists a nonempty subset of solutions of (1.2) whose elements satisfy (1.4).
+Assumption 3 is weaker than Assumption 2 as it is only required with respect to a solution, see also
+Example 1.2. Assumption 3, used in Sections 3 and 4.2, is also widespread in the recent literature for
+nonconvex-nonconcave optimization [Diakonikolas et al., 2021, Pethick et al., 2022, 2023a, Cai et al., 2022b,
+Lee and Kim, 2024, Fan et al., 2024, Böhm, 2022].
+4
+
+2
+
+Algorithm and Analysis under Cohypomonotonicity
+
+Algorithm 1 Inexact Halpern iteration for problems with cohypomonotonicity
+1
+, η > 0, L, ρ, α = 1 − ηρ , K ≥ 1, initial iterate x0 ∈ Rd , subroutine FBF in
+Input: Parameters βk = k+2
+Algorithm 2
+for k = 0, 1, 2, . . . , K − 1 do
+l
+m
+√
+Jeη(F +G) (xk ) = FBF (xk , Nk , ηG, Id + ηF, 1 + ηL) where Nk = 4(1+ηL) log(98 k + 2 log(k + 2))
+1−ηL
+
+xk+1 = βk x0 + (1 − βk )((1 − α)xk + αJeη(F +G) (xk ))
+end for
+
+Algorithm 2 FBF(z0 , N, A, Bin , LB ) from [Tseng, 2000]
+Input: Parameter τ = 2L1B , initial iterate z0 ∈ Rd , B(·) = Bin (·) − z0
+for t = 0, 1, 2, . . . , N − 1 do
+zt+1/2 = Jτ A (zt − τ B(zt ))
+zt+1 = zt+1/2 + τ B(zt ) − τ B(zt+1/2 )
+end for
+
+2.1
+
+Algorithm Construction and Analysis Ideas
+
+Recall the definitions of resolvent (1.5) and cohypomonotonicity (1.3). We sketch the algorithmic construction
+and analysis ideas which will be expanded on in Section 2.2.
+1
+(I) We know that Halpern iteration in (1.6) with βk = k+2
+has optimal rate when T is nonexpansive, see
+[Sabach and Shtern, 2017, Lieder, 2021, Kim, 2021]. That is, one gets ∥xk − T (xk )∥ ≤ ε with O(ε−1 )
+evaluations of T .
+
+(II) When F + G is maximally ρ-cohypomonotone (per Assumption 2), we know from Bauschke et al. [2021]
+1
+(with precise pointers in Fact A.1) that Jη(F +G) is 2α
+-conically nonexpansive where α = 1 − ηρ , its
+ρ
+d
+domain is R and it is single-valued when η < 1. Consequently, T = (1 − α)Id + αJη(F +G) is firmly
+nonexpansive (see Fact A.1). Then, one can use the result in (I).
+We next see a high level discussion on the approximate computation of Jη(F +G) .
+(III) Since F is L-Lipschitz, we have that F is L-hypomonotone by Cauchy-Schwarz inequality, i.e.,
+⟨F (x) − F (y), x − y⟩ ≥ −L∥x − y∥2 .
+Hence, Id + ηF is (1 − ηL)-strongly monotone.
+By definition, we have x⋆k = Jη(F +G) (xk ) = (Id + η(F + G))−1 (xk ). Existence and uniqueness of x⋆k is
+guaranteed by (II) when ρ < η (see Fact A.1). By definition, x⋆k is the solution of the problem
+0 ∈ (Id + η(F + G))(x⋆k ) − xk .
+Hence, computation of the resolvent is a strongly monotone inclusion problem where Id + ηF is
+(1 − ηL)-strongly monotone and (ηL + 1)-Lipschitz, and G is maximally monotone. In view of (1.1)
+this also corresponds to a strongly convex-strongly concave problem.
+(FBF) Tseng [2000],
+(IV) Any optimal algorithm for monotone inclusions, such as forward-backward-forward
+
+
+1+ηL
+2
+2
+e
+gives x̂k with ∥x̂k − Jη(F +G) (xk )∥ ≤ ε with complexity O
+.
+k
+
+1−ηL
+
+5
+
+In summary, our requirements are ηρ < 1 for ensuring well-definedness of the resolvent, as per (II), and
+1 − ηL > 0 for ensuring strong monotonicity for efficient approximation of the resolvent, as per (III). Hence,
+we need ρ < η < L1 , leading to the claimed improved range on ρ.
+Item (II) refers to the resolvent of η(F + G), which cannot be evaluated exactly in general with standard
+first-order oracles. We approximate Jη(F +G) , which leads to the inexact Halpern iteration, similar to
+Diakonikolas et al. [2021], Cai et al. [2023]. Note that in the context of problem (1.1), approximating the
+resolvent corresponds to computing approximation of proximal operator for function f which is a strongly
+convex-strongly concave min-max problem.
+In the next section, by extending the arguments in [Diakonikolas, 2020, Lemma 12] and [Cai et al., 2023,
+−1
+Lemma C.3] to accommodate conic nonexpansiveness,
+ we show that η ∥xk − Jη(F +G) (xk )∥ ≤ ε, where the
+
+⋆
+
+0 −x ∥
+, when we approximate the resolvent to an accuracy of
+number of (outer) Halpern iterations is O ∥x
+(η−ρ)ε
+
+
+
+e 1+ηL calls to evaluations of F and
+poly k1 . To achieve this, we can run a subsolver as per (IV), with O
+1−ηL
+resolvents of G. By combining the complexities at outer and inner levels, we obtain the optimal first-order
+complexity under ρ < L1 .
+Discussion. From the construction (I)-(IV), we see that the ingredients of our approach are based on
+1
+known results. This raises the question: what insight makes it possible to go beyond the ρ < 2L
+barrier? The
+key is conic nonexpansiveness, the critical notion introduced by Bauschke et al. [2021]. In particular, previous
+results on first-order complexity for nonmonotone problems (including Pethick et al. [2023b] who utilized a
+similar algorithmic construction based on KM as ours in Section 3) used nonexpansiveness of the resolvent,
+1
+which asks for the stringent requirement ρ ≤ η2 < 2L
+. This allows Halpern or KM iteration to be analyzed in
+a standard way.
+Our main starting insight is that, from the viewpoint of the analysis of Halpern iteration, we do
+not necessarily need nonexpansiveness of Jη(F +G) . We can apply the Halpern iteration to the operator
+T = (1 − α)Id + αJη(F +G) where α = 1 − ηρ , which is firmly nonexpansive for ρ < η (see Fact A.1). Hence, as
+long as ρ < η, Halpern iteration can be analyzed with ρ < η < L1 , at essentially no cost. We see later how
+firm nonexpansiveness is essential for improving the inexactness criterion in approximating the resolvent.
+
+2.2
+
+Analysis
+
+We now analyze the construction described in the previous section, given as Algorithm 1. We start with the
+main result, see Section 2.2.3 and Appendix A.4 for its proof.
+Theorem 2.1. Let Assumptions 1 and 2 hold. Let η < L1 in Algorithm 1 and suppose ρ < η. For any
+k = 1, . . . , K, we have that (xk ) from Algorithm 1 satisfies
+1
+16∥x0 − x⋆ ∥2
+2
+∥x
+−
+J
+(x
+)∥
+≤
+.
+k
+k
+η(F
++G)
+η2
+(η − ρ)2 (k + 1)2
+The number of first-order oracles used at iteration k is upper bounded by 2Nk where Nk is defined in
+Algorithm 1.
+Corollary
+2.2.m Under the setting of Theorem 2.1, for any ε > 0, we have η −1 ∥(Id − Jη(F +G) )(xK )∥ ≤ ε, for
+l
+∗
+0 −x ∥
+K ≤ 4∥x
+and first-order oracle complexity
+(η−ρ)ε
+
+e
+O
+
+(1 + ηL)∥x0 − x⋆ ∥
+ε (η − ρ) (1 − ηL)
+
+
+.
+
+Remark 2.3. The definition of x⋆ gives that (Id−Jη(F +G) )(x⋆ ) = 0 and (Id−Jη(F +G) )(xk ) is indeed the fixed
+point residual, which is a standard way to measure optimality for fixed point iterations, see e.g., [Ryu and Yin,
+2022, Section 2.4.2]. Based on Cor. 2.2, it is straightforward to produce xout with dist(0, (F + G)(xout )) ≤ ε
+as claimed in Table 1, with no change in the worst-case complexity. This is clear when G ≡ 0. In the general
+case, see [Cai et al., 2023, Lemma C.4].
+
+6
+
+Remark 2.4. The constant in our complexity deteriorates as ρ gets close to η which is the same as most of
+the works included in Table 1. It is straightforward to make our bound ρ-independent in view of Pethick et al.
+[2023b] by simply expressing ρ as a fraction
+ρ < 9η
+10 . Then, at the expense of a constant
+ of η, e.g. ⋆assume
+
+(1+ηL)∥x0 −x ∥
+e
+multiple of 10, we have the complexity O
+, valid for the range ρ < 9 . In comparison, the
+εη(1−ηL)
+
+10L
+
+1
+O(ε−2 ) for ρ < 2L
+ρ-independent complexity result in Pethick et al. [2023b] had e
+. A similar reasoning by
+slightly restricting the range of ρ can also make the algorithms agnostic to the knowledge of ρ.
+
+Outline of the analysis. We follow the steps sketched in Section 2.1. First, we analyze Halpern iteration
+with inexactness using the tools mentioned in (I), (II). Second, we analyze the inner loop (Algorithm 2) as
+mentioned in (IV). Finally we piece together these ingredients.
+2.2.1
+
+Outer-Loop Complexity
+
+We now analyze Halpern iteration with inexactness in the resolvent computation. See Appendix A.2 for the
+proof.
+Lemma 2.5. Let Assumptions 1 and 2 hold. Suppose that the iterates (xk ) of Algorithm 1 satisfy
+∥Jη(F +G) (xi ) − Jeη(F +G) (xi )∥ ≤ εi for some εi > 0 and ρ < η. Let R = Id − Jη(F +G) . Then, we have
+for any K ≥ 1 that
+K−1 
+
+X
+K(K + 1)
+K +1 ⋆
+∥R(xK )∥2 −
+∥x − x0 ∥2 ≤
+2
+4
+Kα
+
+k=0
+
+α
+where ∥xk − x⋆ ∥ ≤ ∥x0 − x⋆ ∥ + k+1
+
+
+(k + 1)(k + 2)ε2k
++ (k + 1)∥R(xk )∥εk ,
+2
+
+Pk−1
+
+i=0 (i + 1)εi .
+
+In (2.1) below, we define appropriate values for εk , and show that the number of inner iterations Nk
+selected for FBF in Algorithm 1 suffices to achieve the inexactness level εk .
+This analysis extends Diakonikolas [2020], who studied monotone inclusions, in two aspects. First, we
+analyze the convergence of the method under conic nonexpansiveness which is the relevant property when the
+1 1
+, L ). Second, and more importantly, we conduct a tighter error analysis that
+parameter ρ lies in the range [ 2L
+allows the inexactness on the error in resolvent computation (εk ) to be e
+O(k −3/2 ) instead of the tolerance
+e −3 ) used in [Diakonikolas, 2020, Yoon and Ryu, 2022, Cai et al., 2023]. Even though it is not immediately
+O(k
+PK−1
+obvious, this is because the bottleneck term on the bound in Lemma 2.5 is k=0 (k + 1)(k + 2)ε2k which
+O(k −3/2 ).1 This tightening becomes important in the stochastic case in Section 4,
+sums to a log with εk = e
+where the inner loop does not have a linear rate of convergence.
+The improvement derives from applying Halpern to the firmly nonexpansive operator (1 − α)Id + αJη(F +G) ,
+which helps avoid the main source of looseness in the previous analysis which only uses nonexpansiveness.
+We discuss this further following (A.9). See Remark 2.6 for a discussion from the viewpoint of nonexpansive
+operators.
+1
+Remark 2.6. By 2α
+-conic nonexpansiveness of Jη(F +G) (see Fact A.1(ii)), we have nonexpansiveness of
+′
+T = (1 − 2α)Id + 2αJη(F +G) . If we were to apply Halpern iteration to this operator, we would still obtain
+results with ρ < L1 but we would need a stricter inexactness requirement as the analyses in Diakonikolas
+[2020], Cai et al. [2023] dictate.
+This can be viewed as a Cayley (or reflection) operator of a firmly nonexpansive operator T = (1 −
+α)Id + αJη(F +G) , since T ′ = 2T − Id. Our algorithm applies Halpern iteration to T which helps us relax the
+inexactness requirement.
+On the other hand, as shown in [Ryu and Yin, 2022, Section 12.2], while solving monotone inclusions with
+exact evaluations of the resolvent, applying Halpern to the Cayley operator of the resolvent gives a better
+constant, by a factor of 4. Our analysis brings to light a tradeoff between the constant in the convergence
+bound and the allowed inexactness in the computation of the resolvent.
+1 A similar insight appeared in a different context in the independent work Liang et al. [2024], which came out on arXiv at
+the same time as our paper.
+
+7
+
+2.2.2
+
+Inner-Loop Complexity
+
+The seminal FBF algorithm of Tseng [2000] is optimal for solving the resolvent subproblem, which is a
+strongly monotone inclusion. We provide the derivation of the precise constants appearing in the statement
+in Appendix A.3.
+Theorem 2.7. (See [Tseng, 2000, Theorem 3.4]) Let B be µ-strongly monotone with µ > 0 and LB -Lipschitz;
+A be maximally monotone, and z ⋆ = (A + B)−1 (0) ̸= ∅. For any ζ > 0, running Algorithm 2 with τ = 2L1B
+l
+m
+⋆
+∥
+and initial point z0 for N = 4LµB log ∥z0 −z
+iterations give
+ζ
+∥zN − z ⋆ ∥ ≤ ζ,
+where the number of calls to evaluations of B and resolvents of A is upper bounded by 2N .
+2.2.3
+
+Total complexity
+
+Section 2.1 already shows the key steps in our analysis, but we combine the preliminary results above into a
+proof sketch here, to highlight the simplicity of our approach. Full proof is given in Appendix A.4.
+Proof sketch of Theorem 2.1. Denote R = Id − Jη(F +G) for brevity. Suppose that εk in Lemma 2.5 satisfies
+εk = √
+
+γ∥R(xk )∥
+1
+, with γ =
+.
+98
+k + 2 log(k + 2)
+
+(2.1)
+
+We justify this supposition further below. Then we have by Lemma 2.5 (after multiplying both sides by α)
+that
+√
+
+
+K−1
+X
+αγ 2 (k + 1)
+K +1
+αK(K + 1)
+αγ k + 2
+2
+2
+⋆ 2
+∥R(xk )∥
+∥R(xK )∥ −
+∥x0 − x ∥ ≤
+.
++
+4
+Kα
+2 log2 (k + 2) log(k + 2)
+k=0
+
+We can show by induction from this bound that
+∥R(xk )∥ ≤
+
+4∥x0 − x⋆ ∥
+α(k + 1)
+
+∀k ≥ 1.
+
+⋆
+
+0 −x ∥
+We see that for K ≤ ⌈ 4∥xηαε
+⌉, we are guaranteed to have η −1 ∥R(xK )∥ ≤ ε.
+We now calculate the number of inner iterations to reach the accuracy εk (see (2.1)). At iteration k, as
+per the setup in Theorem 2.7, we set
+
+A ≡ ηG, B(·) ≡ (Id + ηF )(·) − xk , z0 ≡ xk ,
+zN ≡ Jeη(F +G) (xk ), z ⋆ ≡ Jη(F +G) (xk ), ζ ≡ εk ,
+hence z0 − z ⋆ = (Id − Jη(F +G) )(xk ) = R(xk ). B is LB ≡ (1 + ηL)-Lipschitz and (1 − ηL)-strongly monotone
+due to Fact A.1(iv). Existence of z ⋆ is guaranteed by Fact A.1(i).
+By matching these definitions with Algorithm 1, we see by invoking Theorem 2.7 that the number of inner
+iterations used at step k to obtain ∥Jη(F +G) (xk ) − Jeη(F +G) (xk )∥ ≤ εk is
+
+
+4(1 + ηL)
+∥R(xk )∥
+Nk ≡
+log
+,
+1 − ηL
+εk
+by the settings of z0 , z ⋆ , R(xk ), and ζ above, along with εk defined in (2.1). This value is precisely Nk used
+in Algorithm 1 (by the definition of εk ), which justifies our application of Lemma 2.5 and the cost at iteration
+k.
+
+8
+
+Algorithm 3 Inexact KM iteration for problems with weak MVI
+Input: Parameters η > 0, L, ρ, αk = α = 1 − ηρ , K > 0, initial iterate x0 ∈ Rd , subroutine FBF in Algorithm
+2
+for k = 0, 1, 2, . . . , K − 1 do
+l
+m
+2
+Jeη(F +G) (xk ) = FBF (xk , Nk , ηG, Id + ηF, 1 + ηL), where Nk = 4(1+ηL)
+1−ηL log(8(k + 1) log (k + 2))
+xk+1 = (1 − αk )xk + αk Jeη(F +G) (xk )
+end for
+
+3
+
+Algorithm and Analysis under weak MVI
+
+3.1
+
+Algorithm Construction and Analysis Ideas
+
+We turn to the weak MVI condition of Assumption 3, which (as mentioned in Section 1.1) is weaker than
+cohypomonotonicity. The best-known complexity under this assumption is O(ε−2 ): the lower part of Table 1
+outlines existing results. Our aim is to obtain e
+O(ε−2 ) complexity for the extended range ρ < L1 . The steps of
+our construction are as follows.
+(i) KM iteration (1.7), when Id − T is star-cocoercive, gets η −1 ∥xk − T (xk )∥ ≤ ε with O(ε−2 ) evaluations
+of T [Groetsch, 1972, Browder and Petryshyn, 1967].
+(ii) We get from Bauschke et al. [2021] that Jη(F +G) has domain Rd and is single-valued when F is L1
+Lipschitz and η < L1 . Lemma B.2 gives that Jη(F +G) is 2α
+-conically quasi-nonexpansive, with α = 1 − ηρ ,
+leading to Id − Jη(F +G) being α-star-cocoercive.
+Thus, we require ρ < η. As per (i), KM applied to Id − Jη(F +G) requires O(ε−2 ) evaluations of Jη(F +G)
+to find x such that η −1 ∥x − Jη(F +G) (x)∥ ≤ ε.
+(iii) Since F is Lipschitz and G is maximally monotone, we can estimate Jη(F +G) as before (via (III) and
+(IV) of Section 2), with a linear rate of convergence when η < L1 . The existence of a solution to the
+subproblem is guaranteed by item (ii). The inner iterations introduce a logarithmic factor into the total
+complexity. As a result, the range for ρ is again ρ < η < L1 .
+Even with inexactness, Alg. 3 is classical; see [Facchinei and Pang, 2003, Theorem 12.3.7], Combettes
+[2001] and Combettes and Pennanen [2002]. We analyze this scheme for problems with weak MVI solutions
+and characterize the first-order oracle complexity. Pethick et al. [2023b] recently analyzed a similar scheme
+under cohypomonotonicity, by using quasi-nonexpansiveness of the resulting operator.2 Our main difference
+regarding the results in this section is that we harness the milder property of conic quasi-nonexpansiveness
+to improve the range of ρ (see also Bartz et al. [2022] for a similar idea by using exact resolvent). We
+also approximate the resolvent slightly differently. FBF can be replaced with other optimal algorithms like
+[Malitsky and Tam, 2020], showing the modularity of our approach.
+The key insight for extending the upper bound of ρ to L1 is similar to that of Section 2. The difference
+is that the analysis of Halpern iteration requires conic nonexpansiveness between any pair of points in the
+space, making it unsuitable with weak MVI. In contrast, the KM iteration can be analyzed with conic
+nonexpansiveness holding only with respect to a solution, a property that is a consequence of weak MVI.
+Conic quasi-nonexpansiveness, while not defined explicitly in Bauschke et al. [2021], directly follows by
+adapting the corresponding results therein by using ρ-weak MVI condition instead of cohypomonotonicity;
+see Appendix B.1.1 for the details.
+
+3.2
+
+Analysis
+
+Similar to Section 2, we start with the main complexity result, under weak MVI. Its proof appears in
+Appendix B.4.
+2 This work claimed that some of their results extend to accommodate weak MVI condition as well.
+
+9
+
+Theorem 3.1. Let Assumptions 1 and 3 hold. Let η < L1 in Algorithm 3 and suppose ρ < η. For any K ≥ 1,
+we have
+K−1
+1 X 1
+11∥x0 − x⋆ ∥2
+2
+∥x
+−
+J
+(x
+)∥
+≤
+.
+k
+k
+η(F
++G)
+K
+η2
+(η − ρ)2 K
+k=0
+
+The number of first-order oracles used at iteration k is upper bounded by 2Nk where Nk is defined in
+Algorithm 3.
+out
+Corollary 3.2. Under the setting of Theorem
+l 3.1, for many ε > 0, we have for some x ∈ {x0 , . . . , xK−1 }
+
+that η −1 ∥(Id − Jη(F +G) )(xout )∥ ≤ ε for K ≤
+e
+O
+
+11∥x0 −x∗ ∥
+(η−ρ)2 ε2
+
+with first-order oracle complexity
+!
+(1 + ηL)∥x0 − x⋆ ∥2
+.
+2
+ε2 (η − ρ) (1 − ηL)
+
+See Remark 2.3 for details to convert this result to produce a point with dist(0, (F + G)(xout )) ≤ ε as in
+Table 1.
+Remark 3.3. This result is for the best iterate, that is, xout = arg minx∈{x0 ,...,xk−1 } ∥(Id − Jη(F +G) )(x)∥,
+consistent with existing results for weak MVI, see Diakonikolas et al. [2021], Pethick et al. [2022], Cai and
+Zheng [2022].
+Remark 3.4. Note that xout as defined in Remark 3.3 is not computable since we do not have access to Jη(F +G) (xk ). For the unconstrained case, i.e., G ≡ 0, we can show the result with xout =
+arg minx∈{x0 ,...,xK−1 } ∥F x∥2 , which is computable. For the constrained problem (1.1), we can handle this
+issue by slightly changing how Jeη(F +G) is calculated and requiring the knowledge of the target accuracy
+ε, with no change in the order of complexity bounds. We present Algorithm 3 in its current form so that
+it is anytime, not requiring the target accuracy as an input. The details for making xout computable are
+in Appendix B.5. We can also present this result as an expected bound for a randomly selected xout , like
+[Diakonikolas et al., 2021, Thm. 3.2(ii)].
+Outer-loop complexity. We analyze the iteration complexity of the outer loop; see Appendix B.2
+for a proof which is a modification of Combettes [2001] and Bartz et al. [2022] to accommodate conic
+quasi-nonexpansiveness and inexact resolvent computations.
+Lemma 3.5. Let Assumptions 1 and 3 hold. Suppose that the iterates (xk ) of Algorithm 3 satisfy
+∥Jη(F +G) (xk ) − Jeη(F +G) (xk )∥ ≤ εk for some εk > 0 and ρ < η. Then, we have for K ≥ 1 that
+K−1
+X
+
+∥(Id − Jη(F +G) )(xk )∥2 −
+
+k=0
+⋆
+
+K−1
+
+K−1
+
+k=0
+
+k=0
+
+X
+2η 2
+4η X
+ε2k +
+∥xk − x⋆ ∥εk ,
+∥x0 − x⋆ ∥2 ≤ 6
+2
+(η − ρ)
+η−ρ
+
+⋆
+
+where ∥xk − x ∥ ≤ ∥xk−1 − x ∥ + αεk−1 .
+Total Complexity. The sketch of the proof of Theorem 3.1 follows Section 2.2.3 closely. We use
+Lemma 3.5 instead of Lemma 2.5. The choice of εk is slightly different, as can be noticed by the number of
+inner iterations Nk in Algorithm 3. However, with the same argument in Section 2.2.3, we can show that this
+Nk is sufficient to attain the inexactness required by εk .
+
+4
+
+Algorithms and Analyses with Stochasticity
+
+In this case, F in (1.2) is accessed via unbiased oracles.
+Assumption 4. The stochastic first-order oracle (SFO) Fe : Rd → Rd satisfies
+F (x) = E[Fe(x)] and E∥Fe(x) − F (x)∥2 ≤ σ 2 .
+e u f (u,v) 
+∇
+e
+In view of (1.1), this corresponds to using stochastic gradients Fe(x) = −∇
+e v f (u,v) where E[∇u f (u, v)] =
+∇u f (u, v) (and similarly for the v component). Table 2, with comparisons for stochastic problems, is in
+Appendix C. The variance assumption could be relaxed by using, e.g., an argument similar to [Wright and
+Recht, 2022, Section 5.4.3].
+
+10
+
+4.1
+
+Cohypomonotone Case
+
+For this setup, Algorithm 1 will call FBF with stochastic oracles Fe(xt ) as per Assumption 4 to approximate
+Jeη(F +G) :
+Jeη(F +G) (xk ) = FBF(xk , Nk , ηG, Id + η Fe, 1 + ηL),
+(4.1)
+where Nk = ⌈1734(k + 2)3 log2 (k + 2)(1 − ηL)−2 ⌉.
+Corollary 4.1. Let Assumptions 1, 2 and 4 hold. Let η < L1 in Alg. 1, ρ < η and use (4.1) for computing
+Jeη(F +G) (see Alg. 4). Then we have for k ≥ 1 that
+
+η −2 E∥xk − Jη(F +G) (xk )∥2 = O k −2 .
+e −4 ).
+For any ε > 0, we have η −1 E∥(Id − Jη(F +G) )(xK )∥ ≤ ε for the last iterate, with SFO complexity O(ε
+The proof, provided in Appendix C.2.1 is the stochastic adaptation of Section 2. Our tighter analysis for
+e −4 )
+the level of inexactness (which is highlighted after Lemma 2.5) is the main reason we could get the O(ε
+complexity. The inexactness level required by following the existing analyses in Diakonikolas [2020], Cai et al.
+[2023] would instead result in a e
+O(ε−7 ) complexity.
+Remark 4.2. The previous last iterate result for constrained, cohypomonotone, stochastic problems by
+[Pethick et al., 2023b, Corollary E.3(ii)] was e
+O(ε−16 ) (in fact we are not aware of another last iterate result
+even for stochastic and constrained convex-concave problems). This result also required increasing batch sizes
+1
+in the inner loop and ρ < 2L
+. For unconstrained problems, Chen and Luo [2022] showed an improved e
+O(ε−2 )
+1
+expected complexity for ρ < 2L
+with some drawbacks described in Appendix D. It is an open question to get
+a similar complexity improvement in our constrained setup with a wider range for ρ.
+Remark 4.3. Pethick et al. [2023a] has complexity e
+O(ε−4 ) for a constrained problem with weak MVI.
+However, this work additionally assumed a stronger oracle model and Lipschitzness assumptions. In particular,
+denoting F (·) = Eξ∼Ξ [Fξ (·)] for an unknown Ξ that we can sample from, this work assumes mean-square
+(MS)-Lipschitzness: Eξ∼Ξ ∥Fξ (x) − Fξ (y)∥2 ≤ L2 ∥x − y∥2 . This work also needs to query the operator for
+the same seed for two different points: Fξ (xk ), Fξ (xk−1 ). These two assumptions define a different template.
+For nonconvex minimization, for example, lower bounds improve with these assumptions compared to our
+standard stochastic approximation setting in Assumption 4, see Arjevani et al. [2023]. Moreover, the additional
+assumption might not hold even for trivial problems: F1 (x) = x2 , F2 (x) = −x2 where F = F1 + F2 is clearly
+Lipschitz but not MS-Lipschitz.
+
+4.2
+
+Weak MVI Case
+
+We next modify Algorithm 3 for the stochastic case. The main observation from the analysis (see Lemma C.8)
+is that bounding the bias ∥E[Jeη(F +G) (xk )] − Jη(F +G) (xk )∥ with square root of variance E∥Jeη(F +G) (xk ) −
+e −6 ), like [Pethick et al., 2023b,
+Jη(F +G) (xk )∥2 by Jensen’s inequality is loose and would give complexity O(ε
+Cor. E.3(i)].
+A natural candidate for a careful bias analysis is the multilevel Monte Carlo (MLMC) technique which
+helps control the bias-variance tradeoff [Giles, 2008, Blanchet and Glynn, 2015, Asi et al., 2021, Hu et al.,
+2021]. The high level idea is that stochastic KM iteration, in our setting would give O(ε−4 ) complexity if we
+had unbiased samples of Jη(F +G) (see, e.g., Bravo and Cominetti [2024]). Obtaining such unbiased samples
+is highly non-trivial since Jη(F +G) is an inclusion problem in itself. Fortunately, MLMC is a way to get an
+estimator with bias O(ε′ ) and variance e
+O(1) by making, in expectation, e
+O(1) calls to the oracle defined in
+Assumption 4. MLMC is used in Asi et al. [2021] for the related proximal point algorithm.
+Estimator 4.4 (MLMC). We set Jeη(F +G) as follows.
+
+11
+
+1. Given Nk ≥ 1, Mk ≥ 1, set for m = 1, . . . , Mk ,
+(
+y 0 + 2I (y I − y I−1 ) if I ≤ Nk ,
+(m)
+Jeη(F +G) (xk ) =
+y 0 , otherwise,
+where I ∼ Geom(1/2)
+and y i = FBF(xk , 2i , G, Id + η Fe, 1 + ηL) ∀i ≥ 0.
+2. Given Mk independent draws of this estimator, we define Jeη(F +G) (xk ) = M1k
+
+e(m)
+m=1 Jη(F +G) (xk ).
+
+PMk
+
+To show that the scheme is implementable we give the (non-optimized) values of Mk , Nk . This is to ensure
+that they are agnostic to unknown quantities {∥x0 − x⋆ ∥2 , σ 2 }, unlike some MLMC methods [Chen and Luo,
+2022].
+α
+Corollary 4.5. Let Assumptions 1, 3 and 4 hold. In Algorithm 3, set η < L1 , αk ≡ √k+2 log(k+3)
+, suppose
+−2
+
+that ρ < η and use Estimator 4.4 for computing Jeη(F +G) (see Algorithm 6) with Nk ≡ ⌈ min{96(1−ηL)
+⌉
+αk
+, 1 }
+120α(k+1) 120
+
+2 Nk )
+and Mk ≡ ⌈ 672×120(log
+⌉. For any ε > 0, we have that η −1 E∥(Id − Jη(F +G) )(xout )∥ ≤ ε, with expected
+(1−ηL)2
+e −4 ) where xout is selected uniformly at random from {x0 , . . . , xK−1 }.
+SFO complexity O(ε
+
+Proof of this corollary appears in Appendix C.3.1. This result is an alternative to Pethick et al. [2023a]
+that required additional assumptions as explained in Remark 4.3. In our setting under Assumption 4, the only
+O(ε−4 ) complexity was known in the special case of unconstrained problems (G ≡ 0), due to Diakonikolas
+et al. [2021] (see also Choudhury et al. [2023]). Because of the use of MLMC, our complexity result is expected
+number of stochastic oracle calls and hence the results mentioned in this paragraph complement each other.
+See also Table 2.
+MLMC is used in conditional/compositional stochastic minimization [Hu et al., 2021], distributionally
+robust optimization [Levy et al., 2020], and stochastic minimization with non-i.i.d. data [Dorfman and Levy,
+2022]. Our development of the KM iteration with MLMC can provide the potential to extend some of these
+results to stochastic min-max setting.
+
+5
+
+Conclusions
+
+We conclude with some open questions. Even though our results for nonmonotone problems, either with
+cohypomonotonicity or weak MVI conditions, can go beyond the existing barrier for the ρ parameter,
+our algorithms rely on a double loop strategy, alternating between a Halpern or KM step and resolvent
+approximation. This strategy also results in an additional log factor in the final complexity bound. Two
+worthwhile directions in this context are: (i) developing a single loop algorithm with the extended ρ range
+(ii) obtaining first-order complexities without spurious log terms and extended range for ρ. It is also critical
+to find more problems in ML that satisfy these nonmonotonicity assumptions.
+We next highlight a direction for stochastic problems. As mentioned before, the O(ε−4 ) first-order
+complexity seems to be the best-known for even constrained, convex-concave stochastic problems. However,
+for unconstrained problems, better complexities are known, see, e.g., Chen and Luo [2022], Cai et al. [2022a].
+The tools in these works may be combined with the ideas in our paper to develop better complexity results
+for constrained stochastic min-max problems with convex-concave or nonconvex-nonconcave functions.
+
+Acknowledgements
+This work was supported in part by the NSF grant 2023239, the NSF grant 2224213, the AFOSR award
+FA9550-21-1-0084, National Research Foundation of Korea (NRF) grant funded by the Korea government
+(MSIT) (No. 2019R1A5A1028324, 2022R1C1C1003940), and the Samsung Science & Technology Foundation
+grant (No. SSTF-BA2101-02).
+
+12
+
+A. Alacaoglu is thankful to Vidya Muthukumar and Panayotis Mertikopoulos for helpful discussions about
+the implications of the results in Section 4.1. We also thank a reviewer of our paper who helped us improve
+the presentation in Section 2.1.
+This work was done while A. Alacaoglu was at the University of Wisconsin–Madison.
+
+References
+A. Alacaoglu, A. Böhm, and Y. Malitsky. Beyond the golden ratio for variational inequality algorithms.
+Journal of Machine Learning Research, 24(172):1–33, 2023.
+Z. Allen-Zhu. How to make the gradients small stochastically: Even faster convex and nonconvex sgd.
+Advances in Neural Information Processing Systems, 31, 2018.
+Y. Arjevani, Y. Carmon, J. C. Duchi, D. J. Foster, N. Srebro, and B. Woodworth. Lower bounds for
+non-convex stochastic optimization. Mathematical Programming, 199(1-2):165–214, 2023.
+H. Asi, Y. Carmon, A. Jambulapati, Y. Jin, and A. Sidford. Stochastic bias-reduced gradient methods.
+Advances in Neural Information Processing Systems, 34:10810–10822, 2021.
+S. Bartz, M. N. Dao, and H. M. Phan. Conical averagedness and convergence analysis of fixed point algorithms.
+Journal of Global Optimization, 82(2):351–373, 2022.
+H. H. Bauschke and P. L. Combettes. Convex analysis and monotone operator theory in hilbert spaces. CMS
+Books in Mathematics, 2017.
+H. H. Bauschke, W. M. Moursi, and X. Wang. Generalized monotone operators and their averaged resolvents.
+Mathematical Programming, 189:55–74, 2021.
+J. H. Blanchet and P. W. Glynn. Unbiased monte carlo for optimization and functions of expectations via
+multi-level randomization. In 2015 Winter Simulation Conference (WSC), pages 3656–3667. IEEE, 2015.
+A. Böhm. Solving nonconvex-nonconcave min-max problems exhibiting weak minty solutions. Transactions
+on Machine Learning Research, 2022.
+A. Böhm, M. Sedlmayer, E. R. Csetnek, and R. I. Bot. Two steps at a time—taking gan training in stride
+with tseng’s method. SIAM Journal on Mathematics of Data Science, 4(2):750–771, 2022.
+M. Bravo and R. Cominetti. Stochastic fixed-point iterations for nonexpansive maps: Convergence and error
+bounds. SIAM Journal on Control and Optimization, 62(1):191–219, 2024.
+M. Bravo and J. P. Contreras. Stochastic halpern iteration in normed spaces and applications to reinforcement
+learning. arXiv:2403.12338, 2024.
+F. E. Browder and W. V. Petryshyn. Construction of fixed points of nonlinear mappings in hilbert space.
+Journal of Mathematical Analysis and Applications, 20(2):197–228, 1967.
+X. Cai, C. Song, C. Guzmán, and J. Diakonikolas. Stochastic halpern iteration with variance reduction
+for stochastic monotone inclusions. Advances in Neural Information Processing Systems, 35:24766–24779,
+2022a.
+X. Cai, A. Alacaoglu, and J. Diakonikolas. Variance reduced halpern iteration for finite-sum monotone
+inclusions. In International Conference on Learning Representations, 2023.
+Y. Cai and W. Zheng. Accelerated single-call methods for constrained min-max optimization. In The Eleventh
+International Conference on Learning Representations, 2022.
+Y. Cai, A. Oikonomou, and W. Zheng. Accelerated algorithms for monotone inclusions and constrained
+nonconvex-nonconcave min-max optimization. arXiv:2206.05248, 2022b.
+
+13
+
+L. Chen and L. Luo. Near-optimal algorithms for making the gradient small in stochastic minimax optimization.
+arXiv:2208.05925, 2022.
+S. Choudhury, E. Gorbunov, and N. Loizou. Single-call stochastic extragradient methods for structured
+non-monotone variational inequalities: Improved analysis under weaker conditions. In Advances in Neural
+Information Processing Systems, 2023.
+P. L. Combettes. Quasi-fejérian analysis of some optimization algorithms. In Studies in Computational
+Mathematics, volume 8, pages 115–152. Elsevier, 2001.
+P. L. Combettes and T. Pennanen. Generalized mann iterates for constructing fixed points in hilbert spaces.
+Journal of Mathematical Analysis and Applications, 275(2):521–536, 2002.
+P. L. Combettes and T. Pennanen. Proximal methods for cohypomonotone operators. SIAM journal on
+control and optimization, 43(2):731–742, 2004.
+C. D. Dang and G. Lan. On the convergence properties of non-euclidean extragradient methods for variational
+inequalities with generalized monotone operators. Computational Optimization and applications, 60:277–310,
+2015.
+M. N. Dao and H. M. Phan. Adaptive douglas–rachford splitting algorithm for the sum of two operators.
+SIAM Journal on Optimization, 29(4):2697–2724, 2019.
+C. Daskalakis, D. J. Foster, and N. Golowich. Independent policy gradient methods for competitive
+reinforcement learning. Advances in neural information processing systems, 33:5527–5540, 2020.
+C. Daskalakis, S. Skoulakis, and M. Zampetakis. The complexity of constrained min-max optimization. In
+Proceedings of the 53rd Annual ACM SIGACT Symposium on Theory of Computing, pages 1466–1478,
+2021.
+J. Diakonikolas. Halpern iteration for near-optimal and parameter-free monotone inclusion and strong
+solutions to variational inequalities. In Conference on Learning Theory, pages 1428–1451. PMLR, 2020.
+J. Diakonikolas, C. Daskalakis, and M. I. Jordan. Efficient methods for structured nonconvex-nonconcave
+min-max optimization. In International Conference on Artificial Intelligence and Statistics, pages 2746–2754.
+PMLR, 2021.
+R. Dorfman and K. Y. Levy. Adapting to mixing time in stochastic optimization with markovian data. In
+International Conference on Machine Learning, pages 5429–5446. PMLR, 2022.
+F. Facchinei and J.-S. Pang. Finite-dimensional variational inequalities and complementarity problems.
+Springer, 2003.
+Y. Fan, Y. Li, and B. Chen. Weaker MVI condition: Extragradient methods with multi-step exploration. In
+The Twelfth International Conference on Learning Representations, 2024.
+M. B. Giles. Multilevel monte carlo path simulation. Operations research, 56(3):607–617, 2008.
+P. Giselsson and W. M. Moursi. On compositions of special cases of lipschitz continuous operators. Fixed
+Point Theory and Algorithms for Sciences and Engineering, 2021(1):1–38, 2021.
+I. Goodfellow, J. Pouget-Abadie, M. Mirza, B. Xu, D. Warde-Farley, S. Ozair, A. Courville, and Y. Bengio.
+Generative adversarial nets. Advances in neural information processing systems, 27, 2014.
+E. Gorbunov, A. Taylor, S. Horváth, and G. Gidel. Convergence of proximal point and extragradient-based
+methods beyond monotonicity: the case of negative comonotonicity. In International Conference on
+Machine Learning, pages 11614–11641. PMLR, 2023.
+B. Grimmer, H. Lu, P. Worah, and V. Mirrokni. The landscape of the proximal point method for nonconvex–
+nonconcave minimax optimization. Mathematical Programming, 201(1-2):373–407, 2023.
+
+14
+
+C. Groetsch. A note on segmenting mann iterates. Journal of Mathematical Analysis and Applications, 40(2):
+369–372, 1972.
+S. Hajizadeh, H. Lu, and B. Grimmer. On the linear convergence of extragradient methods for nonconvex–
+nonconcave minimax problems. INFORMS Journal on Optimization, 2023.
+B. Halpern. Fixed points of nonexpanding maps. Bulletin of the American Mathematical Society, 73(6):
+957–961, 1967.
+Y.-G. Hsieh, F. Iutzeler, J. Malick, and P. Mertikopoulos. On the convergence of single-call stochastic
+extra-gradient methods. Advances in Neural Information Processing Systems, 32, 2019.
+Y.-P. Hsieh, P. Mertikopoulos, and V. Cevher. The limits of min-max optimization algorithms: Convergence
+to spurious non-critical sets. In International Conference on Machine Learning, pages 4337–4348. PMLR,
+2021.
+Y. Hu, X. Chen, and N. He. On the bias-variance-cost tradeoff of stochastic optimization. Advances in Neural
+Information Processing Systems, 34:22119–22131, 2021.
+D. Kim. Accelerated proximal point method for maximally monotone operators. Mathematical Programming,
+190(1-2):57–87, 2021.
+U. Kohlenbach. On the proximal point algorithm and its halpern-type variant for generalized monotone
+operators in hilbert space. Optimization Letters, 16(2):611–621, 2022.
+G. Kotsalis, G. Lan, and T. Li. Simple and optimal methods for stochastic variational inequalities, i: operator
+extrapolation. SIAM Journal on Optimization, 32(3):2041–2073, 2022.
+M. A. Krasnosel’skii. Two remarks on the method of successive approximations. Uspekhi matematicheskikh
+nauk, 10(1):123–127, 1955.
+G. Lan. Policy mirror descent for reinforcement learning: Linear convergence, new sampling complexity, and
+generalized problem classes. Mathematical programming, 198(1):1059–1106, 2023.
+S. Lee and D. Kim. Fast extra gradient methods for smooth structured nonconvex-nonconcave minimax
+problems. Advances in Neural Information Processing Systems, 34:22588–22600, 2021.
+S. Lee and D. Kim. Semi-anchored gradient methods for nonconvex-nonconcave minimax problems, 2024.
+URL https://openreview.net/forum?id=rmLTwKGiSP.
+L. Leuştean and P. Pinto. Quantitative results on a halpern-type proximal point algorithm. Computational
+Optimization and Applications, 79(1):101–125, 2021.
+D. Levy, Y. Carmon, J. C. Duchi, and A. Sidford. Large-scale methods for distributionally robust optimization.
+Advances in Neural Information Processing Systems, 33:8847–8860, 2020.
+L. Liang, K.-C. Toh, and J.-J. Zhu. An inexact halpern iteration for with application to distributionally
+robust optimization. arXiv:2402.06033, 2024.
+F. Lieder. On the convergence rate of the halpern-iteration. Optimization letters, 15(2):405–418, 2021.
+N. Loizou, H. Berard, G. Gidel, I. Mitliagkas, and S. Lacoste-Julien. Stochastic gradient descent-ascent and
+consensus optimization for smooth games: Convergence analysis under expected co-coercivity. Advances in
+Neural Information Processing Systems, 34:19095–19108, 2021.
+A. Madry, A. Makelov, L. Schmidt, D. Tsipras, and A. Vladu. Towards deep learning models resistant to
+adversarial attacks. In International Conference on Learning Representations, 2018.
+Y. Malitsky and M. K. Tam. A forward-backward splitting method for monotone inclusions without
+cocoercivity. SIAM Journal on Optimization, 30(2):1451–1472, 2020.
+
+15
+
+W. R. Mann. Mean value methods in iteration. Proceedings of the American Mathematical Society, 4(3):
+506–510, 1953.
+J. v. Neumann. A model of general economic equilibrium. The Review of Economic Studies, 13(1):1–9, 1945.
+T. Pethick, P. Patrinos, O. Fercoq, V. Cevher, and P. Latafat. Escaping limit cycles: Global convergence
+for constrained nonconvex-nonconcave minimax problems. In International Conference on Learning
+Representations, 2022.
+T. Pethick, O. Fercoq, P. Latafat, P. Patrinos, and V. Cevher. Solving stochastic weak minty variational
+inequalities without increasing batch size. In International Conference on Learning Representations, 2023a.
+T. Pethick, W. Xie, and V. Cevher. Stable nonconvex-nonconcave training via linear interpolation. In
+Thirty-seventh Conference on Neural Information Processing Systems, 2023b.
+E. K. Ryu and W. Yin. Large-scale convex optimization: algorithms & analyses via monotone operators.
+Cambridge University Press, 2022.
+S. Sabach and S. Shtern. A first order method for solving convex bilevel optimization problems. SIAM
+Journal on Optimization, 27(2):640–660, 2017.
+Q. Tran-Dinh. Sublinear convergence rates of extragradient-type methods: A survey on classical and recent
+developments. arXiv:2303.17192, 2023.
+Q. Tran-Dinh and Y. Luo. Randomized block-coordinate optimistic gradient algorithms for root-finding
+problems. arXiv:2301.03113, 2023.
+P. Tseng. A modified forward-backward splitting method for maximal monotone mappings. SIAM Journal
+on Control and Optimization, 38(2):431–446, 2000.
+S. J. Wright and B. Recht. Optimization for data analysis. Cambridge University Press, 2022.
+T. Yoon and E. K. Ryu. Accelerated algorithms for smooth convex-concave minimax problems with o (1/kˆ
+2) rate on squared gradient norm. In International Conference on Machine Learning, pages 12098–12109.
+PMLR, 2021.
+T. Yoon and E. K. Ryu. Accelerated minimax algorithms flock together. arXiv:2205.11093, 2022.
+
+16
+
+A
+
+Proofs for Section 2
+
+A.1
+
+Preliminary Results
+
+We start with the properties of the resolvent of a cohypomonotone operator and the properties of the
+subproblem for approximating this resolvent. These important points are also sketched in Section 2.1. We
+present this preliminary result here for the ease of reference throughout the proofs. Most of the conclusions
+follow from the results of Bauschke et al. [2021]. Note that ρ-cohypomonotone in our notation is −ρcomonotone in the notation of Bauschke et al. [2021]. See also [Bauschke et al., 2021, Remark 2.5] for these
+two conventions.
+Fact A.1. Let Assumptions 1 and 2 hold and let η > 0. Then, we have
+(i) The operator Jη(F +G) is single-valued and dom Jη(F +G) = Rd when ρ < η.
+
+
+1
+(ii) The operator Jη(F +G) is 2 1−
+1 − ηρ -cocoercive, and (1 −
+ρ -conically nonexpansive, Id − Jη(FG ) is
+( η)
+α)Id + αJη(F +G) is firmly nonexpansive when ρ < η.
+(iii) For any x̄ ∈ Rd , computing Jη(F +G) (x̄) is equivalent to solving the problem:
+Find x ∈ Rd such that 0 ∈ (Id + η(F + G))(x) − x̄.
+
+(A.1)
+
+The problem (A.1) has a unique solution when ρ < η.
+(iv) The operator Id + ηF is (1 + ηL)-Lipschitz and (1 − ηL)-strongly monotone when η < L1 .
+Proof. (i) By Assumption 2 and the definition of cohypomonotonicity in (1.3), we have that η(F + G) is
+maximally ηρ -cohypomonotone. Then for ηρ < 1, [Bauschke et al., 2021, Corollary 2.14] gives the result.
+1
+(ii) Since η(F + G) is maximally ηρ -cohypomonotone, [Bauschke et al., 2021, Prop. 3.11(ii)] gives 2 1−
+( ηρ )
+conic nonexpansiveness. Cocoercivity of Id − Jη(F +G) then follows from [Bauschke et al., 2021, Corollary
+3.5(iii)].
+
+By the definition of conic nonexpansiveness, we have that T ′ = (1 − 2α)Id + 2αJη(F +G) is nonexpansive.
+By definition, a firmly nonexpansive operator is one that can be written as 12 Id + 12 N for a nonexpansive
+operator N [Bauschke and Combettes, 2017, Remark 4.34(iii)]. Since (1 − α)Id + αJη(F +G) = 12 Id + 12 T ′
+for the nonexpansive T ′ specified in this paragraph, we conclude.
+(iii) Let us denote x̄⋆ = Jη(F +G) (x̄) and use the definition of a resolvent to obtain
+x̄⋆ = Jη(F +G) (x̄) = (Id + η(F + G))−1 (x̄) ⇐⇒ x̄⋆ + η(F + G)(x̄⋆ ) ∋ x̄,
+where the existence of x̄⋆ is guaranteed by (i). Rearranging the inclusion gives (A.1). Uniqueness of the
+solution is due to (i).
+(iv) By Lipschitzness of F and Cauchy-Schwarz inequality, we have
+⟨ηF (x) − ηF (y), x − y⟩ ≥ −η∥F (x) − F (y)∥∥x − y∥ ≥ −ηL∥x − y∥2 .
+As a result, we have that Id + ηF is (1 − ηL)-strongly monotone. We also have by triangle inequality
+that
+∥(Id + ηF )(x) − (Id + ηF )y∥ ≤ ∥x − y∥ + η∥F (x) − F (y)∥ ≤ (1 + ηL)∥x − y∥,
+completing the proof.
+
+17
+
+A.2
+
+Complexity of the Outer loop
+
+Bounding the norm of the iterates.
+Lemma A.2. Let Assumptions 1 and 2 hold. Suppose that the iterates (xk ) of Algorithm 1 satisfy
+∥Jη(F +G) (xk ) − Jeη(F +G) (xk )∥ ≤ εk for some εk > 0 and ρ < η. Then, we have for k ≥ 0 that
+
+
+k
+ρ
+1 X
+∥xk+1 − x⋆ ∥ ≤ ∥x0 − x⋆ ∥ + 1 −
+(i + 1)εi .
+η k + 2 i=0
+Proof. Recall the following notation from Algorithm 1:
+ρ
+η−ρ
+α=1− =
+.
+η
+η
+1
+Then, by Fact A.1(ii), we know that Jη(F +G) is 2α
+-conically nonexpansive. This means that we can write
+1
+1
+Jη(F +G) = (1 − 2α )Id + 2α N for a nonexpansive operator N .
+Adding and subtracting α(1 − βk )Jη(F +G) (xk ) in the definition of xk+1 in Algorithm 1, using conic
+nonexpansiveness of Jη(F +G) , and rearranging gives
+
+
+xk+1 = βk x0 + (1 − βk ) (1 − α)xk + αJeη(F +G) (xk )
+
+
+
+= βk x0 + (1 − βk ) (1 − α)xk + αJη(F +G) (xk ) + α(1 − βk ) Jeη(F +G) (xk ) − Jη(F +G) (xk )
+
+
+1 − βk
+1 − βk
+= βk x 0 +
+xk +
+N (xk ) + α(1 − βk ) Jeη(F +G) (xk ) − Jη(F +G) (xk ) ,
+2
+2
+1
+where the last step is because Jη(F +G) = 2α−1
+2α Id + 2α N for a nonexpansive operator N .
+We now use triangle inequality, nonexpansiveness of N , the definition of εk , and the last equality to obtain
+
+1 − βk
+1 − βk
+∥xk − x⋆ ∥ +
+∥N (xk ) − x⋆ ∥
+2
+2
++ α(1 − βk )∥Jeη(F +G) (xk ) − Jη(F +G) (xk )∥
+
+∥xk+1 − x⋆ ∥ ≤ βk ∥x0 − x⋆ ∥ +
+
+≤ βk ∥x0 − x⋆ ∥ + (1 − βk )∥xk − x⋆ ∥ + α(1 − βk )εk ,
+
+(A.2)
+
+where the inequality used that N x⋆ = x⋆ since N = 2αJη(F +G) + (1 − 2α)Id and that Jη(F +G) (x⋆ ) = x⋆ by
+the definition of x⋆ in (1.2), and Fact A.1(i).
+1
+The result of the lemma now follows by induction after using the definition βk = k+2
+. In particular, the
+assertion is true for k = 0 by inspection. Assume the assertion holds for k = K − 1, then (A.2) gives
+1
+K +1
+α(K + 1)
+∥x0 − x⋆ ∥ +
+∥xK − x⋆ ∥ +
+εK
+K +2
+K +2
+K +2
+!
+K−1
+α X
+α(K + 1)
+1
+K +1
+⋆
+⋆
+∥x0 − x ∥ +
+(i + 1)εi +
+≤
+∥x0 − x ∥ +
+εK
+K +2
+K +2
+K + 1 i=0
+K +2
+
+∥xK+1 − x⋆ ∥ ≤
+
+= ∥x0 − x⋆ ∥ +
+
+K
+α X
+(i + 1)εi ,
+K + 2 i=0
+
+which completes the induction. The statement follows after using α = 1 − ηρ .
+Iteration complexity
+Lemma 2.5. Let Assumptions 1 and 2 hold. Suppose that the iterates (xk ) of Algorithm 1 satisfy
+∥Jη(F +G) (xi ) − Jeη(F +G) (xi )∥ ≤ εi for some εi > 0 and ρ < η. Let R = Id − Jη(F +G) . Then, we have
+for any K ≥ 1 that
+K−1
+
+
+X α
+αK(K + 1)
+K +1 ⋆
+∥R(xK )∥2 −
+∥x − x0 ∥2 ≤
+(k + 1)(k + 2)ε2k + α(k + 1)∥R(xk )∥εk ,
+4
+Kα
+2
+k=0
+
+Pk−1
+α
+where α = 1 − ηρ , as defined in Algorithm 1 and ∥xk − x⋆ ∥ ≤ ∥x0 − x⋆ ∥ + k+1
+i=0 (i + 1)εi .
+18
+
+
+
+Proof of Lemma 2.5. By Fact A.1(ii), we have that Id − Jη(F +G) is 1 − ηρ cocoercive. Recall the definition
+of α from Algorithm 1 and the notation for Id − Jη(F +G) as:
+α=1−
+
+ρ
+η
+
+and R = Id − Jη(F +G) .
+
+With these, we use α-cocoercivity of R:
+⟨R(xk+1 ) − R(xk ), xk+1 − xk ⟩ ≥ α∥R(xk+1 ) − R(xk )∥2 .
+
+(A.3)
+
+By rearranging the update rule of xk+1 in Algorithm 1, we have for k ≥ 0 that
+xk+1 = βk x0 + (1 − βk )xk − α(1 − βk )(Id − Jeη(F +G) )(xk )
+= βk x0 + (1 − βk )xk − α(1 − βk )R(xk ) + α(1 − βk )(Jeη(F +G) − Jη(F +G) )(xk ),
+
+(A.4)
+
+where we added and subtracted α(1 − βk )Jη(F +G) (xk ) and used the definition R = Id − Jη(F +G) .
+We now use a step that is common in the rate analysis of Halpern-type methods, which can be seen for
+example in Diakonikolas [2020] or Yoon and Ryu [2021]. In particular, from (A.4), we obtain two identical
+representations for xk+1 − xk :
+xk+1 − xk = βk (x0 − xk ) − α(1 − βk )R(xk ) + α(1 − βk )(Jeη(F +G) − Jη(F +G) )(xk ),
+βk
+(x0 − xk+1 ) − αR(xk ) + α(Jeη(F +G) − Jη(F +G) )(xk ),
+xk+1 − xk =
+1 − βk
+
+(A.5a)
+(A.5b)
+
+where the second representation follows from subtracting βk xk+1 from both sides of (A.4) and rearranging.
+With these at hand, we develop the left-hand side of (A.3). First, by using (A.5b), we have that
+⟨R(xk+1 ), xk+1 − xk ⟩ =
+
+=
+
+βk
+⟨R(xk+1 ), x0 − xk+1 ⟩ − α⟨R(xk+1 ), R(xk )⟩
+1 − βk
++ α⟨R(xk+1 ), (Jeη(F +G) − Jη(F +G) )(xk )⟩
+
+α
+βk
+∥R(xk+1 )∥2 + ∥R(xk )∥2 − ∥R(xk+1 ) − R(xk )∥2
+⟨R(xk+1 ), x0 − xk+1 ⟩ −
+1 − βk
+2
+e
++ α⟨R(xk+1 ), (Jη(F +G) − Jη(F +G) )(xk )⟩,
+(A.6)
+
+where the last step used the expansion ∥a − b∥2 = ∥a∥2 − 2⟨a, b⟩ + ∥b∥2 .
+Second, by using (A.5a), we have that
+−⟨R(xk ), xk+1 − xk ⟩ = −βk ⟨R(xk ), x0 − xk ⟩ + α(1 − βk )∥R(xk )∥2
+− α(1 − βk )⟨R(xk ), (Jeη(F +G) − Jη(F +G) )(xk )⟩.
+
+(A.7)
+
+After using (A.6) and (A.7) in (A.3) and rearranging, we obtain
+βk
+α
+∥R(xk+1 )∥2 +
+⟨R(xk+1 ), xk+1 − x0 ⟩
+2
+1 − βk
+α
+≤ (1 − 2βk ) ∥R(xk )∥2 + βk ⟨R(xk ), xk − x0 ⟩
+2
+α
++ α⟨R(xk+1 ) − (1 − βk )R(xk ), (Jeη(F +G) − Jη(F +G) )(xk )⟩ − ∥R(xk+1 ) − R(xk )∥2 .
+2
+
+(A.8)
+
+For the third term on the right-hand side of (A.8), we apply Cauchy-Schwarz, triangle and Young’s inequalities
+along with the definition of εk to obtain
+α⟨R(xk+1 ) − (1 − βk )R(xk ), (Jeη(F +G) − Jη(F +G) )(xk )⟩ ≤ α∥R(xk+1 ) − (1 − βk )R(xk )∥εk
+≤ α (∥R(xk+1 ) − R(xk )∥ + βk ∥R(xk )∥) εk
+= α∥R(xk+1 ) − R(xk )∥εk + αβk ∥R(xk )∥εk
+α
+α
+≤ ∥R(xk+1 ) − R(xk )∥2 + ε2k + αβk ∥R(xk )∥εk .
+2
+2
+(A.9)
+19
+
+This is the main point of departure from the existing analysis where this inequality is bounded by
+O (∥xk − x⋆ ∥εk ), cf. [Diakonikolas, 2020, display equation after (14)]. We instead use the last term in
+(A.8) (which we obtained by using the firm nonexpansiveness of (1 − α)Id + αJη(F +G) ) to cancel the
+corresponding error term in (A.9). We use this last estimate in (A.8) and get
+α
+βk
+α
+∥R(xk+1 )∥2 +
+⟨R(xk+1 ), xk+1 − x0 ⟩ ≤ (1 − 2βk ) ∥R(xk )∥2 + βk ⟨R(xk ), xk − x0 ⟩
+2
+1 − βk
+2
+α
++ ε2k + αβk ∥R(xk )∥εk .
+2
+
+(A.10)
+
+Noting the identities
+βk =
+
+1
+k+1
+=⇒ 1 − βk =
+,
+k+2
+k+2
+
+βk
+1
+,
+=
+1 − βk
+k+1
+
+1 − 2βk =
+
+k
+,
+k+2
+
+on (A.10) we obtain
+α
+1
+α k
+1
+∥R(xk+1 )∥2 +
+⟨R(xk+1 ), xk+1 − x0 ⟩ ≤
+∥R(xk )∥2 +
+⟨R(xk ), xk − x0 ⟩
+2
+k+1
+2 k+2
+k+2
+α
+α
+∥R(xk )∥εk ,
++ ε2k +
+2
+k+2
+which holds for k ≥ 0. Multiplying both sides by (k + 1)(k + 2) gives
+α(k + 1)(k + 2)
+∥R(xk+1 )∥2 + (k + 2)⟨R(xk+1 ), xk+1 − x0 ⟩
+2
+αk(k + 1)
+≤
+∥R(xk )∥2 + (k + 1)⟨R(xk ), xk − x0 ⟩
+2
+α
++ (k + 1)(k + 2)ε2k + α(k + 1)∥R(xk )∥εk .
+2
+We sum the inequality for k = 0, 1, . . . , K − 1 to get
+αK(K + 1)
+∥R(xK )∥2 + (K + 1)⟨R(xK ), xK − x0 ⟩
+2
+K−1
+
+X α
+(k + 1)(k + 2)ε2k + α(k + 1)∥R(xk )∥εk .
+≤
+2
+
+(A.11)
+
+k=0
+
+By the standard estimation for the inner product on this left-hand side (using (i) monotonicity of R, which is
+implied by α-cocoercivity of R with α > 0; (ii) definition of x⋆ as R(x⋆ ) = (Id − Jη(F +G) )(x⋆ ) = 0 which
+uses Fact A.1(i); (iii) Young’s inequality), we derive
+(K + 1)⟨R(xK ), xK − x0 ⟩ = (K + 1)⟨R(xK ), x⋆ − x0 ⟩ + (K + 1)⟨R(xK ), xK − x⋆ ⟩
+≥ (K + 1)⟨R(xK ), x⋆ − x0 ⟩
+≥−
+
+αK(K + 1)
+K +1 ⋆
+∥R(xK )∥2 −
+∥x − x0 ∥2 .
+4
+Kα
+
+We use this lower bound on (A.11) to conclude the first assertion. The second claim is essentially Lemma A.2.
+
+A.3
+
+Complexity of the Inner Loop
+
+Theorem 2.7. (See e.g., [Tseng, 2000, Theorem 3.4]) Let B be µ-strongly monotone with µ > 0 and
+⋆
+−1
+LB -Lipschitz; A be maximally monotone, and
+l z = (A + B)m (0) ̸= ∅. For any ζ > 0, running Algorithm 2
+
+with τ = 2L1B and initial point z0 for N =
+
+⋆
+
+∥z0 −z ∥
+4LB
+µ log
+ζ
+
+iterations give
+
+∥zN − z ⋆ ∥ ≤ ζ,
+where the number of calls to evaluations of B and resolvents of A is upper bounded by 2
+20
+
+l
+
+⋆
+
+∥z0 −z ∥
+4LB
+µ log
+ζ
+
+m
+.
+
+Proof. We only derive the number of iterations for ease of reference which follows trivially from [Tseng, 2000,
+Theorem 3.4]. In particular, in the notation of [Tseng, 2000, Theorem 3.4(c)], we select θ = 12 , α = 2L1B and
+assume without loss of generality that LµB ≤ 34 to obtain
+
+
+⋆ 2
+
+∥zt+1 − z ∥ ≤
+
+µ
+1−
+2LB
+
+
+
+∥zt − z ⋆ ∥2 ,
+
+which after unrolling gives that
+N
+
+µ
+∥z0 − z ⋆ ∥2 .
+∥zN − z ∥ ≤ 1 −
+2LB
+m
+l
+⋆
+∥
+iterations, we have ∥zN − z ⋆ ∥2 ≤ ζ 2 .
+Standard manipulations give that after N = 4LµB log ∥z0 −z
+ζ
+⋆ 2
+
+A.4
+
+Total complexity
+
+Theorem 2.1. Let Assumptions 1 and 2 hold. Let η < L1 in Algorithm 1 and suppose ρ < η. For any
+k = 1, . . . , K, we have that (xk ) from Algorithm 1 satisfies
+1
+16∥x0 − x⋆ ∥2
+2
+∥x
+−
+J
+(x
+)∥
+≤
+.
+k
+k
+η(F
++G)
+η2
+(η − ρ)2 (k + 1)2
+The number of first-order oracles used at iteration k of Algorithm 1 is upper-bounded by
+
+
+√
+4(1 + ηL)
+log(98 k + 2 log(k + 2)) .
+1 − ηL
+Proof of Theorem 2.1. We recall the notations
+α=1−
+
+ρ
+η
+
+and R = Id − Jη(F +G)
+
+and start from the result of Lemma 2.5 which states for K ≥ 1 that
+K−1
+
+
+X α
+K +1 ⋆
+αK(K + 1)
+∥R(xK )∥2 ≤
+∥x − x0 ∥2 +
+(k + 1)(k + 2)ε2k + α(k + 1)∥R(xk )∥εk .
+4
+Kα
+2
+k=0
+
+Let us set
+εk = √
+
+γ∥R(xk )∥
+k + 2 log(k + 2)
+
+(A.12)
+
+and note that we will not evaluate εk but we will prove that for a computable number of inner iterations Nk ,
+this error criterion will be satisfied.
+We substitute the definition of εk to the previous inequality and get
+K−1 
+
+X
+αK(K + 1)
+K +1
+∥R(xK )∥2 ≤
+∥x0 − x⋆ ∥2 +
+4
+Kα
+
+k=0
+
+√
+
+αγ 2 (k + 1)∥R(xk )∥2
+αγ k + 2∥R(xk )∥2
++
+. (A.13)
+log(k + 2)
+2 log2 (k + 2)
+
+We now show by induction that
+∥R(xk )∥ ≤
+
+4∥x0 − x⋆ ∥
+α(k + 1)
+
+∀k ≥ 1.
+
+(A.14)
+
+Note that α-cocoercivity of R and R(x⋆ ) = 0 gives ∥R(x0 )∥ ≤ α1 ∥x0 − x⋆ ∥. For k = 1, we have by
+α-cocoercivity of R, R(x⋆ ) = 0 and Lemma A.2 that
+
+
+1
+1
+γ∥x0 − x⋆ ∥
+2∥x0 − x⋆ ∥
+∥R(x1 )∥ ≤ ∥x1 − x⋆ ∥ ≤
+∥x0 − x⋆ ∥ + √
+<
+,
+(A.15)
+α
+α
+α
+2 2 log 2
+21
+
+1
+for γ = 98
+, which establishes the base case of induction. Now we assume (A.14) holds for all k ≤ K − 1.
+Then, we use (A.13) for K ≥ 2 (where we also use K+1
+K ≤ 2):
+√
+
+K−1
+X  αγ 2 (k + 1)∥R(xk )∥2
+αγ k + 2∥R(xk )∥2
+αK(K + 1)
+2
++
+∥R(xK )∥2 ≤ ∥x0 − x⋆ ∥2 +
+4
+α
+log(k + 2)
+2 log2 (k + 2)
+k=0
+√
+
+
+K−1
+X
+16γ k + 2∥x0 − x⋆ ∥2
+2
+8γ 2 ∥x0 − x⋆ ∥2
+⋆ 2
++
+≤ ∥x0 − x ∥ +
+.
+α
+α(k + 1)2 log(k + 2)
+α(k + 1) log2 (k + 2)
+k=0
+
+Since we have that
+√
+K−1
+X
+8
+16 k + 2
+< 28 and
+< 49,
+(k + 1)2 log(k + 2)
+(k + 1) log2 (k + 2)
+k=0
+k=0
+
+K−1
+X
+
+1
+results in
+the value γ = 98
+
+αK(K + 1)
+2.6
+∥R(xK )∥2 ≤
+∥x0 − x⋆ ∥2 .
+4
+α
+A direct implication of this inequality is that
+10.4
+∥x0 − x⋆ ∥2
+∥R(xK )∥2 ≤ 2
+α K(K + 1)
+15.6
+≤ 2
+∥x0 − x⋆ ∥2 ,
+α (K + 1)2
+1
+1.5
+where we used K(K+1)
+≤ (K+1)
+2 which holds when K ≥ 2. This completes the induction.
+We next see that with Nk set as in Algorithm 1, we get the inexactness level specified by εk and the
+oracle complexity of each iteration is as claimed in the statement.
+At iteration k, to apply the result in Theorem 2.7, we identify the following settings from Algorithm 1
+
+A ≡ ηG,
+
+B(·) ≡ (Id + ηF )(·) − xk ,
+
+z0 ≡ xk ,
+
+z ⋆ ≡ Jη(F +G) (xk ),
+
+ζ ≡ εk
+
+⋆
+
+=⇒ z0 − z = (Id − Jη(F +G) )(xk ) = R(xk )
+hence B is (1 + ηL)-Lipschitz and (1 − ηL)-strongly monotone due to Fact A.1(iv). Existence of z ⋆ is
+guaranteed by Fact A.1(iii).
+We now see that by the setting of
+ 
+
+
+√
+4(1 + ηL)
+4(1 + ηL)
+∥R(xk )∥
+T =
+log(98 k + 2 log(k + 2)) =
+log
+,
+1 − ηL
+1 − ηL
+εk
+Theorem 2.7 tells us that
+∥Jeη(F +G) (xk ) − Jη(F +G) (xk )∥ ≤ εk ,
+for εk given in (A.12), as claimed.
+Since each iteration of Algorithm 2 uses 2 evaluations of F and 1 resolvent for G, the first-order oracle
+complexity is 2Nk and the result follows.
+We now continue with the proof of Corollary 2.2 which follows trivially from Theorem 2.1.
+l
+m
+⋆
+0 −x ∥
+Proof of Corollary 2.2. By Theorem 2.1, we have that after at most 4∥x
+iterations, i.e., for a K such
+(η−ρ)ε
+that
+
+
+4∥x0 − x⋆ ∥
+K≤
+,
+(A.16)
+(η − ρ)ε
+we are guaranteed to have
+η −1 ∥(Id − Jη(F +G) )(xK )∥ ≤ ε.
+Total number of first-oracle calls during the run of the algorithm then be calculated as
+
+
+
+K
+X  4(1 + ηL)
+√
+√
+4(1 + ηL)
+log(98 k + 2 log(k + 2)) ≤ K ·
+log(98 K + 2 log(K + 2)) + 1 .
+1 − ηL
+1 − ηL
+k=1
+
+We conclude after using (A.16).
+22
+
+B
+
+Proofs for Section 3
+
+B.1
+
+Preliminary results
+
+We now derive similar properties to Fact A.1 but with Assumption 3. These proofs are slightly more involved
+than Fact A.1 to accommodate the weaker assumption.
+We start with the definition of conic quasi-nonexpansiveness that will be used in Fact B.1. Recall that an
+operator N is quasi-nonexpansive when ∥N x − x⋆ ∥ ≤ ∥x − x⋆ ∥ where x⋆ is a fixed point of N .
+Definition 1. T : Rd → Rd is α-conically quasi-nonexpansive if there exists a quasi-nonexpansive operator
+N : Rd → Rd such that T = (1 − α)Id + αN .
+This is a modification of conic nonexpansiveness in [Bauschke et al., 2021, Definition 3.1]. In Appendix B.1.1,
+we show the conic quasi-nonexpansiveness (and related properties) of the resolvent of a star-cohypomonotone
+operator in view of Assumption 3, by invoking the corresponding arguments of Bauschke et al. [2021] restricted
+to a point in the domain and a fixed point of the resolvent. Then we show star -cocoercivity of Id − Jη(F +G)
+which facilitates the analysis of KM iteration.
+Fact B.1. Let Assumptions 1 and 3 hold. Then, we have
+(i) The operator Jη(F +G) is single-valued and dom Jη(F +G) = Rd when η < L1 .
+
+
+1
+(ii) The operator Jη(F +G) is 2 1−
+1 − ηρ -star-cocoercive
+ρ -conically quasi-nonexpansive and Id − Jη(FG ) is
+( η)
+when ρ < η.
+(iii) For any x̄ ∈ Rd , computing Jη(F +G) (x̄) is equivalent to solving the problem
+Find x ∈ Rd such that 0 ∈ (Id + η(F + G))(x) − x̄.
+
+(B.1)
+
+The problem (B.1) has a unique solution when η < L1 .
+(iv) The operator Id + ηF is (1 + ηL)-Lipschitz and (1 − ηL)-strongly monotone when η < L1 .
+Proof.
+(i) When F is L-Lipschitz, it is maximally L-hypomonotone (see e.g., [Giselsson and Moursi, 2021, Lemma
+2.12]) and ηF is maximally ηL-hypomonotone since it is ηL-Lipschitz.
+By [Dao and Phan, 2019, Lemma 3.2(ii)], we know that ηF + Id is maximally (1 − ηL)-(strongly)
+monotone. Then, using this and maximal monotonicity of G, we have by [Bauschke and Combettes,
+2017, Corollary 25.5] that Id + η(F + G) is maximally (1 − ηL)-(strongly) monotone. Invoking [Dao
+and Phan, 2019, Lemma 3.2(ii)] again gives us that η(F + G) is maximally ηL-hypomonotone.
+We can then use [Bauschke et al., 2021, Lemma 2.8] to obtain that (η(F + G))−1 is maximally ηLcohypomonotone. This can be combined with [Bauschke et al., 2021, Corollary 2.14] to get the result
+when ηL < 1.
+(ii) Since F + G has a ρ-weak MVI solution under Assumption 3, we have that η(F + G) has ρ/η-weak
+MVI solution, i.e., by simple change of variables, we have for some η > 0
+⟨ηu, x − x∗ ⟩ ≥ ηρ∥u∥2 where u ∈ (F + G)(x)
+ρ
+⇐⇒ ⟨v, x − x∗ ⟩ ≥ ∥v∥2 where v ∈ η(F + G)(x).
+η
+1
+Proposition B.4 then gives us that Jη(F +G) is 2 1−
+-conically quasi-nonexpansive and then we have
+( ηρ )
+
+
+that Id − Jη(F +G) is 1 − ηρ star-cocoercive by Corollary B.3.
+
+(iii) The proof is the same as Fact A.1(iii) where the only difference is that now we ensure the existence of
+Jη(F +G) (x̄) with (i). Uniqueness also follows from this.
+(iv) The proof is the same as Fact A.1(iv).
+23
+
+B.1.1
+
+Properties Related to Conic Quasi-Nonexpansiveness
+
+This section particularizes the notion and properties of the α-conic nonexpansiveness in Bauschke et al. [2021]
+to their star variants. The aim is to show that the properties extend to their star or quasi -variants when
+we use weak MVI condition instead of cohypomonotonicity. This sections implicitly assumes that JA for
+operator A : Rd ⇒ Rd is well-defined, sufficient conditions for which is shown in Fact B.1. We say that an
+operator N is quasi-nonexpansive when ∥N x − x⋆ ∥ ≤ ∥x − x⋆ ∥ where x⋆ is a fixed point of N .
+Lemma B.2. (See [Bauschke et al., 2021, Lemma 3.4]) Consider T : Rd → Rd and let T = (1 − α)Id + αN .
+Then, N is quasi-nonexpansive if and only if we have, for all x ∈ Rd ,
+2α ⟨T x − x⋆ , (Id − T )x⟩ ≥ (1 − 2α)∥(Id − T )x∥2 ,
+or equivalently
+
+
+1
+1−
+α
+
+
+x+
+
+1
+T x − x⋆ ≤ ∥x − x⋆ ∥.
+α
+
+(B.2)
+
+Proof. Using α2 ∥a∥2 − ∥(α − 1)a + b∥2 = 2α ⟨b, a − b⟩ − (1 − 2α)∥a − b∥2 (see [Bauschke et al., 2021, Lemma
+3.3]) with a = x − x⋆ and b = T x − x⋆ , we have
+0 ≤ 2α ⟨T x − x⋆ , (Id − T )x⟩ − (1 − 2α)∥(Id − T )x∥2
+= α2 ∥x − x⋆ ∥2 − ∥(α − 1)(x − x⋆ ) + T x − x∗ ∥2
+= α2 ∥x − x⋆ ∥2 − ∥(α − 1)(x − x⋆ ) + (1 − α)(x − x⋆ ) + α(N x − x⋆ )∥2
+= α2 (∥x − x⋆ ∥2 − ∥N x − x⋆ ∥2 ),
+
+which gives the assertion. Last claim follows by substituting N = α1 T + 1 − α1 Id in the definition of
+quasi-nonexpansiveness for N .
+Corollary B.3. (See [Bauschke et al., 2021, Corollary 3.5(iii)]) T : Rd → Rd is α-conically quasi-nonexpansive
+1
+if and only if Id − T is 2α
+-star-cocoercive.
+Proof. We use Lemma B.2:
+⋆
+
+
+
+⟨T x − x , (Id − T )x⟩ ≥
+
+
+1
+− 1 ∥(Id − T )x∥2
+2α
+
+⇔
+
+⟨x − x⋆ , (Id − T )x⟩ ≥
+
+1
+∥(Id − T )x∥2 ,
+2α
+
+which is simply adding to both sides ∥(Id − T )(x)∥2 .
+Proposition B.4. (See [Bauschke et al., 2021, Proposition 3.6(i)]) Let A = T −1 −Id and set N = α1 T − 1−α
+α Id,
+i.e., T = JA = (Id + A)−1 = (1 − α)Id + αN . Then, T is α-conically quasi-nonexpansive if and only if A is
+1
+-star-cohypomonotone, i.e.,
+1 − 2α
+
+
+1
+⟨x − x⋆ , u⟩ ≥ − 1 −
+∥u∥2 ∀(x, u) ∈ gra A.
+2α
+Proof.
+
+We see the two directions:
+
+“⇒” Let (x, u) ∈ gra A. Then by definition of A = T −1 − Id and manipulations, it follows that (x, u) =
+(T (x + u), (Id − T )(x + u)). By Lemma B.2 invoked with x ← x + u, we have
+2α ⟨T (x + u) − x⋆ , (Id − T )(x + u)⟩ ≥ (1 − 2α)∥(Id − T )(x + u)∥2
+⇔ 2α ⟨x − x⋆ , u⟩ ≥ (1 − 2α)∥u∥2 ,
+where the last step substituted (x, u) = (T (x + u), (Id − T )(x + u)).
+“⇐” Since (T x, (Id − T )x) ∈ gra A, we have by star-cohypomonotonicity that ⟨T x − x⋆ , (Id − T )x⟩ ≥
+1
+2
+2α − 1 ∥(Id − T )x∥ . In view of Lemma B.2, we deduce conic quasi-nonexpansiveness.
+
+24
+
+B.2
+
+Complexity of the Outer Loop
+
+Bounding the norm of iterates.
+iterates.
+
+Just like Appendix A, we start with the bound of the norms of the
+
+Lemma B.5. Let Assumptions 1 and 3 hold. Suppose that the iterates (xk ) of Algorithm 3 satisfy
+∥Jη(F +G) (xk ) − Jeη(F +G) (xk )∥ ≤ εk for some εk > 0 and ρ < η. Then, we have for k ≥ 0 that
+
+
+ρ
+εk .
+∥xk+1 − x⋆ ∥ ≤ ∥xk − x⋆ ∥ + 1 −
+η
+1
+-conically quasi-nonexpansive. Then, by property
+Proof. From Fact B.1(ii), we know that Jη(F +G) is 2 1−
+( ηρ )
+
+
+
+(B.2) derived in Lemma B.2, since Jη(F +G) is also 1−1 ρ -conically quasi-nonexpansive due to 2 1 − ηρ
+η
+
+≥ 1 − ηρ
+
+(see also Corollary B.3), we have
+
+
+ρ
+ρ
+xk + 1 −
+Jη(F +G) (xk ) − x⋆ ≤ ∥xk − x⋆ ∥.
+η
+η
+
+(B.3)
+
+By the definition of xk+1 in Algorithm 3, the definition of εk and triangle inequality, we have for k ≥ 0 that
+
+
+
+
+ρ
+ρ
+ρ
+∥xk+1 − x⋆ ∥ ≤
+xk + 1 −
+Jη(F +G) (xk ) − x⋆ + 1 −
+∥Jη(F +G) (xk ) − Jeη(F +G) (xk )∥
+η
+η
+η
+
+
+
+
+ρ
+ρ
+ρ
+⋆
+xk + 1 −
+Jη(F +G) (xk ) − x + 1 −
+εk .
+≤
+η
+η
+η
+Combining with (B.3) gives the result.
+Iteration complexity.
+outer loop.
+
+Equipped with this result, we proceed to deriving the iteration complexity of the
+
+Lemma 3.5. Let Assumptions 1 and 3 hold. Suppose that the iterates (xk ) of Algorithm 3 satisfy
+∥Jη(F +G) (xk ) − Jeη(F +G) (xk )∥ ≤ εk for some εk > 0 and ρ < η. Then, we have for K ≥ 1 that
+K−1
+X
+k=0
+
+∥(Id − Jη(F +G) )(xk )∥2 ≤
+
+K−1
+
+K−1
+
+k=0
+
+k=0
+
+X
+2η 2
+4η X
+∥x0 − x⋆ ∥2 + 6
+ε2k +
+∥xk − x⋆ ∥εk ,
+2
+(η − ρ)
+η−ρ
+
+(B.4)
+
+where
+
+
+
+ρ
+∥xk − x⋆ ∥ ≤ ∥xk−1 − x⋆ ∥ + 1 −
+εk−1 .
+η
+
+
+Proof. From Fact B.1(ii), we have that Id − Jη(F +G) is 1 − ηρ -star cocoercive. Let us recall our running
+notations:
+ρ
+e = Id − Jeη(F +G) .
+α = 1 − , R = Id − Jη(F +G) , R
+η
+
+As a result, we have the following equivalent representation of xk+1 (see the definition in Algorithm 3):
+
+
+
+ρ 
+Id − Jeη(F +G) (xk )
+xk+1 = xk − 1 −
+η
+e
+= xk − αR(xk ).
+(B.5)
+Then, by α-star-cocoercivity of R, we have
+⟨R(xk ), xk − x⋆ ⟩ ≥ α∥R(xk )∥2 .
+
+25
+
+(B.6)
+
+A simple decomposition gives
+⟨R(xk ), xk − x⋆ ⟩ = ⟨ e
+R(xk ), xk − x⋆ ⟩ + ⟨R(xk ) − e
+R(xk ), xk − x⋆ ⟩.
+
+(B.7)
+
+We estimate the first term on the right-hand side of (B.7) as
+1
+⟨xk − xk+1 , xk − x⋆ ⟩
+α
+
+1
+∥xk − xk+1 ∥2 + ∥xk − x⋆ ∥2 − ∥xk+1 − x⋆ ∥2
+=
+2α
+ 3α
+1
+3α e
+≤
+∥xk − x⋆ ∥2 − ∥xk+1 − x⋆ ∥2 +
+∥R(xk )∥2 +
+∥R(xk ) − R(xk )∥2
+2α
+4
+2
+ 3α
+3αε2k
+1
+∥xk − x⋆ ∥2 − ∥xk+1 − x⋆ ∥2 +
+∥R(xk )∥2 +
+,
+≤
+2α
+4
+2
+
+e k ), xk − x⋆ ⟩ =
+⟨R(x
+
+(B.8)
+
+where we used the definition of xk+1 from (B.5) in the first step, standard expansion ∥a − b∥2 = ∥a∥2 −
+2⟨a, b⟩ + ∥b∥2 for the second step, the definition of xk+1 from (B.5) and Young’s inequality in the third step,
+ek , εk in the last step.
+and the definitions of Rk , R
+For the second term on the right-hand side of (B.7), we have by Cauchy-Schwarz inequality and the
+e and εk that
+definition of R
+e k ), xk − x⋆ ⟩ ≤ ∥R(xk ) − R(x
+e k )∥∥xk − x⋆ ∥
+⟨R(xk ) − R(x
+≤ ∥xk − x⋆ ∥εk .
+
+(B.9)
+
+We combine (B.8) and (B.9) in (B.7), plug in the result to (B.6) and rearrange to obtain
+ 3αε2k
+α
+1
+∥R(xk )∥2 ≤
+∥xk − x⋆ ∥2 − ∥xk+1 − x⋆ ∥2 +
++ ∥xk − x⋆ ∥εk .
+4
+2α
+2
+The result follows by multiplying both sides by 4/α, summing for k = 0, 1, . . . , K − 1, and using the definition
+of α. The bound on ∥xk − x⋆ ∥2 follows by Lemma B.5.
+
+B.3
+
+Complexity of the Inner Loop
+
+In a modular fashion, we will use precisely the same algorithm for the inner loop, i.e., the Forward-BackwardForward (FBF) algorithm of Tseng [2000] like the Section A.3. Hence the complexity of the inner loop is the
+same as Theorem 2.7. As we see in the next section, the accuracy required by Jeη(F +G) is slightly different
+leading to the number of inner loop iterations Nk in Algorithm 3 to be slightly different than Algorithm 1.
+
+B.4
+
+Total Complexity
+
+Theorem 3.1. Let Assumptions 1 and 3 hold. Let η < L1 in Algorithm 3 and suppose that ρ < η. For any
+K > 1, we have that
+K−1
+1 X 1
+11∥x0 − x⋆ ∥2
+2
+∥x
+−
+J
+(x
+)∥
+≤
+.
+k
+k
+η(F
++G)
+K
+η2
+(η − ρ)2 K
+k=0
+
+The number of first-order oracles used at iteration k of Algorithm 3 is upper bounded by
+
+
+4(1 + ηL)
+log(8(k + 2) log2 (k + 2)) .
+1 − ηL
+Remark B.6. It is straightforward to convert this to a last-iterate result if we additionally assume cohypomonotonicity as in Pethick et al. [2023b], but we refrain from doing so since the main point of this section
+is to relax cohypomonotonicity.
+
+26
+
+Proof of Theorem 3.1. Recall the notations α = 1 − ηρ and R = Id − Jη(F +G) . Let us set
+εk =
+
+1
+∥xk − Jη(F +G) (xk )∥
+8(k + 1) log2 (k + 2)
+
+(B.10)
+
+and note, just as in the proof of Theorem 2.1, that we will not evaluate the value of εk but we will prove that
+for the number of iterations that FBF runs at each KM iteration in Algorithm 3, the error criterion required
+by εk is satisfied.
+By using the definition of εk in Lemma B.5 gives
+∥xk+1 − x⋆ ∥ ≤ ∥xk − x⋆ ∥ +
+
+α
+∥xk − Jη(F +G) (xk )∥.
+8(k + 1) log2 (k + 2)
+
+(B.11)
+
+We note that α = 1 − ηρ ≤ 1 and since R = Id − Jη(F +G) is α-star cocoercive as shown in Fact B.1(ii), we
+have that Id − Jη(F +G) is α−1 -star Lipschitz and hence by (Id − Jη(F +G) )(x⋆ ) = 0 we have
+∥(Id − Jη(F +G) )(xk )∥ = ∥(Id − Jη(F +G) )(xk ) − (Id − Jη(F +G) )(x⋆ )∥ ≤ α−1 ∥xk − x⋆ ∥.
+
+(B.12)
+
+Consequently, (B.11) becomes, after summing for k = 0, 1, . . . , K − 1 that
+⋆
+
+⋆
+
+∥xK − x ∥ ≤ ∥x0 − x ∥ +
+
+K−1
+X
+
+1
+∥xi − x⋆ ∥.
+2
+8(i
++
+1)
+log
+(i
++
+2)
+i=0
+
+With this, we can show by induction that
+∥xk − x⋆ ∥ ≤ 2∥x0 − x⋆ ∥
+
+∀k ≥ 0,
+
+(B.13)
+
+P∞
+1
+because i=0 (i+1) log
+2 (i+2) < 4.
+We use (B.13) in the result of Lemma 3.5 to obtain (also noting the definitions of α and R)
+K−1
+X
+
+∥R(xk )∥2 ≤
+
+k=0
+
+K−1
+
+K−1
+
+k=0
+
+k=0
+
+X
+2
+4 X
+⋆ 2
+2
+∥x
+−
+x
+∥
++
+6ε
++
+2∥x0 − x⋆ ∥εk .
+0
+k
+α2
+α
+
+(B.14)
+
+By using (B.13) and (B.12) in (B.10) we also know the following upper bound on εk :
+εk ≤
+
+∥x0 − x⋆ ∥
+.
+4α(k + 1) log2 (k + 2)
+
+With this, (B.14) becomes
+K−1
+X
+k=0
+
+∥R(xk )∥2 ≤
+
+K−1
+
+K−1
+
+k=0
+
+k=0
+
+X
+X
+2
+2∥x0 − x⋆ ∥2
+3∥x0 − x⋆ ∥2
+⋆ 2
+∥x
+−
+x
+∥
++
++
+0
+4
+α2
+8α2 (k + 1)2 log (k + 2)
+α2 (k + 1) log2 (k + 2)
+
+11
+< 2 ∥x0 − x⋆ ∥2 ,
+(B.15)
+α
+PK−1
+PK−1
+3
+2
+since k=0 8(k+1)2 log
+4 (k+2) < 2 and
+k=0 (k+1) log2 (k+1) < 7. This establishes the first part of the assertion.
+We next see that, with Nk set as in Algorithm 3, we get the inexactness level specified by εk in (B.10)
+and we verify that the oracle complexity of each iteration is as claimed in the statement.
+For the second part of the result, we proceed similar to the proof of Theorem 2.1. Namely, at iteration k,
+we apply the result in Theorem 2.7. For this, let us identify the following from the definitions in Algorithm 3
+A ≡ ηG,
+
+B(·) ≡ (Id + ηF )(·) − xk ,
+
+z0 ≡ xk ,
+
+z ⋆ ≡ Jη(F +G) (xk ),
+
+ζ ≡ εk
+
+=⇒ z0 − z ⋆ = (Id − Jη(F +G) )(xk ) = R(xk ).
+As before, we have that B is (1 + ηL)-Lipschitz and (1 − ηL)-strongly monotone due to Fact B.1(iv). Existence
+of z ⋆ is guaranteed by Fact B.1(iii) since η < L1 .
+27
+
+We now see that by the setting of Nk from Algorithm 3 and definition of εk in (B.10), we have
+
+ 
+
+4(1 + ηL)
+4(1 + ηL)
+∥R(xk )∥
+2
+Nk =
+log(8(k + 1) log (k + 2)) =
+log
+.
+1 − ηL
+1 − ηL
+εk
+With this value, Theorem 2.7 gives us
+∥Jeη(F +G) (xk ) − Jη(F +G) (xk )∥ ≤ εk
+as claimed.
+Since each iteration of Algorithm 2 uses 2 evaluations of F and 1 resolvent for G, the number of first-order
+oracle calls at iteration k is 2Nk and the result follows.
+We continue with the proof of Corollary 3.2 which follows trivially from Theorem 3.1.
+Proof of Corollary 3.2. Based on Theorem 3.1, we have that after K iterations where
+
+
+11∥x0 − x⋆ ∥2
+K≤
+η 2 α2 ε2
+
+(B.16)
+
+we are guaranteed to obtain
+K−1
+
+min
+
+0≤k≤K−1
+
+η −1 ∥R(xk )∥ ≤
+
+1 X −1
+η ∥R(xk )∥ ≤ ε.
+K
+k=0
+
+Total number of first-oracle calls during the run of the algorithm then be calculated as
+K
+X
+k=1
+
+
+
+
+4(1 + ηL)
+4(1 + ηL)
+2
+2
+log(8(k + 2) log (k + 2)) ≤ K ·
+log(8(K + 2) log (K + 2)) + 1 .
+1 − ηL
+1 − ηL
+
+We conclude after using (B.16).
+
+B.5
+
+Additional Results
+
+Let us re-emphasize the strategy in the previous proof: we set a target value for εk and then we prove that
+when we run the inner algorithm FBF for a certain computable number of iterations Nk , the criterion enforced
+on Jeη(F +G) by εk is satisfied. However, this number of inner iterations is worst-case. Another alternative,
+which could be more useful in practice is to set εk to a computable value and monitor the progress of the inner
+algorithm and break when εk is attained. One sidenote is that this is attainable in the deterministic case
+considered in this section, however it cannot be done in the stochastic case since the convergence guarantees
+are generally given in expectation.
+This described strategy can be made rigorous with slight changes in the constants in our deterministic
+case. We now see this in the next proposition.
+Corollary B.7. Let Assumptions 1 and 3 hold and let G = ∂ιC for a convex closed set C. Let η < L1 and
+ρ < η in Algorithm 1 with ∥Jeη(F +G) (xk ) − Jη(F +G) (xk )∥ ≤ k log2c(k+2) for any c > 0 and use [Diakonikolas,
+2020, Algorithm 4] to obtain such Jeη(F +G) (xk ) at iteration k. Then, we have that
+K−1
+
+1 X −1
+η ∥(Id − Jη(F +G) )(xk )∥ ≤ ε,
+K
+k=0
+
+with the number of calls to evaluation of F and resolvent of G is bounded by Õ
+
+28
+
+
+
+(1+ηL)((1+c)∥x0 −x⋆ ∥2 +c2 )
+ε2 (η−ρ)2 (1−ηL)
+
+
+
+.
+
+Remark B.8. Note that [Diakonikolas, 2020, Algorithm 4] has a built-in stopping criterion to terminate the
+algorithm when the required accuracy is achieved. The value for εk defined in this corollary is computable
+since it only depends on k and a user-defined constant c. This is an alternative to FBF we used in the main
+text where we use a computable number of iterations to run the inner algorithm rather than using a stopping
+criterion as [Diakonikolas, 2020, Algorithm 4]. On the one hand, in practice, a stopping criterion can be more
+desirable since the worst-case number of iterations can be pessimistic. On the other hand, the strategy of
+using a stopping criterion is inherently more complicated in the stochastic case whereas using a worst-case
+computable number of inner iteration is still easily implementable. This is why we considered the latter
+setting throughout the paper. However, this corollary is still included for the former strategy.
+Proof of Corollary B.7. We obtain the result by modifying the proof of Theorem 3.1. We set
+εk =
+
+c
+,
+(k + 1) log2 (k + 2)
+
+for any c > 0.
+By using this on Lemma B.5 and summing the result for k = 0, 1, . . . , K − 1 we obtain
+∥xk − x⋆ ∥ ≤ ∥x0 − x⋆ ∥ + α
+
+K−1
+X
+
+c
+(k + 1) log2 (k + 2)
+k=0
+
+≤ ∥x0 − x⋆ ∥ + 4αc,
+since
+
+PK−1
+
+1
+k=0 (k+1) log2 (k+2) < 4. We use this bound on the result of Lemma 3.5 to obtain
+K−1
+X
+k=0
+
+K−1
+K−1
+X
+6c2
+4 X c(∥x0 − x⋆ ∥ + 4αc)
+2
+⋆ 2
+∥x
+−
+x
+∥
++
++
+0
+α2
+(k + 1)2 log4 (k + 2) α k=0 (k + 1) log2 (k + 2)
+k=0
+
+
+2
+16c
+≤
++
+∥x0 − x⋆ ∥2 + 30c2 + 64c2 ,
+α2
+α
+
+∥R(xk )∥2 ≤
+
+2
+which
+ the result after dividing by η and noting that [Diakonikolas, 2020, Lemma 17] gives complexity
+ gives
+1+ηL
+e
+for obtaining such a Jeη(F +G) (xk ) with [Diakonikolas, 2020, Algorithm 4].
+O
+1−ηL
+
+We continue with the result mentioned in Remark 3.4.
+Corollary B.9. Let Assumptions 1 and 3 hold. Let η < L1 and ρ < η.
+(i) Let G ≡ 0 and consider Algorithm 3. Then we have that min0≤k≤K−1 ∥F (xk )∥ ≤ 2ε with the first-order
+oracle calls bounded by
+!
+(1 + ηL)∥x0 − x⋆ ∥2
+e
+O
+.
+2
+ε2 (η − ρ) (1 − ηL)
+(ii) Let G ≡ ∂ιC for a convex closed set C ⊆ Rd . Given ε > 0, consider Algorithm 3 with the update
+Jeη(F +G) (xk ) replaced with [Diakonikolas, 2020, Algorithm 4] with error criterion ∥Jeη(F +G) (xk ) −
+ηε2
+Jη(F +G) (xk )∥ ≤
+. Then, for xout = arg minx∈{x ,...,x } ∥x − Jeη(F +G) (x)∥, we have that
+2
+(k+1) log (k+3)
+
+0
+
+k−1
+
+η −1 ∥(Id − Jη(F +G) )(xout )∥ ≤ 2ε + 3ε2 with the first-order oracle calls bounded by
+!
+(1 + ηL)∥x0 − x⋆ ∥2
+e
+O
+.
+2
+ε2 (η − ρ) (1 − ηL)
+
+(B.17)
+
+See also Remark 2.3 for details on how we can use this result to further obtain a guarantee like dist(0, (F +
+G)(xout )) ≤ ε.
+
+29
+
+Proof of Corollary B.9. (i) In this case, we start from the final steps of the proof of Theorem 3.1 (see
+(B.15)) which, after using R = Id − Jη(F +G) , gives us that
+K−1
+
+1 X −2
+η ∥xk − JηF (xk )∥2 ≤ ε2 ,
+K
+
+(B.18)
+
+k=0
+
+with the prescribed complexity bound given in Corollary 3.2. Let us define x̄k = JηF (xk ).
+On the one hand, we use the definition of resolvent to obtain
+x̄k = JηF (xk ) ⇐⇒ x̄k + ηF (x̄k ) = xk ⇐⇒ xk − x̄k = ηF (x̄k ),
+which, in view of (B.18), means that we have
+K−1
+
+1 X
+∥F (x̄k )∥2 ≤ ε2 .
+K
+
+(B.19)
+
+k=0
+
+On the other hand, we know by Young’s inequality and Lipschitzness of F that
+K−1
+
+K−1
+
+K−1
+
+1 X
+1 X
+1 X
+∥F (xk )∥2 ≤
+2∥F (x̄k )∥2 +
+2∥F (xk ) − F (x̄k )∥2
+K
+K
+K
+k=0
+
+≤
+
+1
+K
+
+k=0
+
+k=0
+
+K−1
+X
+
+K−1
+X
+
+2∥F (x̄k )∥2 +
+
+k=0
+2
+
+2
+
+≤ (2 + 2η L )ε
+
+1
+K
+
+2L2 ∥xk − x̄k ∥2
+
+k=0
+
+2
+
+< 4ε2 ,
+where we used (B.18) and (B.19).
+2
+
+ηε
+(ii) A slight modification of the proof of Corollary B.7 by using εk = (k+1) log
+2 (k+3) gives us that
+K−1
+
+1 X −2
+η ∥(Id − Jη(F +G) )(xk )∥2 ≤ ε2
+K
+
+(B.20)
+
+k=0
+
+with the complexity bound (B.17). This is because [Diakonikolas, 2020, Lemma 17] showed that
+[Diakonikolas, 2020, Algorithm 4] outputs a Jeη(F +G) (xk ) satisfying the requirement set by εk =
+ηε2
+, with the same worst-case complexity as Theorem 2.7. The difference is that [Diakonikolas,
+(k+1) log2 (k+3)
+
+2020, Algorithm 4] has a computable stopping criterion (instead of the maximum number of iterations
+ηε2
+Algorithm 2 takes) where we can check if εk = (k+1) log
+2 (k+3) accuracy is achieved and break the loop.
+Since we have the pointwise bound ∥Jη(F +G) (xk ) − Jeη(F +G) (xk )∥2 ≤ η 2 ε4 , we derive from (B.20) that
+K−1
+
+1 X −2
+η ∥(Id − Jeη(F +G) )(xk )∥2 ≤ 2(ε2 + ε4 ).
+K
+k=0
+
+Hence, for x
+
+out
+
+defined in the statement, we get
+η −2 ∥(Id − Jeη(F +G) )(xout )∥2 ≤ 2(ε2 + ε4 ).
+
+(B.21)
+
+Then, by using the pointwise bound ∥Jη(F +G) (xk ) − Jeη(F +G) (xk )∥2 ≤ η 2 ε4 for all k, we know that
+η −1 ∥(Id − Jη(F +G) )(xout )∥ ≤ η −1 ∥(Id − Jeη(F +G) )(xout )∥ + η −1 ∥(Jη(F +G) − Jeη(F +G) )(xout )∥
+p
+≤ ε2 + 2(ε4 + ε2 ) < 2ε + 3ε2 ,
+which uses (B.21) and the implication of the error criterion ∥Jη(F +G) (xk ) − Jeη(F +G) (xk )∥ ≤ ηε2 ,
+completing the proof.
+
+30
+
+Assumption
+weak MVI
+
+cohypomonotone
+
+Constraints
+×
+
+Oracle†
+Single
+
+Complexity
+O(ε−4 )
+
+1
+2L
+
+×
+
+Single
+
+O(ε−4 )
+
+Böhm [2022]
+
+1
+2L
+
+×
+
+Single
+
+O(ε−6 )
+
+Pethick et al. [2023a]
+
+1
+2L
+
+✓
+
+Multiple
+
+e
+O(ε−4 )
+
+Theorem C.11
+
+1
+L
+
+✓
+
+Single
+
+e
+O(ε−4 )
+
+Pethick et al. [2023b]
+
+1
+2L
+
+✓
+
+Single
+
+e −6 ) (best)‡
+O(ε
+
+Pethick et al. [2023b]
+
+1
+2L
+
+✓
+
+Single
+
+e
+O(ε−16 ) (last)
+
+Chen and Luo [2022]∗
+
+1
+2L
+
+×
+
+Single
+
+e −2 )
+O(ε
+
+Corollary C.5∗
+
+1
+L
+
+✓
+
+Single
+
+e
+O(ε−4 )
+
+Reference
+Diakonikolas et al. [2021]
+
+Limit of ρ
+
+Choudhury et al. [2023]
+
+√1
+4 2L
+
+Table 2: Comparison of first order algorithms for stochastic problems. Complexity refers to the number of oracle calls
+to get the fixed point residual E∥(Id − Jη(F +G) )(xout )∥ ≤ ε. See also Remark 2.3. † Oracle access refers to the number
+of operator evaluations algorithm makes with one random seed given F (x) = Eξ∼Ξ [Fξ (x)]. For example, “Single”
+refers to algorithms that only access one sample per seed, i.e., only Fξt (xt ), “Multiple” is for algorithms that access
+multiple samples per seed, i.e., Fξt (xt ) and Fξt (xt−1 ). Algorithms with “Multiple” access also make the additional
+assumption that Eξ∼Ξ ∥Fξ (x) − Fξ (y)∥2 ≤ L2 ∥x − y∥2 which is stronger than mere Lipschitzness of F . ‡ (best) refers
+to best iterate in view of Remark 3.3; (last) refers to a last iterate convergence rate. ∗ These works have complexity
+as expected number of oracle calls due to the use of MLMC estimator. See also Appendix D.1 for derivations of the
+complexities when they are not written explicitly in the existing works.
+
+C
+
+Proofs for Section 4
+
+Notation.
+We use the following definitions for conditional expectations: For expectation conditioned
+on the filtration generated by the randomness of xk , . . . , x1 , we use Ek [·] while analyzing Algorithm 4 and
+Algorithm 6. In the notation of Algorithm 5, we similarly use Et+1/2 [·] for the expectation conditioned on
+the filtration generated by the randomness of zt+1/2 , zt , . . . , z1 , z1/2 . Unif denotes the uniform distribution
+and Geom denotes the geometric distribution.
+Table 2 summarizes the existing works for stochastic min-max problems satisfying cohypomonotonicity or
+weak MVI conditions.
+
+C.1
+
+Analysis of the inner loop for stochastic problems
+
+The main change for algorithms in the stochastic case is computing the resolvent approximation Jeη(F +G) (xk ).
+We now need to invoke FBF with unbiased oracles for F , see for example (4.1). For ease of reference, we
+specify the algorithm below. Note that Algorithm 4 is precisely Algorithm 1 when (4.1) is used for estimating
+e is inputted rather than full
+the resolvent and Algorithm 5 is precisely Algorithm 2 when unbiased oracle B
+operator B. Algorithm 5 is a stochastic version of FBF, which is analyzed in the monotone case by Böhm
+et al. [2022].
+Algorithm 4 Stochastic Inexact Halpern iteration for problems with cohypomonotonicity
+1
+Input: Parameters βk = k+2
+, η, L, ρ, α = 1 − ηρ , K > 0, initial iterate x0 ∈ Rd , subroutine FBF given in
+Algorithm 5
+for k = 0, 1, 2, . . . , K 
+− 1 do
+
+l
+m
+3
+2
+Jeη(F +G) (xk ) = FBF xk , Nk , ηG, Id + η Fe, 1 + ηL , where Nk = 1734(k+2) log2 (k+2)
+(1−ηL)
+
+xk+1 = βk x0 + (1 − βk )((1 − α)xk + αJeη(F +G) (xk ))
+end for
+
+31
+
+ein , LB ) from [Tseng, 2000] – Stochastic
+Algorithm 5 FBF(z0 , T, A, B
+2
+e =B
+ein (·) − z0
+, initial iterate z0 ∈ Rd , B(·)
+Input: Parameter τt =
+(t+1)µ+6LB
+
+for t = 0, 1, 2, . . . , N − 1 do
+zt+1/2 = Jτt A (zt − τt e
+B(zt ))
+e
+e t+1/2 )
+zt+1 = zt+1/2 + τt B(zt ) − τt B(z
+end for
+
+More particularly, we solve the following stochastic strongly monotone inclusion problem:
+Find x⋆ ∈ Rd such that 0 ∈ (A + B)(x⋆ ), where B = Eξ∼Ξ [Bξ ].
+Similar results to next theorem appeared in Hsieh et al. [2019], Kotsalis et al. [2022]. We provide a
+proof for being complete and precise since we could not find a particular reference for stochastic FBF with
+strong monotonicity and explicit constants. It is also worth noting that we do not focus on optimizing the
+non-dominant terms. A tight bound for all the terms can be found in Kotsalis et al. [2022] who analyzed a
+different algorithm.
+Theorem C.1. Let z ⋆ = (A + B)−1 (0) ̸= ∅, the operator B be LB -Lipschitz and µ-strongly monotone with
+e : Rd → Rd satisfy E[ e
+µ > 0, A be maximally monotone. Let B
+B(x)] = B(x) and E∥ e
+B(x) − B(x)∥2 ≤ σ 2 .
+Then, we have that the last iterate of Algorithm 5 after running for T iterations, when initialized with z0 , and
+2
+satisfies the bound
+step size τt = (t+1)µ+6L
+B
+E∥zT − z ⋆ ∥2 ≤
+
+6LB /µ∥z0 − z ⋆ ∥2 + 48σ 2 /µ2
+.
+T + 6LB /µ
+
+e and one resolvent of A
+Each iteration of the algorithm uses two evaluations of B
+Proof. Note that the definition of zt+1/2 implies τt A(zt+1/2 ) ∋ zt − zt+1/2 − τt Bξt (zt ). The definition of z ⋆
+implies τt A(z ⋆ ) ∋ −τt B(z ⋆ ) By using this with monotonicity of A, we get
+⟨zt+1/2 − zt + τt e
+B(zt ) − τt B(z ⋆ ), z ⋆ − zt+1/2 ⟩ ≥ 0.
+By the definition of zt+1 , we then have
+⟨zt+1 − zt + τt e
+B(zt+1/2 ) − τt B(z ⋆ ), z ⋆ − zt+1/2 ⟩ ≥ 0.
+
+(C.1)
+
+By taking expectation conditioned on zt+1/2 and also using strong monotonicity of B, we also have
+e t+1/2 ) − τt B(z ⋆ ), zt+1/2 − z ⋆ ⟩ = ⟨τt B(zt+1/2 ) − τt B(z ⋆ ), zt+1/2 − z ⋆ ⟩
+Et+1/2 ⟨τt B(z
+≥ µτt ∥z ⋆ − zt+1/2 ∥2
+µτt ⋆
+≥
+∥z − zt+1 ∥2 − µτt ∥zt+1 − zt+1/2 ∥2
+2
+µτt ⋆
+1
+≥
+∥z − zt+1 ∥2 − ∥zt+1 − zt+1/2 ∥2 ,
+2
+3
+
+(C.2)
+
+2µ
+where the third step is by Young’s inequality and last step is by the definition of τt , i.e., τt µ = (t+1)µ+6L
+≤
+B
+2µ
+1
+6LB ≤ 3 since µ ≤ LB .
+
+
+
+We have, by the elementary identities ⟨a, b⟩ = 12 ∥a∥2 + ∥b∥2 − ∥a − b∥2 = 12 −∥a∥2 − ∥b∥2 + ∥a + b∥2 ,
+that
+⟨zt+1 − zt , z ⋆ − zt+1/2 ⟩ = ⟨zt+1 − zt , z ⋆ − zt+1 ⟩ + ⟨zt+1 − zt , zt+1 − zt+1/2 ⟩
+
+1
+∥zt − z ⋆ ∥2 − ∥zt+1 − z ⋆ ∥2 − ∥zt − zt+1/2 ∥2 + ∥zt+1 − zt+1/2 ∥2 .
+=
+2
+32
+
+(C.3)
+
+Using (C.2) and (C.3) on (C.1) after taking total expectation, using tower rule and dividing both sides by τt
+gives
+
+
+1
+µ
+1
+5
+1
++
+E∥z ⋆ − zt+1 ∥2 ≤
+E∥z ⋆ − zt ∥2 +
+E∥zt+1 − zt+1/2 ∥2 −
+E∥zt − zt+1/2 ∥2 .
+(C.4)
+2τt
+2
+2τt
+6τt
+2τt
+Definition of zt+1 in Algorithm 5 gives
+5τ 2 e
+5
+2
+e
+∥zt+1 − zt+1/2 ∥ = t ∥B(z
+t ) − B(zt+1/2 )∥
+6
+6
+
+5τ 2 
+B(zt ) − B(zt )∥2 + ∥B(zt ) − B(zt+1/2 )∥2 + ∥B(zt+1/2 ) − e
+≤ t ∥e
+B(zt+1/2 )∥2
+2
+5τ 2 L2
+≤ 5τt2 σ 2 + t B ∥zt − zt+1/2 ∥2 ,
+2
+e and Lipschitzness of B.
+where the last line is by the variance bound assumed on B
+With this, we get in place of (C.4) that
+
+
+
+
+1
+µ
+1
+1 5τt2 L2B
+1
++
+E∥z ⋆ − zt+1 ∥2 ≤
+E∥z ⋆ − zt ∥2 +
+−
+E∥zt − zt+1/2 ∥2 + 5τt σ 2 .
+(C.5)
+2τt
+2
+2τt
+τt
+2
+2
+2
+The definition of τt = (t+1)µ+6L
+has two consequences:
+B
+
+1
+6LB + (t + 3)µ
+µ
++ =
+2τt
+2
+4
+and
+
+2
+1
+1
+⇐⇒ 5τt2 L2B ≤ 1.
+≤
+=⇒ τt2 ≤
+(t + 1)µ + 6LB
+3LB
+5L2B
+
+τt =
+
+This last estimate shows that the second term on the right-hand side of (C.5) is nonpositive.
+
+−1
+4
+Then, we obtain, after multiplying both sides of (C.5) by 2τ1t + µ2
+that
+= 6LB +(t+3)µ
+
+
+(t + 1)µ + 6LB
+40σ 2
+E∥z ⋆ − zt+1 ∥2 ≤
+.
+∥z ⋆ − zt ∥2 +
+(t + 3)µ + 6LB
+(6LB + (t + 1)µ)(6LB + (t + 3)µ)
+
+(C.6)
+
+We next show by induction that
+E∥z ⋆ − zt ∥2 ≤
+
+6LB /µ∥z0 − z ⋆ ∥2 + 48σ 2 /µ2
+t + 6LB /µ
+
+∀t ≥ 0.
+
+For brevity, let us denote κ = 6LB /µ.
+The base case t = 0 holds by inspection. Next we assume the assertion holds for t = T and consider (C.6)
+to deduce
+E∥z ⋆ − zT +1 ∥2
+T + 1 + κ κ∥z0 − z ⋆ ∥2 + 48σ 2 /µ2
+40σ 2 /µ2
++
+T +3+κ
+T +κ
+(T + 1 + κ)(T + 3 + κ)
+
+
+
+(T + 1 + κ)
+1
+=
++
+κ∥z0 − z ⋆ ∥2 + 48σ 2 /µ2 .
+(T + 3 + κ)(T + κ) 1.2(T + 1 + κ)(T + 3 + κ)
+≤
+
+As a result, the inductive step will be implied by
+
+
+(T + 1 + κ)2
+(T + κ)
+1
++
+≤
+,
+(T + 1 + κ)(T + 3 + κ)(T + κ) 1.2(T + 1 + κ)(T + 3 + κ)(T + κ)
+T +1+κ
+which, after letting ν = T + κ, is equivalent to
+
+
+ν
+1.2(ν + 1)2
++
+≤ 1.2 ⇐⇒ 1.2(ν + 1)2 ≤ 1.2ν 2 + 2.6ν ⇐⇒ 1.2 ≤ 0.2ν ⇐⇒ 6 ≤ ν.
+(ν + 3)ν
+(ν + 3)ν
+This holds because ν = T + κ = T + 6LB /µ ≥ 6 since LB /µ > 1. This completes the induction.
+33
+
+C.2
+
+Stochastic Problem with Cohypomonotonicity
+
+We have a stochastic version of Lemma A.2 proof of which is almost equivalent.
+Lemma C.2. Let Assumptions 1 and 2 hold. For the sequence (xk ) generated by Algorithm 4 with
+Ek ∥Jη(F +G) (xk ) − Jeη(F +G) (xk )∥2 ≤ ε2k , we have for k ≥ 0 that
+E∥xk+1 − x⋆ ∥ ≤ ∥x0 − x⋆ ∥ +
+
+k
+α X
+(i + 1)E[εi ].
+k + 2 i=0
+
+Proof. The proof follows the same steps as Lemma A.2 after taking expectation on (A.2) and using Jensen’s
+inequality since
+h
+i r h
+i
+e
+Ek ∥Jη(F +G) (xk ) − Jη(F +G) (xk )∥ ≤ Ek ∥Jeη(F +G) (xk ) − Jη(F +G) (xk )∥2 ≤ εk .
+Hence the result follows by tower rule and the same induction as the proof of Lemma A.2.
+Lemma C.3. Let Assumptions 1 and 2 hold. Consider Algorithm 4 with Ek ∥Jeη(F +G) (xk ) − Jη(F +G) (xk )∥2 ≤
+ε2k . Then, we have for any γ > 0 and K ≥ 1 that
+K−1 
+
+X
+K +1 ⋆
+αK(K + 1)
+E∥R(xK )∥2 ≤
+∥x − x0 ∥2 +
+4
+Kα
+
+k=0
+
+α(γ + 1)
+γαE∥R(xk )∥2
+(k + 1)(k + 2)E[ε2k ] +
+2γ
+2
+
+
+.
+
+Proof. We follow the proof of Lemma 2.5 until (A.8) and then we take expectation to obtain
+βk
+α
+E∥R(xk+1 )∥2 +
+E⟨R(xk+1 ), xk+1 − x0 ⟩
+2
+1 − βk
+α
+≤ (1 − 2βk ) E∥R(xk )∥2 + βk E⟨R(xk ), xk − x0 ⟩
+2
+α
++ αE⟨R(xk+1 ) − (1 − βk )R(xk ), (Jeη(F +G) − Jη(F +G) )(xk )⟩ − E∥R(xk+1 ) − R(xk )∥2 .
+2
+
+(C.7)
+
+We then consider (A.9) after taking expectation and using Cauchy-Schwarz, triangle and Young’s inequalities
+to obtain
+αE⟨R(xk+1 ) − (1 − βk )R(xk ), (Jeη(F +G) − Jη(F +G) )(xk )⟩
+h
+i
+≤ αE (∥R(xk+1 ) − R(xk )∥ + βk ∥R(xk )∥) ∥Jeη(F +G) (xk ) + Jη(F +G) (xk )∥
+
+
+γαβk2
+α
+1
+α
+2
+2
+≤ E∥R(xk+1 ) − R(xk )∥ +
+E∥R(xk )∥ +
+1+
+E∥Jeη(F +G) (xk ) − Jη(F +G) (xk )∥2
+2
+2
+2
+γ
+
+
+α
+γαβk2
+α
+1
+2
+2
+≤ E∥R(xk+1 ) − R(xk )∥ +
+E∥R(xk )∥ +
+1+
+E[ε2k ],
+(C.8)
+2
+2
+2
+γ
+where the last step also used the tower rule along with the definition of εk .
+We then use the same arguments as those after (A.10) to get the result.
+C.2.1
+
+Proof for Corollary 4.1
+
+Corollary 4.1 is essentially the summary of the results proven below.
+Theorem C.4. Let Assumptions 1, 2, and 4 hold. Let η < L1 in Algorithm 4 and ρ < η. For any k ≥ 1, we
+have that
+1
+36(∥x0 − x⋆ ∥2 + σ 2 )
+E∥xk − Jη(F +G) (xk )∥2 ≤
+.
+2
+η
+(η − ρ)2 k 2
+The number of first-order oracles used at iteration k of Algorithm 4 is upper bounded by
+
+
+1734(k + 2)3 log2 (k + 2)
+2
+.
+(1 − ηL)2
+34
+
+(C.9)
+
+Corollary C.5. Let Assumptions 1 and 2 hold. Let η < L1 in Algorithm 4 and ρ < η. For any ε > 0, we
+have that E η −1 ∥xk − Jη(F +G) (xk )∥ ≤ ε with stochastic first-order oracle complexity
+
+
+∥x0 − x⋆ ∥4 + σ 4
+e
+O
+(η − ρ)4 (1 − ηL)2 ε4
+Proof. This corollary immediately follows from Theorem C.4 by combining the number of outer iterations
+and the number of stochastic first-order oracle calls for each outer iteration.
+Remark C.6. The complexity in the previous corollary has the same dependence on ∥x0 − x⋆ ∥, σ as Pethick
+et al. [2023a], Bravo and Cominetti [2024]. As we see in the next remark, the dependence on (η − ρ) can
+be improved by using the knowledge of the target accuracy ε and the variance upper bound σ 2 as done in
+Diakonikolas et al. [2021], Lee and Kim [2021], Chen and Luo [2022].
+Remark C.7. By using parameters depending on target accuracy ε and noise variance σ 2 , we can improve
+the complexity to
+
+
+∥x0 − x⋆ ∥2 σ 2
+e
+O
+(η − ρ)2 (1 − ηL)2 ε4
+Proof of Theorem C.4. Let us set
+ε2k =
+
+γ 2 (α2 ∥R(xk )∥2 + 8σ 2 )
+α2 (k + 2)3 log2 (k + 2)
+
+(C.10)
+
+and plug this in to the result of Lemma C.3 to obtain
+αK(K + 1)
+E∥R(xK )∥2
+4
+K−1
+X  (γ 2 + γ)(α2 ∥R(xk )∥2 + 8σ 2 ) γα∥R(xk )∥2 
+K +1
+⋆ 2
+≤
+∥x0 − x ∥ +
+E
++
+Kα
+2
+2α(k + 2) log2 (k + 2)
+k=0
+
+K−1
+X
+4(γ 2 + γ)σ 2
+K +1
+α(γ 2 + γ)E∥R(xk )∥2
+γαE∥R(xk )∥2
+∥x0 − x⋆ ∥2 +
+=
++
++
+Kα
+2
+α(k + 2) log2 (k + 2)
+2(k + 2) log2 (k + 2)
+k=0
+
+K−1
+X  α(γ 2 + γ)E∥R(xk )∥2
+K +1
+12(γ 2 + γ)σ 2
+γαE∥R(xk )∥2
+<
+∥x0 − x⋆ ∥2 +
++
++
+,
+(C.11)
+Kα
+α
+2
+2(k + 2) log2 (k + 2)
+k=0
+
+PK−1
+1
+since k=0 (k+2) log
+2 (k+2) < 3.
+We now show by induction that
+E∥R(xk )∥2 ≤
+
+36(∥x0 − x⋆ ∥2 + σ 2 )
+.
+α2 (k + 1)2
+
+The base case for the induction with K = 0, 1 hold the same way as the proof of Theorem 2.1 where the only
+change is we use Lemma C.2 and the definition of εk in (C.10), see also (A.15).
+Let us consider (C.11) for K ≥ 2 and assume that the assertion holds for k ≤ K − 1. We then have that
+αK(K + 1)
+E∥R(xK )∥2
+4
+K−1 
+
+≤
+
+X
+2
+12(γ 2 + γ)σ 2
+∥x0 − x⋆ ∥2 +
++
+α
+α
+
+k=0
+
+18(γ 2 + γ)(∥x0 − x⋆ ∥2 + σ 2 ) 18γ(∥x0 − x⋆ ∥2 + σ 2 )
++
+α(k + 1)2
+α(k + 2)(k + 1)2 log2 (k + 2)
+
+where we alsoPused K+1
+K ≤ 2.
+P∞
+∞
+18
+18
+1
+By using k=0 (k+1)
+2 < 30 and
+k=0 (k+2)(k+1)2 log2 (k+2) < 21 and γ = 17 , we have that
+αK(K + 1)
+6(∥x0 − x⋆ ∥2 + σ 2 )
+E∥R(xK )∥2 ≤
+.
+4
+α
+35
+
+
+,
+
+1
+1.5
+We use K(K+1)
+≤ (K+1)
+2 which holds for K ≥ 2 to complete the induction.
+To see the number of first-order oracles, we use the result for stochastic FBF in Theorem C.1. For our
+subproblem at iteration k, this result implies
+
+
+1+ηL
+8σ 2
+h
+i 6 1−ηL
+∥xk − Jη(F +G) (xk )∥2 + (1−ηL)
+2
+Ek ∥Jeη(F +G) (xk ) − Jη(F +G) (xk )∥2 ≤
+Nk
+
+6
+2
+2
+∥x
+−
+J
+2
+k
+η(F +G) (xk )∥ + 8σ
+(1−ηL)
+.
+≤
+Nk
+1
+Recall that (C.10), with γ = 17
+and R = Id − Jη(F +G) , requires
+
+h
+i (α2 ∥(Id − J
+2
+2
+η(F +G) )(xk )∥ + 8σ )
+Ek ∥Jeη(F +G) (xk ) − Jη(F +G) (xk )∥2 ≤
+289α2 (k + 2)3 log2 (k + 2)
+Noting that α12 > 1, a sufficient condition to attain this requirement is
+
+6
+2
+2
+∥xk − Jη(F +G) (xk )∥2 + 8σ 2
+(1−ηL)2 ∥xk − Jη(F +G) (xk )∥ + 8σ
+,
+≤
+Nk
+289(k + 2)3 log2 (k + 2)
+verifying the required number of iterations Nk as given in Algorithm 4 to be sufficient for the inexactness
+criterion. Since each iteration of FBF takes 2 stochastic operator evaluations Fe and one resolvent of G, we
+have the result.
+
+C.3
+
+Stochastic Problem with weak MVI condition
+
+As motivated in Section 4.2, we use the multilevel Monte Carlo (MLMC) estimator [Giles, 2008, Blanchet
+and Glynn, 2015, Asi et al., 2021, Hu et al., 2021]. In Section 4.2, we only sketched the main changes in
+Algorithm 3 because of space limitations. We start by explicitly writing down the algorithm with MLMC
+estimator.
+Algorithm 6 Inexact KM iteration for problems with weak MVI
+α
+K > 0, initial iterate x0 ∈ Rd , subroutine
+Input: Parameters η, L, ρ, α = 1 − ηρ , αk = √k+2 log(k+3)
+MLMC-FBF given in Algorithm 7
+for k = 0, 1, 2, . . . , K − 1 do
+−2
+2 Nk )
+Nk = ⌈ min{96(1−ηL)
+⌉
+⌉ and Mk = ⌈ 672×120(log
+αk
+(1−ηL)2
+, 1 }
+120α(k+1) 120
+
+
+(m)
+Jeη(F +G) (xk ) = MLMC-FBF xk , Nk , ηG, Id + η Fe, 1 + ηL independently for each m = 1, . . . , Mk
+PMk e(i)
+Jeη(F +G) (xk ) = M1k i=1
+Jη(F +G) (xk )
+e
+xk+1 = (1 − αk )xk + αk Jη(F +G) (xk )
+end for
+
+Algorithm 7 MLMC-FBF(z0 , N, A, B, LB )
+Input: Initial iterate z0 ∈ Rd , subsolver FBF from Algorithm 5
+e A, LB ) for any i ≥ 0. Draw I ∼ Geom(1/2)
+Define y i = FBF(z0 , 2i , B,
+Output: y out = y 0 + 2I (y I − y I−1 ) if 2I ≤ N , otherwise y out = y 0 .
+We start by modifying the proof of Lemma 3.5 for the stochastic problem, which is the most important
+for getting the final complexity.
+
+36
+
+Lemma C.8. Let Assumptions 1 and 3 hold. Suppose that the iterates generated by Algorithm 6 satisfy
+Ek ∥Jeη(F +G) (xk ) − Jη(F +G) (xk )∥2 ≤ ε2k,v and ∥Ek [Jeη(F +G) (xk )] − Jη(F +G) (xk )∥ ≤ εk,b . Then, we have that
+K−1
+
+K−1
+
+K−1
+
+k=0
+
+k=0
+
+k=0
+
+X
+α X
+1
+3 X 2
+αk E∥(Id − Jη(F +G) )(xk )∥2 ≤ ∥x0 − x⋆ ∥2 +
+αk E[ε2k,v ] +
+αk E[∥xk − x⋆ ∥εk,b ].
+4
+2
+2
+Proof. We proceed mostly as the proof of Lemma 3.5 apart from minor changes due to the stochastic setting
+such as iteration-dependent step sizes.
+
+
+From Fact B.1(ii), we have that Id − Jη(F +G) is 1 − ηρ -star cocoercive. Recall our running notations:
+ρ
+α=1− ,
+η
+
+R = Id − Jη(F +G) ,
+
+e = Id − Jeη(F +G) .
+R
+
+As a result, we have the following equivalent representation of xk+1 (see the definition in Algorithm 6):
+e k ).
+xk+1 = xk − αk R(x
+
+(C.12)
+
+By α-star-cocoercivity of R = Id − Jη(F +G) , we have
+⟨R(xk ), xk − x⋆ ⟩ ≥ α∥R(xk )∥2 .
+
+(C.13)
+
+⟨R(xk ), xk − x⋆ ⟩ = ⟨ e
+R(xk ), xk − x⋆ ⟩ + ⟨R(xk ) − e
+R(xk ), xk − x⋆ ⟩.
+
+(C.14)
+
+By a simple decomposition, we write
+
+For the expectation of the first term on the right-hand side of (C.14), we derive that (cf. (B.8))
+1
+E⟨xk − xk+1 , xk − x⋆ ⟩
+αk
+
+1
+=
+E ∥xk − xk+1 ∥2 + ∥xk − x⋆ ∥2 − ∥xk+1 − x⋆ ∥2
+2αk
+ 3αk
+3αk
+1
+e k ) − R(xk )∥2
+E∥R(xk )∥2 +
+E∥R(x
+≤
+E ∥xk − x⋆ ∥2 − ∥xk+1 − x⋆ ∥2 +
+2αk
+4
+2
+ 3α
+3αk E[ε2k,v ]
+1
+≤
+E∥R(xk )∥2 +
+,
+(C.15)
+E ∥xk − x⋆ ∥2 − ∥xk+1 − x⋆ ∥2 +
+2αk
+4
+2
+
+e k ), xk − x⋆ ⟩ =
+E⟨R(x
+
+where we used the definition of xk+1 from (C.12) in the first step, standard expansion ∥a − b∥2 = ∥a∥2 −
+2⟨a, b⟩ + ∥b∥2 for the second step, the definition of xk+1 from (C.12) and Young’s inequality in the third step,
+the definition of εk,v with tower rule and αk ≤ α in the last step.
+For the second term on the right-hand side of (C.14), we have, by Cauchy-Schwarz inequality and the
+e and εk,b , that
+definition of R
+e k ), xk − x⋆ ⟩ = E[Ek ⟨R(xk ) − R(x
+e k ), xk − x⋆ ⟩]
+E⟨R(xk ) − R(x
+= E⟨Ek [R(xk ) − e
+R(xk )], xk − x⋆ ⟩
+h
+i
+≤ E ∥R(xk ) − Ek [ e
+R(xk )]∥∥xk − x⋆ ∥
+≤ E [∥xk − x⋆ ∥εk,b ] ,
+
+(C.16)
+
+where the first step is by tower rule and the second step is by xk − x⋆ being measurable under the conditioning
+of Ek .
+We combine (C.15) and (C.16) in (C.14), plug in the result to (C.13) and rearrange to obtain
+ 3αk E[ε2k,v ]
+α
+1
+E∥R(xk )∥2 ≤
+E ∥xk − x⋆ ∥2 − ∥xk+1 − x⋆ ∥2 +
++ E[∥xk − x⋆ ∥εk,b ].
+4
+2αk
+2
+We conclude after multiplying both sides by αk and summing for k = 0, 1, . . . , K − 1.
+37
+
+The next lemma considers the bias and variance of the MLMC estimator and follows the same arguments
+as [Asi et al., 2021, Proposition 1]. The only change is that we use the algorithm FBF (see Algorithm 5 for
+a stochastic version) as the subsolver and we consider a strongly monotone inclusion problem rather than
+minimization. These do not alter the estimations significantly as can be seen in the proof.
+Lemma C.9. Under the same setting as Theorem C.1 and N ≥ 2, for the output of Algorithm 7, we have
+that
+12LB /µ∥z0 − z ⋆ ∥2 + 96σ 2 /µ2
+N
+E∥y out − z ⋆ ∥2 ≤ 14(6LB /µ∥z0 − z ⋆ ∥2 + 48σ 2 /µ2 ) log2 N
+
+∥E[y out ] − z ⋆ ∥2 ≤
+
+where the expected number of calls to Fe is O(log2 N ).
+Proof. We argue as [Asi et al., 2021, Property 1]. The only difference is that we call Theorem C.1 which is
+our main solver for the strongly monotone problem.
+Let us denote iN = max{i ≥ 0 : 2i ≤ N }. For a given event E, consider also the following notation for the
+characteristic function: 1E = 1 if E is true and 1E = 0 if E is false.
+Then, we have by the definition of y out in Algorithm 7 that
+E[y out ] = E[y 0 ] + E[1{2I ≤N } · 2I (y I − y I−1 )]
+= E[y 0 ] +
+
+i
+N
+X
+
+Pr(I = i)2i E[y i − y i−1 ]
+
+i=1
+
+= E[y 0 ] + E[y iN − y 0 ]
+= E[y iN ].
+
+(C.17)
+
+By the definition of iN , we have that 2iN ≥ N2 and hence, by Jensen’s inequality and Theorem C.1, we have
+∥E[y iN ] − z ⋆ ∥2 ≤ E∥y iN − z ⋆ ∥2
+≤
+
+12LB ∥z0 − z ⋆ ∥2 + 96σ 2 /µ
+,
+Nµ
+
+which is the claimed bound on the bias due to (C.17).
+We continue with estimating the variance of y out . First, Young’s inequality gives that
+E∥y out − z ⋆ ∥2 ≤ 2E∥y out − y 0 ∥2 + 2E∥y 0 − z ⋆ ∥2 .
+
+(C.18)
+
+We estimate the first term on the right-hand side:
+E∥y out − y 0 ∥2 =
+
+iN
+X
+
+Pr(I = i)E∥2i (y i − y i−1 )∥2
+
+i=1
+
+=
+
+i
+N
+X
+
+2i E∥y i − y i−1 ∥2
+
+i=1
+
+≤
+
+iN
+X
+
+
+2i+1 E∥y i − z ⋆ ∥2 + E∥y i−1 − z ⋆ ∥2 ,
+
+i=1
+
+where the last step is by Young’s inequality.
+By the definitions of y i , y i−1 and Theorem C.1, we have that
+6LB ∥z0 − z ⋆ ∥2 + 48σ 2 /µ
+,
+2i µ
+6LB ∥z0 − z ⋆ ∥2 + 48σ 2 /µ
+E∥y i−1 − z ⋆ ∥2 ≤
+.
+2i−1 µ
+E∥y i − z ⋆ ∥2 ≤
+
+38
+
+(C.19)
+
+This gives, in view of (C.19), that
+E∥y out − y 0 ∥2 ≤
+
+6(6LB ∥z0 − z ⋆ ∥2 + 48σ 2 /µ)
+iN .
+µ
+
+The second term on the right-hand side of (C.18) is estimated the same way by using Theorem C.1:
+E∥y 0 − z ⋆ ∥2 ≤
+
+6LB ∥z0 − z ⋆ ∥2 + 48σ 2 /µ
+.
+µ
+
+Combining the last two estimates in (C.18) gives the claimed bound on the variance after using iN ≤ log2 N .
+e is calculated as
+The expected number of calls to B
+2+2
+
+i
+N
+X
+
+P (I = i)(2i + 2i−1 ) = O(1 + iN ) = O(1 + log2 N ),
+
+i=1
+
+since each iteration of stochastic FBF uses 2 unbiased samples of F . This completes the proof.
+In fact, Algorithm 6 computes independent draws of MLMC-FBF and averages them to get a better control
+on the variance as [Asi et al., 2021, Theorem 1].
+Corollary C.10. Let Jeη(F +G) (xk ) be defined as in Algorithm 6 and consider the setting of Theorem C.1.
+Then, for any bk , v, we have the bias and variance bounds given as
+∥Ek [Jeη(F +G) (xk )] − Jη(F +G) (xk )∥2 ≤ b2k (∥(Id + Jη(F +G) )(xk )∥2 + σ 2 ),
+Ek ∥Jeη(F +G) (xk ) − Jη(F +G) (xk )∥2 ≤ v 2 (∥(Id + Jη(F +G) )(xk )∥2 + σ 2 ),
+where
+
+&
+Nk =
+
+'
+max{12LB /µ, 96/µ2 }
+,
+2
+min{b2k , v2 }
+
+
+2 log2 Nk max{84LB /µ, 672/µ2 }
+Mk =
+.
+v2
+
+
+and
+
+Each iteration makes in expectation O(log Nk · Mk ) calls to stochastic first-order oracle.
+Proof. This proof follows the arguments in [Asi et al., 2021, Theorem 1]. The difference is that we set the
+values of Nk , Mk independent of ∥R(xk )∥2 and σ 2 , to make Nk , Mk computable, which results in these terms
+appearing in the bias and variance upper bounds.
+(1)
+We first note that Ek [Jeη(F +G) (xk )] = Ek [Jeη(F +G) (xk )]. We next have by direct expansion that
+1
+(1)
+Ek ∥Jeη(F +G) (xk ) − Jη(F +G) (xk )∥2 =
+Ek ∥Jeη(F +G) (xk ) − Jη(F +G) (xk )∥2
+Mk
+
+
+1
+(1)
+∥Ek [Jeη(F +G) (xk )] − Jη(F +G) (xk )∥2 ,
++ 1−
+Mk
+(i)
+
+since Jeη(F +G) are independent draws of the same estimator.
+(1)
+
+By applying the identity E∥X∥2 = E∥X − EX∥2 + ∥EX∥2 with X = Jeη(F +G) (xk ) − Jη(F +G) (xk ), we
+obtain
+1
+(1)
+(1)
+Ek ∥Jeη(F +G) (xk ) − Jη(F +G) (xk )∥2 =
+Ek ∥Jeη(F +G) (xk ) − Ek [Jeη(F +G) (xk )]∥2
+Mk
+(1)
++ ∥Ek [Je
+(xk )] − Jη(F +G) (xk )∥2 .
+η(F +G)
+
+(C.20)
+
+On the one hand, the fact E∥X − EX∥2 ≤ E∥X∥2 gives
+(1)
+
+(1)
+
+(1)
+
+Ek ∥Jeη(F +G) (xk ) − Ek [Jeη(F +G) (xk )]∥2 ≤ Ek ∥Jeη(F +G) (xk ) − Jη(F +G) (xk )∥2 .
+
+39
+
+(C.21)
+
+On the other hand, the bounds in Lemma C.9 gives, after substituting z0 = xk and z ⋆ = Jη(F +G) (xk ) that
+2
+
+2
+
+2
+
+12LB /µ∥(Id + Jη(F +G) )(xk )∥ + 96σ /µ
+(1)
+,
+∥Ek [Jeη(F +G) (xk )] − Jη(F +G) (xk )∥2 ≤
+Nk
+
+(1)
+Ek ∥Je
+(xk ) − Jη(F +G) (xk )∥2 ≤ 84LB /µ∥(Id + Jη(F +G) )(xk )∥2 + 672σ 2 /µ2 log2 Nk .
+η(F +G)
+
+(C.22a)
+(C.22b)
+
+(1)
+Using Ek [Jeη(F +G) (xk )] = Ek [Jeη(F +G) (xk )] gives the bias bound after using the definition of Nk and (C.22a)
+Plugging in (C.22b) and (C.21) in (C.20) gives the variance bound after substituting the values of Nk
+and Mk .
+
+C.3.1
+
+Proof for Corollary 4.5
+
+Corollary 4.5 is essentially the summary of the results proven below.
+Let us remark the recent work [Bravo and Cominetti, 2024, Corollary 5.4] that studied stochastic KM
+iteration for nonexpansive operators on normed spaces. This work assumes access to an unbiased oracle
+e −4 ). As mentioned in Section 4.2, this
+of the nonexpansive operator at hand and get the complexity O(ε
+corresponds to requiring unbiased samples of Jη(F +G) in our setting, which is difficult due to the definition of
+the resolvent. We get the same complexity up to logarithmic factors without access to unbiased samples of
+Jη(F +G) , which we go around by using the MLMC technique. We also do not require nonexpansiveness from
+Jη(F +G) and work with conic quasi-nonexpansiveness.
+Theorem C.11. Let Assumptions 1, 3, and 4 hold. Consider Algorithm 6 with η < L1 and ρ < η. Then, we
+have for K ≥ 1 that
+Exout ∼Unif{x0 ,...,xK−1 } [E∥(Id − Jη(F +G) )(xout )∥2 ] ≤
+
+64(∥x0 − x⋆ ∥2 + α2 σ 2 ) log(K + 3)
+√
+,
+α2 K
+
+e and
+where α = 1 − ηρ . Each iteration makes, in expectation, O(log2 (k + 2)) calls to stochastic oracle B
+out
+resolvent of A. Hence to obtain E∥(Id − Jη(F +G) )(x )∥ ≤ ε, we have the expected stochastic first-order
+e −4 ).
+complexity O(ε
+The main reason for the length of the following proof is the lack of boundedness of (xk ). In particular,
+proving this theorem is rather straightforward when we assume a bounded domain. We have to handle the
+complications without this assumption. There are also additional difficulties that arise because we are making
+sure that the inputs to MLMC-FBF will not involve unknown quantities such as ∥x0 − x⋆ ∥ or σ to run the
+algorithm. These are, for example, used in Chen and Luo [2022] for setting the parameters. Because of this
+reason, the bounds for εk,v and εk,b involve ∥(Id + Jη(F +G) )(xk )∥ and σ 2 .
+The main reason for the difficulty here is ∥(Id + Jη(F +G) )(xk )∥2 , since we do not have a uniform bound
+on this quantity, unlike σ 2 and this term appears in many summands. We will carry these terms coming
+from the MLMC bounds to get a recursion involving the sum of ∥(Id + Jη(F +G) )(xk )∥2 for different ranges on
+both sides. We then go around the issue of lacking of a bound on (xk ) by using an inductive argument on
+PK
+2
+k=0 ∥(Id + Jη(F +G) )(xk )∥ .
+Proof of Theorem C.11. Recall our running notations:
+ρ
+α = 1 − , R = Id − Jη(F +G) ,
+η
+
+e = Id − Jeη(F +G) .
+R
+
+We start by following the proof of Lemma B.5. By α-star-cocoercivity of Id − Jη(F +G) and α ≥ αk (which
+gives that Jη(F +G) is α1k -star-conic nonexpansive), we can use property (B.2) derived in Lemma B.2 to obtain
+(1 − αk )xk + αk Jη(F +G) (xk ) − x⋆ ≤ ∥xk − x⋆ ∥
+and by the definition of xk+1 , we get
+∥xk+1 − x⋆ ∥ ≤ ∥(1 − αk )xk + αk Jη(F +G) (xk ) − x⋆ ∥ + αk ∥Jeη(F +G) (xk ) − Jη(F +G) (xk )∥
+≤ ∥xk − x⋆ ∥ + αk ∥Jeη(F +G) (xk ) − Jη(F +G) (xk )∥.
+40
+
+(C.23)
+
+Summing the inequality for 0, . . . , k − 1 gives
+∥xk − x⋆ ∥ ≤ ∥x0 − x⋆ ∥ +
+
+k−1
+X
+
+αi ∥Jeη(F +G) (xi ) − Jη(F +G) (xi )∥
+
+i=0
+
+=⇒ E∥xk − x⋆ ∥2 ≤ 2E∥x0 − x⋆ ∥2 + 2k
+
+k−1
+X
+
+αi2 E∥Jeη(F +G) (xi ) − Jη(F +G) (xi )∥2 ,
+
+(C.24)
+
+i=0
+
+where we first squared both sides, used Young’s inequality and then took expectation.
+We continue by restating the result of Lemma C.8 after applying Young’s inequality on the last term to
+obtain
+K−1
+
+K−1
+
+α X
+1
+3 X 2
+αk E∥(Id − Jη(F +G) )(xk )∥2 ≤ ∥x0 − x⋆ ∥2 +
+αk E[ε2k,v ]
+4
+2
+2
+k=0
+k=0
+
+
+K−1
+X
+(k + 1)α2
+αk2
+⋆ 2
+2
++
+E∥x
+−
+x
+∥
++
+E[ε
+]
+.
+k
+k,b
+2α2 (k + 1)
+2
+
+(C.25)
+
+k=0
+
+We now estimate the second and third terms on the right-hand side.√ By using Corollary C.10 and the
+log 3
+α
+1
+≤ √2 αlog 3 and using v 2 = 60
+≤ 224
+, we obtain
+definition of R(xk ), αk = √k+2 log(k+3)
+K−1
+
+K−1
+
+k=0
+
+k=0
+
+
+3 X 2 2
+3 X 2
+αk E[ε2k,v ] ≤
+αk v E∥R(xk )∥2 + σ 2
+2
+2
+K−2
+
+≤
+
+
+ααK−1
+3 X 2 2
+(E∥R(xK−1 )∥2 + σ 2 ) +
+αk v E∥R(xk )∥2 + σ 2 .
+16
+2
+
+(C.26)
+
+k=0
+
+We continue with the first part of the third term on the right-hand side of (C.25) and bound it using (C.24):
+K−1
+X
+k=0
+
+K−1
+
+X
+1
+αk2
+αk2
+E∥xk − x⋆ ∥2 ≤ ∥x0 − x⋆ ∥2 +
+E∥xk − x⋆ ∥2
+2
+2
+2α (k + 1)
+2
+2α (k + 1)
+k=1
+
+1
+≤ ∥x0 − x⋆ ∥2 +
+2
+
+K−1
+X
+k=1
+
+αk2
+2α2 (k + 1)
+
+⋆ 2
+
+2∥x0 − x ∥ + 2k
+
+k−1
+X
+
+!
+αi2 E[ε2i,v ]
+
+, (C.27)
+
+i=0
+
+where the last line identified ε2i,v in view of Lemma C.8.
+We focus on the last term here to get
+K−1
+X
+
+k−1
+K−2 K−1
+X
+αk2
+1 X X
+k
+2
+2
+·
+2k
+α
+E[ε
+]
+=
+αk2 αi2 E[ε2i,v ]
+i
+i,v
+2
+2α2 (k + 1)
+α
+k
++
+1
+i=0
+i=0 k=i+1
+k=1
+! K−2
+K−1
+X
+X
+1
+2
+≤ 2
+αk
+αi2 E[ε2i,v ]
+α
+i=0
+k=0
+! K−2
+K−1
+X
+X
+
+1
+≤ 2
+αk2
+αi2 v 2 E∥R(xi )∥2 + σ 2 ,
+α
+i=0
+k=0
+
+where the last step used Corollary C.10.
+Plugging in back to (C.27) gives
+K−1
+X
+k=0
+
+αk2
+E∥xk − x⋆ ∥2 ≤
+2
+2α (k + 1)
+
+!
+K−1
+1 X
+αk2
++
+∥x0 − x⋆ ∥2
+2
+α2 (k + 1)
+k=1
+!
+K−1
+X α2 K−2
+X
+
+k
++
+αi2 v 2 E∥R(xi )∥2 + σ 2 .
+2
+α
+i=0
+k=0
+
+41
+
+(C.28)
+
+α
+, we have
+By using αk = √k+2 log(k+3)
+K−1
+X
+k=0
+
+K−1
+X
+
+αk2
+< 3,
+α2
+
+k=0
+
+αk2
+< 0.25,
+α2 (k + 1)
+
+αk ≤ α ∀k ≥ 0,
+
+which helps estimate (C.28) as
+K−1
+X
+k=0
+
+K−2
+X
+
+αk2
+3
+⋆ 2
+⋆ 2
+E∥x
+−
+x
+∥
+≤
+∥x
+−
+x
+∥
++
+3
+αi2 v 2 E∥R(xi )∥2 + σ 2 .
+k
+0
+2
+2α (k + 1)
+4
+i=0
+
+(C.29)
+
+We finally estimate the second part of the third term on the right-hand side of (C.25) by using Corollary C.10:
+α2
+
+K−1
+X
+k=0
+
+K−1
+
+X
+k+1
+E[ε2k,b ] ≤ α2
+(k + 1)b2k E[∥R(xk )∥2 + σ 2 ].
+2
+k=0
+
+αk
+K−1
+We use the setting b2k = 120α(k+1)
+and b2K−1 < α
+16αK
+
+α2
+
+K−1
+X
+k=0
+
+to obtain
+K−2
+
+X
+k+1
+ααK−1
+(k + 1)b2k E[∥R(xk )∥2 + σ 2 ].
+E[ε2k,b ] ≤
+(E∥R(xK−1 )∥2 + σ 2 ) + α2
+2
+16
+
+(C.30)
+
+k=0
+
+We collect (C.26), (C.29), and (C.30) in (C.25) to get
+K−1
+
+K−2
+
+
+α X
+5
+ααK−1 2 9 X 2 2
+αk E∥R(xk )∥2 ≤ ∥x0 − x⋆ ∥2 +
+σ +
+αk v E∥R(xk )∥2 + σ 2
+8
+4
+8
+2
+k=0
+
+k=0
+
++ α2
+
+K−2
+X
+
+(k + 1)b2k E[∥R(xk )∥2 + σ 2 ].
+
+(C.31)
+
+k=0
+
+We now show by induction that
+α
+
+K−1
+X
+
+αk E∥R(xk )∥2 ≤ C ∥x0 − x⋆ ∥2 + α2 σ 2
+
+
+
+∀K ≥ 1,
+
+(C.32)
+
+k=0
+
+for some C to be determined. With α < 1, (C.31) becomes
+K−1
+
+K−2
+
+X
+α X
+αk E∥R(xk )∥2 ≤ 1.25∥x0 − x⋆ ∥2 + α2 σ 2 + 4.5
+v 2 (ααk E∥R(xk )∥2 + α2 σ 2 )
+8
+k=0
+
+k=0
+
++α
+
+K−2
+X
+k=0
+
+(k + 1)b2k
+E[ααk ∥R(xk )∥2 + α2 σ 2 ].
+αk
+
+Let us set
+C = 32,
+and use the inductive assumption α
+
+PK−2
+k=0
+
+b2k =
+
+αk
+,
+120α(k + 1)
+
+v2 =
+
+(C.33)
+
+1
+60
+
+αk E∥R(xk )∥2 ≤ 32(∥x0 − x⋆ ∥2 + α2 σ 2 ) in (C.33) to obtain
+
+K−1
+
+α X
+αk E∥R(xk )∥2 ≤ 4(∥x0 − x⋆ ∥2 + α2 σ 2 ),
+8
+k=0
+
+PK−1
+
+which verifies α k=0 αk E∥R(xk )∥2 ≤ 32(∥x0 − x⋆ ∥2 + α2 σ 2 ).
+For the base case, we use α0 = √2 αlog 3 < 1 and α−1 -star-Lipschitzness of R = Id − Jη(F +G) to get
+αα0 ∥R(x0 )∥2 ≤ ∥x0 − x⋆ ∥2 . This establishes the base case and completes the induction.
+α
+By using αk ≥ αK = √K+2 log(K+3)
+in (C.32) with C = 32 and multiplying both sides by Kα1 K and using
+√
+K+2
+≤ √2K
+K
+
+which is true for K ≥ 1, we get the claimed rate result. Finally, in view of Corollary C.10, and
+
+definitions of bk , v, each iteration makes expected number of calls O(log2 (k + 1)). By using this expected cost
+of each iteration, we also get the final expected stochastic first-order complexity result.
+42
+
+D
+
+Additional Remarks on Related Work
+
+There exist a line of works that attempted to construct local estimation of Lipschitz constants to offer an
+improved range for ρ depending on the curvature [Pethick et al., 2022, Alacaoglu et al., 2023]. However, these
+1
+results cannot bring global improvements in the worst-case range of ρ where the limit for ρ is still 2L
+. This
+is because it is easy to construct examples where the local Lipschitz constants are the same as the global
+Lipschitz constant.
+The work Hajizadeh et al. [2023] gets linear rate of convergence for interaction dominant problems
+which is shown to be closely related to cohypomonotonity, see Example 1.1. One important difference is
+that cohypomonotonicity is equivalent to α interaction dominance with α ≥ 0 whereas Hajizadeh et al.
+[2023] requires α > 0 for linear convergence. This is an important difference because (i) we know that
+cohypomonotonicity relaxes monotonicity and (ii) we know that even monotonicity is not sufficient for linear
+convergence. For monotone problems O(ε−1 ) is the optimal first-order oracle complexity (see, e.g., Yoon and
+Ryu [2021]) and hence it is also optimal with cohypomonotonicity.
+In the literature for fixed point iterations, several works considered inexact Halpern or KM iterations
+without characterizing explicit first-order complexity results, see for example Leuştean and Pinto [2021],
+Bartz et al. [2022], Kohlenbach [2022], Combettes and Pennanen [2004]. In particular, Bartz et al. [2022]
+used conic nonexpansiveness to analyze KM iteration. The dependence of the range of ρ on L arises when
+we start characterizing the first-order complexity. This is the reason these works have not been included in
+comparisons in Table 1.
+For the stochastic cohypomonotone problems, the best complexity result to our knowledge is due to Chen
+and Luo [2022]. This paper can obtain the optimal complexity e
+O(ε−2 ) with cohypomonotone stochastic
+problems with a 6-loop algorithm using many carefully designed regularization techniques, extending the
+work of Allen-Zhu [2018] that focused on minimization. Some disadvantages of this approach compared to
+1
+ours: (i) the bound for cohypomonotonicity is ρ ≤ 2L
+; (ii) the algorithm needs estimates of variance upper
+2
+0
+⋆ 2
+bound σ and, more importantly, ∥x − x ∥ ; (iii) the result is only given for unconstrained problems, which
+also makes it difficult to assume a bounded domain since there is no guarantee a priori for the iterates to
+stay bounded for an unconstrained problem. Given that the 6-loop algorithm and analysis of Chen and Luo
+[2022] is rather complicated, it is not clear to us if their arguments generalize to constraints or if the other
+drawbacks can be alleviated.
+1
+The work Tran-Dinh and Luo [2023] focused on problems with ρ-weakly MVI solutions for ρ < 8L
+and
+−2
+derived O(ε ) for a randomized coordinate algorithm. Due to randomization, the complexity result in
+this work holds for the expectation of the optimality measure. Because of the coordinatewise updates, the
+problem focused in this work is deterministic, similar to the setup in Section 3. Bravo and Contreras [2024]
+studied stochastic inexact Halpern iteration in normed spaces and obtained complexity O(ε−5 ) for finding
+fixed-points, by using an oracle providing unbiased samples of a nonexpansive map.
+
+D.1
+
+Clarifications about Table 2
+
+Since the complexity results have not been written explicitly in some of the references, we provide details on
+how we computed the complexities that we report for the existing works.
+Choudhury et al. [2023]: We use Theorem 4.5 in this corresponding paper to see that squared operator
+norm is upper bounded by O(K −1 ). To make the operator norm smaller than ε, the order of K is ε−2 . The
+batch-size has order K and hence the total number of oracle calls is O(K 2 ) = O(ε−4 ).
+Böhm et al. [2022]: We use Theorem 3.3 in this corresponding paper. The paper stated that to make the
+squared operator norm smaller than ε, number of iterations is O(ε−2 ) and the batch size is O(ε−3 ). This
+gives complexity O(ε−3 ) for making the squared operator norm smaller than ε. Hence, to make the operator
+norm smaller than ε, the complexity is O(ε−6 ).
+[Pethick et al., 2023b]: (i) For “best rate” result, we use Corollary E.3(i) in this corresponding paper.
+The dominant term in the bound for the squared residual is O(K −1 ). Hence to make the norm of the residual
+smaller than ε (equivalently, the squared norm smaller than ε−2 ), one needs K to be of the order ε−2 . Then,
+2
+the squared variance is assumed to decrease at the order
+the batch size at iteration k to
+PK of k which 3requires
+be k 2 . Then the complexity is upper bounded by k=1 τ k 2 = e
+O(K ) = e
+O(ε−6 ), (ii) for the “last iterate”,
+we use the Corollary E.3(ii) given in the paper to see that the dominant term in the bound of the squared
+
+43
+
+residual is O
+
+
+
+√1
+K
+
+
+
+. To make the squared residual smaller than ε2 , this means K is of the order ε−4 . The
+
+squared variance is assumed to decrease at the rate k 3 which requires a batch size of k 3 at iteration k. Then,
+with the same
+the complexity of stochastic first-order oracles to make the residual less
+PK calculation as4 before,
+than ε is k=1 τ k 3 = e
+O(K ) = e
+O(ε−16 ).
+
+44
+
+

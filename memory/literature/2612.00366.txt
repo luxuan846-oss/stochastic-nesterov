@@ -1,0 +1,4847 @@
+Fast Diagonal Methods for Convex Optimization over Monotone
+Inclusions
+
+arXiv:2612.00366v1 [math.OC] 30 Nov 2026
+
+Radu Ioan Boţ∗
+
+Enis Chenchene†
+
+David A. Hulett∗
+
+Abstract
+We propose the Bilevel Fast Reflected Forward–Backward algorithm, an accelerated diagonal method
+for minimizing a convex objective over the solution set of a monotone inclusion. By combining vanishing
+regularization with fast reflected forward–backward splitting, we establish improved convergence rates
+for inner-level optimality measures, together with guarantees for the regularized residual and outer-level
+objective gap. The algorithm is supplemented by a second-order dynamical system, whose convergence
+properties are not only in and of themselves interesting, but also inform the convergence analysis of
+the algorithm; moreover, the algorithm can be recovered through an Euler discretization of the system.
+Numerical experiments illustrate the theoretical findings and compare the proposed method with existing
+diagonal schemes.
+
+Key Words. bilevel optimization, monotone inclusion, Tikhonov regularization, acceleration, convergence
+rates, weak convergence, Lyapunov analysis, diagonal scheme
+AMS subject classification. 90C25, 91A65, 37L05, 65K10, 46N10
+
+Contents
+1 Introduction
+1.1 Summary of results . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+1.1.1 Dynamical system . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+1.1.2 Numerical algorithm . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+2
+3
+3
+4
+
+2 Continuous-time analysis
+2.1 Preliminary convergence results . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+2.2 Convergence analysis under a geometric assumption on F . . . . . . . . . . . . . . . . . . . .
+
+6
+6
+11
+
+3 Discrete-time analysis
+15
+3.1 Preliminary convergence results . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 17
+3.2 Convergence analysis under a geometric assumption on F + F̂ . . . . . . . . . . . . . . . . . . 24
+4 Numerics
+27
+4.1 Testing convergence rates . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 27
+4.2 Comparison with baselines . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 27
+A Missing proofs
+
+30
+
+B Auxiliary results
+
+36
+
+∗ Faculty of Mathematics, University of Vienna, Oskar-Morgenstern-Platz 1, 1090 Vienna, Austria. emails: {radu.bot,
+david.alexander.hulett}@univie.ac.at
+† Independent, email: enis.chenchene@gmail.com
+
+1
+
+1
+
+Introduction
+
+Hierarchical optimization aims to select, among the solutions of an inner problem, one that minimizes a
+prescribed outer objective. In this work, in a real Hilbert space H, we will be addressing the hierarchical
+(also called simple bilevel) problem
+minimize
+
+H(x) := h(x) + ĥ(x)
+
+subject to
+
+x ∈ zer(F + F̂ ),
+
+(1)
+
+where F : H → H is a continuous and monotone operator, h : H → R is a convex and Fréchet differentiable
+function, F̂ : H → 2H is a maximally monotone operator, and ĥ : H → R is a proper, convex and lower
+semicontinuous function.
+A particularly successful approach to this task is based on viscosity methods: rather than enforcing the
+inner-level constraint explicitly, the two levels are combined into a regularized problem, whose parameter
+is progressively driven to zero [2, 3]; the origin of this method can be traced back to the work of Tikhonov
+[37], in the context of ill-posed linear problems. The remarkable observation is that one need not solve
+each regularized problem to optimality. Instead, a single iteration of a suitable first-order algorithm can be
+performed at each regularization level, provided that the parameter vanishes sufficiently slowly. Over the
+past three decades, these so-called diagonal methods have been developed for a broad range of hierarchical
+problems, including the calculus of variations [22], numerical linear algebra [17], optimal transport [19],
+control theory and partial differential equations [18], among others.
+Diagonal methods were pioneered in the algorithmic setting by Cabot [16] and Solodov [36], and then
+extensively investigated through continuous-time dynamics and discrete algorithms by Attouch and Czarnecki
+[5], Peypouquet [32], and in [4, 6, 12], among other works. The literature on diagonal methods applied to pure
+optimization hierarchical problems, that is, where both levels minimize a convex function, is rich: of particular
+note is the work by Merchav and Sabach [29], who were among the first to establish convergence rates
+simultaneously for the inner and outer objectives, highlighting an inherent trade-off between the two levels.
+More recently, Merchav, Sabach and Teboulle [30] were the first to observe that applying FISTA [7] to the
+regularized objective can accelerate convergence, while producing sequences which weakly converge—under
+suitable geometric assumptions—to solutions to the bilevel problem, thus extending the scope of Nesterov
+acceleration to hierarchical problems. Other related works include—without claiming to be exhaustive—[9,
+20, 26, 35].
+The variational inequality literature is also closely related. Extragradient and mirror-prox methods are
+the standard first-order tools for variational inequalities governed by Lipschitz continuous and monotone
+operators, beginning with Korpelevich [24] and Nemirovski [31], with further developments such as [23, 27].
+In the hierarchical setting, one seeks a solution to an outer variational inequality over the solution set of
+an inner one. The diagonal principle has successfully been applied in this context, with algorithms for such
+nested problems having been studied, for instance, in [1, 21, 25, 28, 34].
+Closely connected to our current paper are two works; first, the paper by Dvurechensky, Marschner,
+Shtern and Staudigl [21]; second, our previous paper [11]. These works address two different, but overlapping,
+classes of hierarchical problems. Both works have zer(F + ∂ fˆ) as their inner level, where fˆ : H → R is a
+proper, convex and lower semicontinuous function, but they differ in their outer level: while [21] considers a
+so-called hemi-variational inequality, [11] has a convex outer objective, just like (1). The additional structure
+in [11] provides access to a natural outer residual, which enables us to establish last-iterate convergence rates,
+in contrast to the convergence guarantees in terms of restricted gap functions obtained in [21].
+A natural, substantially broader setting arises when the inner-level problem is governed by a general
+monotone equation or inclusion, that is, when F̂ may not originate from a subgradient. This naturally raises
+the question of whether the acceleration mechanisms developed for convex minimization can be transferred
+to this more general operator framework, leading to our central research question:
+Can one design an explicit diagonal splitting method for hierarchical optimization over monotone inclusions
+that achieves faster worst-case convergence rates?
+In this paper, we give a positive answer to this question by introducing the Bilevel Fast Reflected ForwardBackward algorithm (Bi-F-RFB). Given the structure of the inner level in (1), we first needed an algorithm
+2
+
+that could handle general monotone inclusions of the form 0 ∈ F (x) + F̂ (x). An inherent limitation of the EG
+method [24] is that it fails to converge when F̂ is not a subdifferential; cf. [38]. Therefore, and also striving
+for a method which would incorporate acceleration, we opted to use the Fast Reflected Forward-Backward
+algorithm recently developed in [15], which we combine with a vanishing regularization attached to the outer
+objective, typical of diagonal schemes. Under suitable assumptions, we establish faster convergence guarantees
+for lower-level optimality measures, together with rates for the regularized residual and the outer-level
+objective gap, thereby extending the scope of accelerated diagonal methods beyond the optimization setting.
+We complement the analysis with numerical comparisons against the non-accelerated Bi-EG [11] and OEG-H
+[21] methods.
+A central ingredient of our approach is the continuous-time perspective. We investigate an accelerated
+dynamical system in the purely smooth setting, which is an adaptation to the bilevel setting of the Fast
+OGDA dynamics first studied in [14] and generalized in [10], and obtain convergence results that are of
+independent interest. Beyond their theoretical significance, these dynamics provide us with a guideline for
+the construction and analysis of our Bi-F-RFB algorithm. In particular, the discrete Lyapunov estimates
+closely mirror their continuous-time counterparts, revealing a common dissipative mechanism underlying
+both systems. Not only can the discrete method be interpreted as a discretization of the continuous-time
+system, but its convergence analysis is also closely guided by the continuous-time counterpart, highlighting
+the central role of continuous-time models in the design and understanding of accelerated algorithms.
+We close this introductory section by mentioning a particular motivating example to study the bilevel
+problem (1). Namely, the problem of minimizing a convex objective over the set of minimizers of a structured
+convex function:
+minimize
+H(x) := h(x) + ĥ(x)
+(2)
+
+subject to x ∈ argmin
+f (y) + fˆ1 (Ay) + fˆ2 (y) ,
+y∈H
+
+where K is another real Hilbert space, A : H → K is a linear and bounded operator, f : H → R is convex
+and Fréchet differentiable, and fˆ1 : K → R̄, fˆ2 : H → R̄ are proper, convex and lower semicontinuous. This
+problem can be equivalently rewritten—under mild conditions—in the form (1) in the product space H × K;
+in fact, this is exactly what we did in our previous work [11], where we applied the Bi-EG algorithm to the
+lifted version of (2). Without going into detail, we remark that the same can be achieved in the present
+work: applying the Bi-F-RFB algorithm to the lifted reformulation of (2) yields faster convergence guarantees
+compared to those attained in [11].
+
+1.1
+
+Summary of results
+
+As previously anticipated, we will study two schemes: a continuous-time system attached to the smooth
+formulation of (1), and a discrete-time algorithm attached to the full smooth+nonsmooth formulation of (1).
+1.1.1
+
+Dynamical system
+
+We first consider a continuous-time approach on a purely smooth setting, i.e., with F̂ = 0 and ĥ ≡ 0. To
+approach a solution to (1), we consider the regularized operator Φt : H → H defined by
+Φt (x) := F (x) + ε(t)∇h(x),
+and we take the regularization parameter ε(t) as ε(t) := taδ , with a > 0 and δ > 0, and aim at finding a
+solution to (1) by studying the asymptotic behavior of trajectories generated by the following adaptation of
+the Fast OGDA (which we call Bi-F-OGDA, Bilevel Fast OGDA) dynamical system studied in [10, 14]:
+ẍ(t) +
+
+α
+d
+c
+ẋ(t) + Φt (x(t)) + Φt (x(t)) = 0,
+t
+dt
+t
+
+for all t ≥ t0 > 0,
+
+(Bi-F-OGDA)
+
+where α > 2, c is taken such that 1 < c < α − 1, and δ ∈ (0, α − 1), for some starting point x(t0 ) = x0
+and ẋ(t0 ) = ẋ0 . We assume that maximal solutions to Bi-F-OGDA exist1 . Our convergence results fall into
+two standard categories in hierarchical optimization: ergodic convergence under mild assumptions, and full
+convergence under a geometric condition on the inner-level operator F . These results can be summarized in
+the following simplified statement:
+1 In fact, our asymptotic analysis can be leveraged to obtain existence by a classical energy-type argument.
+
+3
+
+Theorem. Assume F̂ = 0 and ĥ = 0, and let x : [t0 , +∞) → H be a solution to Bi-F-OGDA, let δ ∈ (0, 1),
+and let x∗ be an optimal solution to (1). Then, as t → +∞:
+• For a certain ergodic trajectory t 7→ xbest
+, we have
+t
+1+δ 
+∥Φt (x(t))∥ = O t− 2 , ⟨x(t) − x∗ , F (x(t))⟩ = O(t−δ ),
+
+
+h(xbest
+) − h(x∗ ) ≤ O t−(1−δ) ,
+t
+
+and every weak sequential cluster point of t 7→ xbest
+solves (1);
+t
+• If, further, our geometric condition holds for F , then
+
+∥F (x(t))∥ = O t−δ , ⟨x(t) − x∗ , F (x(t))⟩ = O(t−1 ),
+
+
+|h(x(t)) − h(x∗ )| = O t−(1−δ) ,
+
+and x(t) converges weakly to an optimal solution to (1).
+Here, xbest
+is essentially an ε(t)-weighted average of x(t), hence the ergodic nature of the statement, and
+t
+the geometric condition on F is related to a condition first stated by Attouch and Czarnecki in [5]. For full
+details, we refer the reader to Theorem 2.3 for the ergodic results, where we also cover the case δ ≥ 1; see
+Assumption 2 for the geometric condition on F , and Theorem 2.7 for the full convergence results under the
+geometric condition on F .
+To reveal the asymptotic properties of trajectories generated by Bi-F-OGDA, we study the dissipation of a
+tailored energy function:
+ 2
+1
+E(t) :=
+2λ(x(t) − x∗ ) + t 2ẋ(t) + βΦt (x(t))
++ 2λ(α − 1 − λ)∥x(t) − x∗ ∥2
+2
+(3)
+
+β(2 − β) 2
++2λ(2 − β)t⟨x(t) − x∗ , Φt (x(t))⟩ +
+t ∥Φt (x(t))∥2 + 2(2 − β)t2 ε̇(t) h(x(t)) − h(x∗ ) ,
+2
+where the positive constants λ, β will be specified later. The reader might recognize in (3) several ingredients
+familiar from the analysis of accelerated dynamical systems, especially those in [10, 14], suggesting in particular
+the fast decay rate O(t−1 ) for the regularized residual ∥Φt (x(t))∥. However, in the present hierarchical
+setting the energy functional E(t) is no longer necessarily nonnegative, requiring suitable adaptations of the
+arguments developed in previous works.
+Note that compared to the first order system studied in [11] under mild geometric conditions, Bi-F-OGDA
+1+δ
+δ
+exhibits a rate of O(t− 2 ) on the inner regularized residual, which improves upon the O(t− 2 ) of [11, Theorem
+2.2]. Under stronger geometric conditions, our results allow to choose δ ∈ (0, 1), whereas for the first-order
+1
+system we are limited to δ ∈ (0, 21 ). The inner gap improves from O(t− 2 ) to O(t−1 ); finally, the outer residual
+1
+decay exhibits O(t−(1−δ) ) improving upon O(t−( 2 −δ) ) of [11].
+1.1.2
+
+Numerical algorithm
+
+We now consider the hierarchical problem (1) in its full generality, but further assume that F and ∇h are
+LF - and L∇h -Lipschitz continuous, respectively. Inspired by the continuous-time approach, we introduce the
+smooth and non-smooth regularized operators:
+Φk (x) := F (x) + εk ∇h(x),
+
+Ψk (x) := F̂ (x) + εk ∂ ĥ(x),
+
+(4)
+
+where the regularization sequence is now given by εk := a/(k + b) , for k ≥ 0, where a > 0, b ∈ N and δ > 0.
+The diagonal approach idea is to simply apply the Fast-RFB method developed in [15] to the regularized
+operators, obtaining the Bi-F-RFB algorithm.
+δ
+
+Algorithm: Bi-F-RFB: Bilevel Fast Reflected Forward-Backward
+a
+Pick: α > 2, 1 < c < α − 1, stepsize 0 < γ < 2L1F , regularization εk = (k+b)
+δ , a > 0, b ∈ N
+Input: x0 , y0 , w0 ∈ H, x1 = JγΨ1 (y0 − γΦ1 (w0 ))
+▷ LF Lipschitz constant of F
+for k = 1, 2, . . 
+. do
+
+α 
+c 
+yk ← xk + 1 −
+(xk − xk−1 ) + 1 −
+(yk−1 − xk )
+k+α
+k+α
+wk ← xk + (yk − yk−1 )
+
+xk+1 ← JγΨk+1 yk − γΦk+1 (wk )
+▷ Ψk , Φk defined in (4)
+
+4
+
+The Bi-F-RFB algorithm can be interpreted as a discretization of Bi-F-OGDA. Indeed, by the resolvent identity,
+for every k ≥ 1, we have
+1
+ξk := (yk−1 − xk ) − Φk (wk−1 ) ∈ Ψk (xk ).
+γ
+Defining vk := Φk (wk−1 ) + ξk , we obtain yk−1 − xk = γvk . Substituting this identity and yk − xk+1 = γvk+1
+into the first update rule of the Bi-F-RFB algorithm yields
+xk+1 − 2xk + xk−1
+α xk − xk−1
+vk+1 − vk
+c
++
++
++ vk = 0,
+γ2
+tk
+γ
+γ
+tk
+
+(5)
+
+where tk := γ(k + α). Thus, (5) has precisely the finite-difference structure of Bi-F-OGDA, with time step γ
+and vk playing the role of the regularized operator evaluation. In particular, in the purely smooth setting,
+vk = Φk (wk−1 ), which is a reflected approximation of Φk (xk ).
+Just as in the continuous-time analysis, we have ergodic statements under mild assumptions, and full
+last-iterate convergence under a geometric condition on the inner-level operator F + F̂ . The simplified results
+read as follows:
+Theorem. Let (xk )k≥0 be generated by Bi-F-RFB, let δ ∈ (0, 1), and let x∗ be an optimal solution to (1).
+Then, as k → +∞:
+• For a certain ergodic sequence (xbest
+)k≥1 , we have
+k
+1+δ
+
+∥Φk (xk ) + ξk ∥ = O k − 2
+
+
+
+,
+
+⟨xk − x∗ , fk ⟩ = O(k −δ ),
+
+
+H(xbest
+) − H(x∗ ) ≤ O k −(1−δ) ,
+k
+
+where fk ∈ F (xk ) + F̂ (xk ), and every weak sequential cluster point of (xbest
+)k≥1 solves (1);
+k
+• If, further, our geometric condition holds for F + F̂ , then
+
+
+
+∥fk ∥ = O k −δ , ⟨xk − x∗ , fk ⟩ = O k −1 , |H(xk ) − H(x∗ )| = O k −(1−δ) ,
+where fk ∈ F (xk ) + F̂ (xk ), and (xk )k≥1 converges weakly to an optimal solution to (1).
+Just as in the continuous-time setting, (xbest
+)k≥1 is essentially an εk -weighted average of (xk )k≥1 ; as mentioned
+k
+before, ξk is a point in Ψk (xk ), constructed from the resolvent step in Algorithm 1, and the geometric condition
+is a discrete-time counterpart of the one used for the dynamical system. For full details, we refer the reader to
+Theorem 3.8 for the ergodic results, where we also cover the case δ ≥ 1; see Assumption 4 for the geometric
+condition on F + F̂ , and Theorem 3.13 for the full convergence results under the geometric condition on
+F + F̂ .
+Our convergence analysis uses a suite of different energy functions to show different statements. To illustrate
+one of the parallels between the continuous- and discrete-time analyses, we mention here the counterpart to
+(3): it combines the energy function in [15] with the corrections inspired by the continuous-time energy (3),
+resulting in
+Ek :=
+
+ 2
+1
+2λ(xk − x∗ ) + k 2(xk − xk−1 ) + sγvk
++ 2λ(α − 1 − λ)∥xk − x∗ ∥2
+2
+(6)
+
+γ2
++2λγΩk ⟨xk − x∗ , vk ⟩ + Ωk (sk + 2c)∥vk ∥2 + 2γ(k + α)Ωk (εk+1 − εk ) H(xk ) − H(x∗ ) + Rk ,
+2
+
+where Ωk ≍ k † and Rk collects residual terms which do not appear in its continuous-time counterpart (3);
+these residual terms are an expected artifact in finite-difference analyses. Just as it was the case for (3), the
+discrete-time energy suggests a decay rate of O(k −1 ) for ∥vk ∥. Notice that vk = Φk (wk−1 ) + ξk is not the
+actual regularized residual Φk (xk ) + ξk ; however, by providing a meaningful bound for ∥Φk (xk ) − Φk (wk−1 )∥
+we will be able to state a decay rate for ∥Φk (xk ) + ξk ∥. For full details, we refer the reader to (38).
+Bi-F-RFB exhibits improved worst-case convergence rates with respect to existing methods such as [11,
+21], which exactly mirror the continuous-time ones.
+† Here, ≍ denotes asymptotic equivalence in the sense defined in (9) and (39).
+
+5
+
+2
+
+Continuous-time analysis
+
+In this section, we will provide a continuous-time analysis for problem (1), where we will restrict our focus to
+the purely smooth setting, that is, when F̂ = 0 and ĥ ≡ 0. Namely, the problem in this case reads
+minimize
+
+h(x)
+
+subject to
+
+F (x) = 0.
+
+(7)
+
+To study (7), for t ≥ t0 > 0 we analyze the asymptotic properties of Bi-F-OGDA, which we re-state below for
+convenience:
+α
+d
+c
+ẍ(t) + ẋ(t) + Φt (x(t)) + Φt (x(t)) = 0,
+(Bi-F-OGDA)
+t
+dt
+t
+where α > 2, c is chosen such that 1 < c < α − 1, and Φt : H → H denotes the regularized operator
+Φt (x) := F (x) + ε(t)∇h(x), and the regularization parameter ε(t) is taken as ε(t) := taδ , with a > 0 and
+δ ∈ (0, α − 1). Throughout this section, we make the following standing assumption on F and h:
+Assumption 1. The solution set of (7) is nonempty, h : H → R is convex, continuously Fréchet differentiable,
+and F : H → H is continuous and monotone.
+
+2.1
+
+Preliminary convergence results
+
+In this subsection, we lay out the energy functions used for analyzing the asymptotic behavior of Bi-F-OGDA,
+and we present some partial convergence statements which hold under mild assumptions. For x : [t0 , +∞) → H
+a solution to Bi-F-OGDA, x∗ an optimal solution to (7), α > 2 and λ ∈ (δ, α − 1), set
+
+2(α − c − 1)
+
+
+β :=
+, ς := 2β(c − 1),
+
+
+
+α−2
+
+
+
+2
+
+c−1
+1
+
+
+
+t ẋ(t) + Φt (x(t)) + (α − c)(x(t) − x∗ ) +
+∥x(t) − x∗ ∥2 ,
+D(t) :=
+
+
+2(α
+−
+c)
+2
+
+
+(8)
+V (t) := 2λ(x(t) − x∗ ) + t 2ẋ(t) + βΦt (x(t)) ,
+
+
+
+
+1
+
+
+E(t) := ∥V (t)∥2 + 2λ(α − 1 − λ)∥x(t) − x∗ ∥2 + 2λ(2 − β)t⟨x(t) − x∗ , Φt (x(t))⟩
+
+
+2
+
+
+
+
+β(2 − β) 2
+
+
++
+t ∥Φt (x(t))∥2 + 2(2 − β)t2 ε̇(t)(h(x(t)) − h(x∗ )).
+2
+Further, we will sometimes use the symbol ≍ to denote asymptotic equivalence: given functions a, b :
+[t0 , +∞) → R, we say they are asymptotically equivalent, and denote this by a(t) ≍ b(t) as t → +∞, if there
+exist constants C1 , C2 > 0 such that
+C1 a(t) ≤ b(t) ≤ C2 a(t)
+(9)
+for all t sufficiently large.
+The following two lemmas establish some important properties about t 7→ D(t) and t 7→ E(t).
+Lemma 2.1. Let x : [t0 , +∞) → H be a solution to Bi-F-OGDA, let x∗ be an optimal solution to (7). Then,
+for every t ≥ t0 , it holds
+
+
+c−1
+2
+t ẋ(t) + Φt (x(t)) − (c − 1)⟨x(t) − x∗ , Φt (x(t))⟩.
+Ḋ(t) = −
+α−c
+Proof. According to (Bi-F-OGDA), we have
+
+
+2
+
+d
+1
+t ẋ(t) + Φt (x(t)) + (α − c)(x(t) − x∗ )
+dt 2(α − c)
+
+
+
+
+1
+d
+=
+t ẋ(t) + Φt (x(t)) + (α − c)(x(t) − x∗ ), (1 + α − c)ẋ(t) + Φt (x(t)) + t ẍ(t) + Φt (x(t))
+α−c
+dt
+E
+
+
+1 D
+=
+t ẋ(t) + Φt (x(t)) + (α − c)(x(t) − x∗ ), (1 − c) ẋ(t) + Φt (x(t))
+α−c
+6
+
+#
+"
+1
+2
+∗
+∗
+=
+(1 − c)t ẋ(t) + Φt (x(t)) + (α − c)(1 − c) x(t) − x , ẋ(t) + (α − c)(1 − c)⟨x(t) − x , Φt (x(t))⟩
+α−c
+
+
+c−1
+2
+=−
+t ẋ(t) + Φt (x(t)) + (1 − c) x(t) − x∗ , ẋ(t) − (c − 1)⟨x(t) − x∗ , Φt (x(t))⟩,
+α−c
+so the statement follows after differentiating the other summand of D(t) and canceling the term corresponding
+to x(t) − x∗ , ẋ(t) .
+Lemma 2.2. Let x : [t0 , +∞) → H be a solution to Bi-F-OGDA, let x∗ be an optimal solution to (7), and fix
+λ ∈ (max{δ, α − 1 − ς}, α − 1). Then, the following hold:
+(i) We have, for every t ≥ t0 ,
+E(t) ≥
+
+β(2 − β) 2
+t ∥Φt (x(t))∥2 + 2λ(α − 1 − λ)∥x(t) − x∗ ∥2
+2
+h
+
+i
++t 2λ(2 − β)⟨x(t) − x∗ , F (x(t))⟩ + ζ1 (t)(h(x(t)) − h(x∗ )) ,
+where ζ1 (t) := 2(2 − β)(λ − δ)ε(t) > 0;
+(ii) We have, for every t ≥ t0 ,
+
+
+2
+Ė(t) + λ − (α − 1 − ς) t∥Φt (x(t))∥2 + (α − 1 − λ)t 2ẋ(t) + Φt (x(t))
+≤ −4λ(c − 1)⟨x(t) − x∗ , F (x(t))⟩ − ζ2 (t)(h(x(t)) − h(x∗ )),
+
+
+ε(t) > 0.
+where ζ2 (t) := 4(c − 1) λ + δ(1−δ)
+α−2
+Proof. (i) Recalling the definition of Φt and applying the gradient inequality to h yields
+2λt⟨x(t) − x∗ , Φt (x(t))⟩ + 2t2 ε̇(t)(h(x(t)) − h(x∗ ))
+= 2λt⟨x(t) − x∗ , F (x(t))⟩ + 2λtε(t)⟨x(t) − x∗ , ∇h(x(t))⟩ + 2t2 ε̇(t)(h(x(t)) − h(x∗ )),
+
+
+≥ 2λt⟨x(t) − x∗ , F (x(t))⟩ + t 2λε(t) + 2tε̇(t) (h(x(t)) − h(x∗ )),
+so the desired lower bound follows after multiplying the previous inequality by 2 − β > 0 and defining
+ζ1 (t) := 2λ(2 − β)ε(t) + 2(2 − β)tε̇(t) = 2(2 − β)(λ − δ)ε(t)
+and taking into account that λ > δ, by assumption.
+d 1
+2
+(ii) First, since dt
+2 ∥V (t)∥ = V (t), V̇ (t) , we use (Bi-F-OGDA) and compute
+d
+Φt (x(t))
+dt
+d
+= 2(λ + 1 − α)ẋ(t) + (β − 2c)Φt (x(t)) − (2 − β)t Φt (x(t)),
+dt
+
+V̇ (t) = 2(λ + 1)ẋ(t) + 2tẍ(t) + βΦt (x(t)) + βt
+
+which implies
+*
+V (t), V̇ (t) =
+
+2λ(x(t) − x∗ ) + 2tẋ(t) + βtΦt (x(t)),
+d
+2(λ + 1 − α)ẋ(t) + (β − 2c)Φt (x(t)) − (2 − β)t Φt (x(t))
+dt
+
++
+
+= 4λ(λ + 1 − α) x(t) − x∗ , ẋ(t) + 2λ(β − 2c)⟨x(t) − x∗ , Φt (x(t))⟩
+
+
+d
+2
+−2λ(2 − β)t x(t) − x∗ , Φt (x(t)) + 4(λ + 1 − α)t ẋ(t)
+dt
+7
+
+
+
++ 2β(λ + 2 − α) − 4c t ẋ(t), Φt (x(t)) + β(β − 2c)t∥Φt (x(t))∥2
+
+
+
+
+d
+d
+−2(2 − β)t2 ẋ(t), Φt (x(t)) − β(2 − β)t2 Φt (x(t)), Φt (x(t)) .
+dt
+dt
+Furthermore, differentiating the other terms of the energy function gives
+
+
+
+
+d β(2 − β)t2
+d
+2
+2
+2
+∥Φt (x(t))∥ = β(2 − β)t∥Φt (x(t))∥ + β(2 − β)t Φt (x(t)), Φt (x(t)) ,
+dt
+2
+dt
+
+
+d
+2λ(2 − β)t⟨x(t) − x∗ , Φt (x(t))⟩ = 2λ(2 − β)⟨x(t) − x∗ , Φt (x(t))⟩ + 2λ(2 − β)t ẋ(t), Φt (x(t))
+dt
+
+
+∗ d
++2λ(2 − β)t x(t) − x , Φt (x(t)) ,
+dt
+
+
+d
+2λ(α − 1 − λ)∥x(t) − x∗ ∥2 = 4λ(α − 1 − λ) x(t) − x∗ , ẋ(t) ,
+dt
+
+
+d
+2(2 − β)t2 ε̇(t)(h(x(t)) − h(x∗ )) = (2 − β) 4tε̇(t) + 2t2 ε̈(t) (h(x(t)) − h(x∗ ))
+dt
++2(2 − β)t2 ε̇(t) ∇h(x(t)), ẋ(t) .
+
+(10)
+
+(11)
+
+(12)
+(13)
+
+(14)
+
+Putting (10)-(14) together gives
+2
+
+Ė(t) = −4λ(c − 1)⟨x(t) − x∗ , Φt (x(t))⟩ + 4(λ + 1 − α)t ẋ(t) + 4(λ + 1 − α)t ẋ(t), Φt (x(t))
+
+
+d
+2
+2
+−ςt∥Φt (x(t))∥ − 2(2 − β)t ẋ(t), Φt (x(t))
+dt
+
+2
++(2 − β) 4tε̇(t) + 2t ε̈(t) (h(x(t)) − h(x∗ )) + 2(2 − β)t2 ε̇(t) ∇h(x(t)), ẋ(t) .
+Now, taking into account that
+2
+
+−ςt∥Φt (x(t))∥2 + 4(λ + 1 − α)t ẋ(t) + 4(λ + 1 − α)t ẋ(t), Φt (x(t))
+h
+i
+2
+= t (α − 1 − λ) − ς ∥Φt (x(t))∥2 − (α − 1 − λ)t 2ẋ(t) + Φt (x(t))
+
+
+2
+= − λ − (α − 1 − ς) t∥Φt (x(t))∥2 − (α − 1 − λ)t 2ẋ(t) + Φt (x(t))
+and, due to the monotonicity of F and ∇h,
+
+ 
+
+
+
+d
+d
+d
+ẋ(t), Φt (x(t)) = ẋ(t), F (x(t)) + ε(t) ẋ(t), ∇h(x(t)) + ε̇(t) ẋ(t), ∇h(x(t))
+dt
+dt
+dt
+≥ ε̇(t) ẋ(t), ∇h(x(t)) ,
+we go back to (15) and obtain
+
+
+Ė(t) ≤ −4λ(c − 1)⟨x(t) − x∗ , Φt (x(t))⟩ − λ − (α − 1 − ς) t∥Φt (x(t))∥2
+2
+
+−(α − 1 − λ)t 2ẋ(t) + Φt (x(t))
+
++(2 − β) 4tε̇(t) + 2t2 ε̈(t) (h(x(t)) − h(x∗ )).
+To arrive at the desired descent property, we use the gradient inequality on h and write
+
+−4λ(c − 1)⟨x(t) − x∗ , Φt (x(t))⟩ + (2 − β) 4tε̇(t) + 2t2 ε̈(t) (h(x(t)) − h(x∗ ))
+= −4λ(c − 1)⟨x(t) − x∗ , F (x(t))⟩ − 4λ(c − 1)ε(t)⟨x(t) − x∗ , ∇h(x(t))⟩
+
++(2 − β) 4tε̇(t) + 2t2 ε̈(t) (h(x(t)) − h(x∗ ))
+≤ −4λ(c − 1)⟨x(t) − x∗ , F (x(t))⟩ − ζ2 (t)(h(x(t)) − h(x∗ )),
+where
+ 
+
+ζ2 (t) := 4λ(c − 1)ε(t) − (2 − β) 4tε̇(t) + 2t2 ε̈(t) = 4λ(c − 1) + 2(2 − β)δ(1 − δ) ε(t)
+8
+
+(15)
+
+
+
+δ(1 − δ)
+= 4(c − 1) λ +
+ε(t).
+α−2
+We now remark that whenever 0 < δ < λ < α − 1, we have ζ2 (t) > 0. Indeed, ζ2 (t) > 0 trivially when
+0 < δ ≤ 1. If δ > 1, we have α − 1 > δ, thus α − 2 > δ − 1 > 0. Combining this with λ > δ yields
+λ(α − 2) > δ(δ − 1), and therefore ζ2 (t) > 0.
+We are ready to establish our first convergence result:
+Theorem 2.3. Let x : [t0 , +∞) → H be a solution to Bi-F-OGDA and let x∗ be an optimal solution to (7).
+Define, for t > t0 > 0,
+Z t
+1
+ζ2 (s)x(s)ds,
+(16)
+xbest
+∈
+argmin
+h(x),
+where
+x̄
+:=
+Rt
+t
+x∈{x(t),x̄t }
+t
+ζ (s)ds t0
+t0 2
+where ζ2 (t) ≍ ε(t) is defined in Lemma 2.2. Assume that inf h := inf x∈H h(x) > −∞. Then, as t → +∞, we
+have the convergence rates as shown by the following table:
+∥Φt (x(t))∥
+
+⟨x(t) − x∗ , F (x(t))⟩
+
+h(xbest
+) − h(x∗ )
+t
+
+ 
+1
+O
+t
+
+ 
+1
+O
+t
+
+–
+
+α−1>δ >1
+
+√
+δ=1
+
+0<δ<1
+
+O
+
+
+O
+
+ln t
+t
+1
+
+!
+
+
+O
+
+
+
+ln t
+t
+
+
+O
+
+1+δ
+
+t 2
+
+1
+tδ
+
+
+
+1
+ln t
+
+
+
+
+
+1
+
+
+
+
+≤O
+
+
+≤O
+
+t1−δ
+
+where we write ≤ to emphasize that we only obtain an upper bound for the sign-less quantity h(xbest
+) − h(x∗ ).
+t
+Additionally, when δ ≤ 1, every weak sequential cluster point of t 7→ xbest
+is
+an
+optimal
+solution
+to
+(7).
+t
+Proof. From Lemma 2.2, we integrate the inequality in part (ii) from t0 to t, plug the inequality in part (i),
+use the definition of xbest
+and apply Jensen’s inequality to h to obtain, for every t ≥ t0 ,
+t
+
+
+Z t
+β(2 − β) 2
+t ∥Φt (x(t))∥2 + 2λ(2 − β)t⟨x(t) − x∗ , F (x(t))⟩ + tζ1 (t) +
+ζ2 (s)ds (inf h − h(x∗ ))
+2
+t0
+
+
+Z t
+β(2 − β) 2
+≤
+t ∥Φt (x(t))∥2 + 2λ(2 − β)t⟨x(t) − x∗ , F (x(t))⟩ + tζ1 (t) +
+ζ2 (s)ds (h(xbest
+) − h(x∗ ))
+t
+2
+t0
+β(2 − β) 2
+2
+∗
+t ∥Φt (x(t))∥ + 2λ(2 − β)t⟨x(t) − x , F (x(t))⟩
+≤
+2
+Z t
+
+∗
++ tζ1 (t)(h(x(t)) − h(x )) +
+ζ2 (s)ds (h(x̄t ) − h(x∗ ))
+t0
+
+β(2 − β) 2
+≤
+t ∥Φt (x(t))∥2 + 2λ(2 − β)t⟨x(t) − x∗ , F (x(t))⟩
+2
+Z t
+∗
++ tζ1 (t)(h(x(t)) − h(x )) +
+ζ2 (s)(h(x(s)) − h(x∗ ))ds
+t0
+
+≤ E(t) +
+
+Z t
+
+ζ2 (s)(h(x(s)) − h(x∗ ))ds ≤ E(t0 ),
+
+t0
+
+which produces two inequalities. On the one hand, we obtain, for every t ≥ t0 ,
+
+
+Z t
+β(2 − β) 2
+t ∥Φt (x(t))∥2 + 2λ(2 − β)t⟨x(t) − x∗ , F (x(t))⟩ ≤ E(t0 ) + tζ1 (t) +
+ζ2 (s)ds (h(x∗ ) − inf h).
+2
+t0
+9
+
+On the other hand, after dropping the necessary nonnegative terms, we also get, for every t ≥ t0 ,
+
+
+Z t
+ζ2 (s)ds (h(xbest
+) − h(x∗ )) ≤ E(t0 ).
+tζ1 (t) +
+t
+t0
+
+The stated rates follow after recalling that ζ1 (t) ≍ ζ2 (t) ≍ ε(t) ≍ t1δ as t → +∞, and thus
+
+
+
+1
+1
+1
+1
+
+
++
+if δ > 1,
+− δ−1
+
+
+δ−1
+
+δ − 1 tδ−1
+t
+Z t
+t
+0
+tζ1 (t) +
+ζ2 (s)ds ≍ 1 + ln(t) − ln(t0 )
+if δ = 1,
+
+t0
+
+
+
+
+1
+
+t1−δ +
+t1−δ − t1−δ
+if 0 < δ < 1
+0
+1−δ
+
+(17)
+
+as t → +∞. Now, suppose that δ ≤ 1 and that x⋄ is a weak sequential cluster point of t 7→ xbest
+. We must
+t
+show that x⋄ is feasible (i.e., F (x⋄ ) = 0) and optimal (i.e., h(x⋄ ) ≤ h(x∗ )) for problem (7). First, we focus on
+feasibility. Arguing similarly as we did at the beginning of this proof, if we keep the ∥x(t) − x∗ ∥2 term from
+part (i) of Lemma 2.2, we arrive at
+κt2 ∥Φt (x(t))∥2 + κ∥x(t) − x∗ ∥2 ≤ E(t0 ) + Z(t)(h(x∗ ) − inf h) ∀t ≥ t0 ,
+n
+o
+Rt
+where κ > 0 is small enough (for example, κ = min β(2−β)
+,
+2λ(α
+−
+1
+−
+λ)
+) and Z(t) := tζ1 (t) + t0 ζ2 (s)ds.
+2
+Taking into account that Z(t) → +∞ when δ ≤ 1 (recall (17)) this means that
+!
+p
+p
+Z(t)
+and ∥x(t) − x∗ ∥ = O( Z(t))
+∥Φt (x(t))∥ = O
+t
+
+(18)
+
+as t → +∞ (in fact, we already knew the rate for ∥Φt (x(t))∥). Now, take an arbitrary y ∈ H. Using the
+monotonicity of F yields
+⟨x(t) − y, F (y)⟩ ≤ ⟨x(t) − y, F (x(t))⟩ = ⟨x(t) − y, Φt (x(t))⟩ − ε(t)⟨x(t) − y, ∇h(x(t))⟩
+
+≤ ∥x(t) − x∗ ∥ + ∥x∗ − y∥ ∥Φt (x(t))∥ + ε(t)(h(y) − h(x(t)))
+≤ C1
+
+Z(t)
++ ε(t)(h(y) − inf h)
+t
+
+(19)
+
+for some constant C1 ≥ 0 and t large enough (on account of (18) and limt→+∞ Z(t) = +∞), and
+limt→+∞ Z(t)
+t = 0 (on account of (17)). It follows that
+lim sup⟨x(t) − y, F (y)⟩ ≤ 0.
+t→+∞
+
+Set χ(t) :=
+
+Rt
+t0
+
+(20)
+
+ζ2 (s)ds. Linearity of integration yields, for every t ≥ t0 ,
+1
+⟨x̄t − y, F (y)⟩ =
+χ(t)
+
+Z t
+
+ζ2 (s)⟨x(s) − y, F (y)⟩ds.
+
+t0
+
+Using (20), we take any ϵ > 0 and t1 ≥ t0 such that for t ≥ t1 we have ⟨x(t) − y, F (y)⟩ ≤ ϵ; thus, by using
+the previous inequality we arrive at
+Z t1
+1
+ϵ(χ(t) − χ(t1 ))
+⟨x̄t − y, F (y)⟩ ≤
+ζ2 (s)⟨x(s) − y, F (y)⟩ds +
+,
+χ(t) t0
+χ(t)
+which entails lim supt→+∞ ⟨x̄t − y, F (y)⟩ ≤ ϵ, and since ϵ > 0 was arbitrary, we obtain
+lim sup⟨x̄t − y, F (y)⟩ ≤ 0.
+t→+∞
+
+10
+
+(21)
+
+Now, for each t ≥ t0 , we have xbest
+= x(t) or xbest
+= x̄t . This means that x⋄ is a weak cluster point of either
+t
+t
+t 7→ x(t) or t 7→ x̄t . Thus, according to (20) and (21), the definition of weak convergence gives
+⟨x⋄ − y, F (y)⟩ ≤ 0.
+Since y ∈ H was arbitrary and F is maximally monotone, this shows that F (x⋄ ) = 0. Optimality of x⋄ is a
+direct consequence of the (weak) lower semicontinuity of h and the fact that lim supt→+∞ h(xbest
+) ≤ h(x∗ )
+t
+when δ ≤ 1.
+
+2.2
+
+Convergence analysis under a geometric assumption on F
+
+In this section, we study the asymptotic behavior of trajectories generated by Bi-F-OGDA under an additional
+geometric condition on the inner-level problem; to the best of our knowledge, the earliest version of this
+assumption was formulated by Attouch and Czarnecki in [5]. In the optimization setting, this assumption
+governs the growth of the inner level function around its minimizers. Its extension to the monotone operator
+setting was introduced by Boţ and Csetnek in [13] and is formulated in terms of the Fitzpatrick function
+associated with F and the support function of its zero set, which for x, u ∈ H are respectively defined by
+
+FF (x, u) := sup ⟨y, u⟩ + ⟨x, F (y)⟩ − ⟨y, F (y)⟩
+and σzer F (u) := sup ⟨y, u⟩.
+y∈H
+
+y∈zer F
+
+The condition reads as follows:
+Assumption 2. We say the operator F satisfies a Fitzpatrick-gap integrability condition if for every optimal
+solution x∗ to (7) and every p ∈ Nzer F (x∗ ), it holds
+Z +∞ h
+i
+FF (x∗ , ε(t)p) − σzer F (ε(t)p) dt < +∞.
+t0
+
+Although somewhat abstract, this integrability condition appears naturally in the analysis of hierarchical
+methods; see, e.g., [9, 11], or the analysis below. In the optimization setting, it holds for instance if the inner
+function grows polynomially as in [33]. In the more general operator setting, it is closely related to the notion
+of sharpness. One possible notion of sharpness for operators reads as follows: we say F is ρ-sharp if for every
+optimal solution x∗ to (7), there exists a positive constant τ > 0 such that
+dist(x, zer F )ρ ≤ ⟨x − x∗ , F (x)⟩
+for every x ∈ H. Using similar arguments as those in, for example, [9], it is straightforward to check that if F
+is ρ-sharp, and ρ ∈ (1, 2), then F also satisfies Assumption 2 whenever ρ1∗ < δ, where ρ1 + ρ1∗ = 1. On the
+other hand, the continuous and monotone operator V : R → R given by V (x) = x3 satisfies Assumption 2 for
+every δ > 43 , but fails to be ρ-sharp for any ρ ∈ (1, 2), see [11].
+In particular, Assumption 2 allows us to control the decay near zero of the functional φx∗ ,p : [0, +∞) → R̄
+defined, for each optimal solution x∗ to (7) and p ∈ Nzer F (x∗ ), by
+φx∗ ,p (s) := FF (x∗ , sp) − σzer F (sp).
+
+(22)
+
+Ideally, to perform the usual Lyapunov analysis, we would like the estimate
+⟨x − x∗ , Φt (x)⟩ ≥ 0,
+but this is not necessarily true, since an optimal solution x∗ to the bilevel problem (7) need not be a zero
+of the regularized operator Φt (x) = F (x) + ε(t)∇h(x). Without the outer level perturbation, we have the
+favorable estimate
+⟨x − x∗ , F (x)⟩ ≥ 0.
+This is lost after introducing the outer level information. However, as we will see in part (iv) of the following
+lemma, this property is lost only up to an error measured by φx∗ ,p∗ , since
+⟨x − x∗ , Φt (x)⟩ ≥ −φx∗ ,p∗ (ε(t))
+
+∀t ≥ t0 .
+
+We collect this, together with other useful properties, in the lemma below.
+11
+
+Lemma 2.4. Let φx∗ ,p be defined as in (22) for a fixed optimal solution x∗ to (7) and p ∈ Nzer F (x∗ ). Then,
+the following hold:
+(i) φx∗ ,p (s) ≥ 0 for every s ≥ 0 and φx∗ ,p (0) = 0;
+(ii) φx∗ ,p is convex;
+(iii) φx∗ ,p is monotonically increasing on [0, +∞);
+(iv) If p∗ = −∇h(x∗ ), then for every x ∈ H and every s ≥ 0 we have
+−⟨x − x∗ , F (x)⟩ − s⟨x − x∗ , ∇h(x)⟩ ≤ −⟨x − x∗ , F (x)⟩ − s(h(x) − h(x∗ )) ≤ φx∗ ,p∗ (s);
+(v) If F satisfies Assumption 2, then φx∗ ,p (ε(t)) = o
+
+1
+t
+
+
+
+as t → +∞.
+
+Proof. (i) Since for x, u ∈ H we have
+FF (x, u) ≥ sup
+
+
+
+⟨y, u⟩ + ⟨x, 0⟩ − ⟨y, 0⟩ = sup ⟨y, u⟩ = σzer F (u),
+
+y∈zer F
+
+y∈zer F
+
+it holds φx∗ ,p (s) ≥ 0 for every s ≥ 0. Furthermore, noting that σzer F (sp) = ⟨x∗ , sp⟩ (on account of
+p ∈ Nzer F (x∗ )), we have
+φx∗ ,p (0) = sup {⟨x∗ , F (y)⟩ − ⟨y, F (y)⟩} = sup −⟨y − x∗ , F (y)⟩ = 0,
+y∈H
+
+y∈H
+
+since ⟨y − x∗ , F (y)⟩ ≥ 0 for every y ∈ H and the inequality is saturated when y = x∗ .
+(ii) We write
+
+
+φx∗ ,p (s) = sup ⟨y, sp⟩ + ⟨x∗ , F (y)⟩ − ⟨y, F (y)⟩ − ⟨x∗ , sp⟩ = sup s⟨y − x∗ , p⟩ + ⟨x∗ − y, F (y)⟩ ,
+y∈H
+
+y∈H
+
+i.e., φx∗ ,p is a pointwise supremum of affine functions in s, thus convex.
+(iii) Take 0 ≤ s1 < s2 . Then, using the convexity of φx∗ ,p together with φx∗ ,p (0) = 0 gives
+
+
+
+ 
+s1
+s1
+s1
+s1
+s1
+φx∗ ,p (s1 ) = φx∗ ,p
+1−
+·0+
+· s2 ≤ 1 −
+φx∗ ,p (0) + φx∗ ,p (s2 ) = φx∗ ,p (s2 ) ≤ φx∗ ,p (s2 ).
+s2
+s2
+s2
+s2
+s2
+(iv) We use the fact that σzer F (sp∗ ) = ⟨x∗ , sp∗ ⟩, together with the monotonicity of ∇h, the gradient
+inequality applied to h and the definition of the Fitzpatrick function of F to obtain, for every x ∈ H,
+−⟨x − x∗ , F (x)⟩ − s⟨x − x∗ , ∇h(x)⟩ ≤ −⟨x − x∗ , F (x)⟩ − s(h(x) − h(x∗ ))
+≤ −⟨x − x∗ , F (x)⟩ − s⟨x − x∗ , ∇h(x∗ )⟩
+= ⟨x, sp∗ ⟩ + ⟨x∗ , F (x)⟩ − ⟨x, F (x)⟩ − ⟨x∗ , sp∗ ⟩
+= ⟨x, sp∗ ⟩ + ⟨x∗ , F (x)⟩ − ⟨x, F (x)⟩ − σzer F (sp∗ )
+n
+o
+≤ sup ⟨y, sp∗ ⟩ + ⟨x∗ , F (y)⟩ − ⟨y, F (y)⟩ − σzer F (sp∗ )
+y∈H
+
+= FF (x∗ , sp∗ ) − σzer F (sp∗ ).
+R +∞
+(v) Assumption 2 means that t0 φx∗ ,p (ε(t))dt < +∞. For t ≥ 2t0 , we focus on the interval [t/2, t].
+Since ε is decreasing, we have ε(t) ≤ ε(s) for all s ∈ [t/2, t]. Since φx∗ ,p is monotonically increasing, this gives
+φx∗ ,p (ε(t)) ≤ φx∗ ,p (ε(s)) for every s ∈ [t/2, t], which entails
+t
+· φx∗ ,p (ε(t)) ≤
+2
+
+Z t
+t/2
+
+φx∗ ,p (ε(s))ds =
+
+Z t
+
+φx∗ ,p (ε(s))ds −
+
+t0
+
+as t → +∞.
+12
+
+Z t/2
+t0
+
+φx∗ ,p (ε(s))ds → 0
+
+We start by establishing the existence of two important limits.
+Proposition 2.5. Let x : [t0 , +∞) → H be a solution to Bi-F-OGDA and let x∗ be an optimal solution to (7).
+Assume that F satisfies Assumption 2. Then, the following hold:
+(i) limt→+∞ D(t) exists;
+(ii) limt→+∞ ∥x(t) − x∗ ∥ exists.
+Proof. (i) According to Lemma 2.1 and Lemma 2.4, we have, for every t ≥ t0 ,
+
+
+h
+i
+c−1
+2
+Ḋ(t) = −
+t ẋ(t) + Φt (x(t)) − (c − 1) ⟨x(t) − x∗ , F (x(t))⟩ + ε(t)⟨x(t) − x∗ , ∇h(x(t))⟩
+α−c
+
+
+c−1
+2
+t ẋ(t) + Φt (x(t)) + (c − 1)φx∗ ,p∗ (ε(t)).
+≤−
+α−c
+Therefore, since the term corresponding to φx∗ ,p∗ is integrable and D is nonnegative, we immediately obtain
+the existence of limt→+∞ D(t) and
+Z +∞
+
+t ẋ(t) + Φt (x(t))
+
+2
+
+dt < +∞.
+
+(23)
+
+t0
+
+(ii) Set
+
+1
+q(t) := ∥x(t) − x∗ ∥2 +
+2
+
+Z t
+
+⟨x(s) − x∗ , Φs (x(s))⟩ds.
+
+t0
+
+Developing the norm square in D(t) gives
+t2
+α−1
+2
+ẋ(t) + Φt (x(t)) + t x(t) − x∗ , ẋ(t) + Φt (x(t)) +
+∥x(t) − x∗ ∥2
+2(α − c)
+2
+α−1
+t2
+2
+⇐⇒ t x(t) − x∗ , ẋ(t) + Φt (x(t)) +
+∥x(t) − x∗ ∥2 = D(t) −
+ẋ(t) + Φt (x(t))
+2
+2(α − c)
+D(t) =
+
+It follows that
+Z t
+α−1
+∥x(t) − x∗ ∥2 + (α − 1)
+⟨x(s) − x∗ , Φs (x(s))⟩ds
+2
+t0
+Z t
+2
+ẋ(t) + Φt (x(t)) + (α − 1)
+⟨x(s) − x∗ , Φs (x(s))⟩ds.
+(24)
+
+tq̇(t) + (α − 1)q(t) = t x(t) − x∗ , ẋ(t) + Φt (x(t)) +
+= D(t) −
+
+t2
+2(α − c)
+
+t0
+
+Notice that, according to Lemma 2.1, we get
+
+Z t
+Z t
+Z t
+c−1
+2
+(c − 1)
+⟨x(s) − x∗ , Φs (x(s))⟩ds = −
+Ḋ(s)ds −
+s ẋ(s) + Φs (x(s)) ds
+α
+−
+c
+t0
+t0
+t0
+
+Z t
+c−1
+2
+= D(t0 ) − D(t) −
+s ẋ(s) + Φs (x(s)) ds.
+α−c
+t0
+According to part (i) of this Proposition and (23), the right-hand side of the previous expression has a limit
+Rt
+as t → +∞, which yields the existence of limt→+∞ t0 ⟨x(s) − x∗ , Φs (x(s))⟩ds. Plugging this back into (24)
+and using (23) once again, means we can apply Lemma B.1, with
+ℓ(t) := D(t) + (α − 1)
+
+Z t
+
+⟨x(s) − x∗ , Φs (x(s))⟩ds
+
+t0
+
+and
+
+r(t) := −
+
+t2
+2
+ẋ(t) + Φt (x(t)) ,
+2(α − c)
+
+Rt
+and obtain the existence of limt→+∞ q(t). Again using the existence of limt→+∞ t0 ⟨x(s) − x∗ , Φs (x(s))⟩ds,
+we deduce that limt→+∞ ∥x(t) − x∗ ∥ exists.
+13
+
+Now, we want to produce a convergence rate for ∥Φt (x(t))∥. To that end, we make use of the energy
+functional t 7→ E(t) defined in (8).
+Proposition 2.6. Let x : [t0 , +∞) → H be a solution to Bi-F-OGDA. Assume that F satisfies Assumption 2.
+Then,
+ 
+1
+∥Φt (x(t))∥ = O
+t
+as t → +∞.
+Proof. From the inequality obtained in part (ii) of Lemma 2.2, and from part (iv) of Lemma 2.4, we have,
+after dropping the nonnegative terms, for every t ≥ t0 ,
+
+
+ζ2 (t)
+∗
+∗
+Ė(t) ≤ −4λ(c − 1) ⟨x(t) − x , F (x(t))⟩ +
+(h(x(t)) − h(x ))
+4λ(c − 1)
+
+
+(25)
+ζ2 (t)
+≤ 4λ(c − 1)φx∗ ,p∗
+.
+4λ(c − 1)
+From part (i) of the same lemma and again due to Lemma 2.4, we get, for every t ≥ t0 ,
+
+
+ζ1 (t)
+β(2 − β) 2
+2
+t ∥Φt (x(t))∥ − 2λ(2 − β)tφx∗ ,p∗
+2
+2λ(2 − β)
+h
+i
+β(2 − β) 2
+t ∥Φt (x(t))∥2 + t 2λ(2 − β)⟨x(t) − x∗ , F (x(t))⟩ + ζ1 (t)(h(x(t)) − h(x∗ )) ≤ E(t).
+≤
+2
+
+(26)
+
+Integrating (25) from t0 to t ≥ t0 and combining it with (26), yields
+
+
+
+
+Z t
+β(2 − β) 2
+ζ1 (t)
+ζ2 (s)
+t ∥Φt (x(t))∥2 − 2λ(2 − β)tφx∗ ,p∗
+≤ E(t0 ) + 4λ(c − 1)
+ds.
+φx∗ ,p∗
+2
+2λ(2 − β)
+4λ(c − 1)
+t0
+The integral on the right-hand side of the previous inequality
+
+is finite as t → +∞ due to Assumption 2, and
+ζ1 (t)
+according to part (v) of Lemma 2.4, we have tφx∗ ,p∗ 2λ(2−β) → 0 as t → +∞ (recall that ζ1 (t), ζ2 (t) were
+positive multiples of ε(t)). Our statement follows.
+We are now in a position to collect our results and state the main theorem in this section.
+Theorem 2.7. Let x : [t0 , +∞) → H be a solution to Bi-F-OGDA and let x∗ be an optimal solution to (7).
+Assume that F satisfies Assumption 2. Then, the following statements hold:
+(i) If 0 < δ ≤ 1, then
+⟨x(t) − x∗ , F (x(t))⟩ = O
+
+ 
+1
+,
+t
+
+and
+
+|h(x(t)) − h(x∗ )| = O
+
+1
+
+
+
+
+
+t1−δ
+
+as t → +∞. Furthermore, if δ < 1, then x(t) converges weakly to an optimal solution to the bilevel
+problem (7) as t → +∞;
+Suppose, additionally, that ∇h is bounded on {x(t) : t ≥ t0 }. Then, the following hold:
+
+(ii) If δ > 1, then ∥F (x(t))∥ = O 1t as t → +∞;
+
+(iii) If 0 < δ ≤ 1, then ∥F (x(t))∥ = O t1δ as t → +∞.
+Proof. (i) According to the boundedness of t 7→ x(t), Proposition 2.6
+2⟨x(t) − x∗ , F (x(t))⟩ + 2ε(t)(h(x(t)) − h(x∗ )) ≤ 2⟨x(t) − x∗ , Φt (x(t))⟩
+≤ 2∥x(t) − x∗ ∥∥Φt (x(t))∥ = O
+
+14
+
+ 
+1
+t
+
+(27)
+
+as t → +∞, and according to Lemma 2.4, we also have
+−⟨x(t) − x∗ , F (x(t))⟩ − 2ε(t)(h(x(t)) − h(x∗ )) ≤ φx∗ ,p∗ (2ε(t)) = o
+
+ 
+1
+t
+
+(28)
+
+as t → +∞. Summing (27) and (28) yields
+⟨x(t) − x∗ , F (x(t))⟩ = O
+
+ 
+1
+t
+
+as t → +∞. Plugging the previous rate back into (27) and (28) gives
+
+
+
+
+1
+1
+and − (h(x(t)) − h(x∗ )) ≤ O 1−δ ,
+h(x(t)) − h(x∗ ) ≤ O 1−δ
+t
+t
+equivalently
+|h(x(t)) − h(x )| = O
+∗
+
+
+
+1
+
+
+
+t1−δ
+
+as t → +∞. Regarding weak convergence of t 7→ x(t) when δ < 1, thanks to part (ii) of Proposition 2.5
+we have already verified the first condition of Opial’s Lemma. Let x̄ be a weak sequential cluster point
+of t 7→ x(t). Arguing just as we did in (19), by possibly replacing inf h by inf t≥t0 h(x(t)) > −∞, we
+obtain lim supt→+∞ ⟨x(t) − y, F (y)⟩ ≤ 0 for any y ∈ H, and thus obtain F (x̄) = 0. The optimality of x̄
+is a direct consequence of the (weak) lower semicontinuity of h and the fact that lim inf t→+∞ h(x(t)) =
+limt→+∞ h(x(t)) = h(x∗ ) when δ < 1.
+For parts (ii) and (iii), from Proposition 2.6 we know that
+ 
+1
+∥F (x(t)) + ε(t)∇h(x(t))∥ = ∥Φt (x(t))∥ = O
+t
+as t → +∞. Since t 7→ x(t) is bounded, our boundedness assumption on ∇h ensures that ε(t)∥∇h(x(t))∥ =
+O t1δ as t → +∞. The stated rates on ∥F (x(t))∥ thus follow.
+
+3
+
+Discrete-time analysis
+
+We now consider the full smooth+nonsmooth problem stated in the introduction:
+minimize
+
+H(x) := h(x) + ĥ(x)
+
+subject to
+
+x ∈ zer(F + F̂ ).
+
+(29)
+
+Recall the notation
+Φk (x) := F (x) + εk ∇h(x),
+
+Ψk (x) := F̂ (x) + εk ∂ ĥ(x)
+
+∀k ≥ 0.
+
+To approach a solution to (29), we analyze the asymptotic properties of the Bi-F-RFB algorithm, which we
+recall below for the reader’s convenience: we initialize x0 , y0 , w0 ∈ H and x1 = JγΨ1 (y0 − γΦ1 (w0 )), and for
+k ≥ 1 we define
+
+
+
+
+
+α
+c
+
+
+y
+=
+x
++
+1
+−
+(x
+−
+x
+)
++
+1
+−
+(yk−1 − xk ),
+k
+k−1
+k
+k
+
+
+k+α
+k+α
+(Bi-F-RFB)
+wk = xk + (yk − yk−1 ),
+
+
+
+
+
+xk+1 = JγΨk+1 yk − γΦk+1 (wk ) ,
+where the parameters are chosen such that
+α > 2,
+
+1 < c < α − 1,
+
+0<γ<
+
+1
+,
+2LF
+
+εk =
+
+a
+, with a > 0, b ∈ N, δ > 0.
+(k + b)δ
+
+Throughout this section, we will be making the following standing assumptions on F , F̂ , h and ĥ:
+15
+
+Assumption 3. The solution set of (29) is nonempty. h : H → R is convex, continuously Fréchet differentiable,
+and ∇h is L∇h -Lipschitz continuous. The operator F : H → H is monotone and LF -Lipschitz continuous.
+The function ĥ : H → R is proper, convex and lower semicontinuous, and the operator F̂ : H → 2H is
+maximally monotone. We assume F̂ + εk ∂ ĥ to be maximally monotone for every k ≥ 1, and that for every
+optimal solution x∗ to (29), we have 0 ∈ ∂H(x∗ ) + Nzer(F +F̂ ) (x∗ ).
+In the convex analysis literature, various regularity conditions are available that guarantee exact subdifferential
+sum formulas and thus underpin both the maximal monotonicity of the sum of two convex subdifferentials
+and the splitting optimality condition for optimal solutions of (29), as required above.
+We immediately derive some important equalities, which we collect in the following lemma.
+Lemma 3.1. Let (xk )k≥0 , (yk )k≥0 , (wk )k≥0 be the sequences given by Bi-F-RFB. Then, for every k ≥ 1 it
+holds
+1
+(yk−1 − xk ) − Φk (wk−1 ) ∈ Ψk (xk ).
+γ
+cγ
+k
+(xk − xk−1 ) −
+vk ,
+wk = xk +
+k+α
+k+α
+xk+1 = wk − γ(vk+1 − vk ),
+ξk :=
+
+(k + α)(xk+1 − xk ) − k(xk − xk−1 ) = −cγvk+1 − γ(k + α − c)(vk+1 − vk ), .
+
+(30)
+(31)
+(32)
+(33)
+
+1
+Additionally, choose L̄ such that LF < L̄ < 2γ
+. Then, there exists k0 ∈ N such that L̄ is a Lipschitz constant
+for Φk , for every k ≥ k0 . Moreover, if for k ≥ 1 we set
+
+vk := Φk (wk−1 ) + ξk ,
+
+(34)
+
+∥Φk (xk ) + ξk − vk ∥ = ∥Φk (xk ) − Φk (wk−1 )∥ ≤ γ L̄∥vk − vk−1 ∥ ≤ ∥vk − vk−1 ∥.
+
+(35)
+
+then, for every k ≥ k0 , it holds
+
+Proof. Let k ≥ 1. From the third update rule of Bi-F-RFB, we deduce that ξk ∈ Ψk (xk ). Moreover, from
+its definition and (34) we get yk−1 − xk = γvk . Combining this with the first and second update rule of
+Bi-F-RFB gives
+wk = xk + (yk − yk−1 )
+
+
+
+
+c
+k
+(xk − xk−1 ) + 1 −
+= xk + xk +
+(yk−1 − xk ) − yk−1
+k+α
+k+α
+c
+k
+(xk − xk−1 ) −
+(yk−1 − xk )
+= xk +
+k+α
+k+α
+k
+cγ
+= xk +
+(xk − xk−1 ) −
+vk ,
+k+α
+k+α
+Again using that yk−1 − xk = γvk , and from the second update rule of Bi-F-RFB, we get
+xk+1 = yk − γvk+1 = wk − xk + yk−1 − γvk+1 = wk − γ(vk+1 − vk ).
+By summing (31) and (32) and rearranging terms we get
+(k + α)(xk+1 − xk ) − k(xk − xk−1 ) = −cγvk+1 − γ(k + α − c)(vk+1 − vk ).
+For each k, a Lipschitz constant for Φk is given by Lk = LF + εk L∇h . Since
+LF ≤ Lk = LF +
+
+a
+a
+L∇h ≤ LF + δ L∇h → LF
+(k + b)δ
+k
+
+as k → +∞, there exists k0 ∈ N such that Lk ≤ L̄ for every k ≥ k0 . Thus, from the definition of vk and (32)
+we get (35).
+16
+
+3.1
+
+Preliminary convergence results
+
+In this subsection, we lay out the energy functionals used to study the convergence of Algorithm 1, and we
+present some partial convergence statements which hold under mild assumptions. For α > 2, 0 < λ < α − 1,
+1 < s < 2, set
+
+t := 2 − s > 0, ω1 := tλ + s(λ + 1 − α) + s − 2c, ω2 := 2αλ + s − 2αc,
+
+
+
+
+
+ω3 := 2(λ + 1 − α) < 0, ω4 := 2s(1 − c) < 0, ω5 := (α − 2)t > 0,
+
+
+
+
+
+ω6 := α − c > 0, ω7 := (α − 1)(2ω6 − t) > 0,
+
+
+
+
+µk := t(1 − 2γ L̄)k 2 + (2ω6 + αt)k + 2ω6 α
+(36)
+h
+
+i
+
+3
+
+2
+
+−2γ
+L̄
+2(t
++
+2ω
+)
+−
+sω
+k
++
+(t
++
+2ω
+)(α
++
+1
+−
+c)
+−
+(k
++
+1)
+6
+6
+6
+
+
+
+
+3
+
+ 32
+
+2
+
+− ω5 (k + 1) + ω7 − γ 2 L̄2 cΩk+1
+,
+
+
+
+
+Ωk := (2 − s)k + 2(α − c) = tk + 2ω6 .
+From the sequence (ξk )k≥1 defined in Lemma 3.1, we write, for every k ≥ 1,
+ξk = ξF̂ ,k + εk ξĥ,k for certain ξF̂ ,k ∈ F̂ (xk ), ξĥ,k ∈ ∂ ĥ(xk ),
+fk := F (xk ) + ξF̂ ,k , gk := ∇h(xk ) + ξĥ,k .
+
+(37)
+
+The parameter λ will be chosen later, as well as the parameter t = 2 − s > 0, which is taken small enough
+such that certain estimates hold. In what follows we define the energy functionals we use for most of our
+analysis. Let (xk )k≥0 , (wk )k≥0 be the sequences generated by Bi-F-RFB, and let (vk )k≥1 be given by (34).
+For x∗ , an optimal solution to (29) and k ≥ 1, set
+
+Uk := k(xk − xk−1 ) + γ(k + α − c)vk + (α − c)(xk − x∗ ),
+
+
+
+
+c−1
+1
+
+
+Dk :=
+∥Uk ∥2 +
+∥xk − x∗ ∥2 ,
+
+
+
+2(α
+−
+c)
+2
+
+
+
+
+Vλ,k := 2λ(xk − x∗ ) + 2k(xk − xk−1 ) + sγkvk ,
+1
+γ2
+
+2
+∗ 2
+∗
+
+E
+:=
+∥V
+∥
++
+2λ(α
+−
+1
+−
+λ)∥x
+−
+x
+∥
++
+2λγΩ
+⟨x
+−
+x
+,
+v
+⟩
++
+Ωk (sk + 2c)∥vk ∥2 ,
+
+λ,k
+λ,k
+k
+k
+k
+k
+
+
+2
+2
+
+h
+
+p i
+
+3
+
+
+G
+:=
+E
+−
+2γΩ
+k
+x
+−
+x
+,
+Φ
+(x
+)
+−
+Φ
+(w
+)
++
+γ
+L̄Ω
+k
++
+α
+−
+c
++
+cγ
+L̄
+Ωk ∥vk − vk−1 ∥2 ,
+λ,k
+λ,k
+k
+k
+k−1
+k k
+k
+k−1
+k
+
+
+
+
+Ek := Gλ,k − 2γ(k + α)Ωk (εk − εk+1 )(H(xk ) − H(x∗ )),
+(38)
+where we set (even though we never truly use) v0 := 0, such that Gλ,1 is well defined. Given the length and
+technicality of the proofs for some of these estimates, we will defer some proofs to Appendix A. Furthermore,
+as we did in (9), we also have an analogous notion of asymptotic equivalence for sequences. Given sequences
+of real numbers (ak )k≥0 and (bk )k≥0 , we say that (ak )k≥0 and (bk )k≥0 are asymptotically equivalent, and
+denote this by ak ≍ bk as k → +∞, if there exist constants C1 , C2 > 0 such that
+C1 ak ≤ bk ≤ C2 ak
+
+(39)
+
+for all k sufficiently large.
+We start by showing estimates involving the energy functionals defined above.
+Lemma 3.2. Let (xk )k≥0 be the sequence generated by Bi-F-RFB, let (vk )k≥1 be given by (34) and let x∗ be
+an optimal solution to (29). Then, for every k ≥ 1, we have
+(c − 1)(2k + α + 1)
+(c − 1)γ 2
+2
+xk+1 − xk + γvk+1 −
+∥vk+1 ∥2
+2(α − c)
+2
+−(c − 1)γ⟨xk+1 − x∗ , vk+1 ⟩.
+
+Dk+1 − Dk = −
+
+17
+
+Proof. We use the elementary identity 12 (∥x∥2 − ∥y∥2 ) = ⟨x, x − y⟩ − 12 ∥x − y∥2 . First, it is easy to check
+that, according to (33), we have, for every k ≥ 1,
+
+Uk+1 − Uk = −(c − 1) xk+1 − xk + γvk+1 ,
+which in turn gives
+
+(c − 1)(2k + c + 1)
+1
+2
+∥Uk+1 ∥2 − ∥Uk ∥2 = −
+xk+1 − xk + γvk+1
+2(α − c)
+2(α − c)
+−(c − 1)γ xk+1 − xk , vk+1 − (c − 1)γ 2 ∥vk+1 ∥2
+−(c − 1)γ⟨xk+1 − x∗ , vk+1 ⟩ − (c − 1)⟨xk+1 − x∗ , xk+1 − xk ⟩.
+Combining the previous equality with
+
+c−1
+c−1
+∥xk+1 − x∗ ∥2 − ∥xk − x∗ ∥2 = (c − 1)⟨xk+1 − x∗ , xk+1 − xk ⟩ −
+∥xk+1 − xk ∥2
+2
+2
+yields the desired result.
+Lemma 3.3. Let (xk )k≥0 be the sequence generated by Bi-F-RFB, let (vk )k≥1 be given by (34) and let x∗ be
+an optimal solution to (29). Then, for every k ≥ 1, we have
+Eλ,k+1 − Eλ,k = −4(c − 1)λγ⟨xk+1 − x∗ , vk+1 ⟩
++2(λ + 1 − α)(2k + α + 1)∥xk+1 − xk ∥2
++2γ(ω1 k + ω2 )⟨xk+1 − xk , vk+1 ⟩
+−2γ(k + α)Ωk ⟨xk+1 − xk , vk+1 − vk ⟩
+−γ 2 (k + α)Ωk ∥vk+1 − vk ∥2
+h
+i
++γ 2 (1 − c)(2sk + 2c + s) + s(α − c) ∥vk+1 ∥2 .
+Proof. Again, we use the fact that 12 (∥x∥2 − ∥y∥2 ) = ⟨x, x − y⟩ − 21 ∥x − y∥2 , and again from (33), we deduce,
+for every k ≥ 1, that
+Vλ,k+1 − Vλ,k = 2(λ + 1 − α)(xk+1 − xk ) − (2c − s)γvk+1 − γΩk (vk+1 − vk ),
+which gives
+
+1
+∥Vλ,k+1 ∥2 − ∥Vλ,k ∥2
+2
+= 4λ(λ + 1 − α)⟨xk+1 − x∗ , xk+1 − xk ⟩ − 2λ(2c − s)γ⟨xk+1 − x∗ , vk+1 ⟩ − 2λγΩk ⟨xk+1 − x∗ , vk+1 − vk ⟩
+
+
+h
+i
+1
+2
+2
+2
+2 2
++ 4(λ + 1 − α)(k + 1) − 2(λ + 1 − α) ∥xk+1 − xk ∥ − (2c − s)γ s(k + 1) + (2c − s) γ ∥vk+1 ∥2
+2
+nh
+i
+o
+1
+− γ 2 Ω2k ∥vk+1 − vk ∥2 + 2γ s(λ + 1 − α) + s − 2c (k + 1) + (2c − s)(λ + 1 − α) ⟨xk+1 − xk , vk+1 ⟩
+2
+−γ 2 Ωk (sk + 2c)⟨vk+1 , vk+1 − vk ⟩ − 2γΩk (k + α − λ)⟨xk+1 − xk , vk+1 − vk ⟩.
+(40)
+Furthermore, we have
+2λ(α − 1 − λ) ∥xk+1 − x∗ ∥2 − ∥xk − x∗ ∥2
+
+
+
+= 4λ(α − 1 − λ)⟨xk+1 − x∗ , xk+1 − xk ⟩ − 2λ(α − 1 − λ)∥xk+1 − xk ∥2 .
+We also obtain
+2λγΩk+1 ⟨xk+1 − x∗ , vk+1 ⟩ − 2λγΩk ⟨xk − x∗ , vk ⟩
+h
+i
+= 2λγΩk ⟨xk+1 − x∗ , vk+1 ⟩ − ⟨xk − x∗ , vk ⟩ + 2λγ(Ωk+1 − Ωk )⟨xk+1 − x∗ , vk+1 ⟩
+18
+
+(41)
+
+= 2λγ(2 − s)⟨xk+1 − x∗ , vk+1 ⟩ + 2λγΩk ⟨xk+1 − x∗ , vk+1 − vk ⟩ − 2λγΩk ⟨xk+1 − xk , vk+1 − vk ⟩
++2λγΩk ⟨xk+1 − xk , vk+1 ⟩,
+
+(42)
+
+and
+1 2
+1
+γ Ωk+1 (s(k + 1) + 2c)∥vk+1 ∥2 − γ 2 Ωk (sk + 2c)∥vk ∥2
+2
+2
+
+
+i
+1
+1 h
+2
+= γ Ωk (sk + 2c) ⟨vk+1 , vk+1 − vk ⟩ − ∥vk+1 − vk ∥2 + γ 2 (2 − s)(2ks + 2c + s) + 2(α − c)s ∥vk+1 ∥2 .
+2
+2
+(43)
+By putting (40), (41), (42) and (43) together and recalling the definition of ω1 and ω2 (see (36)) we arrive at
+the desired result.
+Lemma 3.4. Let (xk )k≥0 be the sequence generated by Bi-F-RFB, let (vk )k≥1 be given by (34), and let (ξk )k≥1
+and (gk )k≥1 be given by (37). Recall the quantities defined in (36), and let x∗ be an optimal solution to (29).
+Then, for every k ≥ 1, we have
+Gλ,k+1 − Gλ,k ≤
+
+4(c − 1)2 λ2
+∥xk+1 − x∗ ∥2
+3
+(k + 1) 2
+−4(c − 1)λγ⟨xk+1 − x∗ , Φk+1 (xk+1 ) + ξk+1 ⟩
++2γ(ω1 k + ω2 )⟨xk+1 − xk , vk+1 ⟩
+−µk γ 2 ∥vk+1 − vk ∥2
+
+
+p
++2 ω3 k + ω5 (k + 1) + ω7 ∥xk+1 − xk ∥2
+
+
+p
++γ 2 ω4 k + c Ωk + sω6 ∥vk+1 ∥2
++2γ(k + α)Ωk (εk − εk+1 )(H(xk+1 ) − H(xk )).
+
+Proof. See Appendix A.
+Lemma 3.5. Set λ = α − c + ϱt, where ϱ > 0. Define
+η :=
+
+α−c−1
+> 0,
+8(c − 1)
+
+θ := 1 − ηt.
+
+Then, it is possible to choose t = 2 − s > 0 sufficiently small such that s = 2 − t ∈ (1, 2), 0 < θ < 1, and
+λ<
+
+s(α − 1)
+,
+2
+
+ω12 − 2θ2 ω3 ω4 < 0.
+
+With this choice, for k large enough it holds
+
+
+
+
+p
+p
+0 ≥ 2γ(ω1 k + ω2 )⟨x, y⟩ + 2θ ω3 k + ω5 (k + 1) + ω7 ∥x∥2 + θγ 2 ω4 k + c Ωk + sω6 ∥y∥2
+
+(44)
+
+for every x, y ∈ H.
+Proof. The corresponding quadratic expression reads
+
+
+
+p
+p
+(ω1 k + ω2 )2 − 2θ2 ω3 k + ω5 (k + 1) + ω7 ω4 k + c Ωk + sω6
+
+
+h  p
+
+i
+p
+= ω12 − 2θ2 ω3 ω4 k 2 − 2θ2 ω3 c Ωk + sω6 + ω4 ω5 (k + 1) + ω7 k + 2ω1 ω2 k
+ p
+p
+−2θ2 c Ωk + sω6
+ω5 (k + 1) + ω7 .
+The coefficient of the leading k 2 term is ω12 − 2θ2 ω3 ω4 . We readily see that, for the choice λ = α − c + ϱt, we
+get
+
+2
+ω12 − 2θ2 ω3 ω4 = −4(c − 1) + (α − 2 + 2ϱ)t − 2(1 − ηt)2 · 2(c − 1) · 2(c − 1 − ϱt)(2 − t)
+19
+
+= −4(c − 1)(α − 1 − c)t + O(t2 )
+as t → 0, which means there exists some t = 2 − s > 0 small enough such that ω12 − 2θ2 ω3 ω4 < 0, which in
+turn means that for a sufficiently small t, (44) holds for large enough k.
+Lemma 3.6. Let (xk )k≥0 be the sequence generated by Bi-F-RFB, let (vk )k≥1 be given by (34) and let (ξk )k≥1
+be given by (37). Let x∗ be an optimal solution to (29). Then, the following hold:
+
+
+(i) For any λ ∈ 0, s(α−1)
+, there exists a constant κ > 0 such that for k large enough, it holds
+2
+
+
+Gλ,k ≥ κ ∥xk − x∗ ∥2 + k 2 ∥xk − xk−1 ∥2 + k 2 ∥vk ∥2 + k 2 ∥vk − vk−1 ∥2 ;
+(ii) For λ = α − c + ϱt, where t is chosen appropriately small according to Lemma 3.5, for k large enough it
+holds
+Gλ,k+1 − Gλ,k ≤
+
+4(c − 1)2 λ2
+∥xk+1 − x∗ ∥2 − 4(c − 1)λγ⟨xk+1 − x∗ , Φk+1 (xk+1 ) + ξk+1 ⟩
+3
+(k + 1) 2
+γ 2 t(1 − 2γ L̄) 2
+k ∥vk+1 − vk ∥2 + (1 − θ)ω3 k∥xk+1 − xk ∥2
+2
+(1 − θ)γ 2 ω4
++
+k∥vk+1 ∥2 + 2γ(k + α)Ωk (εk − εk+1 )(H(xk+1 ) − H(xk )).
+2
+−
+
+Proof. See Appendix A.
+We now come to the final lemma in this section, which provides a lower bound, as well as a descent
+property, for the “corrected” energy (Ek )k≥1 defined in (38).
+Lemma 3.7. Let (xk )k≥0 be the sequence generated by Bi-F-RFB, let (vk )k≥1 be given by (34) and let (ξk )k≥1
+and (fk )k≥1 be given by (37). Let x∗ be an optimal solution to (29). Set λ = α − c + ϱt, with ϱ > 2δ , and
+choose t = 2 − s small enough according to Lemma 3.5. Then, the following hold:
+(i) There exist a constant κ > 0 and a sequence (ζ1,k )k≥1 , where ζ1,k ≍ εk as k → +∞, such that for k
+large enough it holds
+
+
+Ek ≥ κ ∥xk − x∗ ∥2 + k 2 ∥xk − xk−1 ∥2 + k 2 ∥vk ∥2 + k 2 ∥vk − vk−1 ∥2
+4γϱt(k + α − c)⟨xk − x∗ , fk ⟩ + kζ1,k (H(xk ) − H(x∗ ));
+(ii) There exists a sequence (ζ2,k )k≥1 , where ζ2,k ≍ εk as k → +∞, such that for k large enough it holds
+Ek+1 − Ek ≤
+
+4(c − 1)2 λ2
+∥xk+1 − x∗ ∥2
+3
+(k + 1) 2
+−4(c − 1)λγ⟨xk+1 − x∗ , fk+1 ⟩ − ζ2,k+1 (H(xk+1 ) − H(x∗ ))
+−
+
+Proof. Notice that
+
+γ 2 t(1 − 2γ L̄) 2
+(1 − θ)γ 2 ω4
+k ∥vk+1 − vk ∥2 + (1 − θ)ω3 k∥xk+1 − xk ∥2 +
+k∥vk+1 ∥2 .
+2
+2
+Gλ,k = (Gλ,k − Gα−c,k ) + Gα−c,k .
+
+(45)
+
+It is straightforward to check, recalling the definitions given in (38), that
+Gλ,k − Gα−c,k = Eλ,k − Eα−c,k
+= 2ϱt(α − 1)∥xk − x∗ ∥2 + 4ϱtk⟨xk − x∗ , xk − xk−1 ⟩ + 4γϱt(k + α − c)⟨xk − x∗ , vk ⟩
+= 2ϱt(α − 1)∥xk − x∗ ∥2 + 4ϱtk⟨xk − x∗ , xk − xk−1 ⟩ + 4γϱt(k + α − c)⟨xk − x∗ , Φk (xk ) + ξk ⟩
++4γϱt(k + α − c) xk − x∗ , vk − (Φk (xk ) + ξk ) .
+20
+
+(46)
+
+According to Young’s inequality and (35), for any ϵ > 0 we have
+4ϱ2 t2 2
+k ∥xk − xk−1 ∥2 ,
+ϵ
+4γ 2 ϱ2 t2
+≤ ϵ∥xk − x∗ ∥2 +
+(k + α − c)2 ∥vk − vk−1 ∥2 .
+ϵ
+
+4ϱtk|⟨xk − x∗ , xk − xk−1 ⟩| ≤ ϵ∥xk − x∗ ∥2 +
+4γϱt(k + α − c) xk − x∗ , vk − (Φk (xk ) + ξk )
+
+(47)
+(48)
+
+From part (i) of Lemma 3.6, possibly taking t > 0 even smaller (and thus making s < 2 closer to 2), we can
+make α − c < s(α−1)
+, thus ensuring the existence of some constant κ > 0 such that we eventually have
+2
+
+
+Gα−c,k ≥ κ ∥xk − x∗ ∥2 + k 2 ∥xk − xk−1 ∥2 + k 2 ∥vk ∥2 + k 2 ∥vk − vk−1 ∥2 .
+(49)
+We have to be careful here, since in the proof for Lemma 3.6, we see that the coefficients accompanying
+k 2 ∥xk − xk−1 ∥2 and k 2 ∥vk − vk−1 ∥2 are of order O(t). The way we bounded (47) and (48), with coefficients
+of order O(t2 ) accompanying the corresponding terms, ensures that these terms can indeed be absorbed into
+(49), after first taking ϵ > 0 and t > 0 small enough and possibly redefining κ. Recalling (45), after absorbing
+the aforementioned terms and applying the subgradient inequality to H and gk = ∇h(xk ) + ξĥ,k ∈ ∂H(xk ),
+we come to
+
+
+Gλ,k ≥ κ ∥xk − x∗ ∥2 + k 2 ∥xk − xk−1 ∥2 + k 2 ∥vk ∥2 + k 2 ∥vk − vk−1 ∥2
+4γϱt(k + α − c)⟨xk − x∗ , fk ⟩ + 4γϱt(k + α − c)εk (H(xk ) − H(x∗ )).
+The desired lower bound follows after adding the H correction to Gλ,k and defining
+ζ1,k :=
+
+i
+1h
+4γϱt(k + α − c)εk − 2γ(k + α)Ωk (εk − εk+1 ) .
+k
+
+It is easily seen that the leading term of ζ1,k reads 2γt(2ϱ − δ)εk , which is asymptotically equivalent to εk as
+k → +∞ (since ϱ was chosen such that ϱ > 2δ ); the rest of the terms in ζ1,k become negligible with respect to
+εk , which gives ζ1,k ≍ εk as k → +∞.
+(ii) We just need to add the variation of the H correction to the descent estimate for (Gλ,k )k≥1 obtained
+in part (ii) of Lemma 3.6. Said variation reads
+− 2γ(k + α)Ωk (εk − εk+1 )(H(xk+1 ) − H(xk ))
+h
+i
+− 2γ (k + 1 + α)Ωk+1 (εk+1 − εk+2 ) − (k + α)Ωk (εk − εk+1 ) (H(xk+1 ) − H(x∗ )).
+
+(50)
+
+The term corresponding to H(xk+1 ) − H(xk ) gets canceled out. We write, according to the subgradient
+inequality applied to gk+1 ∈ ∂H(xk+1 ),
+−4(c − 1)λγ⟨xk+1 − x∗ , Φk+1 (xk+1 ) + ξk+1 ⟩
+= −4(c − 1)λγ⟨xk+1 − x∗ , fk+1 ⟩ − 4(c − 1)λγεk+1 ⟨xk+1 − x∗ , gk+1 ⟩
+≤ −4(c − 1)λγ⟨xk+1 − x∗ , fk+1 ⟩ − 4(c − 1)λγεk+1 (H(xk+1 ) − H(x∗ ))
+
+(51)
+
+We add the H(xk+1 ) − H(x∗ ) contribution from (50) to (51), so the desired descent estimate follows after
+defining
+h
+i
+ζ2,k+1 := 4(c − 1)λγεk+1 + 2γ (k + 1 + α)Ωk+1 (εk+1 − εk+2 ) − (k + α)Ωk (εk − εk+1 ) .
+
+It is easy to see that the leading term of ζ2,k+1 is 4(c − 1)λγ + 2γtδ(1 − δ) εk+1 , which is asymptotically
+equivalent to εk+1 as k → +∞ (provided t > 0 is small enough in the case δ > 1); the rest of the terms in
+ζ2,k+1 become negligible with respect to εk+1 , which gives ζ2,k ≍ εk as k → +∞.
+We are finally in a position to state our partial convergence results, which we collect in the following
+theorem.
+21
+
+Theorem 3.8. Let (xk )k≥0 be the sequence generated by Bi-F-RFB, let (ξk )k≥1 and (fk )k≥1 be given by (37)
+and let x∗ be an optimal solution to (29). Define
+xbest
+∈ argminx∈{xk ,x̄k } H(x),
+k
+
+x̄k := Pk
+
+where
+
+1
+
+k
+X
+
+ℓ=1 ζ2,ℓ ℓ=1
+
+(52)
+
+ζ2,ℓ xℓ ,
+
+where ζ2,k ≍ εk comes from Lemma 3.7. Suppose that (xk )k≥0 is bounded, and assume that inf H :=
+inf x∈H H(x) > −∞. Then, as k → +∞, we have the convergence rates as shown by the following table:
+∥Φk (xk ) + ξk ∥
+δ>1
+
+√
+O
+
+0<δ<1
+
+O
+
+H(xbest
+) − H(x∗ )
+k
+
+ 
+1
+k
+
+–
+
+ 
+1
+k
+
+O
+
+δ=1
+
+⟨xk − x∗ , fk ⟩
+
+
+
+O
+
+ln k
+k
+1
+
+!
+
+
+O
+
+
+
+ln k
+k
+
+
+O
+
+1+δ
+
+k 2
+
+1
+kδ
+
+
+
+1
+ln k
+
+
+
+
+
+1
+
+
+
+
+≤O
+
+
+≤O
+
+k 1−δ
+
+where we write ≤ to emphasize that we only obtain an upper bound for the sign-less quantity H(xbest
+) − H(x∗ ).
+k
+Additionally, if δ ≤ 1 and ∂ ĥ is bounded on (xk )k≥0 , then every weak sequential cluster point of (xbest
+)k≥1 is
+k
+a solution to (29).
+Proof. We use Lemma 3.7 with the choice λ = α − c + ϱt given by Lemma 3.5. We assume, without loss of
+generality, that the estimates obtained in Lemma 3.7 hold starting at k = 1; we also assume ζ2,k > 0 starting
+at k = 1 for simplicity. If not, the stated conclusions can still be reached by possibly redefining ζ2,k to be
+positive for a finite number of indices. From part (ii) of said lemma, summing the inequality from ℓ = 1 to
+ℓ = k and dropping the nonpositive summands gives
+Ek+1 − E1 =
+
+k
+X
+
+(Eℓ+1 − Eℓ ) ≤ 4(c − 1)2 λ2
+
+ℓ=1
+
+k
+X
+
+k
+X
+1
+∗ 2
+ζ2,ℓ+1 (H(xℓ+1 ) − H(x∗ )).
+∥x
+−
+x
+∥
+−
+ℓ+1
+3
+2
+(ℓ
++
+1)
+ℓ=1
+ℓ=1
+
+Combining this with part (i) of Lemma 3.7, defining
+Wk := κk 2 ∥vk ∥2 + κk 2 ∥vk − vk−1 ∥2 + 4γϱt(k + α − c)⟨xk − x∗ , fk ⟩
+and applying Jensen’s inequality yields
+Wk+1 +
+
+(k + 1)ζ1,k+1 +
+
+k
+X
+
+!
+(inf H − H(x∗ ))
+
+ζ2,ℓ+1
+
+ℓ=0
+
+≤ Wk+1 +
+
+(k + 1)ζ1,k+1 +
+
+k
+X
+
+!
+ζ2,ℓ+1
+
+∗
+(H(xbest
+k+1 ) − H(x ))
+
+ℓ=0
+
+≤ Wk+1 + (k + 1)ζ1,k+1 (H(xk+1 ) − H(x )) +
+∗
+
+k
+X
+
+!
+ζ2,ℓ+1
+
+(H(x̄k+1 ) − H(x∗ ))
+
+ℓ=0
+
+≤ Wk+1 + (k + 1)ζ1,k+1 (H(xk+1 ) − H(x∗ )) +
+
+k
+X
+
+ζ2,ℓ+1 (H(xℓ+1 ) − H(x∗ ))
+
+ℓ=0
+
+≤ E1 + ζ2,1 (H(x1 ) − H(x∗ )) + 4(c − 1)2 λ2
+
+22
+
+k
+X
+
+1
+∗ 2
+3 ∥xℓ+1 − x ∥ .
+2
+(ℓ + 1)
+ℓ=1
+
+(53)
+
+Since we are assuming (xk )k≥0 bounded, the right-hand side of the previous inequality is bounded as k → +∞.
+Pk
+Recall that ζ1,k , ζ2,k ≍ εk as k → +∞. Analyzing the behavior of kζ1,k + ℓ=1 ζ2,ℓ as k → +∞ and
+distinguishing between the cases δ > 1, δ = 1 and 0 < δ < 1 (just like we did for the continuous-time analysis
+in (17)) easily yields
+
+ 
+
+1
+
+bounded
+if
+δ
+>
+1,
+
+
+if δ = 1,
+
+O ln k
+∗
+if δ = 1,
+
+
+Wk = O(ln k)
+and H(xbest
+)
+−
+H(x
+)
+≤
+k
+
+
+1
+
+
+O
+if 0 < δ < 1
+O(k 1−δ ) if 0 < δ < 1,
+1−δ
+k
+as k → +∞. According to the definition (53) of Wk , we have 4γϱt(k + α − c)⟨xk − x∗ , fk ⟩ ≤ Wk , which gives
+the stated rates for ⟨xk − x∗ , fk ⟩. According to (35), we have
+∥Φk (xk ) + ξk ∥2 ≤ 2∥Φk (xk ) + ξk − vk ∥2 + 2∥vk ∥2 ≤ 2∥vk − vk−1 ∥2 + 2∥vk ∥2
+
+for large enough k. Since Wk ≥ κk 2 ∥vk ∥2 + ∥vk − vk−1 ∥2 , the stated rates for ∥Φk (xk ) + ξk ∥ follow. Now,
+suppose that δ ≤ 1 and that ∂ ĥ is bounded on (xk )k≥0 . Let x⋄ be a weak sequential cluster point of (xbest
+)k≥1 .
+k
+We must show that x⋄ is feasible (i.e., 0 ∈ F (x⋄ ) + F̂ (x⋄ )) and optimal (i.e., H(x⋄ ) ≤ H(x∗ )) for problem
+(29). First, we focus on feasibility. Take any (y, u) ∈ gra(F + F̂ ). Recall from (37) that
+Φk (xk ) + ξk = fk + εk gk ,
+where fk ∈ F (xk ) + F̂ (xk ) and gk ∈ ∂H(xk ). Using the monotonicity of F + F̂ and the Cauchy-Schwarz
+inequality yields
+⟨xk − y, u⟩ ≤ ⟨xk − y, fk ⟩
+= ⟨xk − y, Φk (xk ) + ξk ⟩ − εk ⟨xk − y, gk ⟩
+≤ ∥xk − y∥∥Φk (xk ) + ξk ∥ + εk ∥xk − y∥∥gk ∥.
+
+(54)
+
+We have (xk )k≥0 bounded, ∥Φk (xk ) + ξk ∥ → 0 and εk → 0 as k → +∞. The L∇h -Lipschitz continuity of ∇h,
+together with the boundedness assumption on ∂ ĥ, ensures that (∥gk ∥)k≥1 is bounded. Combining all these
+facts yields
+lim sup⟨xk − y, u⟩ ≤ 0.
+(55)
+k→+∞
+
+Set χk :=
+
+Pk
+
+ℓ=1 ζ2,ℓ . Linearity yields
+k
+
+⟨x̄k − y, u⟩ =
+
+1 X
+ζ2,ℓ ⟨xℓ − y, u⟩.
+χk
+ℓ=1
+
+Using (55), take any ϵ > 0 and k1 ≥ 2 such that ⟨xk − y, u⟩ ≤ ϵ for all k ≥ k1 . Thus, for k ≥ k1 , we arrive at
+k −1
+
+⟨x̄k − y, u⟩ ≤
+
+1
+1 X
+ϵ(χk − χk1 −1 )
+ζ2,ℓ ⟨xℓ − y, u⟩ +
+.
+χk
+χk
+
+ℓ=1
+
+Since χk → +∞ when δ ≤ 1, this entails lim supk→+∞ ⟨x̄k − y, u⟩ ≤ ϵ, and since ϵ > 0 was arbitrary, we
+obtain
+lim sup⟨x̄k − y, u⟩ ≤ 0.
+(56)
+k→+∞
+
+Now, for each k ≥ 1, we have xbest
+= xk or xbest
+= x̄k . This means that x⋄ is a weak sequential cluster point
+k
+k
+of either (xk )k≥0 or (x̄k )k≥1 . Thus, according to (55) and (56), the definition of weak convergence gives
+⟨x⋄ − y, u⟩ ≤ 0.
+Since (y, u) ∈ gra(F + F̂ ) was arbitrary and F + F̂ is maximally monotone, this shows that 0 ∈ F (x⋄ ) +
+F̂ (x⋄ ). Optimality of x⋄ is a direct consequence of the (weak) lower semicontinuity of H and the fact that
+lim supk→+∞ H(xbest
+) ≤ H(x∗ ) when δ ≤ 1.
+k
+23
+
+3.2
+
+Convergence analysis under a geometric assumption on F + F̂
+
+Just as we did in the continuous-time analysis, we work under an Attouch–Czarnecki-type assumption on the
+inner-level operator.
+Assumption 4. We say the operator F + F̂ satisfies a Fitzpatrick-gap summability condition if for every
+optimal solution x∗ to (29) and every p ∈ Nzer(F +F̂ ) (x∗ ), it holds
++∞
+Xh
+
+i
+FF +F̂ (x∗ , εk p) − σzer(F +F̂ ) (εk p) < +∞.
+
+k=0
+
+We collect some important results in the following lemma, which serves as the smooth+nonsmooth counterpart
+of Lemma 2.4 and admits a similar proof. Therefore, we defer its proof to Appendix A.
+Lemma 3.9. Let x∗ be a solution to (29) and let p ∈ Nzer(F +F̂ ) (x∗ ), and define φx∗ ,p : [0, +∞) → R̄ by
+φx∗ ,p (s) := FF +F̂ (x∗ , sp) − σzer(F +F̂ ) (sp).
+Then, the following hold:
+(i) φx∗ ,p (s) ≥ 0 for every s ≥ 0 and φx∗ ,p (0) = 0;
+(ii) φx∗ ,p is convex;
+(iii) φx∗ ,p is monotonically increasing on [0, +∞);
+(iv) If p∗ ∈ −(∇h(x∗ ) + ∂ ĥ(x∗ )) ∩ Nzer(F +F̂ ) (x∗ ), then for every x ∈ H and every s ≥ 0 and every
+f ∈ F (x) + F̂ (x), g ∈ ∇h(x) + ∂ ĥ(x) we have
+−⟨x − x∗ , f ⟩ − s⟨x − x∗ , g⟩ ≤ φx∗ ,p∗ (s);
+(v) If F + F̂ satisfies Assumption 4, then φx∗ ,p (εk ) = o
+
+1
+k
+
+
+
+as k → +∞;
+
+(vi) As a direct corollary of part (iii), if (ζk )k≥1 is a sequence which is asymptotically equivalent to (εk )k≥1 ,
+and if F + F̂ satisfies Assumption 4, then (φx∗ ,p (ζk ))k≥1 is summable
+(ignoring a finite number of
+
+indices for which it may happen that ζk < 0) and φx∗ ,p∗ (ζk ) = o k1 as k → +∞.
+In the discrete-time case, the functional φx∗ ,p∗ plays the same role as its continuous-time counterpart, as the
+error introduced by adding the upper level information is controlled by φx∗ ,p∗ through
+⟨x − x∗ , Φk (x) + ξ⟩ ≥ −φx∗ ,p∗ (εk )
+for any x ∈ H and ξ ∈ Ψk (x). The first fact we wish to show is the boundedness of the sequence (xk )k≥0
+produced by Bi-F-RFB.
+Proposition 3.10. Let (xk )k≥0 be the sequence generated by Bi-F-RFB and let x∗ be an optimal solution to
+(29). Assume that F + F̂ satisfies Assumption 4. Then, limk→+∞ Ek exists, (xk )k≥0 is bounded, and
++∞
+X
+k=1
+
+k∥vk ∥2 < +∞,
+
++∞
+X
+
+k 2 ∥vk − vk−1 ∥2 < +∞,
+
+k=2
+
+and
+
++∞
+X
+
+∥vk − vk−1 ∥ < +∞
+
+k=2
++∞
+X
+
+k∥xk − xk−1 ∥2 < +∞.
+
+k=1
+
+Proof. According to part (i) of Lemma 3.7 and part (iv) of Lemma 3.9, after dropping some nonnegative
+terms we obtain
+
+
+ζ1,k
+Ek ≥ κ∥xk − x∗ ∥2 + 4γϱtk⟨xk − x∗ , fk ⟩ + kζ1,k (H(xk ) − H(x∗ )) ≥ κ∥xk − x∗ ∥2 − 4γϱtkφx∗ ,p∗
+, (57)
+4γϱt
+24
+
+which in particular gives
+4(c − 1)2 λ2
+16(c − 1)2 λ2 γϱt
+4(c − 1)2 λ2
+∥xk+1 − x∗ ∥2 ≤
+φx∗ ,p∗
+3
+3 Ek+1 +
+1
+(k + 1) 2
+κ(k + 1) 2
+κ(k + 1) 2
+
+
+
+ζ1,k+1
+4γϱt
+
+
+.
+
+Combining the previous estimate with the inequality given in part (ii) of Lemma 3.7 gives, after again using
+part (iv) of Lemma 3.9,
+
+
+
+
+4(c − 1)2 λ2
+16(c − 1)2 λ2 γϱt
+ζ1,k+1
+ζ2,k+1
+∗
+∗
+∗
+∗
+Ek+1 − Ek ≤
+E
++
+φ
++
+4(c
+−
+1)λγφ
+k+1
+x ,p
+x ,p
+3
+1
+4γϱt
+4(c − 1)λγ
+κ(k + 1) 2
+κ(k + 1) 2
+(58)
+2
+2
+γ t(1 − 2γ L̄) 2
+(1 − θ)γ ω4
+2
+2
+2
+−
+k ∥vk+1 − vk ∥ + (1 − θ)ω3 k∥xk+1 − xk ∥ +
+k∥vk+1 ∥ .
+2
+2
+Note that
+
+
+
+4(c − 1)2 λ2
+1−
+3
+κ(k + 1) 2
+
+−1
+
+=1+
+
+4(c − 1)2 λ2
+=: 1 + dk .
+3
+κ(k + 1) 2 − 4(c − 1)2 λ2
+
+Multiplying (58) by 1 + dk and using that 1 ≤ 1 + dk ≤ 2 gives
+
+
+
+
+32(c − 1)2 λ2 γϱt
+ζ1,k+1
+ζ2,k+1
+∗
+∗
+∗
+∗
+Ek+1 ≤ (1 + dk )Ek +
+φ
++
+8(c
+−
+1)λγφ
+x ,p
+x ,p
+1
+4γϱt
+4(c − 1)λγ
+κ(k + 1) 2
+−
+
+(1 − θ)γ 2 ω4
+γ 2 t(1 − 2γ L̄) 2
+k ∥vk+1 − vk ∥2 + (1 − θ)ω3 k∥xk+1 − xk ∥2 +
+k∥vk+1 ∥2 .
+2
+2
+
+for large enough k. According to Assumption 4 and part (vi) of Lemma 3.9, both terms with φx∗ ,p∗ are
+summable. Since the sequence (dk )k≥1 is summable, Lemma B.3 ensures that (Ek )k≥1
+ is upper bounded.
+
+Therefore, from (57) and part (vi) of Lemma 3.9, which gives limk→+∞ kφx∗ ,p∗
+
+ζ1,k
+4γϱt
+
+= 0, we obtain that
+
+(xk )k≥0 is bounded, and that (Ek )k≥1 is lower bounded. Again using Lemma B.3, we deduce that limk→+∞ Ek
+exists, and that
++∞
+X
+
+k∥vk ∥2 < +∞,
+
+k=1
+
++∞
+X
+
+k 2 ∥vk − vk−1 ∥2 < +∞
+
++∞
+X
+
+and
+
+k=2
+
+k∥xk − xk−1 ∥2 < +∞.
+
+k=1
+
+For the last summability statement, we use the Cauchy-Schwarz inequality:
+! 12 +∞
+! 21
++∞
++∞
+X
+X
+X
+2
+2
+−2
+∥vk − vk−1 ∥ ≤
+k ∥vk − vk−1 ∥
+k
+< +∞.
+k=2
+
+k=2
+
+k=2
+
+The following proposition ensures that the first condition of Opial’s Lemma is met.
+Proposition 3.11. Let (xk )k≥0 be the sequence generated by Bi-F-RFB and let x∗ be an optimal solution to
+(29). Assume that F + F̂ satisfies Assumption 4. Then, the following hold:
+(i) limk→+∞ Dk exists;
+(ii) limk→+∞ ∥xk − x∗ ∥ exists.
+Proof. See Appendix A.
+We now come to a last-iterate rate for the regularized operator.
+Proposition 3.12. Let (xk )k≥0 be the sequence generated by Bi-F-RFB and let (ξk )k≥1 be given by (37).
+Assume that F + F̂ satisfies Assumption 4. Then,
+ 
+1
+∥Φk (xk ) + ξk ∥ = O
+k
+as k → +∞.
+25
+
+Proof. In Proposition 3.10, we already established that limk→+∞ Ek exists. According to Lemma 3.7, and
+arguing just as we did in the proof for Theorem 3.8, we know that
+
+
+
+κ 2
+ζ1,k
+k ∥Φk (xk ) + ξk ∥2 ≤ κk 2 ∥vk ∥2 + ∥vk − vk−1 ∥2 ≤ Ek + 4γϱtkφx∗ ,p∗
+2
+4γϱt
+for large enough k. Since the term with φx∗ ,p∗ approaches zero as k → +∞, according to part (vi) of Lemma
+3.9, our claim follows.
+We are now in a position to state the main theorem in this section.
+Theorem 3.13. Let (xk )k≥0 be the sequence generated by Bi-F-RFB, let (fk )k≥1 be given by (37) and let x∗
+be an optimal solution to (29). Assume that F + F̂ satisfies Assumption 4. Then, the following statements
+hold:
+(i) If 0 < δ ≤ 1, then
+ 
+1
+⟨xk − x , fk ⟩ = O
+k
+∗
+
+and
+
+|H(xk ) − H(x )| = O
+∗
+
+
+
+1
+
+
+
+k 1−δ
+
+as k → +∞;
+Suppose, additionally, that ∂ ĥ is bounded on (xk )k≥0 . Then, the following hold:
+
+(ii) If δ > 1, then dist(0, F (xk ) + F̂ (xk )) ≤ ∥fk ∥ = O k1 as k → +∞;
+
+(iii) If 0 < δ ≤ 1, then dist(0, F (xk ) + F̂ (xk )) ≤ ∥fk ∥ = O k1δ as k → +∞. Additionally, if δ < 1, then
+(xk )k≥0 converges weakly to an optimal solution to the bilevel problem (29) as k → +∞.
+Proof. (i) According to the boundedness of (xk )k≥0 , Proposition 3.12 and the subgradient inequality applied
+to H, we get
+2⟨xk − x∗ , fk ⟩ + 2εk (H(xk ) − H(x∗ )) ≤ 2⟨xk − x∗ , Φk (xk ) + ξk ⟩
+ 
+1
+≤ 2∥xk − x ∥∥Φk (xk ) + ξk ∥ = O
+k
+∗
+
+as k → +∞, and according to Lemma 3.9, we also have
+ 
+1
+−⟨xk − x , fk ⟩ − 2εk (H(xk ) − H(x )) ≤ φx∗ ,p∗ (2εk ) = o
+k
+∗
+
+∗
+
+as k → +∞. Arguing just as we did in the proof for Theorem 2.7 gives
+ 
+
+
+1
+1
+⟨xk − x∗ , fk ⟩ = O
+and |H(xk ) − H(x∗ )| = O
+k
+k 1−δ
+as k → +∞.
+For parts (ii) and (iii), from Proposition 3.12 we know that
+∥fk + εk gk ∥ = ∥Φk (xk ) + ξk ∥ = O
+
+ 
+1
+k
+
+as k → +∞, where gk ∈ ∂H(xk ) for k ≥ 1. Since (xk )k≥0 is bounded, our boundedness assumption on ∂ ĥ,
+together with the fact that ∇h is L∇h -Lipschitz continuous, ensures that the sequence (gk )k≥1 is also bounded,
+which entails εk ∥gk ∥ = O k1δ as k → +∞, so the stated rates on ∥fk ∥ follow. Assume now that δ < 1.
+Thanks to part (ii) of Proposition 3.11 we have already verified the first condition of Opial’s Lemma. Let x̄ be a
+weak sequential cluster point of (xk )k≥0 . Arguing just as we did in (54), we obtain lim supk→+∞ ⟨xk −y, u⟩ ≤ 0
+for any (y, u) ∈ gra(F + F̂ ), and thus obtain x̄ ∈ zer(F + F̂ ). The optimality of x̄ is a direct consequence
+of the (weak) lower semicontinuity of H and the fact that lim inf k→+∞ H(xk ) = limk→+∞ H(xk ) = H(x∗ )
+when δ < 1. It follows that x̄ is a solution to the bilevel problem (29), from which the second condition of
+Opial’s Lemma is now verified. Therefore, the weak convergence of (xk )k≥0 towards a solution to (29) now
+follows.
+26
+
+4
+
+Numerics
+
+We illustrate the numerical behavior of our Bi-F-RFB algorithm on two hierarchical problems. The purpose
+of our first experiment is to compare the observed decay rates with the rates predicted by the analysis. To
+achieve this, we consider a modification of the illustrative example in [11], replacing the projection residual by
+a flat nonlinear penalty. In the second experiment, we compare Bi-F-RFB with the regularized extragradient
+method Bi-EG introduced in [11] and the optimistic extragradient method for hierarchical optimization
+OEG-H introduced in [21] on an infinite dimensional optimization problem inspired by [8]. While Theorem
+3.8 provides ergodic results, all reported quantities are evaluated at the last iterates.
+
+4.1
+
+Testing convergence rates
+
+In this example, we adapt the problem introduced in [11, Section 4.1] to emphasize the worst-case behavior, so
+we recall the problem formulation. We work in Rd and set m = ⌊3d/4⌋. Let A ∈ Rd×d be the skew-symmetric
+matrix defined by Ai+1,i = 1, Ai,i+1 = −1 for all i = 1, . . . , m − 1, with all remaining entries equal to zero.
+Set b = A(20e1 + em ), where ei denotes the ith coordinate vector. The hierarchical problem reads as
+min
+
+x∈Rd
+
+tv(x) :=
+
+subject to
+
+d−1
+X
+
+|xi+1 − xi |,
+
+(59)
+
+i=1
+
+0 = F (x) := Ax − b + Q(x),
+
+where Q : Rd → Rd is defined for parameters p > 1, µ > 0, and w > 0 as
+
+
+(
+r ≤ 0,
+
+0,
+0,
+i ≤ m,
+p
+µ(r/w)
+,
+0 < r ≤ w,
+where q(r) :=
+Qi (x) :=
+
+µp
+q(xi − 21 ), i > m,
+
+µ +
+(r − w), r > w.
+w
+
+(60)
+
+This reduces to the illustrative example in [11] by setting q(r) = max{r, 0}. Since q(r) = 0 precisely for r ≤ 0,
+the lower-level solution set remains S = {x ∈ Rd : Ax = b, xi ≤ 12 for i > m}. The penalty is flat at the
+boundary, since q ′ (0) = 0, and its linear continuation ensures global Lipschitz continuity. In particular, F is
+monotone and admits the Lipschitz constant L = ∥A∥ + µp/w. Problem (59) fits the hierarchical inclusion
+with F̂ = 0, h = 0, and ĥ = tv.
+We consider (59) with d = 6, p = 2, µ = 1, and w = 1/2. A reference bilevel solution is x∗ =
+(20, 0, 0, 1, 1/2, 1/2). We run Bi-F-RFB on Problem (59) with α = 3, 5, 7, and c = α − 1.1, and γ = 0.49/L,
+and use the regularization exponent δ ∈ {0.4, 0.7, 0.9}. We run 104 iterations from ten random initial points
+in (0, 1)d , using the same initial points for each choice of δ. Thin curves represent the individual runs, while
+bold curves represent the geometric mean across runs at each iteration. We show the results in Figure 1.
+The results are consistent with the theoretical rates displayed in Theorem 3.8: The observed inner-gap and
+regularized-residual decays match or exceed the corresponding predictions. They also illustrate the trade-off
+induced by δ: Increasing δ yields faster decay for the inner gap and regularized residual, but slower decay for
+the outer gap. The absolute outer-gap curves are likewise consistent with the displayed reference slopes.
+
+4.2
+
+Comparison with baselines
+
+We next adapt the infinite-dimensional example in [8, Section 3.3] to the hierarchical setting. Let ℓ2 = ℓ2 (N0 ),
+let (ej )j≥0 be its canonical basis, and denote by S the unilateral right-shift operator, S(x0 , x1 , . . .) =
+(0, x0 , x1 , . . .). The original equation in [8] (I − S)x = e0 − e1 has the unique solution e0 . To obtain a
+nontrivial lower-level solution set while retaining the shift structure, we work in H = ℓ2 × R and introduce
+A := I − S,
+
+b := e0 − e1 ,
+
+B(x, t) := x − te0 .
+
+(61)
+
+Then, we define the lifted operator
+
+
+F (x, t) := B ∗ AB(x, t) − b = Ar, −r0 ,
+27
+
+r := x − (1 + t)e0 ,
+
+(62)
+
+Inner gap
+103
+
+= 0.4
+
+103
+
+(k 0.4)
+
+100
+
+Regularized residual norm
+
+Absolute outer gap
+
+(k 0.7)
+
+102
+
+101
+
+101
+
+10 1
+
+10 3
+
+100
+
+10 6
+
+10 1
+
+10 3
+
+10 9
+
+10 2
+
+10 5
+
+10 3
+105
+
+103
+
+(k 0.7)
+
+102
+
+102
+
+103
+
+= 0.7
+
+(k 0.85)
+
+100
+
+101
+
+101
+
+100
+
+10 1
+
+10 1
+
+10 3
+
+10 2
+
+10 2
+10 4
+
+10 3
+105
+
+103
+
+(k 0.9)
+
+= 0.9
+
+(k 0.95)
+
+102
+
+103
+101
+
+100
+
+100
+
+10 2
+
+10 1
+
+10 3
+
+10 2
+101
+
+102
+
+103
+
+Iteration
+
+10 3 0
+10
+
+104
+
+10 4
+101
+
+Bi-F-RFB ( = 3)
+
+102
+
+103
+
+Iteration
+Bi-F-RFB ( = 7)
+
+(k 0.3)
+Negative gap (at least one run)
+
+102
+
+101
+
+10 1
+
+100
+
+(k 0.6)
+Negative gap (at least one run)
+
+104
+
+100
+
+(k 0.1)
+Negative gap (at least one run)
+
+101
+
+102
+
+103
+
+Iteration
+
+104
+
+Bi-F-RFB ( = 11)
+
+Figure 1: Inspecting the error decay rates of Bi-F-RFB, cf. Section 4.1 for further details.
+where B ∗ u = (u, −u0 ), which can be easily seen to be monotone since A is. Moreover, ∥A∥ = 2 and ∥B∥ =
+so LF = 4 is a Lipschitz bound. The lower-level zeros form the affine line
+zer F = {((1 + t)e0 , t) : t ∈ R}.
+
+√
+
+2,
+
+(63)
+
+For a prescribed τ ∈ R, we consider the bilevel problem
+min
+
+(x,t)∈zer F
+
+H(x, t),
+
+H(x, t) := 21 (t − τ )2 .
+
+(64)
+
+Its unique solution is z ∗ = ((1 + τ )e0 , τ ). Here, F̂ = 0, ĥ = 0 and h = H, so the backward step is the identity
+and the forward evaluations use F (x, t) + εk (0, t − τ ). Thus the outer regularization acts only on the scalar
+variable, which is coupled to the beginning of the shift chain.
+To implement the infinite-dimensional problem, we follow [8]. We initialize x0 ∈ span{e0 , e1 } and draw
+its two coefficients and t0 independently and uniformly from (0, 1). One operator evaluation extends the
+sequence support by at most one coordinate, whereas the outer gradient changes only the scalar. For a
+prescribed horizon K, we therefore store n = 2(K + 1) + 1 sequence coordinates and one separate scalar.
+Hence the computed trajectories agree with those in ℓ2 × R over the prescribed horizon.
+We compare Bi-EG, OEG-H, and Bi-F-RFB from the same ten starting points, with K = 104 , τ = 0, and
+δ ∈ {0.4, 0.7, 0.9}. Let E := maxδ∈{0.4,0.7,0.9} 11−δ . Since ∇H is 1-Lipschitz, we use the common bound
+L = 4+E and step sizes 99% of their admissible range. For Bi-F-RFB we utilize α ∈ {2.5, 3, 7} with c = α−1.1.
+For each method, we compute the inner gap, the unregularized and regularized residual norms, the outer
+objective gap, and ∥xk − x∗ ∥. We show the results in Figure 2.
+Figure 2 shows that, for this example, the baseline method Bi-EG exhibits a particularly rapid decrease in
+the residual during the initial iterations, consistently outperforming its two competitors. However, Bi-F-RFB
+with α = 3 quickly achieves comparable performance and eventually surpasses Bi-EG across all metrics except
+the outer objective gap, for which Bi-EG maintains a consistent advantage. Importantly, similarly to OEG-H,
+Bi-F-RFB requires only one operator evaluation per iteration, whereas Bi-EG requires two. This difference
+represents a significant computational advantage, particularly when operator evaluations are expensive.
+28
+
+= 0.2
+
+= 0.4
+
+= 0.6
+
+10 4
+10 7
+10 10
+
+Distance to bilevel solution Outer objective gap Regularized residual norm Inner residual norm
+
+Inner gap
+
+10 1
+
+10 1
+10 3
+10 5
+10 1
+10 3
+10 5
+
+10 2
+10 5
+10 8
+10 11
+10 14
+
+10 1
+10 2
+3
+10 10
+0
+
+101
+
+102
+
+103
+
+Iteration
+
+104
+
+Bi-EG
+OEG-H
+
+100
+
+101
+
+102
+
+103
+
+Iteration
+
+Bi-F-RFB ( = 2.5)
+Bi-F-RFB ( = 3)
+
+104
+
+100
+
+101
+
+102
+
+103
+
+Iteration
+
+104
+
+Bi-F-RFB ( = 5)
+Bi-F-RFB ( = 7)
+
+Figure 2: Comparing Bi-EG, OEG-H, and Bi-F-RFB to solve the infinite dimensional problem (64), see Section
+4.2 for further details.
+
+Acknowledgments
+The authors would like to thank Robert Csetnek, whose valuable comments helped elevate the quality of the
+manuscript.
+
+AI usage statement
+The manuscript was human-made in its majority and draws on existing literature, particularly [14] for the
+continuous-time analysis and [15] for the discrete-time analysis. AI tools, specifically GPT-6 Sol with High
+reasoning effort, were primarily used to identify typographical errors and assess the soundness of mathematical
+arguments, especially the convergence analysis of the proposed algorithm. Notably, AI suggested that our
+general Fitzpatrick-gap integrability/summability assumption is a sufficient condition for establishing the
+whole suite of stronger convergence results, thereby avoiding the sharpness arguments employed in an earlier
+draft of the manuscript. All AI-assisted suggestions and mathematical arguments were independently verified
+by the authors, who take full responsibility for the accuracy and integrity of the manuscript.
+
+29
+
+A
+
+Missing proofs
+
+Proof of Lemma 3.4. Let k ≥ 1. Using the definition of Gλ,k yields
+Gλ,k+1 − Gλ,k
+= Eλ,k+1 − Eλ,k
+h
+i
+−2γ Ωk+1 (k + 1)⟨xk+1 − xk , Φk+1 (xk+1 ) − Φk+1 (wk )⟩ − Ωk k⟨xk − xk−1 , Φk (xk ) − Φk (wk−1 )⟩
+i
+h 3
+3
+2
+∥vk+1 − vk ∥2 − Ωk2 ∥vk − vk−1 ∥2
++γ 4 L̄2 c Ωk+1
+i
+h
+(65)
++γ 3 L̄ Ωk+1 (k + 1 + α − c)∥vk+1 − vk ∥2 − Ωk (k + α − c)∥vk − vk−1 ∥2 .
+From Lemma 3.3, and using the notation we introduced at the beginning,
+Eλ,k+1 − Eλ,k
+h
+i
+= −4(c − 1)λγ⟨xk+1 − x∗ , vk+1 ⟩ + 2 ω3 k + (λ + 1 − α)(α + 1) ∥xk+1 − xk ∥2
++2γ(ω1 k + ω2 )⟨xk+1 − xk , vk+1 ⟩ − γ 2 (k + α)Ωk ∥vk+1 − vk ∥2 − 2γ(k + α)Ωk ⟨xk+1 − xk , vk+1 − vk ⟩
+h
+i
++γ 2 ω4 k + (1 − c)(2c + s) + sω6 ∥vk+1 ∥2
+≤ −4(c − 1)λγ⟨xk+1 − x∗ , vk+1 ⟩ + 2ω3 k∥xk+1 − xk ∥2 + γ 2 (ω4 k + sω6 )∥vk+1 ∥2
++2γ(ω1 k + ω2 )⟨xk+1 − xk , vk+1 ⟩ − γ 2 (k + α)Ωk ∥vk+1 − vk ∥2 − 2γ(k + α)Ωk ⟨xk+1 − xk , vk+1 − vk ⟩,
+(66)
+where the inequality is due to 0 < λ < α − 1 and 1 < c. Plugging (66) back into (65) gives
+Gλ,k+1 − Gλ,k
+≤ −4(c − 1)λγ⟨xk+1 − x∗ , vk+1 ⟩ − 2γ(k + α)Ωk ⟨xk+1 − xk , vk+1 − vk ⟩
+h
+i
+−2γ Ωk+1 (k + 1)⟨xk+1 − xk , Φk+1 (xk+1 ) − Φk+1 (wk )⟩ − Ωk k⟨xk − xk−1 , Φk (xk ) − Φk (wk−1 )⟩
+h 3
+i
+3
+2
++γ 4 L̄2 c Ωk+1
+∥vk+1 − vk ∥2 − Ωk2 ∥vk − vk−1 ∥2
+h
+i
++γ 3 L̄ Ωk+1 (k + 1 + α − c)∥vk+1 − vk ∥2 − Ωk (k + α − c)∥vk − vk−1 ∥2
++2γ(ω1 k + ω2 )⟨xk+1 − xk , vk+1 ⟩ + 2ω3 k∥xk+1 − xk ∥2 + γ 2 (ω4 k + sω6 )∥vk+1 ∥2
+−γ 2 (k + α)Ωk ∥vk+1 − vk ∥2 .
+
+(67)
+
+We focus on the first two inner product terms of (67). First, from the Cauchy–Schwarz and Young’s
+inequalities and (35), we obtain
+−4(c − 1)λγ⟨xk+1 − x∗ , vk+1 ⟩ = −4(c − 1)λγ⟨xk+1 − x∗ , Φk+1 (wk ) + ξk+1 ⟩
+= −4(c − 1)λγ⟨xk+1 − x∗ , Φk+1 (xk+1 ) + ξk+1 ⟩ + 4(c − 1)λγ⟨xk+1 − x∗ , Φk+1 (xk+1 ) − Φk+1 (wk )⟩
+≤ −4(c − 1)λγ⟨xk+1 − x∗ , Φk+1 (xk+1 ) + ξk+1 ⟩ + 4(c − 1)λγ∥xk+1 − x∗ ∥∥vk+1 − vk ∥
+≤ −4(c − 1)λγ⟨xk+1 − x∗ , Φk+1 (xk+1 ) + ξk+1 ⟩ +
+
+4(c − 1)2 2
+∗ 2
+3 λ ∥xk+1 − x ∥
+(k + 1) 2
+
+3
+
++γ 2 (k + 1) 2 ∥vk+1 − vk ∥2 .
+
+(68)
+
+Recall the decomposition ξk = ξF̂ ,k + εk ξĥ,k given in (37). Define
+ξ¯k := ξF̂ ,k + εk+1 ξĥ,k ∈ Ψk+1 (xk ).
+We use the monotonicity of Φk+1 + Ψk+1 , add and subtract Φk (xk ) + ξk and take into account that
+Φk (xk ) + ξk − (Φk+1 (xk ) + ξ¯k ) = (εk − εk+1 )(∇h(xk ) + ξĥ,k ) = (εk − εk+1 )gk
+30
+
+and write, recalling the definition for vk and (33),
+−2γ(k + α)Ωk ⟨xk+1 − xk , vk+1 − vk ⟩ = −2γ(k + α)Ωk ⟨xk+1 − xk , Φk+1 (wk ) + ξk+1 − Φk (wk−1 ) − ξk ⟩
+≤ −2γ(k + α)Ωk ⟨xk+1 − xk , Φk+1 (wk ) + ξk+1 − Φk (wk−1 ) − ξk ⟩
++2γ(k + α)Ωk ⟨xk+1 − xk , Φk+1 (xk+1 ) + ξk+1 − Φk+1 (xk ) − ξ¯k ⟩
+= −2γ(k + α)Ωk ⟨xk+1 − xk , Φk+1 (wk ) + ξk+1 − Φk (wk−1 ) − ξk ⟩
++2γ(k + α)Ωk ⟨xk+1 − xk , Φk+1 (xk+1 ) + ξk+1 − Φk (xk ) − ξk ⟩
++2γ(k + α)Ωk (εk − εk+1 )⟨xk+1 − xk , gk ⟩
+= 2γ(k + α)Ωk ⟨xk+1 − xk , Φk+1 (xk+1 ) − Φk+1 (wk )⟩ − 2γ(k + α)Ωk ⟨xk+1 − xk , Φk (xk ) − Φk (wk−1 )⟩
++2γ(k + α)Ωk (εk − εk+1 )⟨xk+1 − xk , gk ⟩
+= 2γ(k + α)Ωk ⟨xk+1 − xk , Φk+1 (xk+1 ) − Φk+1 (wk )⟩ − 2γΩk k⟨xk − xk−1 , Φk (xk ) − Φk (wk−1 )⟩
++2γ 2 cΩk ⟨vk+1 , Φk (xk ) − Φk (wk−1 )⟩ + 2γ 2 (k + α − c)Ωk ⟨vk+1 − vk , Φk (xk ) − Φk (wk−1 )⟩
++2γ(k + α)Ωk (εk − εk+1 )⟨xk+1 − xk , gk ⟩
+h
+i
+= 2γ Ωk+1 (k + 1)⟨xk+1 − xk , Φk+1 (xk+1 ) − Φk+1 (wk )⟩ − Ωk k⟨xk − xk−1 , Φk (xk ) − Φk (wk−1 )⟩
++2γ(ω5 (k + 1) + ω7 )⟨xk+1 − xk , Φk+1 (xk+1 ) − Φk+1 (wk )⟩ + 2γ 2 cΩk ⟨vk+1 , Φk (xk ) − Φk (wk−1 )⟩
++2γ 2 (k + α − c)Ωk ⟨vk+1 − vk , Φk (xk ) − Φk (wk−1 )⟩ + 2γ(k + α)Ωk (εk − εk+1 )⟨xk+1 − xk , gk ⟩.
+
+(69)
+
+By using Young’s inequality, (35) and the fact that ω5 , ω7 > 0, we get
+2γ(ω5 (k + 1) + ω7 )⟨xk+1 − xk , Φk+1 (xk+1 ) − Φk+1 (wk )⟩
+h
+i
+p
+≤ ω5 (k + 1) + ω7 ∥xk+1 − xk ∥2 + γ 2 (ω5 (k + 1) + ω7 )∥Φk+1 (xk+1 ) − Φk+1 (wk )∥2
+h
+i
+p
+≤ ω5 (k + 1) + ω7 ∥xk+1 − xk ∥2 + γ 2 (ω5 (k + 1) + ω7 )∥vk+1 − vk ∥2
+
+(70)
+
+i
+h 3
+p
+2γ 2 cΩk ⟨vk+1 , Φk (xk ) − Φk (wk−1 )⟩ ≤ γ 2 c Ωk2 ∥Φk (xk ) − Φk (wk−1 )∥2 + Ωk ∥vk+1 ∥2
+h
+i
+p
+3
+≤ γ 2 c γ 2 L̄2 Ωk2 ∥vk − vk−1 ∥2 + Ωk ∥vk+1 ∥2
+i
+h 3
+3
+2
+∥vk+1 − vk ∥2 − Ωk2 ∥vk − vk−1 ∥2
+= −γ 4 L̄2 c Ωk+1
+p
+3
+2
++γ 4 L̄2 cΩk+1
+∥vk+1 − vk ∥2 + γ 2 c Ωk ∥vk+1 ∥2 .
+
+(71)
+
+and
+
+Additionally,
+2γ 2 Ωk (k + α − c)⟨vk+1 − vk , Φk (xk ) − Φk (wk−1 )⟩
+≤ 2γ 3 L̄Ωk (k + α − c)∥vk+1 − vk ∥∥vk − vk−1 ∥
+h
+i
+≤ γ 3 L̄Ωk (k + α − c) ∥vk+1 − vk ∥2 + ∥vk − vk−1 ∥2
+h
+i
+≤ −γ 3 L̄ Ωk+1 (k + 1 + α − c)∥vk+1 − vk ∥2 − Ωk (k + α − c)∥vk − vk−1 ∥2
++2γ 3 L̄Ωk+1 (k + 1 + α − c)∥vk+1 − vk ∥2 .
+
+(72)
+
+Now, we plug (70), (71) and (72) back into (69) and add the resulting inequality to (68), which gives us
+−4(c − 1)λγ⟨xk+1 − x∗ , vk+1 ⟩ − 2γ(k + α)Ωk ⟨xk+1 − xk , vk+1 − vk ⟩
+h
+i
+≤ 2γ Ωk+1 (k + 1)⟨xk+1 − xk , Φk+1 (xk+1 ) − Φk+1 (wk )⟩ − Ωk k⟨xk − xk−1 , Φk (xk ) − Φk (wk−1 )⟩
+i
+h 3
+3
+2
+−γ 4 L̄2 c Ωk+1
+∥vk+1 − vk ∥2 − Ωk2 ∥vk − vk−1 ∥2
+31
+
+i
+h
+−γ 3 L̄ Ωk+1 (k + 1 + α − c)∥vk+1 − vk ∥2 − Ωk (k + α − c)∥vk − vk−1 ∥2
+−4(c − 1)λγ⟨xk+1 − x∗ , Φk+1 (xk+1 ) + ξk+1 ⟩ +
+
+4(c − 1)2 2
+∗ 2
+3 λ ∥xk+1 − x ∥
+(k + 1) 2
+
+h
+i
+p
+p
++γ 2 (k + α)Ωk − µk ∥vk+1 − vk ∥2 + ω5 (k + 1) + ω7 ∥xk+1 − xk ∥2 + γ 2 c Ωk ∥vk+1 ∥2
++2γ(k + α)Ωk (εk − εk+1 )⟨xk+1 − xk , gk ⟩,
+
+(73)
+
+where
+3
+
+3
+
+3
+
+2
+µk = (k + α)Ωk − 2γ L̄Ωk+1 (k + 1 + α − c) − (k + 1) 2 − (ω5 (k + 1) + ω7 ) 2 − γ 2 L̄2 cΩk+1
+
+= t(1 − 2γ L̄)k 2 + (2ω6 + tα)k + 2ω6 α
+h
+
+i
+3
+−2γ L̄ 2(t + 2ω6 ) − sω6 k + (t + 2ω6 )(α + 1 − c) − (k + 1) 2
+3
+3
+2
+− ω5 (k + 1) + ω7 2 − γ 2 L̄2 cΩk+1
+.
+We now add (73) to (67), use the subgradient inequality applied to H and gk = ∇h(xk ) + ξĥ,k ∈ ∂H(xk ) and
+take into account that εk − εk+1 ≥ 0, and we come to the desired estimate.
+Proof of Lemma 3.6. (i) Let k ≥ 1. First of all, we rewrite Eλ,k . Developing the term 12 ∥Vλ,k ∥2 gives
+1
+s2 γ 2 k 2
+∥Vλ,k ∥2 = 2λ2 ∥xk − x∗ ∥2 + 2k 2 ∥xk − xk−1 ∥2 +
+∥vk ∥2
+2
+2
++4λk⟨xk − x∗ , xk − xk−1 ⟩ + 2sλγk⟨xk − x∗ , vk ⟩ + 2sγk 2 ⟨xk − xk−1 , vk ⟩.
+Adding the rest of the terms of Eλ,k and recalling that Ωk = tk + 2ω6 gives the following coefficients:
+2λ2 + 2λ(α − 1 − λ) = 2λ(α − 1),
+2sλγk + 2λγ(tk + 2(α − c)) = 4λγ(k + α − c),
+i
+
+
+s2 k 2 + (tk + 2ω6 )(sk + 2c) = sγ 2 k 2 + γ 2 (tc + sω6 )k + 2ω6 c .
+
+2h
+
+γ
+2
+This results in
+
+Eλ,k = 2λ(α − 1)∥xk − x∗ ∥2
++2k 2 ∥xk − xk−1 ∥2 + 2sγk 2 ⟨xk − xk−1 , vk ⟩ + sγ 2 k 2 ∥vk ∥2
++4λk xk − x∗ , xk − xk−1 + γvk
++4λω6 γ⟨xk − x∗ , vk ⟩
+
+
++γ 2 (tc + sω6 )k + 2ω6 c ∥vk ∥2 .
+Now, use that
+2k 2 ∥xk − xk−1 ∥2 + 2sγk 2 ⟨xk − xk−1 , vk ⟩ + sγ 2 k 2 ∥vk ∥2 = sk 2 xk − xk−1 + γvk
+
+2
+
++ tk 2 ∥xk − xk−1 ∥2
+
+and complete the square
+sk 2 xk − xk−1 + γvk
+
+2
+
++ 4λk xk − x∗ , xk − xk−1 + γvk
+
+2
+ 2λ
+4λ2
+(xk − x∗ ) −
+∥xk − x∗ ∥2
+= s k xk − xk−1 + γvk +
+s
+s
+
+to get
+
+
+2
+ 2λ
+2λ
+Eλ,k = s k xk − xk−1 + γvk +
+(xk − x∗ ) + 2λ α − 1 −
+∥xk − x∗ ∥2 + tk 2 ∥xk − xk−1 ∥2
+s
+s
+
+
++4λω6 γ⟨xk − x∗ , vk ⟩ + γ 2 (tc + sω6 )k + 2ω6 c ∥vk ∥2 .
+32
+
+(74)
+
+Now, recalling the definition of Gλ,k and (35) in Lemma 3.1, we use Young’s inequality and write
+2γΩk k xk − xk−1 , Φk (xk ) − Φk (wk−1 )
+≤ 2γ 2 L̄Ωk k∥xk − xk−1 ∥∥vk − vk−1 ∥
+≤
+
+γ 3 L̄Ωk (k + α − c)
+2γ L̄Ωk 2
+k ∥xk − xk−1 ∥2 +
+∥vk − vk−1 ∥2 .
+k+α−c
+2
+
+We combine the previous estimate with (74), and after dropping some nonnegative terms we arrive at
+
+
+2
+ 2λ
+2λ
+(xk − x∗ ) + 2λ α − 1 −
+∥xk − x∗ ∥2
+Gλ,k ≥ s k xk − xk−1 + γvk +
+s
+s
+
+
+2γ L̄Ωk
+γ 3 L̄Ωk (k + α − c)
++ t−
+k 2 ∥xk − xk−1 ∥2 +
+∥vk − vk−1 ∥2
+k+α−c
+2
++4λω6 γ⟨xk − x∗ , vk ⟩.
+
+(75)
+
+Recalling that Ωk = tk + 2ω6 , we get
+t−
+
+2γ L̄sω6
+t(1 − 2γ L̄)
+2γ L̄Ωk
+= t(1 − 2γ L̄) −
+≥
+,
+k+α−c
+k+α−c
+2
+γ 3 L̄Ωk (k + α − c)
+γ 3 L̄t 2
+≥
+k
+2
+2
+
+for large enough k, so from (75) we get
+
+
+2
+ 2λ
+2λ
+∥xk − x∗ ∥2
+(xk − x∗ ) + 2λ α − 1 −
+Gλ,k ≥ s k xk − xk−1 + γvk +
+s
+s
+γ 3 L̄t 2
+t(1 − 2γ L̄) 2
+k ∥xk − xk−1 ∥2 +
+k ∥vk − vk−1 ∥2 + 4λω6 γ⟨xk − x∗ , vk ⟩.
++
+2
+2
+
+(76)
+
+We now want to absorb the term corresponding to ⟨xk − x∗ , vk ⟩ into the other norm-squared terms. By using
+Young’s inequality we obtain
+4λω6 γ|⟨xk − x∗ , vk ⟩| ≤
+Notice that
+
+
+4λω6 γ
+2λω6 γ
+∥xk − x∗ ∥k∥vk ∥ ≤
+∥xk − x∗ ∥2 + k 2 ∥vk ∥2 .
+k
+k
+
+(77)
+
+
+
+
+
+2λ
+2λ
+2λω6 γ
+2λ α − 1 −
+>λ α−1−
+−
+>0
+s
+k
+s
+
+for k large enough. Thus, combining the previous statement with (77) and (76) yields the existence of a
+constant κ > 0 such that
+Gλ,k ≥ κ
+
+2
+ 2λ
+k xk − xk−1 + γvk +
+(xk − x∗ )
+s
+
+!
++∥xk − x ∥ + k ∥xk − xk−1 ∥ + k ∥vk − vk−1 ∥
+∗ 2
+
+Since
+
+2
+
+2
+
+2
+
+2
+
+2λω6 γ 2
+−
+· k ∥vk ∥2 .
+k
+
+
+
+ 2λ
+2λ
+γkvk = k xk − xk−1 + γvk +
+(xk − x∗ ) − k(xk − xk−1 ) −
+(xk − x∗ ),
+s
+s
+
+Young’s inequality once again entails
+2
+ 2λ
+12λ2
+(xk − x∗ ) + 3k 2 ∥xk − xk−1 ∥2 + 2 ∥xk − x∗ ∥2 .
+γ 2 k 2 ∥vk ∥2 ≤ 3 k xk − xk−1 + γvk +
+s
+s
+
+33
+
+(78)
+
+Combining this upper bound with (78) means that by possibly redefining κ, we obtain
+ 2λω γ
+
+6
+Gλ,k ≥ κ ∥xk − x∗ ∥2 + k 2 ∥xk − xk−1 ∥2 + k 2 ∥vk ∥2 + k 2 ∥vk − vk−1 ∥2 −
+· k 2 ∥vk ∥2 .
+k
+Since we eventually have κ − 2λωk 6 γ > κ2 , our desired lower bound follows after possibly redefining κ > 0 once
+more.
+(ii) From Lemma 3.5, we use the choices λ = α − c + ϱt, t = 2 − s and 0 < θ < 1 to get rid of the sign-less
+inner product term involving ⟨xk+1 − xk , vk+1 ⟩. With these in mind, from the descent property obtained in
+Lemma 3.4 we deduce that
+4(c − 1)2 λ2
+∥xk+1 − x∗ ∥2 − 4(c − 1)λγ⟨xk+1 − x∗ , Φk+1 (xk+1 ) + ξk+1 ⟩
+3
+(k + 1) 2
+
+Gλ,k+1 − Gλ,k ≤
+
+−γ 2 µk ∥vk+1 − vk ∥2
+
+
+p
++2(1 − θ) ω3 k + ω5 (k + 1) + ω7 ∥xk+1 − xk ∥2
+
+
+p
++γ 2 (1 − θ) ω4 k + c Ωk + sω6 ∥vk+1 ∥2
++2γ(k + α)Ωk (εk − εk+1 )(H(xk+1 ) − H(xk )).
+
+(79)
+
+Recalling the leading coefficient in the formula for µk , as well as the fact that ω3 , ω4 < 0, for large enough k
+we have the inequalities
+γ 2 t(1 − 2γ L̄) 2
+−γ 2 µk ≤ −
+k ,
+2
+
+
+p
+2(1 − θ) ω3 k + ω5 (k + 1) + ω7 ≤ (1 − θ)ω3 k,
+ (1 − θ)γ 2 ω
+
+p
+4
+k,
+γ 2 (1 − θ) ω4 k + c Ωk + sω6 ≤
+2
+whereby we obtain the desired descent estimate.
+Proof of Lemma 3.9. (i) Since for x, u ∈ H we have
+
+FF +F̂ (x, u) ≥
+sup
+⟨y, u⟩ + ⟨x, 0⟩ − ⟨y, 0⟩ =
+
+sup
+
+y∈zer(F +F̂ )
+
+y∈zer(F +F̂ )
+
+⟨y, u⟩ = σzer(F +F̂ ) (u),
+
+it holds φx∗ ,p (s) ≥ 0 for every s ≥ 0. Furthermore, noting that σzer(F +F̂ ) (sp) = ⟨x∗ , sp⟩ (on account of
+p ∈ Nzer(F +F̂ ) (x∗ )), we have
+φx∗ ,p (0) =
+
+sup
+
+
+
+⟨x∗ , v⟩ − ⟨y, v⟩ =
+
+(y,v)∈gra(F +F̂ )
+
+sup
+
+−⟨y − x∗ , v⟩ = 0,
+
+(y,v)∈gra(F +F̂ )
+
+since ⟨y − x∗ , v⟩ ≥ 0 for every (y, v) ∈ gra(F + F̂ ) and the inequality is saturated when (y, v) = (x∗ , 0).
+(ii) We write
+
+φx∗ ,p (s) =
+sup
+⟨y, sp⟩ + ⟨x∗ , v⟩ − ⟨y, v⟩ − ⟨x∗ , sp⟩
+(y,v)∈gra(F +F̂ )
+
+=
+
+sup
+
+
+
+s⟨y − x∗ , p⟩ + ⟨x∗ − y, v⟩ ,
+
+(y,v)∈gra(F +F̂ )
+
+i.e., φx∗ ,p is a pointwise supremum of affine functions in s, thus convex.
+(iii) Exactly as part (iii) of Lemma 2.4.
+(iv) We use the fact that σzer(F +F̂ ) (sp∗ ) = ⟨x∗ , sp∗ ⟩, together with the subgradient inequality applied
+to H and the definition of the Fitzpatrick function of F + F̂ . Since p∗ ∈ −(∇h(x∗ ) + ∂ ĥ(x∗ )), there exists
+g ∗ ∈ ∇h(x∗ ) + ∂ ĥ(x∗ ) = ∂H(x∗ ) such that p∗ = −g ∗ . Thus, for every x ∈ H, every f ∈ F (x) + F̂ (x) and
+every g ∈ ∇h(x) + ∂ ĥ(x) = ∂H(x), we have
+−⟨x − x∗ , f ⟩ − s⟨x − x∗ , g⟩ ≤ −⟨x − x∗ , f ⟩ − s(H(x) − H(x∗ ))
+34
+
+≤ −⟨x − x∗ , f ⟩ − s⟨x − x∗ , g ∗ ⟩
+= ⟨x, sp∗ ⟩ + ⟨x∗ , f ⟩ − ⟨x, f ⟩ − ⟨x∗ , sp∗ ⟩
+= ⟨x, sp∗ ⟩ + ⟨x∗ , f ⟩ − ⟨x, f ⟩ − σzer(F +F̂ ) (sp∗ )
+n
+o
+≤
+sup
+⟨y, sp∗ ⟩ + ⟨x∗ , v⟩ − ⟨y, v⟩ − σzer(F +F̂ ) (sp∗ )
+(y,v)∈gra(F +F̂ )
+
+= FF +F̂ (x∗ , sp∗ ) − σzer(F +F̂ ) (sp∗ ).
+P+∞
+(v) Assumption 4 means that k=1 φx∗ ,p (εk ) < +∞. For k ≥ 2, we focus on the indices ℓ ∈ {⌊k/2⌋ +
+1, . . . , k}. Since (εk )k≥1 is decreasing, we have εk ≤ εℓ for all such indices. Since φx∗ ,p is monotonically
+increasing, this gives φx∗ ,p (εk ) ≤ φx∗ ,p (εℓ ) for every ℓ ∈ {⌊k/2⌋ + 1, . . . , k}, which entails
+
+k−
+
+ 
+k
+φx∗ ,p (εk ) ≤
+2
+
+k
+X
+
++∞
+X
+
+φx∗ ,p (εℓ ) ≤
+
+ℓ=⌊k/2⌋+1
+
+φx∗ ,p (εℓ ) → 0
+
+ℓ=⌊k/2⌋+1
+
+as k → +∞. Since k − ⌊k/2⌋ ≥ k/2, this gives
+0 ≤ kφx∗ ,p (εk ) ≤ 2
+
++∞
+X
+
+φx∗ ,p (εℓ ) → 0
+
+ℓ=⌊k/2⌋+1
+
+as k → +∞, which finishes the proof.
+Proof of Proposition 3.11. (i) First of all, according to Proposition 3.10, we have
++∞
+X
+
+k xk − xk−1 + γvk
+
+k=1
+
+2
+
+≤
+
++∞ 
+X
+
+
+2k∥xk − xk−1 ∥2 + 2γ 2 k∥vk ∥2 < +∞
+
+k=1
+
+and
+
++∞
+X
+
+∥vk ∥2 < +∞.
+
+(80)
+
+k=1
+
+Using the definition of vk and ξk , from the equality in Lemma 3.2 we drop the nonpositive norm squared
+terms and write, using part (iv) of Lemma 3.9 and (35), for every k ≥ 1,
+Dk+1 − Dk
+≤ −(c − 1)γ⟨xk+1 − x∗ , vk+1 ⟩
+= −(c − 1)γ⟨xk+1 − x∗ , Φk+1 (xk+1 ) + ξk+1 ⟩ + (c − 1)γ⟨xk+1 − x∗ , Φk+1 (xk+1 ) − Φk+1 (wk )⟩
+≤ (c − 1)γφx∗ ,p∗ (εk+1 ) + (c − 1)γ∥xk+1 − x∗ ∥∥vk+1 − vk ∥.
+According to Proposition 3.10, (xk )k≥0 is bounded; therefore, Assumption 4 and (80) ensure that the last
+line is summable. Since (Dk )k≥1 is nonnegative, it follows that limk→+∞ Dk exists. Moreover, again from
+Lemma 3.2 we have
+k
+k
+k
+X
+(c − 1) X
+(c − 1)γ 2 X
+2
+∗
+(c − 1)γ
+⟨xj+1 − x , vj+1 ⟩ = −
+(2j + α + 1) xj+1 − xj + γvj+1 −
+∥vj+1 ∥2
+2(α
+−
+c)
+2
+j=1
+j=1
+j=1
+
++D1 − Dk+1 .
+According to (80) and the existence of limk→+∞ Dk , the right-hand side of the previous equality has a limit
+as k → +∞. In other words,
+k
+X
+lim
+⟨xj − x∗ , vj ⟩ exists.
+(81)
+k→+∞
+
+j=1
+
+(ii) First of all, it is easy to check that expansion of Dk gives
+Dk =
+
+k2
+α−1
+2
+xk − xk−1 + γvk + k xk − x∗ , xk − xk−1 + γvk +
+∥xk − x∗ ∥2 + τk ,
+2(α − c)
+2
+35
+
+τk := k xk − xk−1 + γvk , γvk + (α − c)⟨xk − x∗ , γvk ⟩ +
+
+γ 2 (α − c)
+∥vk ∥2 .
+2
+
+According to part (i) of Lemma 3.7 and part (iv) of Lemma 3.9, we obtain
+
+
+
+
+ζ1,k
+Ek ≥ κ ∥xk − x∗ ∥2 + k 2 ∥xk − xk−1 ∥2 + k 2 ∥vk ∥2 + k 2 ∥vk − vk−1 ∥2 − 4γϱtkφx∗ ,p∗
+,
+4γϱt
+for k large enough. Combining this with the fact that (Ek )k≥1 is upper bounded (a particular consequence
+of Proposition 3.10) and the fact that the term corresponding to φx∗ ,p∗ approaches zero as k → +∞ (part
+(vi) of Lemma 3.9), we obtain the boundedness of (k∥xk − xk−1 + γvk ∥)k≥1 , as well as limk→+∞ vk = 0, and
+ultimately that limk→+∞ τk = 0. Now, for every k ≥ 2, set
+qk :=
+
+k
+X
+1
+∥xk − x∗ ∥2 + γ
+⟨xj − x∗ , vj ⟩.
+2
+j=1
+
+We easily compute
+
+1
+∥xk − x∗ ∥2 − ∥xk−1 − x∗ ∥2 + γ⟨xk − x∗ , vk ⟩
+2
+1
+= ⟨xk − x∗ , xk − xk−1 ⟩ − ∥xk − xk−1 ∥2 + γ⟨xk − x∗ , vk ⟩
+2
+1
+∗
+= xk − x , xk − xk−1 + γvk − ∥xk − xk−1 ∥2 .
+2
+
+qk − qk−1 =
+
+It follows that
+(α − 1)qk + k(qk − qk−1 )
+k
+X
+α−1
+k
+∗ 2
+=
+∥xk − x ∥ + γ(α − 1)
+⟨xj − x∗ , vj ⟩ + k xk − x∗ , xk − xk−1 + γvk − ∥xk − xk−1 ∥2
+2
+2
+j=1
+
+
+
+
+k
+X
+k2
+k
+2
+⟨xj − x∗ , vj ⟩ − τk  −
+= Dk + γ(α − 1)
+xk − xk−1 + γvk + ∥xk − xk−1 ∥2 .
+2(α − c)
+2
+j=1
+
+According to part (i) of this Proposition, as well as (81) and the fact that limk→+∞ τk = 0, the first summand
+in the previous equality has a limit as k → +∞. The second summand is summable when divided by
+k, according to Proposition 3.10 and (80). Thus, we can apply Lemma B.2 to obtain the existence of
+limk→+∞ qk . Once again using (81) and plugging it in the definition of qk finally gives the existence of
+limk→+∞ ∥xk − x∗ ∥.
+
+B
+
+Auxiliary results
+
+Lemma B.1. Let a > 0 and let q : [t0 , +∞) → R be a continuously differentiable function such that for
+t ≥ t0
+aq(t) + tq̇(t) = ℓ(t) + r(t),
+(82)
+R +∞ |r(t)|
+where ℓ, r : [t0 , +∞) → R are functions such that limt→+∞ ℓ(t) = L ∈ R and t0
+t dt < +∞. Then,
+L
+limt→+∞ q(t) = a .
+Proof. We multiply (82) by ta−1 and obtain
+d a
+(t q(t)) = ata−1 q(t) + ta q̇(t) = ta−1 ℓ(t) + ta−1 r(t),
+dt
+which means that
+q(t) =
+
+1
+ta
+
+d a
+ta q(t0 )
+1
+(s q(s))ds + 0 a = a
+t
+t
+t0 ds
+
+Z t
+
+Z t
+t0
+
+36
+
+sa−1 ℓ(s)ds +
+
+1
+ta
+
+Z t
+t0
+
+sa−1 r(s)ds +
+
+ta0 q(t0 )
+.
+ta
+
+Call the three summands on the right-hand side I1 (t), I2 (t) and I3 (t) respectively. First, we show that
+limt→+∞ I1 (t) = La . Indeed, let ε > 0 and T ≥ t0 be such that t ≥ T implies |ℓ(t) − L| ≤ ε. We can assume ℓ
+to be bounded on [t0 , T ] (otherwise, start the argument at a large enough t0 ). We get, for t ≥ T ,
+!
+Z
+Z
+Z
+1 t a−1
+1 T a−1
+1 t a−1
+sup
+|ℓ|
++
+|L|
+ds
++
+s
+|ℓ(s)
+−
+L|ds
+≤
+s
+εs
+ds
+t a t0
+t a t0
+ta T
+[t0 ,T ]
+!
+
+
+T a − ta0
+ε
+Ta
+=
+sup |ℓ| + |L| +
+1− a .
+ata
+a
+t
+[t0 ,T ]
+Taking the lim sup over both sides of the previous inequality yields
+Z t
+ε
+1
+sa−1 (ℓ(s) − L)ds ≤ ,
+lim sup a
+a
+t→+∞ t
+t0
+and since ε > 0 was arbitrary, this is enough to show our claim that limt→+∞ I1 (t) = La . Next, we claim that
+limt→+∞ I2 (t) = 0. Indeed, for t0 ≤ T ≤ t, we have
+Z
+Z
+Z
+1 T a |r(s)|
+1 t a |r(s)|
+1 t a |r(s)|
+s
+ds = a
+s
+ds + a
+s
+ds
+|I2 (t)| ≤ a
+t t0
+s
+t t0
+s
+t T
+s
+Z
+Z
+1 t a |r(s)|
+1 T a |r(s)|
+s
+ds + a
+t
+ds
+≤ a
+t t0
+s
+t T
+s
+Z
+Z +∞
+1 T a |r(s)|
+|r(s)|
+≤ a
+s
+ds +
+ds.
+t t0
+s
+s
+T
+R +∞
+It follows that lim supt→+∞ |I2 (t)| ≤ T |r(s)|
+s ds. Since T ≥ t0 was arbitrary, by taking T → +∞ we obtain
+limt→+∞ I2 (t) = 0. Finally, we obviously have limt→+∞ I3 (t) = 0.
+The previous lemma admits a discrete-time counterpart.
+Lemma B.2. Let a > 0 and let (qk )k≥0 be a sequence such that for k ≥ 1
+aqk + k(qk − qk−1 ) = ℓk + rk ,
+where (ℓk )k≥1 , (rk )k≥1 are sequences such that limk→+∞ ℓk = L ∈ R and
+limk→+∞ qk = La .
+
+(83)
+P+∞ |rk |
+k=1
+
+k
+
+< +∞.
+
+Proof. The recurrence (83) can be rewritten as
+
+
+L
+k
+L
+ℓk − L
+rk
+qk − =
+qk−1 −
++
++
+.
+a
+k+a
+a
+k+a
+k+a
+
+Then,
+
+(84)
+
+Fix ε > 0, and choose N large enough such that for k ≥ N we have
+|ℓk − L| ≤ aε
+
+and
+
++∞
+X
+|rk |
+≤ ε.
+k+a
+
+(85)
+
+k=N
+
+From (84), for k ≥ N we thus obtain
+qk −
+
+|rk |
+L
+k
+L
+a
+≤
+qk−1 −
++
+ε+
+.
+a
+k+a
+a
+k+a
+k+a
+
+We may recursively apply the previous inequality up until k = N and get
+
+
+k
+k
+k
+k
+Y
+X
+Y
+X
+L
+j
+a
+i
+|rj |
+ qN −1 − L + ε
+qk −
+≤
++
+,
+a
+j+a
+a
+j + a i=j+1 i + a
+j+a
+j=N
+
+j=N
+
+37
+
+j=N
+
+(86)
+
+|r |
+
+j
+since the coefficient multiplying j+a
+is always less than or equal to 1. We focus on the coefficient accompanying
+ε: notice that
+
+ Y
+k
+k
+k
+k
+Y
+Y
+Y
+a
+i
+j
+i
+i
+i
+= 1−
+=
+−
+,
+j + a i=j+1 i + a
+j + a i=j+1 i + a i=j+1 i + a i=j i + a
+
+so the sum telescopes as (taking the convention that the empty product equals 1)
+k
+X
+j=N
+
+k
+k
+Y
+Y
+a
+i
+i
+=1−
+≤ 1.
+j + a i=j+1 i + a
+i+a
+i=N
+
+Going back to (86) and recalling (85), this means we now have
+
+
+k
+Y
+L
+j
+ qN −1 − L + 2ε.
+≤
+qk −
+a
+j+a
+a
+j=N
+
+Using the inequality 1 − x ≤ e−x we get
+0≤
+
+k
+Y
+j=N
+
+k
+
+Y
+j
+=
+j+a
+
+
+1−
+
+j=N
+
+a
+j+a
+
+
+
+
+≤ exp −
+
+k
+X
+j=N
+
+
+a 
+→0
+j+a
+
+as k → +∞, which yields
+lim sup qk −
+k→+∞
+
+L
+≤ 2ε.
+a
+
+Since ε > 0 was arbitrary, our claim follows.
+Lemma B.3. Let (ak )k≥1 , (bk )k≥1 , (dk )k≥1 , (sk )k≥1 be sequences of real numbers such that (dk )k≥1 and
+(sk )k≥1 are nonnegative and summable, (bk )k≥1 is nonnegative, and
+ak+1 ≤ (1 + dk )ak − bk + sk
+
+(87)
+
+for all k ≥ 1. Then, (ak )k≥1 is upper bounded. Moreover, if (ak )k≥1 is lower bounded, then limk→+∞ ak
+exists and (bk )k≥1 is summable.
+Proof. From (87), we momentarily drop the nonpositive term −bk and recursively write
+ak+1 ≤ (1 + dk )ak − bk + sk ≤ (1 + dk )(1 + dk−1 )ak−1 + (1 + dk )sk−1 + sk
+..
+.
+
+
+
+
+k
+k−1
+k
+Y
+X
+Y
+
+(1 + dℓ ) sj + sk .
+≤  (1 + dj ) |a1 | +
+j=1
+
+j=1
+
+ℓ=j+1
+
+Now, we use the inequality 1 + x ≤ ex . Since 1 + dk ≥ 1, for every k ≥ 1 and 1 ≤ k0 ≤ k, we get
+
+
+!
+k
+k
+k
++∞
+Y
+Y
+X
+X
+dj
+
+
+1≤
+(1 + dj ) ≤
+e = exp
+dj ≤ exp
+dn .
+j=k0
+
+j=k0
+
+j=k0
+
+n=1
+
+Plugging this upper bound back into (88) gives
+!
+! k
+!
+! +∞
++∞
++∞
++∞
++∞
+X
+X
+X
+X
+X
+X
+ak+1 ≤ exp
+dn |a1 | + exp
+dn
+sj ≤ exp
+dn |a1 | + exp
+dn
+sn < +∞,
+n=1
+
+n=1
+
+n=1
+
+j=1
+
+38
+
+n=1
+
+n=1
+
+(88)
+
+which yields the upper boundedness of (ak )k≥1 . Denote sup |a| := supn≥1 |an |. Assume now that (ak )k≥1 is
+lower bounded. Again from (87), we get
+ak+1 − ak ≤ dk ak − bk + sk ≤ dk sup an + sk ,
+n≥1
+
+and since we just established that supn≥1 an < +∞, the right-hand side of the previous inequality is summable.
+Combining this with the lower boundedness of (ak )k≥1 yields the existence of limk→+∞ ak ; in particular,
+sup |a| < +∞. Going back to (87), we get
+bk ≤ ak − ak+1 + dk ak + sk ≤ (ak − ak+1 ) + dk sup |a| + sk ,
+so summing the previous inequality from j = 1 to j = k yields
+k
+X
+
+bj ≤
+
+j=1
+
+k
+X
+
+(aj − aj+1 ) + sup |a|
+
+k
+X
+
+j=1
+
+≤ a1 + sup |a| + sup |a|
+
+dj +
+
+j=1
++∞
+X
+j=1
+
+dj +
+
+k
+X
+j=1
+
++∞
+X
+
+sj ≤ (a1 − ak+1 ) + sup |a|
+
++∞
+X
+j=1
+
+dj +
+
++∞
+X
+
+sn
+
+n=1
+
+sn
+
+n=1
+
+< +∞,
+which finishes the proof of this lemma.
+
+References
+[1]
+
+M. M. Alves, K. Chen, and E. H. Fukuda. An inertial iteratively regularized extragradient method for bilevel
+variational inequality problems. 2025. arXiv: 2507.16640.
+
+[2]
+
+G. Anzellotti and S. Baldo. “Asymptotic development by Γ-convergence”. In: Applied Mathematics and Optimization 27(2) (1993), pp. 105–123.
+
+[3]
+
+H. Attouch. “Viscosity solutions of minimization problems”. In: SIAM Journal on Optimization 6(3) (1996),
+pp. 769–806.
+
+[4]
+
+H. Attouch, A. Cabot, and M.-O. Czarnecki. “Asymptotic behavior of nonautonomous monotone and subgradient
+evolution equations”. In: Transactions of the American Mathematical Society 370(2) (2018), pp. 755–790.
+
+[5]
+
+H. Attouch and M.-O. Czarnecki. “Asymptotic behavior of coupled dynamical systems with multiscale aspects”.
+In: Journal of Differential Equations 248(6) (2010), pp. 1315–1344.
+
+[6]
+
+H. Attouch, M.-O. Czarnecki, and J. Peypouquet. “Coupling forward-backward with penalty schemes and
+parallel splitting for constrained variational inequalities”. In: SIAM Journal on Optimization 21(4) (2011),
+pp. 1251–1274.
+
+[7]
+
+A. Beck and M. Teboulle. “A Fast Iterative Shrinkage-Thresholding algorithm for linear inverse problems”. In:
+SIAM Journal on Imaging Sciences 2(1) (2009), pp. 183–202.
+
+[8]
+
+R. I. Bot, and E. Chenchene. “Extra-Gradient method with flexible anchoring: strong convergence and fast
+residual decay”. In: SIAM Journal on Optimization 36(3) (2026), pp. 1420–1445.
+
+[9]
+
+R. I. Bot, , E. Chenchene, R. E. Csetnek, and D. A. Hulett. “Accelerating diagonal methods for bilevel optimization:
+unified convergence via continuous-time dynamics”. In: Mathematical Programming (2026).
+
+[10]
+
+R. I. Bot, , E. Chenchene, and J. M. Fadili. “Fast Krasnoselskii–Mann method with overrelaxation and preconditioners”. In: IMA Journal of Numerical Analysis (2026).
+
+[11]
+
+R. I. Bot, , E. Chenchene, and D. A. Hulett. Regularized extragradient method for structured bilevel optimization
+in continuous and discrete time. 2026. arXiv: 2608.29181.
+
+[12]
+
+R. I. Bot, and E. R. Csetnek. “Forward-backward and Tseng’s type penalty schemes for monotone inclusion
+problems”. In: Set-Valued and Variational Analysis 22(2) (2014), pp. 313–331.
+
+[13]
+
+R. I. Bot, and E. R. Csetnek. “Approaching the solving of constrained variational inequalities via penalty
+term-based dynamical systems”. In: Journal of Mathematical Analysis and Applications 435(2) (2016), pp. 1688–
+1700.
+
+39
+
+[14]
+
+R. I. Bot, , E. R. Csetnek, and D.-K. Nguyen. “Fast Optimistic Gradient Descent Ascent (OGDA) method in
+continuous and discrete time”. In: Foundations of Computational Mathematics 25(1) (2025), pp. 163–222.
+
+[15]
+
+R. I. Bot, , D.-K. Nguyen, and C. Zong. “Fast Reflected Forward-Backward algorithm: achieving fast convergence
+rates for convex optimization with linear cone constraints”. In: Journal of Scientific Computing 105(3), 73
+(2025).
+
+[16]
+
+A. Cabot. “Proximal point algorithm controlled by a slowly vanishing term: applications to hierarchical
+minimization”. In: SIAM Journal on Optimization 15(2) (2005), pp. 555–572.
+
+[17]
+
+R. Cominetti and J. San Martín. “Asymptotic analysis of the exponential penalty trajectory in linear programming”. In: Mathematical Programming 67(1) (1994), pp. 169–187.
+
+[18]
+
+M. G. Crandall and P.-L. Lions. “Viscosity solutions of Hamilton–Jacobi equations”. In: Transactions of the
+American Mathematical Society 277(1) (1983), pp. 1–42.
+
+[19]
+
+M. Cuturi. “Sinkhorn distances: lightspeed computation of optimal transport”. In: Advances in Neural Information
+Processing Systems. Vol. 26. Curran Associates, Inc., 2013, pp. 2292–2300.
+
+[20]
+
+L. Doron and S. Shtern. “Methodology and first-order algorithms for solving nonsmooth and non-strongly convex
+bilevel optimization problems”. In: Mathematical Programming 201(1) (2023), pp. 521–558.
+
+[21]
+
+P. Dvurechensky, M. Marschner, S. Shtern, and M. Staudigl. Extragradient methods with complexity guarantees
+for hierarchical variational inequalities. 2025. arXiv: 2512.20791.
+
+[22]
+
+I. Ekeland and R. Temam. Analyse Convexe et Problèmes Variationnels. Etudes Mathématiques. Dunod, 1974.
+
+[23]
+
+Y.-G. Hsieh, F. Iutzeler, J. Malick, and P. Mertikopoulos. “On the convergence of single-call stochastic extragradient methods”. In: Advances in Neural Information Processing Systems. Vol. 32. Curran Associates, Inc.,
+2019, pp. 6936–6946.
+
+[24]
+
+G. M. Korpelevich. “An extragradient method for finding saddle points and for other problems”. In: Ekonomika
+i Matematicheskie Metody 12(4) (1976), pp. 747–756.
+
+[25]
+
+L. Lampariello, G. Priori, and S. Sagratella. “On the solution of monotone nested variational inequalities”. In:
+Mathematical Methods of Operations Research 96(3) (2022), pp. 421–446.
+
+[26]
+
+P. Latafat, A. Themelis, S. Villa, and P. Patrinos. “On the convergence of proximal gradient methods for convex
+simple bilevel optimization”. In: Journal of Optimization Theory and Applications 204(3), 51 (2025).
+
+[27]
+
+Y. Malitsky. “Golden ratio algorithms for variational inequalities”. In: Mathematical Programming 184(1–2)
+(2020), pp. 383–410.
+
+[28]
+
+M. Marschner and M. Staudigl. “Tikhonov regularized exterior penalty methods for hierarchical variational
+inequalities”. In: 2025 IEEE 64th Conference on Decision and Control (CDC). Proceedings of the IEEE
+Conference on Decision and Control. IEEE, 2025, pp. 7240–7245.
+
+[29]
+
+R. Merchav and S. Sabach. “Convex bi-level optimization problems with nonsmooth outer objective function”.
+In: SIAM Journal on Optimization 33(4) (2023), pp. 3114–3142.
+
+[30]
+
+R. Merchav, S. Sabach, and M. Teboulle. “Dynamic FISTA for Convex Composite Bilevel Optimization”. In:
+SIAM Journal on Optimization 36(3) (2026), pp. 1476–1508.
+
+[31]
+
+A. Nemirovski. “Prox-method with rate of convergence O(1/t) for variational inequalities with Lipschitz
+continuous monotone operators and smooth convex-concave saddle point problems”. In: SIAM Journal on
+Optimization 15(1) (2004), pp. 229–251.
+
+[32]
+
+J. Peypouquet. “Coupling the gradient method with a general exterior penalization scheme for convex minimization”. In: Journal of Optimization Theory and Applications 153 (2012), pp. 123–138.
+
+[33]
+
+S. Sabach and S. Shtern. “A first order method for solving convex bilevel optimization problems”. In: SIAM
+Journal on Optimization 27(2) (2017), pp. 640–660.
+
+[34]
+
+S. Samadi and F. Yousefian. “Improved guarantees for optimal Nash equilibrium seeking and bilevel variational
+inequalities”. In: SIAM Journal on Optimization 35(1) (2025), pp. 369–399.
+
+[35]
+
+S. Shtern and A. Taiwo. “On the Convergence Rates of Iterative Regularization Algorithms for Composite
+Bilevel Optimization”. In: SIAM Journal on Optimization 36(2) (2026), pp. 1043–1074.
+
+[36]
+
+M. Solodov. “An explicit descent method for bilevel convex optimization”. In: Journal of Convex Analysis 14(2)
+(2007), pp. 227–237.
+
+[37]
+
+A. N. Tikhonov. “On the solution of incorrectly formulated problems and the regularization method”. In:
+Doklady Akademii Nauk SSSR 151 (1963), pp. 501–504.
+
+40
+
+[38]
+
+M. Upadhyaya, P. Latafat, and P. Giselsson. “A Lyapunov analysis of Korpelevich’s extragradient method with
+fast and flexible extensions”. In: Mathematical Programming (2026).
+
+41
+
+

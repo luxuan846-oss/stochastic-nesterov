@@ -1,0 +1,1751 @@
+                                                           The Complexity of Making the Gradient Small
+                                                                in Stochastic Convex Optimization
+
+                                                Dylan J. Foster*              Ayush Sekhari†               Ohad Shamir‡                  Nathan Srebro§
+                                                    MIT                      Cornell University          Weizmann Institute              TTI Chicago
+
+
+
+
+arXiv:1902.04686v2 [cs.LG] 14 Feb 2019
+                                                                            Karthik Sridharan¶              Blake Woodworth||
+                                                                            Cornell University                TTI Chicago
+
+
+                                                                                                 Abstract
+                                                    We give nearly matching upper and lower bounds on the oracle complexity of finding ǫ-stationary
+                                                points (∥∇F (x)∥ ≤ ǫ) in stochastic convex optimization. We jointly analyze the oracle complexity in
+                                                both the local stochastic oracle model and the global oracle (or, statistical learning) model. This allows us
+                                                to decompose the complexity of finding near-stationary points into optimization complexity and sample
+                                                complexity, and reveals some surprising differences between the complexity of stochastic optimization
+                                                versus learning. Notably, we show that in the global oracle/statistical learning model, only logarithmic
+                                                dependence on smoothness is required to find a near-stationary point, whereas polynomial dependence on
+                                                smoothness is necessary in the local stochastic oracle model. In other words, the separation in complexity
+                                                between the two models can be exponential, and that the folklore understanding that smoothness is
+                                                required to find stationary points is only weakly true for statistical learning.
+                                                    Our upper bounds are based on extensions of a recent “recursive regularization” technique proposed
+                                                by Allen-Zhu (2018). We show how to extend the technique to achieve near-optimal rates, and in partic-
+                                                ular show how to leverage the extra information available in the global oracle model. Our algorithm for
+                                                the global model can be implemented efficiently through finite sum methods, and suggests an interesting
+                                                new computational-statistical tradeoff.
+
+
+
+                                         1 Introduction
+
+                                         Success in convex optimization is typically defined as finding a point whose value is close to the minimum
+                                         possible value. Information-based complexity of optimization attempts to understand the minimal amount of
+                                         effort required to reach a desired level of suboptimality under different oracle models for access to the func-
+                                         tion (Nemirovski and Yudin, 1983; Traub et al., 1988). This complexity—for both deterministic and stochas-
+                                         tic convex optimization—is tightly understood across a wide variety of settings (Nemirovski and Yudin,
+                                         1983; Traub et al., 1988; Agarwal et al., 2009; Braun et al., 2017), and efficient algorithms that achieve op-
+                                         timal complexity are well known.
+                                            * dylanf@mit.edu
+                                            †
+                                               sekhari@cs.cornell.edu
+                                            ‡
+                                               ohad.shamir@weizmann.ac.il
+                                            §
+                                               nati@ttic.edu
+                                            ¶
+                                               sridharan@cs.cornell.edu
+                                            ||
+                                               blake@ttic.edu
+
+
+
+
+                                                                                                     1
+                                      Deterministic              Sample                    Stochastic
+                                    First-Order Oracle          Complexity             First-Order Oracle
+                                           √                                                √
+                                               ǫ )          O( σǫ2 log3 ( HR ))                ǫ + ǫ2 )
+                                                                                                    σ2
+                                                                 2
+                                        Õ( HR                                          Õ( HR
+    ∥x0 − x∗ ∥ ≤ R
+                           Upper:                                          ǫ
+                                      Nesterov (2012)           (Corollary 2)               (Corollary 1)
+                                             √                                      √
+                                                    ǫ )              Ω( σǫ2 )         ǫ + ǫ2 log
+                                                                                                 ( HR ))
+                                                                          2
+                                                   HR                                     σ2
+                           Lower:       Ω(                                        Ω( HR             ǫ
+                                    Carmon et al. (2017b)       (Theorem 4)                 (Theorem 2)
+                                               √                                                 √
+                                                   ǫ )      O( σǫ2 log3 ( H∆ ))                         + σǫ2 )
+                                                                 2                                          2
+
+
+
+
+     F (x0 )−F (x∗ ) ≤ ∆
+                                                   H∆                                                H∆
+                           Upper:        Õ(                              ǫ2
+                                                                                           Õ(       ǫ
+                                    Carmon et al. (2017b)       (Corollary 2)               (Corollary 1)
+
+                                               √                                       √
+                                                   ǫ )               Ω( σǫ2 )                 + σǫ2 log ( H∆ ))
+                                                                          2                       2
+                                                   H∆                                      H∆
+                           Lower:        Ω(                                       Ω(       ǫ              ǫ2
+                                    Carmon et al. (2017b)       (Theorem 4)                 (Theorem 2)
+
+Table 1: Upper and lower bounds on the complexity of finding x such that ∥∇F (x)∥ ≤ ǫ for convex problems
+with H-Lipschitz gradients, where σ 2 is a bound on the variance of gradient estimates.
+
+
+Recently, there has been a surge of interest in optimization for non-convex functions. In this case, finding a
+point with near-optimal function value is typically intractable under standard assumptions—both computa-
+tionally and information-theoretically. For this reason, a standard task in non-convex optimization is to find
+an ǫ-stationary point, i.e., a point where the gradient is small (∥∇F (x)∥ ≤ ǫ).
+In stochastic non-convex optimization, there has been a flurry of recent research on algorithms with provable
+guarantees for finding near-stationary points (Ghadimi and Lan, 2013, 2016; Reddi et al., 2016; Allen-Zhu,
+2017; Lei et al., 2017; Jin et al., 2017; Zhou et al., 2018; Fang et al., 2018). However, the stochastic oracle
+complexity of finding near-stationary points is not yet well understood, so we do not know whether existing
+algorithms are optimal, or how we hope to improve upon them.
+Recent work by Carmon et al. (2017a,b) establishes tight bounds on the deterministic first-order oracle com-
+plexity of finding near-stationary points of smooth functions, both convex and non-convex. For convex
+problems, they prove that accelerated gradient descent is optimal both for finding approximate minimizers
+and approximate stationary points, while for non-convex problems, gradient descent is optimal for finding
+approximate stationary points. The picture is simple and complete: the same deterministic first-order meth-
+ods that are good at finding approximate minimizers are also good at finding approximate stationary points,
+even for non-convex functions.
+However, when one turns their attention to the stochastic oracle complexity of finding near-stationary points,
+the picture is far from clear. Even for stochastic convex optimization, the oracle complexity is not yet
+well understood. This paper takes a first step toward resolving the general case by providing nearly tight
+upper and lower bounds on the oracle complexity of finding near-stationary points in stochastic convex
+optimization, both for first-order methods and for global (i.e., statistical learning) methods. At first glance,
+this might seem trivial, since exact minimizers are equivalent to exact stationary points for convex functions.
+When it comes to finding approximate stationary points the situation is considerably more complex, and the
+equivalence does not yield optimal quantitative rates. For example, while the stochastic gradient descent
+(SGD) is (worst-case) optimal for stochastic convex optimization with a first-order oracle, it appears to be
+far from optimal for finding near-stationary points.
+
+
+
+                                                            2
+1.1 Contributions
+
+We present a nearly tight analysis of the local stochastic oracle complexity and global stochastic oracle com-
+plexity (“sample complexity”) of finding approximate stationary points in stochastic convex optimization.
+Briefly, the highlights are as follows:
+    • We give upper and lower bounds on the local and global stochastic oracle complexity that match up
+      to log factors. In particular, we show that the local stochastic complexity of finding stationary points
+      is (up to log factors) characterized as the sum of the deterministic oracle complexity and the sample
+      complexity.
+    • As a consequence of this two-pronged approach, we show that the gap between local stochastic com-
+      plexity and sample complexity of finding near-stationary points is at least exponential in the smooth-
+      ness parameter.
+    • We obtain the above results through new algorithmic improvements. We show that the recursive reg-
+      ularization technique introduced by Allen-Zhu (2018) for local stochastic optimization can be com-
+      bined with empirical risk minimization to obtain logarithmic dependence on smoothness in the global
+      model, and that the resulting algorithms can be implemented efficiently.
+Complexity results are summarized in Table 1. Here we discuss the conceptual contributions in more detail.
+Decomposition of stochastic first-order complexity. For stochastic optimization of convex functions,
+there is a simple and powerful connection between three oracle complexities: Deterministic, local stochas-
+tic, and global stochastic. For many well-known problem classes, the stochastic first-order complexity is
+equal to the sum (equivalently, maximum) of the deterministic first-order complexity and the sample com-
+plexity. This decomposition of the local stochastic complexity into an “optimization term” plus a “statistical
+term” inspires optimization methods, guides analysis, and facilitates comparison of different algorithms. It
+indicates that “one pass” stochastic approximation algorithms like SGD are optimal for stochastic optimiza-
+tion in certain parameter regimes, so that we do not have to resort to sample average approximation or
+methods that require multiple passes over data.
+We establish that the same decomposition holds for the task of finding approximate stationary points. Such
+a characterization should not be taken for granted, and it is not clear a priori that it should hold for finding
+stationary points. Establishing the result requires both developing new algorithms with near-optimal sample
+complexity in the global model, and improving previous local stochastic methods (Allen-Zhu, 2018) to
+match the optimal deterministic complexity.
+Gap between sample complexity and stochastic first-order complexity. For non-smooth convex ob-
+jectives, finding an approximate stationary point can require finding an exact minimizer of the function
+(consider the absolute value function). Therefore, as one would expect, the deterministic and stochastic first-
+order oracle complexities for finding near-stationary points scale polynomially with the smoothness constant,
+even in low dimensions. Ensuring an approximate stationary point is impossible for non-smooth instances,
+even with an unbounded number of first-order oracle accesses. Surprisingly, we show that the sample com-
+plexity depends at most logarithmically on the smoothness. In fact, in one dimension the dependence on
+smoothness can be removed entirely.
+Improved methods. Our improved sample complexity results for the global stochastic oracle/statistical
+learning model are based on a new algorithm which uses the recursive regularization (or, “SGD3”) approach
+introduced by Allen-Zhu (2018). The methods iteratively solves a sequence of subproblems via regularized
+empirical risk minimization (RERM). Solving subproblems through RERM allows the method to exploit
+
+
+                                                       3
+global access to the stochastic samples. Since the method enjoys only logarithmic dependence on smooth-
+ness (as well as initial suboptimality or distance to the optimum), it provides a better alternative to any
+stochastic first-order method whenever the smoothness is large relative to the variance in the gradient esti-
+mates. Since RERM is a finite-sum optimization problem, standard finite-sum optimization methods can be
+used to implement the method efficiently; the result is that we can beat the sample complexity of stochastic
+first-order methods with only modest computational overhead.
+For the local stochastic model, we improve the SGD3 method of Allen-Zhu (2018) so that the “optimization”
+term matches the optimal deterministic oracle complexity. This leads to a quadratic improvement in terms
+of the initial distance to the optimum (the “radius” of the problem), ∥x0 − x∗ ∥. We also extend the analysis
+to the setting where initial sub-optimality F (x0 ) − F (x∗ ) is bounded but not the radius–a common setting
+in the analysis of non-convex optimization algorithms and a setting in which recursive regularization was
+not previously analyzed.
+
+
+2 Setup
+
+We consider the problem of finding an ǫ−stationary point in the stochastic convex optimization setting. That
+is, for a convex function F ∶ Rd ↦ R, our goal is to find a point x ∈ Rd such that
+
+                                                             ∥∇F (x)∥ ≤ ǫ,                                     (1)
+
+given access to F only through an oracle.1 Formally, the problem is specified by a class of functions to
+which F belongs, and through the type of oracle through which we access F . We outline these now.
+Function classes. Recall that F ∶ Rd → R is is said to H-smooth if
+                                                                            H
+                                F (y) ≤ F (x) + ⟨∇F (x), y − x⟩ +             ∥y − x∥2   ∀x, y ∈ Rd ,          (2)
+                                                                            2
+and is said to be λ-strongly-convex if
+
+                                                                 λ
+                                F (y) ≥ F (x) + ⟨∇F (x), y − x⟩ + ∥y − x∥2               ∀x, y ∈ Rd .          (3)
+                                                                 2
+
+We focus on two classes of objectives, both of which are defined relative to an arbitrary initial point x0
+provided to the optimization algorithm.
+   1. Domain-bounded functions.
+                                       ⎧
+                                       ⎪              RRR F is H-smooth and λ-strongly convex ⎫           ⎪
+                                       ⎪
+                                       ⎪                RR                                                ⎪
+                                                                                                          ⎪
+                       FDB
+                        d
+                           [H, λ; R] = ⎨F ∶ Rd → R RRRR arg minx F (x) ≠ ∅                                ⎬.
+                                       ⎪                 RR                                               ⎪
+                                                                                                               (4)
+                                       ⎪
+                                       ⎪                  R
+                                                          RR ∃x                 (x)      ∥x   −     ∥     ⎪
+                                                                                                          ⎪
+                                       ⎩                                                                  ⎭
+                                                                ∗                                 ∗
+                                                                  ∈ arg min x F     s.t.    0   x     ≤ R
+
+   2. Range-bounded functions.
+                                             ⎧                 RR F is H-smooth and λ-strongly convex   ⎫
+                                        ⎪    ⎪
+                                             ⎪         R        RR                                      ⎪
+                                                                                                        ⎪
+                                                                                                        ⎪
+                        FRB
+                         d
+                            [H, λ; ∆] = ⎨F ∶ Rd → R RRRR              arg minx F (x) ≠ ∅                ⎬.
+                                             ⎪                   RRR                                    ⎪
+                                                                                                               (5)
+                                             ⎪
+                                             ⎪                                                          ⎪
+                                                                                                        ⎪
+                                             ⎩                     RR F (x0 ) − minx F (x) ≤ ∆          ⎭
+   1
+       Here, and for the rest of the paper, ∥⋅∥ is taken to be the Euclidean norm.
+
+
+
+                                                                     4
+We emphasize that while the classes are defined in terms of a strong convexity parameter, our main com-
+plexity results concern the non-strongly convex case where λ = 0. The strongly convex classes are used
+for intermediate results. We also note that our main results hold in arbitrary dimension, and so we drop the
+superscript d except when it is pertinent to discussion.
+Oracle classes. An oracle accepts an argument x ∈ Rd and provides (possibly noisy/stochastic) information
+about the objective F around the point x. The oracle’s output belongs to an information space I. We
+consider three distinct types of oracles:
+   1. Deterministic first-order oracle. Denoted O∇F , with I ⊆ Rd × (Rd )∗ . When queried at a point
+      x ∈ Rd , the oracle returns
+                                        O∇F (x) = (F (x), ∇F (x)).                               (6)
+
+   2. Stochastic first-order oracle. Denoted O∇fσ
+                                                    , with I ⊆ Rd × Rd . The oracle is specified by a func-
+      tion f ∶ Rd × Z → R and a distribution D over Z with the property that F (x) = Ez∼D [f (x; z)]
+      and supx [Ez∼D ∥∇f (x; z) − F (x)∥2 ] ≤ σ 2 . When queried at a point x ∈ Rd , the oracle draws an
+      independent z ∼ D and returns
+                                                 O∇f
+                                                  σ
+                                                     (x) = (f (x; z), ∇f (x; z))z∼D .                       (7)
+
+   3. Stochastic global oracle. Denoted Ofσ , with I ⊆ (Rd ↦ R). The oracle is specified by a function
+      f ∶ Rd × Z → R and a distribution D over Z with the property that F (x) = Ez∼D [f (x; z)] and
+      supx [Ez∼D ∥∇f (x; z) − F (x)∥2 ] ≤ σ 2 . When queried, the oracle draws an independent z ∈ D and
+      returns the complete specification of the function f (⋅, z), specifically,
+                                                        Ofσ (x) = (f (⋅, z))z∼D .                           (8)
+          For consistency with the other oracles, we say that Ofσ accepts an argument x, even though this
+          argument is ignored. The global oracle captures the statistical learning problem, in which f (⋅; z) is
+          the loss of a model evaluated on an instance z ∼ D, and this component function is fully known to the
+          optimizer. Consequently, we use the terms “global stochastic complexity” and “sample complexity”
+          interchangeably.
+For the stochastic oracles, while F itself may need to have properties such as convexity or smoothness,
+f (⋅; z) as defined need not have these properties unless stated otherwise.
+Minimax oracle complexity. Given a function class F and an oracle O with information space I, we
+define the minimax oracle complexity of finding an ǫ-stationary point as
+
+                            mǫ (F, O) = inf{m ∈ N ∣             inf      sup E ∥∇F (xm )∥ ≤ ǫ},             (9)
+                                                           A∶⋃t≥0 I t ↦Rd F ∈F
+
+where xt ∈ Rd is defined recursively as xt ∶= A(O(x0 ), . . . , O(xt−1 )) and the expectation is over the
+stochasticity of the oracle O.2
+Recap: Deterministic first-order oracle complexity. To position our new results on stochastic opti-
+mization we must first recall what is known about the deterministic first-order oracle complexity of finding
+near-stationary pointst. This complexity is tightly understood, with
+                                      √       √                                               √
+  mǫ (FDB [H, λ = 0; R], O∇F ) = Θ̃( HR/ ǫ), and mǫ (FRB [H, λ = 0; ∆], O∇F ) = Θ̃ ( H∆/ǫ) ,
+up to logarithmic factors (Nesterov, 2012; Carmon et al., 2017b). The algorithm that achieves these rates is
+accelerated gradient descent (AGD).
+   2
+       See Section 3 for discussion of randomized algorithms.
+
+
+                                                                5
+3 Stochastic First-Order Complexity of Finding Stationary Points
+
+Interestingly, the usual variants of stochastic gradient descent do not appear to be optimal in the stochastic
+model. A first concern is that they do not yield the correct dependence on desired stationarity ǫ.
+As an illustrative example, let F ∈ FDB [H, λ = 0; R] and let any stochastic first-order oracle O∇f
+                                                                                                 σ
+                                                                                                    be given.
+We adopt the naive approach of bounding stationarity by function value suboptimality. In this case the
+                    √                               √
+standard analysis of stochastic gradient descent (e.g., Dekel et al. (2012)) implies that after m iterations,
+                                                                           √
+E ∥∇F (xm )∥ ≤ O( H(E F (xm ) − F (x∗ ))) ≤ O ( H(HR2 /m + σR/ m)), and thus
+
+                                                                         H 2 R2 H 2 R2 σ 2
+                              mǫ (FDB [H, λ = 0; R], O∇f
+                                                      σ
+                                                         ) ≤ O(                +           ).
+                                                                          ǫ2        ǫ4
+The dependence on ǫ−4 is considerably worse than the ǫ−2 dependence enjoyed for function suboptimality.
+In recent work, Allen-Zhu (2018) proposed a new recursive regularization approach and used this in an
+algorithm called SGD3 that obtains the correct ǫ−2 dependence.3 For any F ∈ FDB [H, λ = 0; R] and
+O∇f
+  σ
+      , SGD3 iteratively augments the objective with increasingly strong regularizers, “zooming in” on an
+approximate stationary point. Specifically, in the first iteration, SGD is used to find x̂1 , an approximate
+minimizer of F (0) (x) = F (x). The objective is then augmented with a strongly-convex regularizer so
+F (1) (x) = F (0) (x) + λ ∥x − x̂1 ∥2 . In the second round, SGD is initialized at x̂1 , and used to find x̂2 , an
+approximate minimizer of F (1) . This process is repeated, with F (t) (x) ∶= F (t−1) (x) + 2t−1 λ ∥x − x̂t ∥2 for
+each t ∈ [T ]. Allen-Zhu (2018) shows that SGD3 find an ǫ-stationary points using at most
+                                                               HR σ 2
+                                                    m ≤ Õ (      + 2)                                                     (10)
+                                                                ǫ   ǫ
+local stochastic oracle queries. This oracle complexity has a familiar structure: it resembles the sum of an
+“optimization term” (HR/ǫ) and a “statistical term” (σ 2 /ǫ2 ). While we show that the√ statistical term is tight
+up to logarithmic factors (Theorem 2), the optimization term does not match the Ω( HR/ǫ) lower bound
+for the deterministic setting (Carmon et al., 2017b).
+
+Algorithm 1 Recursive Regularization Meta-Algorithm
+Input: A function F ∈ F[H, λ], an oracle O and an alloted number of oracle accesses m, an initial point
+  x0 , and an optimization sub-routine A, with A = A[O, m/⌊log2 H      λ ⌋].
+  F (0) ∶=
+            F , x̂0 ∶= x0 , T ← ⌊log2 λ ⌋.
+                                      H
+
+  for t = 1 to T do
+     x̂t is output of A used to optimize F (t−1) intitialized at x̂t−1
+     F (t) (x) ∶= F (x) + λ ∑tk=1 2k−1 ∥x − x̂k ∥2
+  end for
+  return x̂T
+
+Our first result is to close this gap. The key idea is to view SGD3 as a template algorithm, where the inner
+loop of SGD used in Allen-Zhu (2018) can be swapped out for an arbitrary optimization method A. This
+template, Algorithm 1, forms the basis for all the new methods in this paper.4
+   3
+     Allen-Zhu (2018) also show that some simple variants of SGD are able to reduce the poor ǫ−4 dependence to, e.g., ǫ−5/2 , but
+they fall short of the ǫ−2 dependence one should hope for. Similar remarks apply for F ∈ FRB [H, λ = 0; ∆].
+   4
+     The idea of replacing the sub-algorithm in SGD3 was also used by Davis and Drusvyatskiy (2018), who showed that recursive
+regularization with a projected subgradient method can be used to find near-stationary points for the Moreau envelope of any
+Lipschitz function.
+
+
+                                                               6
+Algorithm 2 AC-SA
+Input: A function F ∈ FDB [H, λ; R], a stochastic first-order oracle O∇f
+                                                                      σ
+                                                                         , and an alloted number of oracle
+  accesses m
+  xag
+    0 = x0
+  for t = 1, 2, . . . , m do
+     αt ← t+12
+
+     γt ← t(t+1)
+             4H
+
+
+      t ← γ +(1−α2 )λ xt−1 +
+             (1−α )(λ+γ )
+                       ag             αt ((1−αt )λ+γt )
+     xmd      t     t
+                                        γt +(1−α2t )λ
+                                                        xt−1
+          t ; zt ) ← O∇f (xt )
+     ∇f (xmd
+               t      t
+                      σ    md
+
+    xt ← λ+γ                                  ∇f (xmd
+                                                   t ; zt )
+          αt λ md         (1−α )λ+γ      αt
+               x + λ+γ
+              t t
+                         t     t
+                                 xt−1 − λ+γ
+    xt ← αt xt + (1 − αt )xt−1
+                           t                t
+      ag                    ag
+
+  end for
+  return xag
+           m
+
+
+
+To obtain optimal complexity for the local stochastic oracle model we use a variant of the accelerated
+stochastic approximation method (“AC-SA”) due to Ghadimi and Lan (2012) as the subroutine. Pseudocode
+for AC-SA is provided in Algorithm 2. We use a variant called AC-SA2 , see Algorithm 3. The AC-SA2
+algorithm is equivalent to AC-SA, except the stepsize parameter is reset halfway through. This leads to
+slightly different dependence on the smoothness and domain size parameters, which is important to control
+the final rate when invoked within Algorithm 1.
+Toward proving the tight upper bound in Table 1, we first show that Algorithm 1 with AC-SA2 as its subrou-
+tine guarantees fast convergence for strongly-convex domain-bounded objectives.
+Theorem 1. For any F ∈ FDB [H, λ; R] and any O∇f    σ
+                                                      , Algorithm 1 using AC-SA2 as its subroutine finds a
+point x̂ with E ∥∇F (x̂)∥ ≤ ǫ using
+
+                  √            √               √
+                 ⎛ H                                                  H ⎞
+                                                    2
+                                                             σ2
+            m ≤ O⎜   log ( ) +      log ( ) + ( √ ) log ( ) + 2 log3 ( )⎟
+                          H      HR      H       Hσ 3    H
+                 ⎝ λ      λ       ǫ      λ       λǫ      λ    ǫ       λ ⎠
+
+total stochastic first-order oracle accesses.
+The analysis of this algorithm is detailed in Appendix A and carefully matches the original analysis of
+SGD3 (Allen-Zhu, 2018). The essential component of the analysis is Lemma 2, which provides a bound
+on ∥∇F (x̂)∥ in terms of the optimization error of each invocation of AC-SA2 on the increasingly strongly
+convex subproblems F (t) .
+Our final result for non-strongly convex objectives uses Algorithm 1 with AC-SA2 on the regularized ob-
+jective F̃ (x) = F (x) + λ2 ∥x − x0 ∥2 . The performance guarantee is as follows, and concerns both domain-
+bounded and range-bounded functions.
+Corollary 1. For any F ∈ FDB [H, λ = 0; R] and any O∇f      σ
+                                                               , Algorithm 1 with AC-SA2 as its subroutine
+applied to F (x) + λ2 ∥x − x0 ∥2 for λ = Θ (min{ Rǫ , σ4 log         }) yields a point x̂ such that E ∥∇F (x̂)∥ ≤ ǫ
+                                                                   4
+                                                          Hǫ
+                                                             4
+                                                               (σ/ǫ)
+using                                    √
+                                        ⎛ HR                        σ2        σ ⎞
+                                                log (          ) + 2 log3 ( )
+                                                        HR
+                                        ⎝                                     ǫ ⎠
+                                 m≤O
+                                             ǫ            ǫ          ǫ
+total stochastic first-order oracle accesses.
+For any F ∈ FRB [H, λ = 0; ∆] and any O∇f     , the same algorithm with λ = Θ (min{ ǫ∆ , σ4 log
+                                                                                             Hǫ4
+                                                                                                        }) yields
+                                                                                     2
+                                            σ
+                                                                                                4
+                                                                                                  (σ/ǫ)
+
+
+                                                               7
+Algorithm 3 AC-SA2
+Input: A function F ∈ FDB [H, λ; R], a stochastic first-order oracle O∇f
+                                                                      σ
+                                                                         , and an alloted number of oracle
+  accesses m
+  x1 ← AC-SA(F, x0 , m  )
+  x2 ← AC-SA(F, x1 , 2 )
+                      2
+                     m
+
+  return x2
+
+
+a point x̂ with E ∥∇F (x̂)∥ ≤ ǫ using
+                                       √         √
+                                                        σ2
+                                m ≤ O(     log (     ) + 2 log3 ( ))
+                                        H∆        H∆             σ
+                                         ǫ         ǫ    ǫ        ǫ
+total stochastic first-order oracle accesses.
+This follows easily from Theorem 1 and is proven in Appendix A. Intuitively, when λ is chosen appropri-
+ately, the gradient of the regularized objective F̃ does not significantly deviate from the gradient of F , but
+the number of iterations required to find an O(ǫ)-stationary point of F̃ is still controlled.
+We now provide nearly-tight lower bounds for the stochastic first-order oracle complexity. A notable feature
+of the lower bound is to show that show some of the logarithmic terms in the upper bound—which are not
+present in the optimal oracle complexity for function value suboptimality—are necessary.
+Theorem 2. For any H, ∆, R, σ > 0, any ǫ ≤ HR      8 , the stochastic first-order oracle complexity for range-
+bounded functions is lower bounded as
+                                                            √
+                                                          ⎛    HR σ 2           HR ⎞
+                       mǫ (FDB [H, λ = 0; R], O∇fσ
+                                                    )≥Ω             + 2 log (       ) .
+                                                          ⎝      ǫ     ǫ         ǫ ⎠
+             √
+For any ǫ ≤ H∆  8 , the stochastic first-order complexity for domain-bounded functions is lower bounded as
+                                                            √
+                                                               H∆ σ 2
+                        mǫ (FRB [H, λ = 0; ∆], O∇f ) ≥ Ω (         + 2 log ( 2 )) .
+                                                 σ                             H∆
+                                                               ǫ      ǫ         ǫ
+
+The proof, detailed in Appendix C, combines the existing lower bound on the deterministic first-order oracle
+complexity (Carmon et al., 2017b) with a new lower bound for the statistical term. The approach is to show
+that any algorithm for finding near-stationary points can be used to solve noisy binary search (NBS), and
+then apply a known lower bound for NBS (Feige et al., 1994; Karp and Kleinberg, 2007). It is possible to
+extend the lower bound to randomized algorithms; see discussion in Carmon et al. (2017b).
+
+
+4 Sample Complexity of Finding Stationary Points
+
+Having tightly bound the stochastic first-order oracle complexity of finding approximate stationary points,
+we now turn to sample complexity. If the heuristic reasoning that stochastic first-order complexity should
+decompose into sample complexity and deterministic first-order complexity (mǫ (F, O∇f σ
+                                                                                         ) ≈ mǫ (F, O∇F ) +
+mǫ (F, Of )) is correct, then one would expect that the sample complexity should be Õ(σ 2 /ǫ2 ) for both
+         σ
+
+domain-bounded and range-bounded function.
+A curious feature of this putative sample complexity is that it does not depend on the smoothness of the
+function. This is somewhat surprising since if the function is non-smooth in the vicinity of its minimizer,
+
+                                                      8
+there may only be a single ǫ-stationary point, and an algorithm would need to return exactly that point using
+only a finite sample. We show that the sample complexity is in fact almost independent of the smoothness
+constant, with a mild logarithmic dependence. We also provide nearly tight lower bounds.
+For the global setting, a natural algorithm to try is regularized empirical risk minimization (RERM), which
+                            i=1 f (x; zi ) + 2 ∥x − x0 ∥ . For any domain-bounded function F ∈ FDB [H, λ =
+                                                        2 5
+returns x̂ = arg minx m 1
+                          ∑m                 λ
+
+0;√R], a standard analysis of ERM  √based on stability (Shalev-Shwartz et al., 2009) shows that E ∥∇F (x̂)∥ ≤
+E 2H(F (x̂) − F ∗ ) + λR ≤ O( H 3 R2 /λm + λR). Choosing m = Ω((HR)3 /ǫ3 ) and λ = Θ(ǫ/R) yields
+an ǫ-stationary point. This upper bound, however, has two shortcomings. First, it scales with ǫ−3 rather
+than ǫ−2 that we hoped for and, second, it does not approach 1 as σ → 0, which one should expect in the
+noise-free case. The stochastic first-order algorithm from the previous section has better sample complexity,
+but the number of samples still does not approach one when σ → 0.
+We fix both issues by combining regularized ERM with the recursive regularization approach, giving an
+upper bound that nearly matches the sample complexity lower bound Ω(σ 2 /ǫ2 ). They key tool here is a sharp
+analysis of regularized ERM—stated in the appendix as Theorem 7—that obtains the correct dependence on
+the variance σ 2 .
+As in the previous section, we first prove an intermediate result for the strongly convex case. Unlike
+Section 3, where F was required to be convex but the components f (⋅; z) were not required to be, we
+must assume here either that f (⋅; z) is convex for all z.6
+Theorem 3. For any F ∈ F[H, λ] and any global stochastic oracle Ofσ with the restriction that f (⋅; z) is
+convex for all z, Algorithm 1 with ERM as its subroutine finds x̂ with E ∥∇F (x̂)∥ ≤ ǫ using at most
+
+                                                         σ2
+                                                  m ≤ O ( 2 log3 ( ))
+                                                                  H
+                                                         ǫ        λ
+
+total samples.
+The proof is given in Appendix B. As before, we handle the non-strongly convex case by applying the
+algorithm to F̃ (x) = F (x) + λ2 ∥x − x0 ∥2 .
+Corollary 2. For any F ∈ FDB [H, λ = 0; R] and any global stochastic oracle Ofσ with the restriction
+that f (⋅; z) is convex for all z, Algorithm 1 with ERM as its subroutine, when applied to F̃ (x) = F (x) +
+ 2 ∥x − x0 ∥ with λ = Θ(ǫ/R), finds a point x̂ with E ∥∇F (x̂)∥ ≤ ǫ using at most
+λ           2
+
+
+                                                        σ2
+                                                 m ≤ O ( 2 log3 (    ))
+                                                                  HR
+                                                        ǫ          ǫ
+
+total samples.
+For any F ∈ FRB [H, λ = 0; ∆] and any global stochastic oracle Ofσ with the restriction that f (⋅; z) is convex
+for all z, the same approach with λ = Θ(ǫ2 /∆) finds an ǫ-stationary point using at most
+                                                          √
+                                                σ2
+                                       m ≤ O ( 2 log (           ))
+                                                      3     H∆
+                                                ǫ            ǫ
+
+total samples.
+   5
+      While it is also tempting to try constrained ERM, this does not succeed even for function value suboptimality
+(Shalev-Shwartz et al., 2009).
+    6
+      We are not aware of any analysis of ERM for strongly convex losses that does not make such an assumption. It is interesting
+to see whether this can be removed.
+
+
+
+                                                               9
+This follows immediately from Theorem 3 by choosing λ small enough such that ∥∇F (x)∥ ≈ ∥∇F̃ (x)∥.
+Details are deferred to Appendix B.
+
+                                                √
+With this new sample complexity upper bound, we proceed to provide an almost-tight lower bound.
+Theorem 4. For any H, ∆, R, σ > 0, ǫ ≤ min{ HR                      8 , 4 }, the sample complexity to find a ǫ-stationary
+                                                                   H∆ σ
+                                             8 ,
+     7
+point is lower bounded as
+
+                                                                                    σ2
+                              mǫ (FDB [H, λ = 0; R] ∩ FRB [H, λ = 0; ∆], Ofσ ) ≥ Ω ( 2 ) .
+                                                                                    ǫ
+
+This lower bound is similar to constructions used to prove lower bounds in the case of finding an approximate
+minimizer (Nemirovski and Yudin, 1983; Nesterov, 2004; Woodworth and Srebro, 2016). However, our
+lower bound applies for functions with simultaneously bounded domain and range, so extra care must be
+taken to ensure that these properties hold. The lower bound also ensures that f (⋅; z) is convex for all z. The
+proof is located in Appendix C.
+Discussion: Efficient implementation. Corollary 2 provides a bound on the number of samples needed to
+find a near-stationary point. However, a convenient property of the method is that the ERM objective F (t)
+solved in each iteration is convex, (H + 2t λ)-smooth, (2t λ)-strongly convex, and has finite
+                                                                                          √ sum structure
+with m/T components. These subproblems can therefore be solved using at most O (( m                                 ) log HR
+                                                                                                                           ǫ )
+                                                                                                          m(H+λ2t )
+                                                                                  T +                       T λ2t
+gradient computations via a first-order optimization algorithm such as Katyusha (Allen-Zhu,     √
+                                                                                                  2017). This im-
+plies that the method can be implemented with a total gradient complexity of O (( ǫ2 + ǫ3/2 ) log4 ( HR
+                                                                                       σ2   σ3/2 H
+                                                                                                            ǫ ))
+over all T iterations, and similarly for the bounded-range case. Thus, the algorithm is not just sample-
+efficient, but also computationally efficient, albeit slightly less so than the algorithm from Section 3.
+Removing smoothness entirely in one dimension. The gap between the upper and lower bounds for the
+statistical complexity is quite interesting. We conclude from Corollary 2 that the sample complexity depends
+at most logarithmically upon the smoothness constant, which raises the question of whether it must depend
+on the smoothness at all. We now show that for the special case of functions in one dimension, smoothness
+is not necessary. In other words, all that is required to find an ǫ-stationary point is Lipschitzness.
+Theorem 5. Consider any convex, L-Lipschitz function F ∶ R → R that is bounded from below,8 and any
+global stochastic oracle Ofσ with the restriction that f (⋅; z) is convex for all z. There exists an algorithm
+which uses m = O (                    ) samples and outputs a point x̂ such that E[inf g∈∂F (x̂) ∣g∣] ≤ ǫ.
+                          σ2 log( L
+                                  ǫ
+                                    )
+                              ǫ2
+
+The algorithm calculates the empirical risk minimizer on several independent samples, and then returns the
+point that has the smallest empirical gradient norm on a validation sample. The proof uses the fact that any
+function F as in the theorem statement has a single left-most and a single right-most ǫ-stationary point. As
+long as the empirical function’s derivative is close to F ’s at those two points, we argue that the ERM lies
+between them with constant probability, and is thus an ǫ-stationary point of F . We are able to boost the
+confidence by repeating this a logarithmic number of times. A rigorous argument is included in Appendix B.
+Unfortunately, arguments of this type does not appear to extend to more than one dimension, as the boundary
+of the set of ǫ-stationary points will generally be uncountable, and thus it is not apparent that the empirical
+gradient will be uniformly close to the population gradient. It remains open whether smoothness is needed
+in two dimensions or more.
+   7
+       This lower bound applies both to deterministic and randomized optimization algorithms.
+   8
+       This lower bound does not enter the sample complexity quantitatively.
+
+
+
+
+                                                                10
+The algorithm succeeds even for non-differentiable functions, and requires neither strong convexity nor
+knowledge of a point x0 for which ∥x0 − x∗ ∥ or F (x0 ) − F ∗ is bounded. In fact, the assumption of Lip-
+schitzness (more generally, L-subgaussianity of the gradients) is only required to get an in-expectation
+statement. Without this assumption, it can still be shown that ERM finds an ǫ-stationary point with constant
+probability using m ≤ O( σǫ2 ) samples.
+                           2
+
+
+
+
+5 Discussion
+
+We have proven nearly tight bounds on the oracle complexity of finding near-stationary points in stochas-
+tic convex optimization, both for local stochastic oracles and global stochastic oracles. We hope that the
+approach of jointly studying stochastic first-order complexity and sample complexity will find use more
+broadly in non-convex optimization. To this end, we close with a few remarks and open questions.
+   1. Is smoothness necessary for finding ǫ-stationary points? While the logarithmic factor separating the
+      upper and lower bound we provide for stochastic first-order oracle complexity is fairly inconsequen-
+      tial, the gap between the upper and lower bound on the sample complexity is quite interesting. In
+      particular, we show through Theorem 4 and Corollary 2 that
+                                                                             √
+                            σ2                                      σ2
+                        Ω ( 2 ) ≤ mǫ (FRB [H, λ = 0; ∆], Of ) ≤ O ( 2 log (         )) ,
+                                                           σ               3    H∆
+                            ǫ                                       ǫ            ǫ
+
+         and similarly for the domain-bounded case. Can the polylog(H) factor on the right-hand side be
+         removed entirely? Or in other words, is it possible to find near-stationary points in the statistical
+         learning model without smoothness?9 By Theorem 5, we know that this is possible in one dimension.
+   2. Tradeoff between computational complexity and sample complexity. Suppose our end goal is to find
+      a near-stationary point in the statistical learning setting, but we wish to do so efficiently.√For range-
+                                                                                                         + σǫ2 )
+                                                                                                             2
+      bounded functions, if we use Algorithm 1 with AC-SA2 as a subroutine we require Õ( H∆         ǫ
+      samples,
+         √
+                and the total computational effort (measured by number of gradient operations) is also
+      Õ( H∆
+           ǫ    + σ2
+                   ǫ2
+                      ). On the other hand, if we use Algorithm 1 with RERM as a subroutine and implement
+         RERM with Katyusha, then we obtain an improved sample complexity of Õ( σǫ2 ), but at the cost of
+                                                                                                             2
+
+                                                                      √
+                                                                       ). Tightly characterizing such computational-
+                                                                2          3/2
+         a larger number of gradient operations: Õ( σǫ2 + Hσ    ǫ3/2
+         statistical tradeoffs in this and related settings is an interesting direction for future work.
+   3. Active stochastic oracle. For certain stochastic first-order optimization algorithms based on variance
+      reduction (SCSG (Lei et al., 2017), SPIDER (Fang et al., 2018)), a gradient must be computed at
+      multiple points for the same sample f (⋅; z). We refer to such algorithms as using an “active query”
+      first-order stochastic oracle, which is a stronger oracle than the classical first-order stochastic oracle
+      (see Woodworth et al. (2018) for more discussion). It would be useful to characterize the exact oracle
+      complexity in this model, and in particular to understand how many active queries are required to
+      obtain logarithmic dependence on smoothness as in the global case.
+   4. Complexity of finding stationary points for smooth non-convex functions. An important open problem
+      is to characterize the minimax oracle complexity of finding near-stationary points for smooth non-
+      convex functions, both for local and global stochastic oracles. For a deterministic first-order oracle,
+  9
+      For a general non-smooth function F , a point x is said to be an ǫ-stationary point if there exists v ∈ ∂F (x) such that ∥v∥2 ≤ ǫ.
+
+
+
+                                                                    11
+      the optimal rate is Θ̃( H∆
+                              ǫ2
+                                 ). In the stochastic setting, a simple sample complexity lower bound follows
+      from the convex case, but this is not known to be tight.
+Acknowledgements We would like to thank Srinadh Bhojanapalli and Robert D. Kleinberg for helpful
+discussions. Part of this work was completed while DF was at Cornell University and supported by the
+Facebook Ph.D. fellowship. OS is partially supported by a European Research Council (ERC) grant. OS
+and NS are partially supported by an NSF/BSF grant. BW is supported by the NSF Graduate Research
+Fellowship under award 1754881.
+
+
+References
+Alekh Agarwal, Martin J Wainwright, Peter L Bartlett, and Pradeep K Ravikumar. Information-theoretic
+  lower bounds on the oracle complexity of convex optimization. In Advances in Neural Information Pro-
+  cessing Systems, pages 1–9, 2009.
+Zeyuan Allen-Zhu. Katyusha: The first direct acceleration of stochastic gradient methods. In Proceedings
+  of the 49th Annual ACM SIGACT Symposium on Theory of Computing, pages 1200–1205. ACM, 2017.
+Zeyuan Allen-Zhu. How to make the gradients small stochastically: Even faster convex and nonconvex sgd.
+  In Advances in Neural Information Processing Systems, pages 1165–1175. 2018.
+Gábor Braun, Cristóbal Guzmán, and Sebastian Pokutta. Lower bounds on the oracle complexity of non-
+  smooth convex optimization via information theory. IEEE Transactions on Information Theory, 63(7):
+  4709–4724, 2017.
+Yair Carmon, John C Duchi, Oliver Hinder, and Aaron Sidford. Lower bounds for finding stationary points
+  i. arXiv preprint arXiv:1710.11606, 2017a.
+Yair Carmon, John C Duchi, Oliver Hinder, and Aaron Sidford. Lower bounds for finding stationary points
+  ii: First-order methods. arXiv preprint arXiv:1711.00841, 2017b.
+Damek Davis and Dmitriy Drusvyatskiy. Complexity of finding near-stationary points of convex functions
+  stochastically. arXiv preprint arXiv:1802.08556, 2018.
+Ofer Dekel, Ran Gilad-Bachrach, Ohad Shamir, and Lin Xiao. Optimal distributed online prediction using
+  mini-batches. Journal of Machine Learning Research, 13(Jan):165–202, 2012.
+Cong Fang, Chris Junchi Li, Zhouchen Lin, and Tong Zhang. Spider: Near-optimal non-convex optimiza-
+  tion via stochastic path-integrated differential estimator. In Advances in Neural Information Processing
+  Systems, pages 687–697, 2018.
+Uriel Feige, Prabhakar Raghavan, David Peleg, and Eli Upfal. Computing with noisy information. SIAM
+  Journal on Computing, 23(5):1001–1018, 1994.
+Saeed Ghadimi and Guanghui Lan. Optimal stochastic approximation algorithms for strongly convex
+  stochastic composite optimization i: A generic algorithmic framework. SIAM Journal on Optimization,
+  22(4):1469–1492, 2012.
+Saeed Ghadimi and Guanghui Lan. Stochastic first-and zeroth-order methods for nonconvex stochastic
+  programming. SIAM Journal on Optimization, 23(4):2341–2368, 2013.
+Saeed Ghadimi and Guanghui Lan. Accelerated gradient methods for nonconvex nonlinear and stochastic
+  programming. Math. Program., 156(1-2):59–99, 2016. doi: 10.1007/s10107-015-0871-8.
+
+
+                                                     12
+Chi Jin, Rong Ge, Praneeth Netrapalli, Sham M. Kakade, and Michael I. Jordan. How to escape saddle points
+  efficiently. In Proceedings of the 34th International Conference on Machine Learning, pages 1724–1732,
+  2017.
+Richard M Karp and Robert Kleinberg. Noisy binary search and its applications. In Proceedings of the
+  eighteenth annual ACM-SIAM symposium on Discrete algorithms, pages 881–890. Society for Industrial
+  and Applied Mathematics, 2007.
+Lihua Lei, Cheng Ju, Jianbo Chen, and Michael I Jordan. Non-convex finite-sum optimization via scsg
+  methods. In Advances in Neural Information Processing Systems, pages 2348–2358, 2017.
+Arkadii Semenovich Nemirovski and David Borisovich Yudin. Problem complexity and method efficiency
+  in optimization. 1983.
+Yurii Nesterov. Introductory lectures on convex optimization: a basic course. 2004.
+Yurii Nesterov. How to make the gradients small. Optima, 88:10–11, 2012.
+Sashank J. Reddi, Ahmed Hefny, Suvrit Sra, Barnabás Póczós, and Alex Smola. Stochastic variance reduc-
+  tion for nonconvex optimization. In Proceedings of the 33rd International Conference on International
+  Conference on Machine Learning, pages 314–323, 2016.
+Shai Shalev-Shwartz, Ohad Shamir, Nathan Srebro, and Karthik Sridharan. Stochastic convex optimization.
+  In Conference on Learning Theory, 2009.
+Joseph F Traub, Grzegorz W Wasilkowski, and Henryk Woźniakowski. Information-based complexity.
+  1988.
+Blake Woodworth and Nati Srebro. Tight complexity bounds for optimizing composite objectives. In
+  Advances in Neural Information Processing Systems 29, pages 3639–3647. 2016.
+Blake Woodworth, Jialei Wang, Brendan McMahan, and Nathan Srebro. Graph oracle models, lower bounds,
+  and gaps for parallel stochastic optimization. In Advances in Neural Information Processing Systems 31,
+  pages 8505–8515, 2018.
+Dongruo Zhou, Pan Xu, and Quanquan Gu. Stochastic nested variance reduced gradient descent for noncon-
+  vex optimization. In Advances in Neural Information Processing Systems 31, pages 3925–3936. 2018.
+
+
+A    Proofs from Section 3: Upper Bounds
+
+Theorem 6 (Proposition 9 of Ghadimi and Lan (2012)). For any F ∈ FDB [H, λ; R] and any O∇f
+                                                                                        σ
+                                                                                           , the AC-SA
+algorithm returns a point x̂T after making T oracle accesses such that
+
+                                                            2HR2 8σ 2
+                                  E[F (x̂T )] − F (x∗ ) ≤       +     .
+                                                             T2   λT
+Lemma 1. For any F ∈ FDB [H, λ; R] and any O∇f
+                                            σ
+                                               , the AC-SA2 algorithm returns a point x̂ after making
+T oracle accesses such that
+                                                   128H 2 R2 256Hσ 2 16σ 2
+                           E[F (x̂)] − F (x∗ ) ≤            +        +     .
+                                                     λT 4     λ2 T 3   λT
+
+
+
+
+                                                     13
+Proof. By Theorem 6, the first instance of AC-SA outputs x̂1 such that
+
+                                                                   8HR2 16σ 2
+                                      E[F (x̂1 )] − F (x∗ ) ≤          +      ,                          (11)
+                                                                    T2   λT
+and since F is λ-strongly convex,
+
+                                                                     8HR2 16σ 2
+                              E∥x̂1 − x∗ ∥ ≤ E[F (x̂1 )] − F (x∗ ) ≤
+                            λ             2
+                                                                         +      .                        (12)
+                            2                                         T2   λT
+Also by Theorem 6, the second instance of AC-SA outputs x̂2 such that
+
+                             E[F (x̂2 ) − F (x∗ )] = E[E [F (x̂2 ) − F (x∗ ) ∣ x̂1 ]]                    (13)
+                                                           8H∥x̂1 − x∗ ∥2 16σ 2
+                                                    ≤ E[                 +      ]                        (14)
+                                                                T2         λT
+                                                        128H 2 R2 256Hσ 2 16σ 2
+                                                    ≤            +        +     .                        (15)
+                                                          λT 4     λ2 T 3   λT
+
+
+Lemma 2 (Claim 6.2 of Allen-Zhu (2018)). Suppose that for every t = 1, . . . , T the iterates of Algorithm 1
+satisfy E[F (t−1) (x̂t )] − F (t−1) (x∗t−1 ) ≤ δt where x∗t−1 = arg minx F (t−1) (x), then
+
+   1. For all t ≥ 1, E[∥x̂t − x∗t−1 ∥]2 ≤ E[∥x̂t − x∗t−1 ∥2 ] ≤
+                                                                 δt
+                                                                     .
+                                                              2t−2 λ
+
+   2. For every t ≥ 1, E[∥x̂t − x∗t ∥]2 ≤ E[∥x̂t − x∗t ∥2 ] ≤ t .
+                                                              δt
+                                                             2λ
+                                                        √
+   3. For all t ≥ 1, E[∑t=1 2 λ∥x̂t − xT ∥] ≤ 4 ∑t=1 2t λδt .
+                        T     t          ∗         T
+
+
+
+Theorem 1. For any F ∈ FDB [H, λ; R] and any O∇f
+                                              σ
+                                                 , Algorithm 1 using AC-SA2 as its subroutine finds a
+point x̂ with E ∥∇F (x̂)∥ ≤ ǫ using
+
+                  √            √               √
+                 ⎛ H                                                  H ⎞
+                                                    2
+                                                             σ2
+            m ≤ O⎜   log ( ) +      log ( ) + ( √ ) log ( ) + 2 log3 ( )⎟
+                          H      HR      H       Hσ 3    H
+                 ⎝ λ      λ       ǫ      λ       λǫ      λ    ǫ       λ ⎠
+
+total stochastic first-order oracle accesses.
+
+Proof. As in Lemma 2, let E[F (t−1) (x̂t ) − F (t−1) (x∗t−1 )] ≤ δt for each t ≥ 1. The objective in the final
+iteration, F (T −1) (x) = F (x) + λ ∑t=1 2 ∥x − x̂t ∥2 , so
+                                     T −1 t−1
+
+
+                                                           T −1
+                    ∥∇F (x̂T )∥ = ∥∇F (T −1) (x̂T ) + λ ∑ 2t (x̂t − x̂T )∥                               (16)
+                                                           t=1
+                                                            T −1
+                                 ≤ ∥∇F (T −1) (x̂T )∥ + λ ∑ 2t ∥x̂t − x̂T ∥                              (17)
+                                                            t=1
+                                                            T −1
+                                 ≤ ∥∇F (T −1) (x̂T )∥ + λ ∑ 2t (∥x̂t − x∗T −1 ∥ + ∥x̂T − x∗T −1 ∥)       (18)
+                                                            t=1
+                                                             T −1
+                                 ≤ 2 ∥∇F (T −1) (x̂T )∥ + λ ∑ 2t ∥x̂t − x∗T −1 ∥                         (19)
+                                                                t=1
+
+
+                                                           14
+                                                         T −1 √
+                                ≤ 2 ∥∇F (T −1) (x̂T )∥ + 4 ∑       λ2t δt                                   (20)
+                                                             t=1
+                                   √       T −1 √
+                                ≤ 4 HδT + 4 ∑ λ2t δt                                                        (21)
+                                                  t=1
+                                     T    √
+                                ≤ 4∑       λ2t+1 δt .                                                       (22)
+                                    t=1
+
+Above, (17) and (18) rely on the triangle inequality; (19) follows from the (λ ∑t=1   2 )-strong convexity of
+                                                                                 T −1 t
+  (T −1)                                                                            (t−1)           T −1 t
+F        ; (20) applies the third conclusion of Lemma 2; (21) uses the fact that F        is H + λ ∑t=1  2 <
+H + λ2T = H + λ2⌊log H/λ⌋ ≤ 2H-smooth; and finally (22) uses that H ≤ λ2T +1 .
+We chose A(F (t−1) , x̂t−1 ) to be AC-SA2 applied to F (t−1) initialized at x̂t−1 using m/T stochastic gradients.
+Therefore,
+
+                             128H 2 E ∥x̂t−1 − x∗t−1 ∥2       256Hσ 2          16σ 2
+                                                        +                 +
+                                 2t−1 λ(m/T )4            22t−2 λ2 (m/T )3 2t−1 λ(m/T )
+                      δt ≤                                                              .                   (23)
+
+Using part two of Lemma 2, for t > 1 we can bound E ∥x̂t−1 − x∗t−1 ∥2 ≤ 2δt−1
+                                                                           t−1
+                                                                              λ
+                                                                                , thus
+
+                               128H 2 δt−1        256Hσ 2          16σ 2
+                                             +                +
+                             22t−2 λ2 (m/T )4 22t−2 λ2 (m/T )3 2t−1 λ(m/T )
+                      δt ≤                                                  .                               (24)
+
+
+We can therefore bound
+                               ¿
+                     √         Á 128H 2 ∥x0 − x∗ ∥2
+               8 ∑ λ2t−1 δt ≤ 8Á
+                               À
+                 T
+                                                      256Hσ 2     16σ 2
+                                                    +          +
+                                      (m/T )          λ(m/T )    (m/T )
+                                             4               3
+                                                                                                            (25)
+                                      ¿
+                 t=1
+                                   T Á
+                                +8∑Á  À 128H δt−1 + 256Hσ
+                                                2                 2      16σ 2
+                                                                       +
+                                  t=2    2t−1 λ(m/T )4 2t−1 λ(m/T )3 (m/T )
+
+                                  ¿                        ¿               ¿
+                                  Á 128H 2 ∥x0 − x∗ ∥2     Á 256Hσ 2       Á 16σ 2
+                                  Á
+                                  À                    +   Á
+                                                           À            +  Á
+                                                                           À
+                                         (m/T )4              λ(m/T )3        (m/T )
+                                ≤8                        8               8                                 (26)
+                                         ¿                    ¿                 ¿
+                                      T Á                     Á                 Á 16σ 2
+                                   +8∑Á  À                    Á
+                                                              À                 Á
+                                                                                À
+                                              128H 2δ              256Hσ  2
+                                                      t−1
+                                             t−1 λ(m/T )4
+                                                            +    t−1 λ(m/T )3
+                                                                              +
+                                     t=2    2                   2                 (m/T )
+
+                                    √                      √
+                                  64 2H ∥x0 − x∗ ∥ T 2 128 HσT 3/2 T
+                                                       + √              √
+                                                                          1
+                                =           2                         ∑                                     (27)
+                                         m                   λm3/2 t=1 2t−1
+                                                             √
+                                      32σT 3/2 128HT 2 T
+                                    + √
+                                                                δt−1
+                                              +          ∑
+                                         m         m  2
+                                                         t=2   2t−2 λ
+
+                                    √                      √
+                                  64 2H ∥x0 − x∗ ∥ T 2 512 HσT 3/2
+                                ≤                      + √                                                  (28)
+                                         m2
+                                                             √
+                                                             λm3/2
+                                      32σT 3/2 128HT 2 T
+                                    + √
+                                                                 δt
+                                              +       2  ∑      t−1
+                                         m         m     t=1   2 λ
+
+                                                        15
+                                  √                     √
+                                64 2H ∥x0 − x∗ ∥ T 2 512 HσT 3/2
+                              ≤                     + √                                                    (29)
+                                       m2                λm3/2
+                                    32σT 3/2 128HT 2 T √ t−1
+                                  + √       +         ∑ λ2 δt .
+                                       m         λm2 t=1
+
+√       √      √                                               √ follows from the fact that for a, b ≥ 0,
+Above, we arrive at (25) by upper bounding each δt via (24); (26)
+ a + b ≤ a + b; (28) uses the fact that ∑t=1 t−1 ≤ 4 and 2Tδ−1
+                                            T √1                   T
+                                                                     λ
+                                                                       ≥ 0; and finally, (29) follows by
+                                                           2
+multiplying each non-negative term in the sum by 2t−1 . Rearranging inequality (29) and combining with
+(22) yields
+                                                √                         √
+                            ⎛            ⎞ 64 2H ∥x0 − x∗ ∥ T 2 512 HσT 3/2 32σT 3/2
+            E ∥∇F (x̂T )∥ ≤                (                        + √              + √        ).
+                                   1
+                            ⎝ 1 − 16HT   ⎠
+                                       2                                                                  (30)
+                                                      m2                   λm  3/2         m
+                  √
+                                   λm2
+
+
+Choosing m > 8T H     λ ensures that the first term is at most 2, and then solving for m such that the second
+term is O(ǫ) completes the proof.
+Lemma 3. For any F , define F̃ (x) = F (x) + λ2 ∥x − x0 ∥. Then
+
+   1. F ∈ FDB [H, λ = 0; R] Ô⇒ F̃ ∈ FDB [H + λ, λ; R] and ∀x ∥∇F (x)∥ ≤ 2 ∥∇F̃ (x)∥ + λR.
+   2. F ∈ FRB [H, λ = 0; ∆] Ô⇒
+                             √                                     √
+      F̃ ∈ FDB [H + λ, λ; R = 2∆/λ] and ∀x ∥∇F (x)∥ ≤ 2 ∥∇F̃ (x)∥ + 2λ∆.
+
+Proof. Let x̃∗ ∈ arg minx F̃ (x). Since ∇F̃ (x) = ∇F (x) + λ(x − x0 ),
+                             ∥∇F (x)∥ ≤ ∥∇F̃ (x)∥ + λ ∥x − x0 ∥                                            (31)
+                                          ≤ ∥∇F̃ (x)∥ + λ ∥x0 − x̃∗ ∥ + λ ∥x − x̃∗ ∥                       (32)
+                                          ≤ 2 ∥∇F̃ (x)∥ + λ ∥x0 − x̃ ∥ , ∗
+                                                                                                           (33)
+where we used the λ-strong convexity of F̃ for the last inequality. Similarly, 0 = ∇F̃ (x̃∗ ) = ∇F (x̃∗ ) +
+λ(x̃∗ − x0 ). Therefore,
+                          λ ∥x0 − x̃∗ ∥ = ⟨∇F (x̃∗ ), x0 − x̃∗ ⟩
+                                      2
+                                                                                                           (34)
+                                          = ⟨∇F (x̃ ), x0 − x ⟩ + ⟨∇F (x̃ ), x − x̃ ⟩
+                                                   ∗            ∗             ∗    ∗        ∗
+                                                                                                           (35)
+                                          ≤ ⟨∇F (x̃ ), x0 − x ⟩
+                                                   ∗            ∗
+                                                                                                           (36)
+                                          = ⟨λ(x0 − x̃ ), x0 − x ⟩
+                                                       ∗             ∗
+                                                                                                           (37)
+                                          ≤ λ ∥x0 − x̃ ∥ ∥x0 − x ∥ .
+                                                       ∗            ∗
+                                                                                                           (38)
+The first inequality follows from the convexity of F and the second from the Cauchy-Schwarz inequality.
+When F ∈ FDB [H, λ = 0; R], then ∥x0 − x̃∗ ∥ ≤ R, which, combined with (33) proves the first claim.
+Alternatively, when F ∈ FRB [H, λ = 0; ∆]
+
+                            F (x0 ) = F̃ (x0 ) ≥ F̃ (x̃∗ ) = F (x̃∗ ) +     ∥x0 − x̃∗ ∥ .
+                                                                          λ            2
+                                                                                                           (39)
+                                                                          2
+Rearranging,                   √                                √                               √
+                                2(F (x0 ) − F (x̃∗ ))               2(F (x0 ) − F (x∗ ))
+                ∥x0 − x̃∗ ∥ ≤
+                                                                                                    2∆
+                                                      ≤                                  ≤             .   (40)
+                                          λ                                  λ                       λ
+This, combined with (33), completes the proof.
+
+                                                           16
+Corollary 1. For any F ∈ FDB [H, λ = 0; R] and any O∇f
+                                                    σ
+                                                       , Algorithm 1 with AC-SA2 as its subroutine
+applied to F (x) + λ2 ∥x − x0 ∥2 for λ = Θ (min{ Rǫ , σ4 log         }) yields a point x̂ such that E ∥∇F (x̂)∥ ≤ ǫ
+                                                          Hǫ 4
+                                                             4
+                                                               (σ/ǫ)
+using                                    √
+                                        ⎛ HR                        σ2        σ ⎞
+                                                log (          ) + 2 log3 ( )
+                                                        HR
+                                        ⎝                                     ǫ ⎠
+                                 m≤O
+                                             ǫ            ǫ          ǫ
+total stochastic first-order oracle accesses.
+For any F ∈ FRB [H, λ = 0; ∆] and any O∇f     , the same algorithm with λ = Θ (min{ ǫ∆ , σ4 log         }) yields
+                                                                                     2
+                                            σ                                                Hǫ4
+                                                                                                4
+                                                                                                  (σ/ǫ)
+a point x̂ with E ∥∇F (x̂)∥ ≤ ǫ using
+                                         √             √
+                                                                 σ2
+                                m ≤ O(           log (      ) + 2 log3 ( ))
+                                           H∆           H∆               σ
+                                            ǫ            ǫ       ǫ       ǫ
+
+total stochastic first-order oracle accesses.
+
+Proof. We use Algorithm 1 with AC-SA2 as its subroutine to optimize F̃ (x) = F (x) + λ2 ∥x − x0 ∥2 . Our
+                 256H log2 (m2 )
+choice of λ =          m2
+                                 ≤ O(H) ensures that F̃ is H + λ ≤ O(H)-smooth and λ-strongly convex; that
+16(H+λ) log 2 ( H+λ )
+      λm2
+                 λ
+                      ≤ 2 ; and finally that H
+                        1                         2
+                                             λ ≤ m . Therefore, by Theorem 1, in particular, (30), the output
+satisfies
+                                                             √
+                               H ∥x0 − x̃∗ ∥ log2 (H/λ)       Hσ log3/2 (H/λ) σ log3/2 (H/λ)
+            E ∥∇F̃ (x̂)∥ ≤ O (                          +       √            +     √         )                (41)
+                                         m2                        λm3/2              m
+                               H ∥x0 − x̃∗ ∥ log2 (m) σ log3/2 (m)
+                        ≤ O(                         +    √        ),                                         (42)
+                                        m2                  m
+
+where x̃∗ = arg minx F̃ (x). For F ∈ FDB [H, λ = 0; R], by part one of Lemma 3, ∥x0 − x̃∗ ∥ ≤ R and
+
+                                                  HR log2 (m) σ log3/2 (m)
+                              E ∥∇F (x̂)∥ ≤ O (              +    √        ).                                 (43)
+                                                      m2            m
+
+Solving for m such that this expression is O(ǫ) completes the first part of the proof. For this m,
+
+                                                         Hǫ4
+                                      λ = Θ (min{ ,               }) .
+                                                 ǫ
+                                                 R σ 4 log4 (σ/ǫ)
+                                                                                                              (44)
+
+                                                                      √
+For F ∈ FRB [H, λ = 0; ∆], by part two of Lemma 3, ∥x0 − x̃∗ ∥ ≤          2∆/λ and
+                                               √
+                                                H∆ log (m) σ log3/2 (m)
+                             E ∥∇F (x̂)∥ ≤ O (            +    √        ).                                    (45)
+                                                  m              m
+
+Solving for m such that this expression is O(ǫ) completes the the proof. For this m,
+
+                                                     ǫ2      Hǫ4
+                                      λ = Θ (min{                     }) .
+                                                     ∆ σ 4 log4 (σ/ǫ)
+                                                        ,                                                     (46)
+
+
+
+
+                                                        17
+B Proofs from Section 4: Upper Bounds
+
+Theorem 7. For any F ∈ F[H, λ] and any Ofσ with the restriction that f (x; z) is λ-strongly convex with
+respect to x for all z, define the empirical risk minimizer via
+
+                                                          1 m
+                                          x̂ = arg min      ∑ f (x; zt ).
+                                                 x∈Rd     m t=1
+
+Then the empirical risk minimizer enjoys the guarantee
+
+                                                                   4σ 2
+                                               E∥x̂ − x∗ ∥ ≤
+                                                            2
+                                                                        .                                   (47)
+                                                                   λ2 m
+
+Proof. Let F̂m (x) = m   1
+                             t=1 f (x; zt ) be the empirical objective. Since f (x; zt ) is λ-strongly convex for
+                            ∑m
+          ̂
+each zt , Fm is itself λ-strongly convex, and so we have
+
+                           ⟨∇F̂m (x⋆ ), x̂ − x∗ ⟩ +     ∥x̂ − x∗ ∥ ≤ F̂m (x̂) − F̂m (x∗ ).
+                                                      λ           2
+                                                      2
+Since, x̂ is the empirical risk minimizer, we have F̂m (x̂) − F̂m (x∗ ) ≤ 0, and so, rearranging,
+
+                           ∥x̂ − x∗ ∥ ≤ ⟨∇F̂m (x∗ ), x̂ − x∗ ⟩ ≤ ∥∇F̂m (x∗ )∥∥x̂ − x∗ ∥.
+                         λ           2
+                         2
+If x̂ − x∗ = 0, then we are done. Otherwise,
+
+                                          ∥x̂ − x∗ ∥ ≤     ∥∇F̂m (x∗ )∥.
+                                                         2
+                                                         λ
+Now square both sides and take the expectation, which gives
+
+                                       E∥x̂ − x∗ ∥2 ≤        E∥∇F̂m (x∗ )∥ .
+                                                  2      4                2
+                                                         λ 2
+
+
+The final result follows by observing that E∥∇F̂m (x∗ )∥ ≤ σm .
+                                                        2    2
+
+
+
+Theorem 3. For any F ∈ F[H, λ] and any global stochastic oracle Ofσ with the restriction that f (⋅; z) is
+convex for all z, Algorithm 1 with ERM as its subroutine finds x̂ with E ∥∇F (x̂)∥ ≤ ǫ using at most
+
+                                                   σ2
+                                            m ≤ O ( 2 log3 ( ))
+                                                            H
+                                                   ǫ        λ
+
+total samples.
+
+Proof. Consider the function F (T ) (x) = F (x) + λ ∑Tt=1 2t−1 ∥x − x̂t ∥2 . Then
+                                                           T
+                      ∥∇F (x̂T )∥ = ∥∇F (T ) (x̂T ) + λ ∑ 2t (x̂t − x̂T )∥                                  (48)
+                                                           t=1
+                                                            T −1
+                                   ≤ ∥∇F (T ) (x̂T )∥ + λ ∑ 2t ∥x̂t − x̂T ∥                                 (49)
+                                                            t=1
+                                                            T −1
+                                   ≤ ∥∇F (T ) (x̂T )∥ + λ ∑ 2t (∥x̂t − x∗T ∥ + ∥x̂T − x∗T ∥)                (50)
+                                                            t=1
+
+
+                                                          18
+                                                                    T −1
+                                    ≤ 2 ∥∇F (T ) (x̂T )∥ + λ ∑ 2t ∥x̂t − x∗T ∥                                      (51)
+                                                                  t=1
+                                                               T −1
+                                    ≤ 6H ∥x̂T − x∗T ∥ + λ ∑ 2t ∥x̂t − x∗T ∥                                         (52)
+                                                                t=1
+                                               T
+                                    ≤ 12λ ∑ 2t ∥x̂t − x∗T ∥ .                                                       (53)
+                                              t=1
+
+Above, (49) and (50) rely on the triangle inequality; (51) follows from the (λ ∑Tt=1 2t )-strong convexity of
+F (T ) ; (52) uses the fact that F (T ) is H + λ ∑Tt=1 2t < H + λ2T +1 = H + 2λ2⌊log H/λ⌋ ≤ 3H-smooth.
+Define Pk = ∑kt=1 2t ∥x̂t − x∗k ∥ for 1 ≤ k ≤ T with P0 = 0. Note that our upper bound (53) is equal to
+12λPT = 12λ ∑Tk=1 Pk − Pk−1 , so we will estimate the terms of this sum.
+                                                             k−1
+                          Pk − Pk−1 = 2k ∥x̂k − x∗k ∥ + ∑ 2t (∥x̂t − x∗k ∥ − ∥x̂t − x∗k−1 ∥)                        (54)
+                                                             t=1
+                                                             k−1
+                                     ≤ 2k ∥x̂k − x∗k ∥ + ∑ 2t ∥x∗k − x∗k−1 ∥                                        (55)
+                                                             t=1
+                                     ≤ 2k (∥x̂k − x∗k ∥ + ∥x∗k − x∗k−1 ∥)                                           (56)
+                                     ≤2   k
+                                              (2 ∥x̂k − x∗k ∥ + ∥x̂k − x∗k−1 ∥) .                                   (57)
+
+Above, we used the reverse triangle inequality to derive (55). By optimality of x∗k−1 and x∗k ,
+
+                                           F (k) (x∗k−1 ) − F (k) (x∗k ) + F (k−1) (x∗k ) − F (k−1) (x∗k−1 )
+         ∥x̂k − x∗k−1 ∥ − ∥x̂k − x∗k ∥ =
+                      2               2
+                                                                                                             ≥ 0.   (58)
+                                                                         2k−1 λ
+Thus ∥x̂k − x∗k ∥ ≤ ∥x̂k − x∗k−1 ∥ and, combining (53) and (57) yields
+                                                                T
+                                       ∥∇F (x̂T )∥ ≤ 36λ ∑ 2t ∥x̂t − x∗t−1 ∥ .                                      (59)
+                                                               t=1
+
+Since x̂t is the output√of ERM on the 2t−1 λ-strongly convex function F t−1 using m/T samples, by Theorem 7,
+E ∥x̂t − x∗t−1 ∥ ≤ 2t−1
+                     2σ √T
+                        λ m
+                            and
+
+                                                                   T
+                                     E ∥∇F (x̂T )∥ ≤ 36λ ∑ 2t E ∥x̂t − x∗t−1 ∥                                      (60)
+                                                                     √
+                                                                t=1
+                                                                 T
+                                                        ≤ 36λ ∑ 2 t−2 √
+                                                                   σ T t
+                                                                                                                    (61)
+                                                              t=1 2 λ m
+                                                            144σT 3/2
+                                                        =     √       .                                             (62)
+                                                                m
+Solving for m such that the expression is less than ǫ completes the proof.
+Corollary 2. For any F ∈ FDB [H, λ = 0; R] and any global stochastic oracle Ofσ with the restriction
+that f (⋅; z) is convex for all z, Algorithm 1 with ERM as its subroutine, when applied to F̃ (x) = F (x) +
+ 2 ∥x − x0 ∥ with λ = Θ(ǫ/R), finds a point x̂ with E ∥∇F (x̂)∥ ≤ ǫ using at most
+λ           2
+
+
+                                                      σ2
+                                               m ≤ O ( 2 log3 (    ))
+                                                                HR
+                                                      ǫ          ǫ
+
+                                                              19
+total samples.
+For any F ∈ FRB [H, λ = 0; ∆] and any global stochastic oracle Ofσ with the restriction that f (⋅; z) is convex
+for all z, the same approach with λ = Θ(ǫ2 /∆) finds an ǫ-stationary point using at most
+                                                          √
+                                                σ2
+                                       m ≤ O ( 2 log (           ))
+                                                      3     H∆
+                                                ǫ            ǫ
+
+total samples.
+
+Proof. The objective function F̃ (x) = F (x) + λ2 ∥x − x0 ∥2 is (H + λ)-smooth and λ-strongly convex. Thus
+by Theorem 3, in particular (62), the output of the algorithm satisfies
+
+                                                               144σ log3/2 ( H+λ )
+                                              E ∥∇F̃ (x̂)∥ ≤          √       λ
+                                                                                   .                               (63)
+                                                                        m
+
+For F ∈ FDB [H, λ = 0; R], with λ = Θ(ǫ/R) and m = Ω ( σǫ2 log3 ( HR )) and using part one of Lemma 3
+                                                                           2
+                                                                   ǫ
+we conclude
+
+                                              E ∥∇F (x̂)∥ ≤ O(ǫ + λR) ≤ O(ǫ),                                      (64)
+
+which completes the first part of the proof.
+                                                                                               √
+Similarly, for F ∈ FRB [H, λ = 0; ∆], with λ = Θ(ǫ2 /∆) and m = Ω ( σǫ2 log3 (                     ǫ )), by part two of
+                                                                                       2
+                                                                                                   H∆
+
+Lemma 3 we conclude                                   √
+                                  E ∥∇F (x̂)∥ ≤ O (ǫ + λ∆) ≤ O(ǫ),                                                 (65)
+which completes the proof.
+Theorem 5. Consider any convex, L-Lipschitz function F ∶ R → R that is bounded from below,10 and any
+global stochastic oracle Ofσ with the restriction that f (⋅; z) is convex for all z. There exists an algorithm
+which uses m = O (                    ) samples and outputs a point x̂ such that E[inf g∈∂F (x̂) ∣g∣] ≤ ǫ.
+                          σ2 log( L
+                                  ǫ
+                                    )
+                              ǫ2
+
+
+Proof. Our algorithm involves calculating the ERM on several independent samples, evaluating the gradient
+norm at these ERMs on a held-out sample, and returning the point with the smallest gradient norm.
+Let ∇− F (x) denote the left-derivative of F at x, and let ∇+ F (x) denote the right-derivative. Since F
+is bounded from below, limx→−∞ ∇− F (x) ≤ 0 and limx→∞ ∇+ F (x) ≥ 0, thus there exists at least one
+ǫ-stationary point for F . Consequently, there is a unique a ∈ R ∪ {−∞} for which ∇+ F (a) ≥ −ǫ and
+∀x < a ∇+ F (x) < −ǫ. The point a is the left-most ǫ-stationary point. It is possible that a = −∞, in
+which case there are no x < a. Similarly, there is a unique b ∈ R ∪ {∞} for which ∇− F (b) ≤ ǫ and
+∀x > b ∇− F (x) > ǫ. The point b is the right-most ǫ-stationary point. It is possible that b = ∞, in which case
+there are no x > b.
+By convexity, ∀x < y ∇− F (x) ≤ ∇+ F (x) ≤ ∇− F (y) ≤ ∇+ F (y). Therefore, x < a Ô⇒ inf g∈∂F (x) ∣g∣ ≥
+∣∇+ F (x)∣ > ǫ and x > b Ô⇒ inf g∈∂F (x)∣g∣ ≥ ∣∇− F (x)∣ > ǫ. Therefore, [a, b] ≡ {x ∶ inf g∈∂F (x) ∣g∣ ≤ ǫ}.
+Consequently, all that we need to show is that our algorithm returns a point within the interval [a, b].
+Let F̂ (x) = m   ∑mi=1 f (x; zi ) be the empirical objective function and let x̂ be any minimizer of F̂ . Con-
+               1
+
+sider first the case that a > −∞, we will argue that x̂ ≥ a. Observe that if ∇− F̂ (a) < 0, then since
+  10
+       This lower bound does not enter the sample complexity quantitatively.
+
+
+                                                                 20
+F̂ is convex, it is decreasing on [−∞, a] and thus x̂ ≥ a. Since a > −∞, ∇− F (a) ≤ −ǫ, so the value
+∇− F̂ (a) = m
+            1
+              ∑m i=1 ∇− f (a; zi ) is the sum of i.i.d. random variables that have mean ∇− F (a) ≤ −ǫ and vari-
+ance σ . By Chebyshev’s inequality, the random variable ∇− F̂ (a) will not deviate too far from its mean:
+        2
+
+
+                                                                              σ2
+                                                P[∇− F̂ (a) ≥ 0] ≤                .                                   (66)
+                                                                              mǫ2
+Similarly,
+                                                                              σ2
+                                                P[∇+ F̂ (b) ≤ 0] ≤                .                                   (67)
+                                                                              mǫ2
+                                            2 , the minimum of F̂ lies in the range [a, b] and thus the ERM x̂
+                                                2
+                                         2σ
+Therefore, with probability at least 1 − mǫ
+is an ǫ-stationary point of F .
+Consider calculating k ERMs x̂1 , . . . , x̂k on k independent samples of size m. Then with probability at least
+1 − ( mǫ 2 ) , at least one of these points is an ǫ-stationary point of F .
+        2    k
+      2σ
+
+
+Now, suppose we have km additional heldout samples which constitute an empirical objective F̂ . Since the
+ERMs x̂i are independent of these samples,
+                                                           k                                 kσ 2 σ 2
+                     E[max ∥∇F̂ (x̂i ) − ∇F (x̂i )∥ ] ≤ ∑ E[∥∇F̂ (x̂i ) − ∇F (x̂i )∥ ] ≤
+                                                      2                                2
+                                                                                                 =    .               (68)
+                        i∈[k]                             i=1                                km m
+Condition on the event that at least one of the ERMs is an ǫ-stationary point of F and denote one of
+those ERMs as x̂i∗ . Denote this event E. Let î ∈ arg mini ∥∇F̂ (x̂i )∥ where we abuse notation and say
+∥∇F̂ (x̂i )∥ ∶= inf g∈∂ F̂ (x̂i ) ∣g∣ for cases where F̂ is not differentiable at x̂i . Then
+
+                 E[∥∇F (x̂î )∥∣E] ≤ E[∥∇F̂ (x̂î )∥∣E] + E[max ∥∇F̂ (x̂i ) − ∇F (x̂i )∥∣E]                           (69)
+                                                               √
+                                                                     i∈[k]
+
+
+                                    ≤ E[∥∇F̂ (x̂î )∥∣E] +
+                                                            σ2
+                                                                                                                      (70)
+                                                           √
+                                                            m
+
+                                    ≤ E[∥∇F̂ (x̂i∗ )∥∣E] +
+                                                             σ2
+                                                                                                                      (71)
+                                                                                                    √
+                                                             m
+
+                                    ≤ E[∥∇F (x̂i∗ )∥∣E] + E[max ∥∇F̂ (x̂i ) − ∇F (x̂i )∥∣E] +
+                                                                                                        σ2
+                                                                                                                      (72)
+                                                                                                        m
+                                           √
+                                                                      i∈[k]
+
+                                               σ2
+                                    ≤ǫ+2          .                                                                   (73)
+                                               m
+
+The event that one of the ERMs is an ǫ-stationary point happens with probability at least 1 − ( mǫ 2 ) . Choos-
+                                                                                                              2   k
+                                                                                                2σ
+
+
+ing m = Ω ( σǫ2 ) and k = Ω (log Lǫ ) ensures 1 − ( mǫ 2 ) ≥ 1 − L . Therefore,
+                 2                                          2    k
+                                                    2σ           ǫ
+
+
+                          E[∥∇F (x̂î )∥] = P[E]E[∥∇F (x̂î )∥∣E] + P[E c ]E[∥∇F (x̂î )∥∣E c ]                       (74)
+                                                        √
+                                                ǫ ⎛           σ2 ⎞
+                                          ≤ (1 − ) ǫ + 2           + ( ) (L)
+                                                                      ǫ
+                                                L ⎝           m⎠
+                                                                                                                      (75)
+                                                                      L
+                                         ≤ O(ǫ).                                                                      (76)
+
+This entire algorithm required O(km) = O (                        ) samples in total, completing the proof.
+                                                      σ2 log( L
+                                                              ǫ
+                                                                )
+                                                          ǫ2
+
+
+                                                                21
+C        Proofs of the Lower Bounds
+                                                               √
+Theorem 4. For any H, ∆, R, σ > 0, ǫ ≤ min{ HR                      8 , 4 }, the sample complexity to find a ǫ-stationary
+                                                                   H∆ σ
+                                             8 ,
+     11
+point is lower bounded as
+
+                                                                                    σ2
+                              mǫ (FDB [H, λ = 0; R] ∩ FRB [H, λ = 0; ∆], Ofσ ) ≥ Ω ( 2 ) .
+                                                                                    ǫ
+
+Proof. For a constant b ∈ R to be chosen later, let
+
+                                                 f (x; z) = σ ⟨x, z⟩ +     ∥x∥2 .
+                                                                         b
+                                                                                                                    (77)
+                                                                         2
+The distribution D of the random variable z is the uniform distribution over {z1 , . . . , zm } where the vectors
+zi ∈ Rd are orthonormal (d ≥ m). Therefore,
+
+                                                                      1 m
+                                      F (x) = E[f (x; z)] = σ ⟨x,       ∑ zi ⟩ + ∥x∥ .
+                                                                                b   2
+                                                                                                                    (78)
+                                                                      m i=1     2
+                                                                                     σ
+This function is clearly convex, b-smooth, and attains its unique minimum at x∗ = − bm ∑m
+                                                                                        i=1 zi which
+has norm ∥x ∥ = b2 m , so choosing b ≥ R√m ensures ∥x ∥ ≤ R . Furthermore, F (0) − F (x ) = 2bmσ2
+                      2                                   2
+            ∗ 2     σ                    σ              ∗       2                       ∗
+                                                                                                  , so
+                 ensures F (0)−F (x∗ ) ≤ ∆. Choosing b = max{ R√  , σ } ensures both simultaneously.
+              σ      2                                         σ                           2
+choosing b ≥ 2∆m                                                 m 2∆m
+Finally, E ∥∇f (x; z) − ∇F (x)∥ = m  i=1 ∥σzi − m ∑j=1 zj ∥ = σ (1 − m ) ≤ σ .
+                                                                          2
+                                  1
+                                    ∑m          σ  m           2     1      2
+
+
+Therefore, F ∈ FDB [H, λ = 0; R] ∩ FRB [H, λ = 0; ∆] and f, D properly define a O∇f
+                                                                                 σ
+                                                                                    .
+Suppose, for now, that x is a point such that ⟨x, vi ⟩ ≥ − 8bm
+                                                            σ
+                                                               for all i ≥ m/2. Then
+
+                                               σ2             2σb m
+                              ∥∇F (x)∥2 =         + b2 ∥x∥2 +     ∑ ⟨x, vi ⟩                                        (79)
+                                               m               m i=1
+                                               σ2                                      σ2
+                                                  + b2 ∑ ⟨x, vi ⟩2 +      ∑ ⟨x, vi ⟩ −
+                                                                     2σb
+                                           ≥                                                                        (80)
+                                               m      i<m/2           m i<m/2          4m
+                                             3σ 2        b2 m 2
+                                           ≥       + min     y + σby                                                (81)
+                                             4m y∈R 2
+                                             σ2
+                                           =     .                                                                  (82)
+                                             4m
+Therefore, for all such vectors x, ∥∇F (x)∥ ≥ 2√σm . This holds for any b ≥ 0 and set {z1 , . . . , zm }. From
+here, we will argue that any randomized algorithm with access to less than m/2 samples from D is likely
+to output such an x. We consider a random function instance determined by drawing the orthonormal set
+{z1 , . . . , zm } uniformly at random from the set of orthonormal vectors in Rd . We will argue that with
+moderate probability over the randomness in the algorithm and in the draw of z1 , . . . , zm , the output of
+the algorithm has small inner product with zm/2 , . . . , zm . This approach closely resembles previous work
+(Woodworth and Srebro, 2016, Lemma 7).
+Less than m/2 samples fix less than m/2 of the vectors zi ; assume w.l.o.g. that the algorithm’s sample
+S = {z1 , . . . , zm/2−1 }. The vectors zi are a uniformly random orthonormal set, therefore for any i ≥ m/2,
+  11
+       This lower bound applies both to deterministic and randomized optimization algorithms.
+
+
+                                                                22
+zi ∣S is distributed uniformly on the (d − m/2 + 1)-dimensional unit sphere in the subspace orthogonal to
+span (z1 , . . . , zm/2−1 ). Let x̂ be the output of any randomized algorithm whose input is S. If ∥x̂∥ ≥ b√
+                                                                                                           2σ
+                                                                                                             m
+then it is easily confirmed that ∥∇F (x̂)∥ ≥ σm . Otherwise, we analyze
+                                                       2
+
+
+
+
+                          P [⟨x̂, vi ⟩ < −       ∣ S, x̂] ≤ P [∣⟨x̂, vi ⟩∣ ≥         ∣ S, x̂]
+                                              σ                                 σ
+                                                                                                                               (83)
+                                             8bm                              8bm
+                                                          ≤ P [ √ ∣⟨            , vi ⟩∣ ≥      ∣ S, x̂]
+                                                                 2σ          x̂              σ
+                                                                b m ∥x̂∥
+                                                                                                                               (84)
+                                                                                           8bm
+
+                                                             = P [∣⟨        , vi ⟩∣ ≥ √ ∣ S, x̂] .
+                                                                        x̂             1
+                                                                       ∥x̂∥
+                                                                                                                               (85)
+                                                                                     16 m
+This probability only increases if we assume that x̂ is orthogonal to span(z1 , . . . , zm/2−1 ), in which case
+we are considering the inner product between a fixed unit vector and a uniformly random unit vector. The
+                                                                        √ area of the “cap” of a unit sphere
+probability of the inner product being large is proportional to the surface
+in (d − m/2 + 1)-dimensions lying above and below circles of radius 1 − 256m   1
+                                                                                 . These end caps, in total,
+have surface area less than that of a sphere with that same radius. Therefore,
+                                                            ¿
+                                                            Á
+                                                            Á
+                                                            À
+                                                                         d− m
+                            P [⟨x̂, vi ⟩ < −     ∣ S, x̂] ≤  (1 −       )
+                                              σ                      1      2
+                                                                                                       (86)
+                                             8bm                  256m
+
+                                                                   ⎛                 ⎞2
+                                                                                               d
+                                                                          d       1                −m
+                                                                              − 1024                4
+
+                                                                  = 1 − 512m
+                                                                   ⎝                 ⎠
+                                                                            d   m
+                                                                                                                               (87)
+                                                                            2 − 4
+
+                                                                  ≤ exp (              ).
+                                                                               1    d
+                                                                                 −                                             (88)
+                                                                             1024 512m
+This did not require anything but the norm of x̂ being small, so for d ≥ m
+                                                                         2 + 512m log(2m), this ensures that
+
+
+                                       P [⟨x̂, vi ⟩ < −        ∣ S, ∥x̂∥ < √ ] ≤
+                                                            σ              2σ     1
+                                                                                    .                                          (89)
+                                                           8bm            b m    2m
+A union bound ensures that either ∥x̂∥ ≥ b√
+                                          2σ
+                                            m
+                                              or ⟨x̂, vi ⟩ ≥ − 8bm
+                                                                σ
+                                                                   for all i ≥ m/2 with probability at least 1/2
+over the randomness in the algorithm and draw of z1 , . . . , zm , and consequently, that Ex̂ ∥∇F (x̂)∥2 ≥ 8m
+                                                                                                                                  2
+                                                                                                           σ
+                                                                                                              .
+Setting m = ⌊ 8ǫ 2 ⌋ ensures this is at least ǫ. For this m, b = max{ R√m , 2∆m } ≤ R + ∆ which must be less
+              σ   2                                                     σ     σ     4ǫ  4ǫ 2               2
+
+                                                                       √
+                                                                           8 }.
+                                                                          H∆
+than H, consequently, this lower bound applies for ǫ ≤ min{ HR     8 ,
+
+Theorem 8. For any H, R, σ > 0 and any ǫ ∈ (0, σ/2), there exists a F ∶ R → R ∈ FDB [H, λ = 0; R] and
+a O∇fσ
+        , such that for any algorithm interacting with the stochastic first-order oracle, and returning an ǫ-
+approximate stationary point with some fixed constant probability, the expected number of queries is at least
+Ω ( σǫ2 ⋅ log ( HR )). Moreover, a similar lower bound of Ω ( σǫ2 ⋅ log ( H∆ )) holds if the radius constraint R
+      2                                                         2
+                 ǫ                                                        ǫ2
+is replaced by a suboptimality constraint ∆.
+
+Proof. We prove the lower bound by reduction from the noisy binary search (NBS) problem: In this classical
+problem, we have N sorted elements {a1 , . . . , aN }, and we wish to insert a new element e using only
+queries of the form “is e > aj ?” for some j. Rather than getting the true answer, an independent coin is
+flipped and we get the correct answer only with probability 21 + p for some fixed parameter p. Moreover,
+let j ∗ be the unique index such that aj ∗ < e < aj ∗+1 12 . It is well-known (see for example Feige et al.
+   12
+      This is w.l.o.g., since if e < a1 or e > aN , we can just add two dummy elements smaller and larger than all other elements and
+e, increasing N by at most 2, hence not affecting the lower bound.
+
+
+                                                                 23
+(1994); Karp and Kleinberg (2007)) that in order to identify j ∗ with any fixed constant probability, at least
+Ω(log(N )/p2 ) queries are required.
+Let us first consider the case where the radius constraint R is fixed. We will construct a convex stochastic
+optimization problem with the given parameters, such that if there is an algorithm solving it (with constant
+probability) after T local stochastic oracle queries, then it can be used to solve an NBS problem (with the
+same probability) using 2T queries, where p = ǫ/σ and13 N = HR/4ǫ. Employing the lower bound above
+for NBS, this immediately implies the Ω ( σǫ2 ⋅ log ( HR )) lower bound in our theorem.
+                                             2
+                                                       ǫ
+
+To describe the reduction, let us first restate the NBS problem in a slightly different manner. For a fixed
+query budget T , let Z be a T × N matrix, with entries in {−1, +1} drawn independently according to the
+following distribution:
+                                                          ⎧
+                                                          ⎪
+                                                          ⎪ 1 − p j ≤ j∗
+                                           Pr(Zt,j = 1) = ⎨ 21
+                                                          ⎪
+                                                                          .
+                                                          ⎪
+                                                          ⎩  2 + p j > j∗
+
+Each Zt,j can be considered as the noisy answer provided in the NBS problem to the t-th query, of the form
+“is e > aj ” (where −1 corresponds to “true” and 1 corresponds to “false”). Thus, an algorithm for the NBS
+problem can be seen as an algorithm which can query T entries from the matrix Z (one query from each
+row), and needs to find j ∗ based on this information. Moreover, it is easy to see that the NBS lower bound
+also holds for an algorithm which can query any T entries from the matrix: Since the entries are independent,
+this does not provide additional information, and can only “waste” queries if the algorithm queries the same
+entry twice.
+We now turn to the reduction. Given an NBS problem on N = HR/4ǫ elements with p = ǫ/σ and a
+randomly-drawn matrix Z, we first divide the interval [0, R] into N equal sub-intervals of length R/N each,
+and w.l.o.g. identify each element aj with the smallest point in the interval. Then, for every (statistically
+independent) row Zt of Z, we define a function f (x, Zt ) on R by f (0, Zt ) = 0, and the rest is defined via
+its derivative as follows:
+                             ⎧
+                             ⎪
+                             ⎪
+                             ⎪
+                             ⎪
+                               −2ǫ                                     x<0
+                             ⎪
+                f (x, Zt ) = ⎨2ǫ
+                             ⎪
+                 ′
+                                                                       x≥R                                 .
+                             ⎪
+                             ⎪
+                             ⎪
+                             ⎪
+                               x−aj
+                                    σZt,j+1 + (1 − R/Nj ) σZt,j
+                                                   x−a
+                                                                       x ∈ [aj , aj+1 ) for some j < N
+                             ⎩ R/N
+
+Note that by construction R/Nj ∈ [0, 1] and Zt,j ∈ {−1, +1}, so ∣f ′ (x, Zt )∣ ≤ max{2ǫ, σ} ≤ σ. Moreover,
+                               x−a
+
+since the expected value of σZt,j is σ ⋅ (−2p) = −2ǫ if j ≤ j ∗ , and σ ⋅ 2p = 2ǫ if j > j ∗ , it is easily verified
+that
+                                                  ⎧
+                                                  ⎪
+                                                  ⎪
+                                                  ⎪
+                                                  ⎪
+                                                   −2ǫ                  x < aj ∗
+                                                  ⎪
+                               EZt [f (x, Zt )] = ⎨2ǫ
+                                                  ⎪
+                                     ′
+                                                                        x ≥ aj ∗ +1           .
+                                                  ⎪
+                                                  ⎪
+                                                  ⎪
+                                                  ⎪                     x ∈ [aj ∗ , aj ∗ +1 )
+                                                            x−a
+                                                  ⎩
+                                                   −2ǫ + 4ǫ R/Nj
+
+Noting that 4ǫ R/Nj = H(x − aj ) ∈ [0, 4ǫ] in the above, we get that F (x) ∶= EZt [f (x, Zt )] is a convex
+                 x−a
+
+function with H-Lipschitz gradients, with a unique minimum at some x ∶ ∣x∣ < R, and with ∣F ′ (x)∣ ≤ ǫ only
+when x ∈ [aj ∗ , aj ∗ +1 ). Overall, we get a valid convex stochastic optimization problem (with parameters
+H, R, σ as required), such that if we can identify x such that ∣F ′ (x)∣ ≤ ǫ, then we can uniquely identify
+   13
+      For simplicity we assume that HR/4ǫ is a whole number – otherwise, it can be rounded and this will only affect constant
+factors in the lower bound.
+
+
+                                                             24
+j ∗ . Moreover, given an algorithm to the optimization problem, we can simulate a query to a local stochastic
+oracle (specifying an iterate t and a point x) by returning f ′ (x, Zt ) as defined above, which requires querying
+at most 2 entries Zt,j and Zt,j+1 from the matrix Z. So, given an oracle query budget T to the stochastic
+problem, we can simulate it with at most 2T queries to the matrix Z in the NBS problem.
+To complete the proof of the theorem, it remains to handle the case where there is a suboptimality constraint
+                                                                                                           ∆
+∆ rather than a radius constraint R. To that end, we simply use the same construction as above, with R = 2ǫ  .
+Since the derivative of F has magnitude at most 2ǫ, and its global minimum satisfies ∣x ∣ ≤ R, it follows
+                                                                                            ∗
+
+that F (0) − F (x∗ ) ≤ 2ǫR = ∆. Plugging in R = 2ǫ∆
+                                                     in the lower bound, the result follows.
+Theorem 2. For any H, ∆, R, σ > 0, any ǫ ≤ HR   8 , the stochastic first-order oracle complexity for range-
+bounded functions is lower bounded as
+                                                         √
+                                                       ⎛ HR σ 2              HR ⎞
+                      mǫ (FDB [H, λ = 0; R], O∇f ) ≥ Ω
+                                              σ
+                                                                 + 2 log (       ) .
+                                                       ⎝     ǫ      ǫ         ǫ ⎠
+              √
+                  H∆
+For any ǫ ≤        8 , the stochastic first-order complexity for domain-bounded functions is lower bounded as
+                                                              √
+                                                                  H∆ σ 2
+                          mǫ (FRB [H, λ = 0; ∆], O∇f ) ≥ Ω(         + 2 log ( 2 )) .
+                                                  σ                          H∆
+                                                                  ǫ   ǫ       ǫ
+
+Proof. By Theorem 8, Ω(σ 2 /ǫ2 ) log (HR/ǫ) and Ω(σ 2 /ǫ2 ) log (H∆/ǫ2 ) oracle calls (samples) are needed
+to find an ǫ-stationary point. Furthermore, a deterministic first-order oracle is a special case of a stochastic
+first-order oracle (corresponding to the case σ = 0). Therefore, lower bounds for deterministic first-order
+optimization apply also to stochastic first-order optimization. Therefore, the lower bound of (Carmon et al.,
+2017b, Theorem 1) completes the proof.
+
+
+
+
+                                                       25
+

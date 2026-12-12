@@ -1,0 +1,4371 @@
+Noname manuscript No.
+(will be inserted by the editor)
+
+Unbiased and Biased Variance-Reduced Forward-Reflected-Backward
+Splitting Methods for Stochastic Composite Inclusions
+
+arXiv:2603.15576v2 [cs.LG] 9 Sep 2026
+
+Quoc Tran-Dinh∗ · Nghia Nguyen-Trung∗
+
+Received: date / Accepted: date
+
+Abstract This paper develops new variance-reduction techniques for the forward-reflected-backward
+splitting (FRBS) method for solving possibly nonmonotone stochastic composite inclusions. While unbiased estimators such as mini-batching are well understood, incorporating biased estimators presents
+fundamental technical challenges and has not previously been studied for inclusion or fixed-point
+problems. We address this gap by developing a unified FRBS framework for both unbiased and biased
+estimators. Our main idea is to construct variance-reduced estimators directly for the forward-reflected
+direction. First, we introduce a class of unbiased estimators that includes increasing mini-batch SGD,
+loopless SVRG, and SAGA. We establish an O(1/k) best-iterate convergence rate for the expected
+squared residual norm and almost-sure convergence of the iterates. The resulting oracle complexities are O(n2/3 ϵ−2 ) for the n-finite-sum setting and O(ϵ−10/3 ) for the expectation setting. Second,
+we introduce a class of biased estimators that includes SARAH, Hybrid SGD, and Hybrid SVRG.
+The same convergence rate remains valid, with oracle complexities of O(n3/4 ϵ−2 ) and O(ϵ−5 ) for the
+two settings, respectively. Finally, numerical experiments on AUC optimization and policy evaluation
+support our theoretical findings and demonstrate competitive performance.
+Keywords Variance-reduction · forward-reflected-backward splitting method · nonmonotone
+composite inclusion · SGD · SVRG · SAGA · SARAH
+Mathematics Subject Classification (2000) 90C25 · 90-08
+1 Introduction
+(a) Problem statement and assumptions. The forward-reflected-backward splitting (FRBS) method
+introduced in [54] provides a general framework for finding a root of the following composite inclusion (also known as a generalized equation):
+Find x⋆ ∈ Rp such that: 0 ∈ Φx⋆ := Gx⋆ + T x⋆ ,
+
+(CI)
+
+where G : Rp → Rp is single-valued and T : Rp ⇒ Rp is a possibly multivalued mapping. While the
+original FRBS method was developed for deterministic monotone inclusions of the form (CI) in [54],
+in this paper, we extend it to handle the following two stochastic settings:
+∗ Department of Statistics and Operations Research
+
+The University of North Carolina at Chapel Hill
+318 Hanes Hall, UNC-Chapel Hill, NC 27599-3260.
+Email: quoctd@email.unc.edu, nghiant@unc.edu.
+
+2
+
+Q. Tran-Dinh and N. Nguyen-Trung
+
+(E) We cannot directly access the mapping G, but it is equipped with an unbiased stochastic oracle
+G : Rp × Ω → Rp defined on a given probability space (Ω, P, Σ) such that
+Gx = Eξ [G(x, ξ)] ≡ Eξ∼P [G(x, ξ)] .
+
+(1)
+
+(F) The mapping G is given by the following finite-sum of n summands:
+n
+
+1X
+Gx :=
+Gi x,
+n i=1
+
+(2)
+
+where Gi : Rp → Rp are given single-valued mappings for i ∈ [n] := {1, 2, · · · , n}.
+Note that the finite-sum setting (F) can be viewed as a special case of the expectation setting (E).
+However, we treat them separately since the corresponding methods have different oracle complexities.
+Let us denote by zer(Φ) = zer(G + T ) := {x⋆ ∈ Rp : 0 ∈ Gx⋆ + T x⋆ } the solution set of (CI).
+Throughout this paper, we make the following assumptions.
+Assumption 1.1 Both G and T in (CI) satisfy the following conditions:
+(a) The solution set zer(Φ) = zer(G + T ) := {x⋆ ∈ Rp : 0 ∈ Gx⋆ + T x⋆ } is nonempty.
+(b) (Bounded variance) For the expectation setting (E), there exists σ 2 ∈ [0, +∞) such that
+
+
+Eξ ∥G(x, ξ) − Gx∥2 ≤ σ 2 , for all x ∈ dom(G).
+(c) (Lipschitz continuity) For the expectation setting (E), G is L-Lipschitz continuous in expectation, i.e., there exists L ∈ [0, +∞) such that
+
+
+Eξ ∥G(x, ξ) − G(y, ξ)∥2 ≤ L2 ∥x − y∥2 , ∀x, y ∈ dom(G).
+(3)
+Alternatively, for the finite-sum setting (F), G is L-average Lipschitz continuous, i.e., there exists
+L ∈ [0, +∞) such that
+n
+
+1X
+∥Gi x − Gi y∥2 ≤ L2 ∥x − y∥2 ,
+n i=1
+
+∀x, y ∈ dom(G).
+
+(4)
+
+(d) (Weak Minty solution) Problem (CI) admits a ρ-weak-Minty solution x⋆ ∈ zer(Φ) if there exists
+ρ ≥ 0 such that
+⟨Gx + v, x − x⋆ ⟩ ≥ −ρ∥Gx + v∥2 , ∀(x, v) ∈ gra(T ).
+(5)
+Denote by zerM (Φ) the set of ρ-weak-Minty solutions of (CI). Clearly, we have zerM (Φ) ⊆ zer(Φ). If
+Φ is ρ-co-hypomonotone, i.e., ⟨u − v, x − y⟩ ≥ −ρ∥u − v∥2 for all (x, u), (y, v) ∈ gra(Φ), then every
+x⋆ ∈ zer(Φ) is a ρ-weak-Minty solution, and hence zer(Φ) = zerM (Φ). If ρ = 0, then a ρ-weak-Minty
+solution x⋆ reduces to a weak-Minty solution, i.e., ⟨Gx + v, x − x⋆ ⟩ ≥ 0 for all (x, v) ∈ gra(T ). In
+particular, if Φ is monotone, then every x⋆ ∈ zer(Φ) is also a weak-Minty solution.
+Assumption 1.1(c) is also called mean-square Lipschitz continuity, which has been widely used in
+the literature. By Jensen’s inequality, either (3) or (4) implies that G is L-Lipschitz continuous, i.e.,
+∥Gx − Gy∥ ≤ L∥x − y∥ for all x, y ∈ dom(G).
+Assumption 1.1(a) requires the existence of solutions to (CI), which is standard. The boundedvariance condition in Assumption 1.1(b) is also standard in stochastic approximation, particularly
+in stochastic optimization [46, 58]. This assumption can be extended or generalized in various ways.
+However, in this paper, we adopt its classical form. The Lipschitz continuity in Assumption 1.1(c) is not
+new. It is often required for developing variance-reduction methods via control-variate techniques, and
+it has been widely used in stochastic optimization and, more recently, in inclusions and variational
+inequalities, see, e.g., [1, 79]. Finally, the existence of a weak-Minty solution in Assumption 1.1(d)
+extends the classical one from ρ = 0 to ρ ≥ 0. This condition appears to have been first used in [27]
+
+Unbiased and Biased Variance-Reduced Forward-Reflected-Backward Splitting Methods
+
+3
+
+and then in subsequent works [10, 63, 75, 79]. Note that (5) does not imply the monotonicity of Φ.
+Hence, it allows (CI) to cover a class of nonmonotone problems, see [27, 63, 79] for concrete examples.
+(b) Motivation and goals. Our motivation is manifold. First, problem (CI) provides a versatile
+template that includes fixed-point formulations, variational inequality problems (VIPs), and minimax
+optimization as special cases. These formulations, particularly in stochastic settings, are fundamental for modeling a wide range of applications, from classical problems such as two-player games,
+traffic equilibrium, Nash equilibrium, and robust optimization [5, 22, 30, 64, 69, 70, 72] to modern
+ones including generative adversarial networks (GANs), fair machine learning, adversarial training,
+reinforcement learning, and distributionally robust optimization [3, 4, 7, 8, 29, 33, 47, 51, 86]. These
+modern applications also motivate us to focus on certain tractable classes of nonmonotone inclusions.
+Second, while classical models covered by (CI) typically assume monotone operators [5, 30], this
+assumption is often violated in modern machine learning settings, where nonmonotone structure
+is inherent. Although general nonmonotone inclusions are often intractable, we further examine the
+structure of (CI) to identify tractable subclasses. In particular, Assumption 1.1(d) covers a tractable
+class of nonmonotone problems for which efficient solution methods can be developed, and our work
+also builds on this assumption.
+Third, modern applications of (CI) are increasingly large-scale and high-dimensional , rendering traditional deterministic methods computationally expensive and often impractical because they
+require full-batch operator evaluations. To mitigate this bottleneck, stochastic methods are widely
+used. However, standard stochastic estimators such as SGD and its mini-batch variants suffer from
+non-vanishing variance, which can lead to unstable behavior and persistent oscillations around a
+solution rather than exact convergence. To stabilize the iterates, these methods typically require diminishing stepsizes, resulting in slow progress in later iterations. This limitation motivates us
+to develop variance-reduction methods with constant stepsizes to improve practical performance. Our
+first goal is to incorporate novel variance-reduction techniques into the FRBS method in [54] that
+cover a wide range of estimators, including unbiased and biased instances. In addition, we treat both
+the finite-sum setting (F) and the expectation setting (E) of (CI) in a unified framework.
+Fourth, most existing variance-reduction techniques developed for (CI) and its special cases are unbiased . In contrast, the theoretical understanding and algorithmic development of stochastic methods
+with biased estimators remain largely open. In stochastic optimization, however, biased estimators
+have been extensively studied and shown to be highly effective. Methods such as SARAH [59], SPIDER
+[32], STORM [21], and Hybrid SGD [78] deliberately introduce bias to recursively control variance,
+achieving optimal oracle complexities (e.g., O(ϵ−3 ) in the expectation setting) for nonconvex optimization. Despite their success, their application to (CI) and its special cases such as VIPs, particularly
+under nonmonotone assumptions, has not been explored. The main theoretical challenge is that, unlike
+optimization, (CI) lacks an objective function for constructing a suitable Lyapunov function. Together
+with nonmonotonicity, this makes controlling the accumulated bias error notoriously difficult.
+Finally, studying biased estimators is not merely of theoretical interest. It is highly relevant
+in practice. Many common techniques for (CI) in the literature inherently produce biased estimators
+but lack rigorous justification. For example, data shuffling such as random reshuffling [56], distribution shifts, and delayed or asynchronous updates in parallel and distributed systems naturally break
+the unbiasedness of stochastic oracles. Since existing analyses of stochastic variance-reduced FRBS
+algorithms for (CI) cannot accommodate such bias [79], a critical gap remains between practical
+implementations and theoretical convergence guarantees. Our second goal is to bridge this gap by
+proposing a unified stochastic FRBS framework that systematically handles both unbiased and, for
+the first time, biased variance-reduced estimators for nonmonotone inclusions.
+(c) Challenges. Since we study both settings (F) and (E) of (CI) under Assumption 1.1, we face the
+following theoretical and technical challenges that differentiate our work from existing literature.
+
+4
+
+Q. Tran-Dinh and N. Nguyen-Trung
+
+• First, our setting lacks strong assumptions, e.g., co-coercivity or monotonicity. In many standard
+setups, the single-valued operator G is assumed to be co-coercive or monotone, which allows the
+use of the classical forward method (or gradient method), the extragradient algorithm [44], or the
+forward-backward splitting (FBS) scheme. However, in this paper, we only assume the operator is
+“average Lipschitz continuous” and admits a weak-Minty solution, which covers certain nonmonotone
+operators. This absence of co-coercivity and monotonicity strictly prohibits the use of standard FBS,
+mirror descent, and dual averaging schemes, necessitating the adoption of the forward-reflectedbackward splitting (FRBS) method to accommodate a mild assumption, Assumption 1.1.
+• Second, most existing variance-reduced estimators are designed to directly approximate the operator value Gxk , following the construction of gradient estimators in optimization. Departing from
+this approach, our FRBS scheme uses estimators constructed directly for the forward-reflected direction defined by S k := 2Gxk − Gxk−1 . Constructing a variance-reduced, and particularly a biased,
+estimator for this operator S k is significantly more involved, as it requires keeping track of and
+handling the noise across two or three consecutive iterates simultaneously.
+• Third, controlling the accumulated error terms for biased estimators is highly non-trivial. The
+Lyapunov function for analyzing convergence involves the error terms ⟨ek , xk − x⋆ ⟩ and ⟨ek , xk −
+xk−1 ⟩, where xk is the current iterate of the algorithm, x⋆ ∈ zer(Φ), and ek := Sek − S k is the
+error between the estimator Sek and its true value S k . If Sek is unbiased, these terms vanish after
+taking the conditional expectation. However, this is not the case when Sek is biased. In stochastic
+optimization, these error terms can be handled through the objective function. Since (CI) lacks an
+objective function, it requires us to develop auxiliary algebraic techniques to carefully process these
+intertwining error terms within our Lyapunov analysis, ensuring that the bias errors dynamically
+vanish without destroying the convergence rate of the algorithm.
+As noted earlier, bias arises not only in stochastic methods but also naturally in settings such as random reshuffling, the use of stale or delayed oracles, or numerical and computational errors. Developing
+tools to handle such bias terms enables new and efficient algorithms for solving (CI) with rigorous
+convergence guarantees, extending beyond the purely stochastic methods considered in this paper.
+(d) Our contributions. Our contributions in this paper can be summarized as follows.
+(i) First, in Section 2, we propose an inexact forward-reflected-backward splitting (VrFRBS) framework where a stochastic estimator Sek of the search direction S k is used, and provide a one-iteration
+analysis of the dynamics of the algorithm (Lemma 2.1), depending on the error ek := Sek − S k .
+(ii) Next, in Section 3, we construct a class of unbiased variance-reduced estimators for S k (Definition
+3.1), and show that increasing mini-batch SGD, the loopless SVRG, and SAGA fall within our
+definition.
+Using the estimators covered by
+
+ Definition 3.1, we leverage Lemma 2.1 to obtain a
+O 1/k best-iterate convergence rate for E ∥Gxk + ξ k ∥2 with ξ k ∈ T xk as well as the almost-sure
+asymptotic convergence of ∥Gxk + ξ k ∥2 and the almost-sure convergence of theiterate sequence
+−4
+−1
+{xk } to a solution of (CI). We can also prove an oracle complexity of O
+ ϵ ln(ϵ ) if the increasing
+2/3 −2
+−10/3
+for the finite-sum setting (F)
+mini-batch SGD estimator is used, or of O n ϵ
+and O ϵ
+and the expectation setting (E), respectively, if either the SVRG or the SAGA estimator is used.
+(iii) Finally, in Section 4, we introduce a new class of biased variance-reduced estimators for S k
+(Definition 4.1). Within this class, we develop three concrete estimators: SARAH, Hybrid SGD,
+and a new Hybrid SVRG for S k . While the convergence rate of our method remains similar to
+setting
+that of the unbiased case, we obtain an oracle complexity of O ϵ−5 for the expectation
+
+(E) if the first two estimators are used, and an oracle complexity of O n3/4 ϵ−2 for the finite-sum
+setting (F) if SARAH and Hybrid SVRG estimators are used.
+Comparison. The FRBS scheme was developed in [54] for monotone inclusions, while we apply it to
+handle (CI) under the existence of a weak-Minty solution. Our method in Section 3 is different from
+existing works such as [1, 2, 17, 34, 38] essentially due to the construction of stochastic estimators.
+For the finite-sum case (F), our results for the class of unbiased estimators are similar to those in [79].
+
+Unbiased and Biased Variance-Reduced Forward-Reflected-Backward Splitting Methods
+
+5
+
+However, we cover also the expectation setting (E) and obtain almost-sure convergence results. To the
+best of our knowledge, our method in Section 4 is novel and has not appeared in the literature.
+(e) Related work. Problem (CI) is classical. Theory and methods for solving it have been widely
+developed for many decades, especially in the monotone setting, see, e.g., [5, 30, 71]. In this section,
+let us briefly review the literature most closely related to our work.
+(i) Splitting schemes and extragradient-type methods. FRBS is an operator splitting
+method and can also be viewed as a variant of the extragradient method [44]. Splitting algorithms
+solve (CI) by working with the operators of G and T separately, rather than evaluating their sum
+directly. Both the classical forward-backward splitting (FBS) and backward-forward splitting (BFS)
+methods require one operator in (CI) to be co-coercive, a condition stronger than monotonicity that
+does not cover Assumption 1.1(d). To avoid co-coercivity, the extragradient method [44] and Tseng’s
+forward-backward-forward splitting (FBFS) [80] use two evaluations of G and perform two sequential
+steps. These sequential updates create a fundamental obstacle to developing variance-reduction methods, due to the nested dependence of the iterates. Several works have aimed to reduce the number of
+evaluations of G from two to one. Notably, Popov’s past-extragradient scheme [65] is an early example.
+Malitsky and collaborators further developed a series of single-call methods, including the projected
+reflected gradient method [52], the forward-reflected-backward splitting (FRBS) algorithm [54], and
+the golden-ratio scheme [53]. These methods were designed for solving monotone inclusions of the
+form (CI). Building on this line of work, many related schemes, such as optimistic gradient methods
+and accelerated variants, have been studied extensively in the last decade, see, e.g., [24, 36, 55, 75].
+(ii) Beyond monotonicity. Classical methods for (CI) have relied heavily on monotonicity assumptions of G and T . Note, however, that modern machine-learning applications such as GANs
+and adversarial training often do not satisfy these monotone structures. Many works have weakened monotonicity to broader conditions for (CI), including pseudo-monotonicity, quasi-monotonicity,
+star-monotonicity, and the two-sided Polyak-Łojasiewicz (PL) condition [43, 60, 61, 81, 82]. More
+recently, another line of work has focused on weak monotonicity (or, equivalently, hypomonotonicity)
+and co-hypomonotonicity [6, 71]. In this work, we study (CI) under the existence of a weak-Minty
+solution. This condition was arguably first used in [27] and subsequently adopted in works such as
+[10, 35, 50, 63]. It can be viewed as a weaker assumption than co-hypomonotonicity or the classical
+Minty solution condition.
+(iii) Stochastic approximation methods for (CI). Most classical stochastic methods for (CI)
+and its VIP special case build on the Robbins-Monro stochastic approximation (SA) framework [68].
+They typically combine deterministic techniques, such as mirror-prox with averaging, or projection
+and extragradient schemes, with classical SA ideas, see, e.g., [20, 38, 41, 42, 57, 63, 84]. While these
+approaches reduce per-iteration cost by replacing exact evaluations with unbiased stochastic oracles,
+they also introduce non-vanishing variance. As a result, they usually require diminishing stepsizes,
+which leads to slow sublinear convergence rates. To address this variance bottleneck and accelerate
+convergence, recent work has increasingly leveraged additional structure and more refined algorithmic
+designs. Examples include methods tailored to co-coercive operators [9] and bilinear game models
+[48]. Moreover, to stabilize stochastic iterates and enable constant (or larger) stepsizes, several works
+incorporate variance-reduction mechanisms into extragradient or Halpern-type iterations, yielding
+both accelerated and non-accelerated convergence rates for solving (CI), see, e.g., [13, 14].
+(iv) Variance reduction methods for (CI). Another approach to address the non-vanishing
+variance in classical SA methods and to avoid the slow convergence caused by diminishing stepsizes is
+to utilize recent variance-reduction (VR) techniques. Several VR ideas from optimization have been
+adapted to (CI), including increasing mini-batch, SVRG [39], and SAGA [26], see, e.g., [1, 2, 11, 16,
+17, 37, 62, 79, 85]. However, most of these works focus on the monotone setting of (CI), and many
+obtain oracle complexities worse than those known in optimization. Moreover, they largely restrict
+attention to unbiased estimators. In contrast, biased VR techniques such as SARAH [59], SPIDER
+
+6
+
+Q. Tran-Dinh and N. Nguyen-Trung
+
+[32], Hybrid-SGD [78], and STORM [21] have been developed and shown effective in optimization, but
+their use for (CI) remains largely open due to some technical challenges mentioned earlier. To the best
+of our knowledge, only [13, 74] exploit biased estimators for a class of (CI) under co-coercivity. Our
+work broadens the scope of biased stochastic methods to a wider class of (CI) under Assumption 1.1,
+including nonmonotone operators, by accommodating a broad family of biased estimators.
+(f) Paper organization. The rest of this paper is organized as follows. Section 2 presents an inexact
+variant of the FRBS framework originally developed in [54] and establishes a fundamental one-step
+estimate for this variant. Section 3 proposes a new class of unbiased variance-reduced estimators for
+the search direction S k := 2Gxk − Gxk−1 and utilizes the results in Section 2 to establish rigorous
+convergence guarantees and oracle complexities for the framework using these unbiased estimators.
+In Section 4, we introduce a novel class of biased estimators for S k and provide for the first time the
+theoretical convergence analysis and oracle complexity bounds for the framework when operating with
+these biased estimators. Finally, Section 5 validates the proposed methods on two machine learning
+applications, benchmarking them against state-of-the-art algorithms.
+(g) Notation and basic concepts. We work with a finite-dimensional Euclidean space Rp equipped
+with the standard inner product ⟨·, ·⟩ and Euclidean norm ∥·∥. For a multivalued mapping T : Rp ⇒ Rp ,
+dom(T ) = {x ∈ Rp : T x ̸= ∅} denotes its domain and gra(T ) = {(x, y) ∈ Rp × Rp : y ∈ T x} denotes
+its graph. The inverse mapping of T is defined as T −1 y := {x ∈ Rp : y ∈ T x}. We say that T is closed
+
+if gra(T ) is closed. For given functions g(t) and h(t) from R+ to R+ , we say that g(t) = O h(t) if
+there exists M > 0 and t0 ≥ 0 such that g(t) ≤ M h(t) for t ≥ t0 .
+For a mapping T : Rp ⇒ Rp and ρ ≥ 0, we say that T is ρ-co-hypomonotone [6, 18] if ⟨u −
+v, x − y⟩ ≥ −ρ∥u − v∥2 for all (x, u), (y, v) ∈ gra(T ). If ρ = 0, then we say that T is monotone.
+We say that T is maximally ρ-co-hypomonotone if gra(T ) is not properly contained in the graph
+of any other ρ-co-hypomonotone operator. If ρ = 0, then T is called maximally monotone. Note
+that a co-hypomonotone operator can also be nonmonotone. For a single-valued mapping F , we say
+that F is L-Lipschitz continuous with a Lipschitz constant L ≥ 0 if ∥F x − F y∥ ≤ L∥x − y∥ for
+all x, y ∈ dom(F ). Given an operator T , JT x := {y ∈ Rp : x ∈ y + T y} is called the resolvent of T ,
+denoted by JT x = (I + T )−1 x, where I is the identity mapping. Note that JT is generally multivalued;
+however, if T is ρ-co-hypomonotone and 0 ≤ ρ < 1, then JT is single-valued and nonexpansive [6].
+Throughout this paper, Fk denotes the σ-algebra containing all the information generated by the
+algorithm before the fresh random variables at iteration k are sampled. More precisely, if Uk denotes all
+the fresh randomness sampled at iteration k, then Fk+1 := Fk ∨ σ(Uk ), where xk+1 is measurable with
+respect to Fk+1 . In particular, xk , xk−1 , ξ k , and y k are Fk -measurable. After conditioning on Fk , the
+algorithm samples the random variables used to construct Sek , and then computes xk+1 . Consequently,
+Sek , ek := Sek − S k , ∆k , and xk+1 are Fk+1 -measurable. In what follows, we write Ek [·] := E[· | Fk ].
+We also denote by E[·] the full expectation. For a random variable ξ and a sample batch B, we denote
+by Eξ [·] and EB [·] the conditional expectations w.r.t. ξ and B, respectively.
+2 The Inexact Forward-Reflected-Backward Splitting Framework
+The FRBS scheme was originally developed in [54] to solve (CI) in the deterministic monotone setting.
+This method can be described as follows: Starting from an initial point x0 ∈ Rp , we set x−1 = x0 ,
+and at each iteration k ≥ 0, we update:
+xk+1 := JηT (xk − η(2Gxk − Gxk−1 )),
+
+(6)
+
+where η > 0 is a given stepsize and JηT is the resolvent of ηT .
+In [54], the authors proved that if G is monotone and L-Lipschitz continuous and T is maximally
+monotone, then for any η ∈ (0, L1 ], the sequence {xk } generated by (6) converges to x⋆ ∈ zer(Φ).
+The convergence of (6) under the existence of a weak-Minty solution was established in [27] for the
+
+Unbiased and Biased Variance-Reduced Forward-Reflected-Backward Splitting Methods
+
+7
+
+VIP special case. Several subsequent works have studied this method in different scenarios, including
+optimistic gradient and accelerated methods, see, e.g., [15, 23, 24, 76].
+The key step in (6) is to replace the standard forward search direction Gxk in the classical FBS
+method, by the following forward-reflected search direction:
+S k := 2Gxk − Gxk−1
+
+(7)
+
+In this case, we can rewrite the scheme (6) as xk+1 = JηT (xk −ηS k ). Our stochastic methods developed
+in the sequel will replace S k by a stochastic variance-reduced estimator Sek .
+(a) Our proposed method. Starting from an initial point x0 ∈ dom(Φ), we set x−1 = x0 , and at
+each iteration k ≥ 0, we construct (an unbiased or a biased) stochastic variance-reduced estimator Sek
+of S k := 2Gxk − Gxk−1 defined by (7) and then update
+xk+1 := JηT (xk − η Sek ),
+
+(VrFRBS)
+
+where η > 0 is a given constant stepsize, determined later, and JηT is the resolvent of ηT .
+Now, suppose that we run (VrFRBS) through iteration k. Let ℓk be a random index uniformly
+distributed over {0, 1, · · · , k} and independent of all the algorithmic randomness. We define
+x̄k := xℓk
+
+ξ¯k := ξ ℓk ,
+
+and
+
+where ξ ℓ ∈ T xℓ for all ℓ = 0, 1, · · · , k. Consequently, we get ξ¯k ∈ T x̄k , and
+
+
+E ∥Gx̄k + ξ¯k ∥2 =
+
+k
+
+1 X 
+E ∥Gxℓ + ξ ℓ ∥2 .
+k+1
+
+(8)
+
+ℓ=0
+
+
+
+For a given tolerance ϵ > 0, we say that x̄k is an ϵ-solution of (CI) if E ∥Gx̄k + ξ¯k ∥2 ≤ ϵ2 . Our
+analysis in the sequel will estimate the oracle complexity of (VrFRBS) required to obtain such an x̄k .
+(b) Equivalent representation and key estimate. To analyze the convergence of (VrFRBS), we
+need to rewrite it into an equivalent form. Since x−1 := x0 , for all k ≥ 0, let us first define
+ek := Sek − S k ,
+
+wk := Gxk + ξ k ,
+
+and ŵk := Gxk−1 + ξ k ,
+
+where
+
+ξ k ∈ T xk .
+
+(9)
+
+Then, we can rewrite (VrFRBS) equivalently to
+xk+1 = xk − η(S k + ek + ξ k+1 ) = xk − η(2Gxk − Gxk−1 + ξ k+1 + ek ),
+= xk − η(ŵk+1 + wk − ŵk + ek ).
+Next, if we introduce y k := xk + η ŵk , then (10) can be rewritten equivalently to
+(
+xk = y k − η ŵk ,
+y k+1 = y k − η(wk + ek ).
+
+(10)
+
+(11)
+
+This representation is key to the convergence analysis summarized in the following lemma.
+Lemma 2.1 Let {xk } be generated by (VrFRBS), ek , ŵk , and wk be defined by (9), and y k := xk +η ŵk
+as in (11). Then, for any x⋆ ∈ zer(Φ) and any γ > 0, we have
+∥y k+1 − x⋆ ∥2 ≤ ∥y k − x⋆ ∥2 − 2η⟨wk , xk − x⋆ ⟩ − ∥y k − xk ∥2 + γη ∥Gxk − Gxk−1 ∥2
+− (1 − γη)∥y k+1 − xk ∥2 − 2η⟨ek , y k − x⋆ ⟩ + 2η 2 ⟨ek , wk ⟩ + 2η 2 ∥ek ∥2 .
+
+(12)
+
+In addition, we also have
+
+
+η 2 ∥wk ∥2 ≤ (2 + 3L2 η 2 ) ∥y k − xk ∥2 + ∥y k − xk−1 ∥2 .
+
+(13)
+
+8
+
+Q. Tran-Dinh and N. Nguyen-Trung
+
+Proof Using y k+1 = y k − η(wk + ek ) from (11), for any x⋆ ∈ zer(Φ), we can derive that
+∥y k+1 − x⋆ ∥2 = ∥y k − x⋆ ∥2 + 2⟨y k+1 − y k , y k+1 − x⋆ ⟩ − ∥y k+1 − y k ∥2
+(11)
+
+= ∥y k − x⋆ ∥2 − 2η⟨wk + ek , y k+1 − x⋆ ⟩ − ∥y k+1 − y k ∥2
+
+= ∥y k − x⋆ ∥2 − ∥y k+1 − y k ∥2 − 2η⟨wk , xk − x⋆ ⟩
+− 2η⟨wk , y k+1 − xk ⟩ − 2η⟨ek , y k+1 − x⋆ ⟩.
+Next, utilizing the first line of (11), we can write ηwk = η ŵk + η(wk − ŵk ) = y k − xk + η(wk − ŵk ).
+Hence, for any γ > 0, by Young’s inequality, we can show that
+2η⟨wk , y k+1 − xk ⟩ = 2⟨y k − xk , y k+1 − xk ⟩ + 2η⟨wk − ŵk , y k+1 − xk ⟩
+= ∥y k − xk ∥2 + ∥y k+1 − xk ∥2 − ∥y k+1 − y k ∥2 + 2η⟨wk − ŵk , y k+1 − xk ⟩
+≥ ∥y k − xk ∥2 + (1 − γη)∥y k+1 − xk ∥2 − ∥y k+1 − y k ∥2 − γη ∥wk − ŵk ∥2 .
+Using y k+1 = y k − η(wk + ek ) from the second line of (11), we get
+⟨ek , y k+1 − x⋆ ⟩ = ⟨ek , y k − x⋆ − η(wk + ek )⟩ = ⟨ek , y k − x⋆ ⟩ − η⟨wk , ek ⟩ − η∥ek ∥2 .
+Combining the last three expressions, and then using ∥wk − ŵk ∥2 = ∥Gxk − Gxk−1 ∥2 from (9), we
+can eventually derive that
+∥y k+1 − x⋆ ∥2 ≤ ∥y k − x⋆ ∥2 − 2η⟨wk , xk − x⋆ ⟩ − ∥y k − xk ∥2 + γη ∥Gxk − Gxk−1 ∥2
+− (1 − γη)∥y k+1 − xk ∥2 − 2η⟨ek , y k − x⋆ ⟩ + 2η 2 ⟨wk , ek ⟩ + 2η 2 ∥ek ∥2 ,
+which proves (12).
+Finally, since ηwk = y k −xk +η(wk − ŵk ) from (11), for any a > 0 and b > 0, by Young’s inequality
+and ∥wk − ŵk ∥2 = ∥Gxk − Gxk−1 ∥2 above, we can show that
+k
+k 2
+η 2 ∥wk ∥2 ≤ η 2 (1 + a)∥wk − ŵk ∥2 + 1+a
+a ∥y − x ∥
+k
+k 2
+≤ L2 η 2 (1 + a)∥xk − xk−1 ∥2 + 1+a
+a ∥y − x ∥
+ L2 η2 (1+b) 1  k
+≤ (1 + a)
++ a ∥y − xk ∥2 + L2 η 2 (1 + a)(1 + b)∥y k − xk−1 ∥2 .
+b
+
+If we choose a = 3L22 η2 and b = 2, then we get from the last estimate that
+
+
+η 2 ∥wk ∥2 ≤ (2 + 3L2 η 2 ) ∥y k − xk ∥2 + ∥y k − xk−1 ∥2 ,
+which is exactly (13).
+
+□
+
+The result of Lemma 2.1 is not new in the exact case. Indeed, if Sek = S k , i.e., without inexactness,
+then the last three terms of (12) vanish. The resulting estimate of (12) becomes the standard estimate
+used to establish convergence of deterministic FRBS methods for solving (CI), see, e.g., [77]. Here, we
+provide a very elementary and short proof of (12).
+3 Unbiased Variance-Reduced FRBS Methods
+This section specializes the (VrFRBS) framework to cover a broad class of unbiased variance-reduced
+estimators, including increasing mini-batch SGD, L-SVRG, and SAGA. Note that these estimators
+are constructed for S k defined in (7), rather than for Gxk itself, and thus differ from several works in
+the literature that relied on the estimators of Gxk .
+
+Unbiased and Biased Variance-Reduced Forward-Reflected-Backward Splitting Methods
+
+9
+
+3.1 The class of unbiased variance-reduced estimators
+We develop different variants of (VrFRBS) where Sek is an unbiased variance-reduced estimator of S k .
+This class of unbiased variance-reduced estimators satisfies the following definition.
+Definition 3.1 Suppose that {xk }k≥0 is generated by (VrFRBS) and that S k is defined by (7). For
+each k ≥ 0, let Sek be an Fk+1 -measurable stochastic estimator of S k , constructed using the fresh
+randomness sampled at iteration k. Let ek := Sek − S k be the approximation error. Suppose that there
+exist an Fk+1 -measurable nonnegative random variable ∆k , three constants κ ∈ (0, 1], Θ ≥ 0, and
+b ≥ 0, and a deterministic nonnegative sequence {δk }k≥0 such that, almost surely:
+Θ
+
+
+E [ek ]
+= 0,
+
+ k
+k 2
+Ek [∥e ∥ ] ≤ Ek [∆k ],
+(14)
+
+
+ E [∆ ] ≤ (1 − κ)∆
+k
+k−1 2
+b k−1 − xk−2 ∥2 + δk .
+∥ + Θ∥x
+k
+k
+k−1 + Θ∥x − x
+Here, we choose ∆−1 := 0 and x−2 = x−1 := x0 .
+From Definition 3.1, we have E0 [∥e0 ∥2 ] = E0 [∥Se0 − S 0 ∥2 ] ≤ δ0 . If δ0 = 0, then we have ∥Se0 −
+S 0 ∥ = 0, i.e., Se0 = S 0 . Note that Sek satisfying Definition 3.1 forms a class of unbiased variancereduced estimators for S k . Several existing estimators fit this definition. We consider the following
+three examples of Sek , but other constructions are also possible. Definition 3.1 is not completely new,
+but it extends [79, Definition 1] to cover the expectation case (E) and an additional term δk .
+(a) The increasing mini-batch SGD estimator. For the expectation setting (E), we construct
+the following increasing mini-batch SGD estimator for S k :
+1
+Sek := 2GBk xk − GBk xk−1 =
+bk
+
+X
+
+2G(xk , ξ) − G(xk−1 , ξ) ,
+
+(15)
+
+ξ∈Bk
+
+where Bk is a given i.i.d. mini-batch of size bk , and GBk x = b1k
+size bk is chosen to satisfy the following “adaptive” condition:
+
+P
+
+ξ∈Bk G(x, ξ). Here, the mini-batch
+
+h 2
+i−1
+2
+bk ≥ 9σ 2 L2 ∥xk − xk−1 ∥2 + L2 ∥xk−1 − xk−2 ∥2 + δk
+,
+where x−2 = x−1 = x0 and {δk }k≥0 satisfies S∞ :=
+
+(16)
+
+P∞
+
+k=0 δk < +∞. We have the following result.
+
+Lemma 3.1 Let Sek be generated by (15), where the mini-batch size bk of Bk satisfies (16). Then, Sek
+2
+satisfies Definition 3.1 with κ = 1, Θ = Θ̂ = L2 , and {δk } in (16).
+Proof First, since Sek is constructed by (15), it follows that EBk [Sek ] = 2Gxk − Gxk−1 = S k , verifying
+the first condition of (14) after taking the conditional expectation Ek [·] on both sides of this relation.
+2
+Next, let us define ∆k := 9σ
+bk . Then, by Assumption 1.1(b) and the Cauchy-Schwarz inequality, it
+2
+follows from (15) that EB [∥Sek − S k ∥2 ] ≤ 9σ = ∆k . Taking the conditional expectation Ek [·] on both
+k
+
+bk
+
+sides of this relation, we verify the second condition of (14).
+Finally, from (16) and the definition of ∆k , we have
+∆k =
+
+9σ 2
+L2 k
+L2 k−1
+≤
+∥x − xk−1 ∥2 +
+∥x
+− xk−2 ∥2 + δk .
+bk
+2
+2
+
+Taking the conditional expectation Ek [·] on both sides of this relation, we verify the last condition of
+2
+(14) with Θ = Θ̂ = L2 .
+□
+
+10
+
+Q. Tran-Dinh and N. Nguyen-Trung
+
+(b) The L-SVRG estimator. The SVRG estimator was introduced in [40], and its loopless version
+(L-SVRG) was then proposed in [45]. In this paper, we adapt L-SVRG to construct an estimator of
+S k := 2Gxk − Gxk−1 defined by (7).
+We first initialize x̃0 := x0 . Then, at iteration k ≥ 1, let ζk be a Bernoulli random variable with
+P(ζk = 1 | Fk ) = p and P(ζk = 0 | Fk ) = 1 − p, where p ∈ (0, 1) is a given probability. First, we
+update the snapshot point according to
+(
+xk−1 , if ζk = 1,
+k
+x̃ :=
+(17)
+x̃k−1 , if ζk = 0.
+Next, we construct
+Sek := Gx̃k − GBk x̃k + 2GBk xk − GBk xk−1 ,
+
+(L-SVRG)
+
+where
+P
+(1) the mini-batch estimator GBk y := 1b ξ∈Bk G(y, ξ) for a given mini-batch Bk .
+(2) Gx̃k satisfies Ek [Gx̃k ] = Gx̃k and Ek [∥Gx̃k − Gx̃k ∥2 ] ≤ σk2 for a given σk2 ≥ 0.
+We have at least two options to construct the unbiased estimator Gx̃k .
+(i) (Exact evaluation). We exactly evaluate Gx̃k = Gx̃k . For instance, if G is given by the finite-sum
+Pn
+form (2), then we can compute Gx̃k = Gx̃k = n1 i=1 Gi x̃k using a full-batch evaluation of G.
+P
+(ii) (Mega-batch evaluation). If G is given by the expectation (E), then we set Gx̃k := n1k ξ∈Mk G(x̃k , ξ)
+for a given mega-batch Mk of fixed size nk := n or increasing size nk ≥ nk−1 .
+Conditioned on Fk , the Bernoulli random variable ζk , the mini-batch Bk , and, when applicable, the
+mega-batch Mk defined below are mutually independent. Moreover, Bk consists of b i.i.d. samples
+drawn from P, and Mk consists of nk i.i.d. samples drawn from P. These random objects are also
+independent across iterations, conditioned on the past.
+Finally, the following lemma shows that Sek satisfies Definition 3.1. Its proof is in Appendix B.1.
+Lemma 3.2 Let Sek be an L-SVRG estimator of S k constructed by (L-SVRG). Then:
+2
+4L2
+(a) If Gx̃k = Gx̃k , then Sek satisfies Definition 3.1 with κ = p2 , Θ = 16L
+bp , Θ̂ = bp , and δk = 0.
+P
+(b) If Gx̃k = n1k ξ∈Mk G(x̃k , ξ) is a mega-batch estimator, then Sek satisfies Definition 3.1 with
+2
+
+2
+
+2
+
+κ = p2 ∈ (0, 1), Θ = 16(1+µ)L
+, Θ̂ = 4(1+µ)L
+, and δk = (1+µ)pσ
+for any µ > 0.
+bp
+bp
+2µnk
+(c) The SAGA estimator for the finite-sum case (F). The SAGA estimator was proposed in
+[26] for convex optimization. It has been widely used in both convex and nonconvex optimization as
+well as extended to other types of problems, including (CI), see, e.g., [25]. Here, we adopt this SAGA
+idea to construct an estimator for S k , which is similar to the one in [79].
+Let G be given by (2) for the finite-sum case (F), and S k be defined by (7). Then, we construct a
+SAGA estimator Sek of S k as follows:
+bk − G
+b B + 2GB xk − GB xk−1 ,
+Sek := G
+k
+k
+k
+
+(SAGA)
+bk
+
+1
+n
+
+Pn
+
+bk
+i=1 Gi ,
+
+b k :=
+where Bk ⊆ [n] is an i.i.d. mini-batch of size b (with replacement), G :=
+G
+Bk
+P
+P
+1
+b k , and GB x := 1
+b 0 = Gi x0 for all i ∈ [n], and at each
+G
+G
+x.
+Here,
+we
+compute
+G
+i
+k
+i
+i
+i∈Bk
+i∈Bk
+b
+b
+b k for all i ∈ [n] using a mini-batch B̂k ⊆ [n] of size b (without replacement
+iteration k ≥ 1, we update G
+i
+and independent of Bk ) as
+(
+Gi xk−1 if i ∈ B̂k ,
+k
+b
+Gi :=
+(18)
+b k−1
+G
+otherwise.
+i
+
+b k in a table Tk :=
+Unlike the L-SVRG estimator, the SAGA estimator requires storing n values G
+i
+k
+k
+k
+b
+b
+[G1 , · · · , Gn ] of size n × p. Clearly, when both n and p are large, maintaining T requires significant
+memory. The following lemma shows that Sek constructed by (SAGA) satisfies Definition 3.1, whose
+proof is similar to that of [79, Lemma 2] and is therefore omitted.
+
+Unbiased and Biased Variance-Reduced Forward-Reflected-Backward Splitting Methods
+
+11
+
+b
+∈
+Lemma 3.3 The SAGA estimator Sek constructed by (SAGA) satisfies Definition 3.1 with κ = 2n
+16L2 n
+4L2 n
+(0, 1), Θ = b2 , Θ̂ = b2 , and δk = 0.
+
+3.2 Convergence analysis of VrFRBS with unbiased variance-reduced estimators
+To prove our convergence results in this section, we need the following technical lemma that defines
+a Lyapunov function and establishes its descent property. Its proof is given in Appendix B.2.
+Lemma 3.4 Suppose that {(xk , y k )} is generated by (VrFRBS), x⋆ ∈ zerM (Φ), and Sek is a stochastic
+estimator of S k from (7) that satisfies Definition 3.1. For any γ > 0, we define the following function:
+Pk := ∥y k − x⋆ ∥2 + (1 − γη)∥y k − xk−1 ∥2 +
+
+2η 2 (1 − κ)
+2η 2 Θ̂ k−1
+∆k−1 +
+∥x
+− xk−2 ∥2 .
+κ
+κ
+
+Then, for any c > 0 and for all k ≥ 0, we have
+h
+i k
+1
+2
+∥y − xk ∥2
+Ek [Pk+1 ] ≤ Pk − 1 − 4ρ
+−
+2L
+η
+4ρ
++
++
+c
+η
+γ
+h
+i
+− 1 − γη − 2L2 η 4ρ + γ1 + c ∥y k − xk−1 ∥2
+2
+
+(19)
+
+(20)
+
+2
+
+Θ̂)]
+− η[cκL −2η(Θ+
+∥xk − xk−1 ∥2 + 2ηκδk .
+κ
+
+Our first main result of this paper is the following theorem.
+Theorem 3.1 Suppose that Assumption 1.1 holds for (CI) such that Lρ < 241√2 . Let {(xk , x̄k )} be
+generated by (VrFRBS) using an estimator Sek for S k satisfying Definition 3.1. Suppose further that
+the stepsize η and the parameter triple (κ, Θ, Θ̂) in Definition 3.1 satisfy
+8ρ ≤ η < 3√12L
+
+and
+
+κL2 ≥ Θ + Θ̂.
+
+Then, for any K ≥ 0, any x⋆ ∈ zerM (Φ), and x̄K constructed by (8), we have
+
+
+
+
+PK
+1
+k
+k 2
+E ∥Gx̄K + ξ¯K ∥2 = K+1
+k=0 E ∥Gx + ξ ∥
+h
+i
+2
+5
+26
+13
+0
+⋆ 2
+0
+0 2
+∥x
+−
+x
+∥
++
+∥Gx
++
+ξ
+∥
++ 3κC(K+1)
+SK ,
+≤ 3C(K+1)
+2
+η
+2
+
+(21)
+
+(22)
+
+PK
+where SK := k=0 δk , C := 1 − 18L2 η 2 > 0, ξ k ∈ T xk for all 0 ≤ k ≤ K, and ξ¯K ∈ T x̄K .
+P∞
+If additionally S∞ := k=0 δk < +∞, then almost surely, we have
+∞
+X
+k=0
+
+∥Gxk + ξ k ∥2 < +∞
+
+and
+
+lim ∥Gxk + ξ k ∥ = 0
+
+k→∞
+
+for some ξ k ∈ T xk .
+
+(23)
+
+Moreover, if gra(T ) is closed and zer(Φ) = zerM (Φ) (in particular, if Φ is ρ-co-hypomonotone), then
+{xk } converges almost surely to a zer(Φ)-valued random variable x⋆ , a solution of (CI).
+1
+in (20) of Lemma 3.4. Then, (20) reduces to
+Proof First, let us choose c := 2η and γ := 2η
+h
+i k
+2
+2
+Θ̂)]
+2
+Ek [Pk+1 ] ≤ Pk − 1 − 4ρ
+−
+8L
+η
+ρ
++
+η
+∥y − xk ∥2 − 2η [κL −(Θ+
+∥xk − xk−1 ∥2
+η
+κ
+
+
+2
+− 12 1 − 16L2 η(ρ + η) ∥y k − xk−1 ∥2 + 2ηκδk .
+
+(24)
+
+4ρ
+1
+2
+Next, let us choose η > 0 such that 4ρ
+η ≤ 2 . Then, we have η ≥ 8ρ. In this case, we have 1− η −8L η ρ+
+ 1
+
+C
+1√
+1√
+2 2
+η ≥ 2 1 − 18L η =: 2 > 0 if we choose 8ρ ≤ η < 3L 2 . Therefore, if Lρ < 24 2 ≈ 0.029463, then
+by choosing 8ρ ≤ η < 3√12L , we can further simplify (24) as follows:
+
+
+
+2
+2
+2
+Θ̂)]
+Ek [Pk+1 ] ≤ Pk − C2 ∥y k − xk ∥2 + ∥y k − xk−1 ∥2 − 2η [κL −(Θ+
+∥xk − xk−1 ∥2 + 2ηκδk .
+κ
+
+(25)
+
+12
+
+Q. Tran-Dinh and N. Nguyen-Trung
+
+Substituting the inequality (13) into (25) and assuming that Θ + Θ̂ ≤ κL2 as in (21), we get
+2
+
+2
+
+Cη
+2η δk
+k 2
+Ek [Pk+1 ] ≤ Pk − 2(2+3L
+2 η 2 ) ∥w ∥ +
+κ .
+
+(26)
+
+Taking the full expectation on both sides of (26), we arrive at
+ k 2  2η2 δk
+Cη 2
+E [Pk+1 ] ≤ E [Pk ] − 2(2+3L
++ κ .
+2 η 2 ) E ∥w ∥
+Telescoping this inequality from k = 0 to K and noting that Pk ≥ 0, we obtain
+1
+K+1
+
+PK
+
+k=0 E
+
+
+
+
+2 2
+η )
+4(2+3L2 η 2 ) PK
+∥wk ∥2 ≤ 2(2+3L
+k=0 δk
+Cη 2 (K+1) E [P0 ] + κC(K+1)
+
+(27)
+
+1
+Since γ = 2η
+, ∆−1 = 0, x−2 = x−1 = x0 and y k = xk + η ŵk , we have y 0 = x0 + ηw0 . Thus, we can
+show from (19) that
+2
+
+P0 = ∥x0 + ηw0 − x⋆ ∥2 + (1 − γη)η 2 ∥w0 ∥2 ≤ 2∥x0 − x⋆ ∥2 + 5η2 ∥w0 ∥2 .
+1
+Using this bound and L2 η 2 ≤ 18
+into (27), we finally get
+h
+i
+ k 2
+PK
+13
+1
+2
+5
+26
+0
+⋆ 2
+0 2
+≤ 3C(K+1)
++ 3κC(K+1)
+SK ,
+k=0 E ∥w ∥
+K+1
+η 2 ∥x − x ∥ + 2 ∥w ∥
+
+PK
+where SK := k=0 δk . This proves (22) by noting that wk = Gxk + ξ k for ξ k ∈ T xk .
+P∞
+Next, since S∞ := k=0 δk < +∞, applying Lemma A.1 from Appendix A to (26), we can show
+P∞
+that k=0 ∥wk ∥2 < +∞ almost surely. Moreover, {Pk } also converges to P ∗ almost surely.
+P∞
+P∞
+If we apply again Lemma A.1 to (25), then we also obtain k=0 ∥y k −xk ∥2 < +∞ and k=0 ∥y k −
+P
+∞
+xk−1 ∥2 < +∞ almost surely. In this case, we also have k=0 ∥xk − xk−1 ∥2 < +∞ almost surely.
+From (14), we have
+Ek [∆k ] ≤ ∆k−1 − κ∆k−1 + Θ∥xk − xk−1 ∥2 + Θ̂∥xk−1 − xk−2 ∥2 + δk .
+P∞
+P∞
+Since k=0 δk < +∞ and k=0 ∥xk − xk−1 ∥2 < +∞ almost surely, applying Lemma A.1 to the
+P∞
+last estimate, we conclude that k=0 ∆k−1 < +∞ almost surely. Overall, we can conclude that the
+following limits hold almost surely:
+lim ∥xk − xk−1 ∥2 = 0,
+
+k→∞
+
+lim ∥y k − xk−1 ∥2 = 0,
+
+k→∞
+
+and
+
+lim ∆k = 0.
+
+k→∞
+
+(28)
+
+1
+, we have
+From (19) and γ = 2η
+
+1
+2η 2 (1 − κ)
+2η 2 Θ̂ k−1
+Pk := ∥y k − x⋆ ∥2 + ∥y k − xk−1 ∥2 +
+∆k−1 +
+∥x
+− xk−2 ∥2 .
+2
+κ
+κ
+Since limk→∞ Pk exists almost surely, using this fact and (28) in the last relation, we conclude that
+limk→∞ ∥y k − x⋆ ∥ exists almost surely. Since limk→∞ ∥xk − y k ∥ = 0 almost surely, limk→∞ ∥xk − x⋆ ∥
+also exists almost surely for any x⋆ ∈ zerM (Φ). Note that we can also use standard separability
+argument as in [76] if needed.
+Finally, since we assume that zerM (Φ) = zer(Φ), we also get x⋆ ∈ zer(Φ). On the one hand, since
+P∞
+k 2
+k
+k=0 ∥w ∥ < +∞ almost surely, we have limk→∞ ∥w ∥ = 0 almost surely. On the other hand, since
+G is L-Lipschitz continuous and gra(T ) is closed, gra(Φ) = gra(G + T ) is also closed. Next, because
+wk = Gxk + ξ k ∈ Gxk + T xk such that wk → 0 as k → ∞ and gra(Φ) is closed, we conclude that any
+limit point of {xk } belongs to zer(Φ). Applying Lemma A.2 from Appendix A, we can conclude that
+{xk } converges to a zer(Φ)-valued random variable x⋆ as a solution of (CI).
+□
+
+Unbiased and Biased Variance-Reduced Forward-Reflected-Backward Splitting Methods
+
+13
+
+Theorem 3.1 deserves some discussion. First, note that we have not attempted to optimize the
+admissible range of Lρ or the choice of η in Theorem 3.1. We believe these ranges can be improved
+with a sharper analysis. Second, the almost-sure convergence of the iterates, as in Theorem 3.1,
+has been established for other methods, but primarily under co-coercive and monotone assumptions,
+see, e.g., [25]. Third, the assumption zer(Φ) = zerM (Φ) in the last statement can be replaced by
+assuming that every cluster point x∗ of {xk } belongs to zerM (Φ). Finally, the closedness of gra(T )
+is not restrictive. For instance, it is well-known that if T is continuous, outer semicontinuous, or the
+subdifferential of a proper, closed, and convex function, then gra(T ) is closed.
+Let us compare Theorem 3.1 with recent related work. First, Theorem 3.1 differs fundamentally
+from many existing results, including [1, 17, 34, 38, 42], because of our construction of the unbiased
+stochastic estimator Sek . Second, our method also builds on the FRBS scheme as in [2], but our
+construction of Sek is different. In addition, we cover a broad class of estimators rather than only
+SVRG as in [2], and our Assumption 1.1 is weaker, since it also allows for nonmonotone problems.
+Third, Theorem 3.1 strengthens our recent results in [79], but for a different algorithm. Note that
+the algorithm in [79] does not reduce to the FRBS method we study here due to the choice of
+γ ∈ (1/2, 1). In addition, our method applies to both the finite-sum and expectation settings, permits
+more flexibility in constructing Sek in Definition 3.1 through the additional term δk , and establishes
+almost-sure convergence of the iterates.
+
+
+Remark 3.1 The stepsize η in Theorem 3.1 satisfies η ∈ 8ρ, 3√12L . Since Lρ < 241√2 , we have 8ρ <
+√1 , and hence such an η exists. If ρ = 0, i.e., (CI) has a weak-Minty solution x⋆ ∈ zer(Φ) (in
+3 2L
+particular, if Φ is monotone), then the condition Lρ < 241√2 is automatically satisfied. In this case, we
+
+1
+have 0 < η < 3√12L . This range of η is smaller than 0, 2L
+for the deterministic FRBS method [54].
+3.3 Oracle complexity of VrFRBS with concrete estimators
+We now estimate the oracle complexity of (VrFRBS) using concrete unbiased estimators given in
+Subsection 3.1. Let us start with the increasing mini-batch SGD estimator (15).
+Corollary 3.1 Under the same conditions and setting as in Theorem 3.1, suppose
+ that the SGD
+estimator (15) is used in (VrFRBS) with
+an
+increasing
+mini-batch
+size
+b
+:=
+O
+k
+. Then, for any
+k
+
+
+K
+¯K ∥2 ≤ ϵ2 , the expected total number of evaluations
+tolerance ϵ > 0, to obtain x̄K such that E ∥Gx̄
++
+ξ
+
+−1
+of G(·, ξ) is at most E [TG ] = O ϵ−4
+ln(ϵ
+)
+. In addition, the expected total number of JηT evaluations
+
+−2
+−1
+is at most E [TJ ] = O ϵ ln(ϵ ) .
+Proof It is easy to check that Sek generated by (15) satisfies Definition 3.1 if (16) holds. However, (16)
+2
+holds if we set δk = σbk . In this case, we get κ = 1 in Definition 3.1. If we choose bk := B(k +1) for some
+PK
+2 PK
+2
+1
+B > 0, then we have SK := k=0 δk = σB k=0 k+1
+≤ 2σ
+B ln(K + 1). For a given tolerance ϵ > 0, to
+
+
+13R20
+26
+guarantee E ∥Gx̄K + ξ¯K ∥2 ≤ ϵ2 , from (22), we require 3C(K+1)
++ 3κC(K+1)
+SK ≤ ϵ2 , where R20 :=
+ 2
+
+2
+R0
+2
+5
+0
+⋆ 2
+0
+0 2
+and O σ ln(K+1)
+≤ ϵ2
+η 2 ∥x − x ∥ + 2 ∥Gx + ξ ∥ . The last condition is satisfied if K = O
+ϵ2
+K+1
+
+hold simultaneously. Clearly, both conditions lead to the choice of K = O ϵ−2 ln(ϵ−1 ) . Consequently,
+the expected total number of G(·, ξ) evaluations is at most
+
+PK
+PK
+E [TG ] = 2 k=0 bk = 2Bσ 2 k=0 (k + 1) = Bσ 2 (K + 1)(K + 2) = O ϵ−4 ln(ϵ−1 ) .
+
+The expected total number of JηT evaluations is at most E [TJ ] = K = O ϵ−2 ln(ϵ−1 ) .
+□
+Corollary 3.2 Under the same condition and setting as in Theorem 3.1, suppose that the L-SVRG
+estimator (L-SVRG) is used in (VrFRBS). Then, for a given tolerance ϵ > 0, to obtain x̄K such that
+E[∥Gx̄K + ξ¯K ∥2 ] ≤ ϵ2 , we require the expected total number E [TG ] of evaluations of G(·, ξ), where
+
+14
+
+Q. Tran-Dinh and N. Nguyen-Trung
+
+
+
+
+(a) E [TG ] = O n2/3 ϵ−2
+for the finite-sum setting (F), where p = O n−1/3
+and b = O n2/3 .
+
+
+(b) E [TG ] = O ϵ−10/3 for the expectation setting (E), where p = O ϵ2/3 and b = O ϵ−4/3 .
+In both cases, the expected total number of JηT evaluations is at most E [TJ ] = O ϵ−2 .
+Proof (a) For the finite-sum case (F), since Sek is constructed by (L-SVRG), by Lemma 3.2, we have
+2
+4L2
+40
+2
+κ := p2 , Θ = 16L
+bp , Θ̂ = bp , and δk = 0. The second condition κL ≥ Θ + Θ̂ of (21) holds if p ≥ bp ,
+which leads to the choice b = p402 . For a given tolerance ϵ > 0, to guarantee E ∥Gx̄K + ξ¯K ∥2 ≤ ϵ2 ,
+13R2
+
+0
+≤ ϵ2 , where R20 := η22 ∥x0 − x⋆ ∥2 + 52 ∥Gx0 + ξ 0 ∥2 . The last condition
+from (22), we require 3C(K+1)
+2
+R
+leads to K = O ϵ20 . The expected total number of evaluations of Gi is at most
+
+E [TG ] = K(np + 2(1 − p)b) = O
+
+
+R20
+1
+ϵ2 (np + p2 ) .
+
+
+
+The right-hand side achieves its minimum if we choose p = O n−1/3 and b = O n2/3 , leading to
+n2/3 R20 
+E [TG ] = O
+, which completes the proof of (a).
+ϵ2
+(b) For the expectation setting (E), since Sek is constructed by (L-SVRG), by Lemma 3.2 again,
+2
+pσ 2
+8L2
+2
+we have κ := p2 , Θ = 32L
+bp , Θ̂ = bp , and δk = nk . The second condition κL ≥ Θ + Θ̂ of (21) holds
+P
+PK
+K
+80
+if p ≥ bp
+, which leads to the choice of b = p802 . Moreover, we have SK := k=0 δk = pσ 2 k=0 n1k =
+p(K+1)σ 2
+ n K
+
+if we use a fixed mega-batch size nk = n > 0. For a given tolerance ϵ > 0, to guarantee
+
+13R20
+26
+E ∥Gx̄ + ξ¯K ∥2 ≤ ϵ2 , from (22), we require 3C(K+1)
++ 3κC(K+1)
+SK ≤ ϵ2 . This condition holds if
+2
+R2 
+104
+both conditions K = O ϵ20 and 3pC(K+1)
+SK ≤ ϵ2 hold simultaneously. Since SK = p(K+1)σ
+, the
+n
+
+104σ 2
+2
+−2
+last condition holds if 3Cn ≤ ϵ , leading to the choice of n = O ϵ
+.
+The expected total number of evaluations of G(·, ξ) is at most
+E [TG ] = K(np + 2(1 − p)b) = O
+
+
+R20 p
+1
+ϵ2 ( ϵ2 + p2 ) .
+
+
+
+The right-hand side
+achieves its minimum if we choose p = O ϵ2/3 and b = O ϵ−4/3 , leading to
+
+1
+E [TG ] = O ϵ10/3
+as stated in Corollary 3.2.
+ Finally, in both cases, the expected total number of JηT
+−2
+evaluations is at most E [TJ ] = K = O ϵ
+.
+□
+Corollary 3.3 Under the same conditions and setting as in Theorem 3.1, suppose that the SAGA
+estimator (SAGA) is used in (VrFRBS). Then, for a given ϵ > 0, to achieve x̄K such that E[∥Gx̄K +
+
+ξ¯K ∥2 ] ≤ ϵ2 , we require
+the expected total number of Gi evaluations at most E [TG ] = O n + n2/3 ϵ−2 ,
+
+where b = O n2/3 . The expected total number of JηT evaluations is at most E [TJ ] = O ϵ−2 .
+2
+
+2
+
+n
+4L n
+b
+, Θ = 16L
+Proof Since Sek is constructed by (SAGA), by Lemma 3.3, we have κ := 2n
+b2 , Θ̂ = b2 ,
+b
+20n
+and √
+δk = 0. The second condition κL2 ≥ Θ + Θ̂ of (21) holds
+leads to the choice of
+ if K2n ≥ Kb22, which
+3
+2/3
+¯
+b = 40n . For a given tolerance ϵ > 0, to guarantee E ∥Gx̄ + ξ ∥ ≤ ϵ2 , from (22), we require
+13R20
+R20 
+2
+5
+2
+2
+0
+⋆ 2
+0
+0 2
+3C(K+1) ≤ ϵ , where R0 := η 2 ∥x − x ∥ + 2 ∥Gx + ξ ∥ . The last condition leads to K = O ϵ2 .
+n2/3 R2 
+The expected total number of Gi evaluations is at most E [TG ] = n + 2bK = O n + ϵ2 0 . Finally,
+the expected total number of JηT evaluations is at most E [TJ ] = K = O ϵ−2 .
+□
+
+The oracle complexity in Corollary 3.1 is O ϵ−4 ln(ϵ−1 ) , which matches known results in the
+literature for increasing mini-batch
+ SGD estimators, see, e.g., [12]. For the finite-sum setting (F),
+the oracle complexity O n2/3 ϵ−2 in Corollaries 3.2 and 3.3 coincides with
+ our recent work [79]. In
+contrast, for the expectation setting (E), the oracle complexity O ϵ−10/3 in Corollary 3.2 is new.
+This complexity is comparable to those obtained for SVRG-type methods in stochastic nonconvex
+optimization, see, e.g., [66]. Although some of these oracle complexity bounds align with existing
+results, our scheme (VrFRBS) is different from all of the aforementioned algorithms.
+
+Unbiased and Biased Variance-Reduced Forward-Reflected-Backward Splitting Methods
+
+15
+
+4 Biased Variance-Reduced FRBS Methods
+In this section, we develop a class of biased variance-reduced estimators and a new variant of the
+VrFRBS method for solving (CI). To the best of our knowledge, this is the first attempt to study such
+biased estimators for the class of nonmonotone problems covered by (CI) under Assumption 1.1.
+4.1 The class of biased variance-reduced estimators
+We introduce the following class of biased variance-reduced estimators Sek for S k defined by (7).
+Definition 4.1 Suppose that {xk }k≥0 is generated by (VrFRBS) and S k is defined by (7). For each
+k ≥ 0, let Sek be an Fk+1 -measurable stochastic estimator of S k , constructed using the fresh randomness sampled at iteration k. Let ek := Sek − S k be the approximation error. Suppose that there exist an
+Fk+1 -measurable nonnegative random variable ∆k , four nonnegative constants κ ∈ (0, 1], τ ∈ (0, 1],
+Θ ≥ 0, and Θ̂ ≥ 0, and a deterministic nonnegative sequence {δk }k≥0 such that, almost surely:
+
+
+E [ek ]
+= (1 − τ )ek−1 ,
+
+ k
+Ek [∥ek ∥2 ] ≤ Ek [∆k ],
+(29)
+
+
+ E [∆ ] ≤ (1 − κ)∆
+k
+k−1 2
+k−1
+k−2 2
++ Θ∥x − x
+∥ + Θ̂∥x
+−x
+∥ +δ .
+k
+
+k
+
+k−1
+
+k
+
+Here, we choose ∆−1 := 0 and x−1 = x−2 := x0 . We also choose (1 − τ )e−1 = s0 for a given vector s0 .
+ 
+Clearly, if τ ∈ (0, 1), then
+Sek in Definition 4.1 is biased. Moreover, from (29), we have E0 e0 =
+
+−1
+0
+0 2
+(1 −
+[∆0 ] ≤ δ0 . Therefore, we can show that ∥s0 ∥2 = ∥E0 e0 ∥2 ≤
+ τ 0)e 2  = s and E0 ∥e ∥ 0 ≤ E0√
+E0 ∥e ∥ ≤ δ0 , leading to ∥s ∥ ≤ δ0 . Next, we show that there are at least three estimators
+satisfying Definition 4.1. The first one is the loopless SARAH estimator (L-SARAH) based on [49],
+while the second and third estimators are two instances of the Hybrid-SGD class from [78].
+(a) The L-SARAH estimator. The SARAH estimator was introduced in [59], and its loopless
+variant was proposed in [49]. In this paper, we extend it to the setting of (CI).
+Given {xk } and an i.i.d. mini-batch Bk of a fixed size b, for all k ≥ 1, we construct Sek as follows:
+
+Sek−1 + 2GBk xk − 3GBk xk−1 + GBk xk−2 with probability 1 − p,
+Sek :=
+(SARAH)
+S k
+with probability p,
+P
+0
+k
+where x−1 = x0 , Se0 := S , GBk x = 1b ξ∈Bk G(x, ξ), and S is an unbiased estimator of S k such that
+k
+
+k
+
+k
+
+Ek [S ] = S k and Ek [∥S − S k ∥2 ] ≤ σk2 for some σk ≥ 0. We have at least two options of S .
+k
+
+(i) (Exact evaluation). We choose S = S k = 2Gxk − Gxk−1 as the exact evaluation of S k . In this
+k
+case, we have Ek [∥S − S k ∥2 ] = 0, leading to σk = 0.
+P
+k
+(ii) (Mega-batch evaluation). We set S = n1k ξ∈Mk (2G(xk , ξ) − G(xk−1 , ξ)), where Mk is a mega2
+
+batch of size nk . In this case, we get σk2 = nσk for σ given in Assumption 1.1(b).
+We have the following lemma, whose proof can be found in Appendix C.1.
+Lemma 4.1 Let Sek be an L-SARAH estimator generated by (SARAH) to approximate S k defined by
+2
+2
+(7). Then, it satisfies Definition 4.1 with τ = p, κ := p, Θ = 8(1−p)L
+, Θ̂ = 2(1−p)L
+, and δk := pσk2 .
+b
+b
+(b) The Hybrid-SGD estimator. The class of Hybrid-SGD estimators was introduced in [78] for
+nonconvex optimization, and now we extend it to handle (CI).
+Given {xk }k≥0 generated by our method, one i.i.d. mini-batch Bk of size b, and another i.i.d.
+mini-batch B̂k of size b̂ (B̂k may overlap with Bk ), we construct Sek as follows:
+
+
+k
+Sek := (1 − ω) Sek−1 + 2GBk xk − 3GBk xk−1 + GBk xk−2 + ωS B̂k ,
+(HSGD)
+
+16
+
+Q. Tran-Dinh and N. Nguyen-Trung
+
+P
+where ω ∈ (0, 1], x−2 = x−1 = x0 , Se0 is a given initial estimator of S 0 , GBk x = 1b ξ∈Bk G(x, ξ),
+k
+
+k
+
+and S B̂k is an unbiased estimator of S k constructed from B̂k such that EB̂k [S B̂k ] = S k and σk2 :=
+k
+
+EB̂k [∥S B̂k − S k ∥2 ] ≤ σ̄k2 . We have the following lemma, whose proof is deferred to Appendix C.2.
+Lemma 4.2 Let Sek be the Hybrid-SGD estimator generated by (HSGD) to approximate S k defined
+2 2
+L
+by (7). Then, it satisfies Definition 4.1 with τ := ω ∈ (0, 1], κ := ω(2 − ω) ∈ (0, 1], Θ = 8C(1−ω)
+,
+b
+2
+
+2
+
+L
+Θ̂ = 2C(1−ω)
+, and δk := Cω 2 σk2 , where C := 1 if Bk is independent of B̂k , and C := 2, otherwise.
+b
+
+(c) The Hybrid-SVRG estimator. We modify the (HSGD) estimator by replacing the unbiased
+k
+SGD term S B̂k by the SVRG estimator (L-SVRG), leading to the following Hybrid-SVRG estimator.
+Given {xk }k≥0 generated by our method, one i.i.d. mini-batch Bk of size b, and another i.i.d. minibatch B̂k of size b̂ (B̂k can overlap with Bk ), we construct Sek as follows:
+
+
+k
+(HSVRG)
+Sek := (1 − ω) Sek−1 + 2GBk xk − 3GBk xk−1 + GBk xk−2 + ωS B̂k ,
+P
+where ω ∈ (0, 1], x−2 = x−1 = x0 , Se0 is a given initial estimator of S 0 , GBk x = 1b ξ∈Bk G(x, ξ), and
+k
+
+S B̂k is the (L-SVRG) estimator. We have the following lemma, whose proof is in Appendix C.3.
+Lemma 4.3 Let Sek be the Hybrid-SVRG estimator generated by (HSVRG) to approximate S k . Then,
+it satisfies Definition 4.1 with
+
+2
+2
+,
++ 8(1+µ)ω
+τ := ω ∈ (0, 1], κ := min{ω(2 − ω), p4 } ∈ (0, 1], Θ := 8L2 C(1−ω)
+b
+b̂p2
+
+2
+2
+2 2
+σ
+Θ̂ := 2L2 C(1−ω)
++ 8(1+µ)ω
+, and δk := 2(1+µ)ω
+,
+b
+µnk
+b̂p2
+where
+⋄ C := 1 if Bk is independent of B̂k , and C := 2, otherwise;
+k
+⋄ µ := 0 if Gwk is evaluated exactly in the SVRG term S B̂k with Gwk = Gwk ; and µ > 0 arbitrarily
+P
+k
+if Gwk = n1k ξ∈Mk G(wk , ξ) is a mega-batch estimator of size nk in the SVRG term S B̂k .
+Here, we use the convention 0c := 0 for any c > 0. Note that if we choose Bk = B̂k , then the (HSVRG)
+estimator requires 2b evaluations of G(·, ξ) per iteration (with probability 1 − p), which is the same
+as in (HSGD) as well as in (L-SVRG).
+4.2 Convergence analysis of VrFRBS with biased variance-reduced estimators
+We analyze the convergence of (VrFRBS) using a biased estimator Sek satisfying Definition 4.1. For
+this purpose, we consider the following intermediate function:
+) k−1
+Qk := ∥y k − x⋆ ∥2 + (1 − γη)∥y k − xk−1 ∥2 + c2η
+∥xk−1 − y k−1 ∥2 + 2η(1−τ
+⟨e
+, x⋆ − y k−1 ⟩,
+τ
+1τ
+
+(30)
+
+where x⋆ ∈ zerM (Φ), and γ > 0 and c1 > 0 are given constants, determined later.
+We start our analysis with the following two technical lemmas, whose proofs can be found in
+Appendix C.4 and Appendix C.5, respectively.
+Lemma 4.4 Suppose that Assumption 1.1 holds for (CI). Let {xk } be generated by (VrFRBS) using
+Sek that satisfies Definition 4.1. Then, for any positive constants γ, c, c1 , c2 , we have
+h
+i k
+4ρ
+2η
+2
+1
+2
+Ek [Qk+1 ] ≤ Qk − 1 − c2η
+−
+−
+−
+2L
+η
+c
++
+4ρ
++
++
+∥y − xk ∥2
+η
+c2
+γ
+c2
+1τ
+n
+h
+io k
+(31)
+− 1 − γη − c2η
++ 2L2 η c + 4ρ + γ1 + 2η
+∥y − xk−1 ∥2
+c2
+1τ
+
+
+
+− cL2 η∥xk − xk−1 ∥2 + η 2η + cτ1 + c2 η Ek ∥ek ∥2 .
+
+Unbiased and Biased Variance-Reduced Forward-Reflected-Backward Splitting Methods
+
+17
+
+In addition, we also have
+∥y k − xk−1 ∥2 +
+Qk ≥ 34 ∥y k − x⋆ ∥2 + 1−2γη
+2
+
+2η
+1
+c1 τ − 2
+
+
+
+2 2
+
+) η
+∥xk−1 − y k−1 ∥2 − 8(1−τ
+∥ek−1 ∥2 .
+τ2
+
+(32)
+
+1
+Lemma 4.5 For Qk defined by (30) with c1 := 4η
+τ and γ := 4η , we consider the following Lyapunov
+function:
+ k−1
+
+2
+2
+8(1−τ )2 η 2
+12
+12
+(33)
+Lk := Qk + Θ̂η
+− xk−2 ∥2 + (1−κ)η
+∥ek−1 ∥2 .
+κ
+τ 2 + 10 ∥x
+κ
+τ 2 + 10 ∆k−1 +
+τ2
+
+Under the same condition and setting as in Lemma 4.4, we have the following almost sure estimate:
+h
+i k
+L2 η
+∥y − xk ∥2
+Ek [Lk+1 ] ≤ Lk − 41 − 4ρ
+−
+33η
++
+16ρ
+η
+2
+h
+i
+
+2 2
+2
+(34)
+− 1 − L η 33η + 16ρ ∥y k − xk−1 ∥2 − 8(1−τ2) η ∥ek−1 ∥2
+4
+
+2
+
+τ
+
+
+− η 2 4L2 −
+
+ Θ+Θ̂  k
+12
+∥x − xk−1 ∥2 +
+τ 2 + 10
+κ
+
+η 2 δk
+12
+τ 2 + 10
+κ .
+
+
+
+Moreover, we also have the following almost sure lower bound
+Lk ≥ 43 ∥y k − x⋆ ∥2 .
+
+(35)
+
+Our second main result of this paper is the following theorem.
+Theorem 4.1 Suppose that Assumption 1.1 holds for (CI) such that Lρ < 32√1134 . Let {(xk , x̄k )} be
+generated by (VrFRBS) using a biased estimator Sek for S k satisfying Definition 4.1. Suppose further
+that the stepsize η and the parameter quadruple (τ, κ, Θ, Θ̂) in Definition 4.1 satisfy
+32ρ ≤ η < L√1134 ,
+
+and
+
+4L2 τ 2 κ ≥ 22(Θ + Θ̂).
+
+Then, for any K ≥ 0, any x⋆ ∈ zerM (Φ), and for x̄K constructed by (8), we have
+
+
+
+
+PK
+1
+k
+k 2
+E ∥Gx̄K + ξ¯K ∥2 = K+1
+k=0 E ∥Gx + ξ ∥
+h
+i
+17
+11
+2
+0
+⋆ 2
+0
+0 2
+≤ C1 (K+1)
+∥x
+−
+x
+∥
++
+∥Gx
++
+ξ
+∥
++ C1 τ 2356
+2
+η
+4
+κ(K+1) SK ,
+
+(36)
+
+(37)
+
+PK
+where SK := k=0 δk , C1 := 1 − 134L2 η 2 > 0, ξ k ∈ T xk for 0 ≤ k ≤ K, and ξ¯K ∈ T x̄K .
+P∞
+If additionally S∞ := k=0 δk < +∞, then almost surely, we have
+∞
+X
+k=0
+
+∥Gxk + ξ k ∥2 < +∞
+
+and
+
+lim ∥Gxk + ξ k ∥ = 0
+
+k→∞
+
+for some ξ k ∈ T xk .
+
+(38)
+
+Moreover, if gra(T ) is closed and zerM (Φ) = zer(Φ), then {xk } converges almost surely to a zer(Φ)valued random variable x⋆ , a solution of (CI).
+1
+1
+Proof First, let us choose η > 0 such that 4ρ
+η ≤ 8 , leading to η ≥ 32ρ. In this case, we have 4 −
+
+2
+4ρ
+L η
+33η + 16ρ ≥ 18 (1 − 134L2 η 2 ) =: C81 > 0 if we choose 32ρ ≤ η < L√1134 as in (36), provided
+η − 2
+
+that Lρ < 32√1134 . Moreover, since τ 2 ≤ 1, the condition 4L2 τ 2 κ ≥ 22(Θ + Θ̂) from (36) also implies
+ Θ̂
+Θ̂)
+≥ 4L2 − 22(Θ+
+≥ 0. In this case, we can simplify (34) as follows:
+4L2 − τ122 + 10 Θ+
+κ
+τ 2κ
+
+
+2
+)2 η 2
+δk
+(39)
+Ek [Lk+1 ] ≤ Lk − C81 ∥y k − xk ∥2 + ∥y k − xk−1 ∥2 − 8(1−τ
+∥ek−1 ∥2 + 22η
+τ2
+τ 2κ .
+Next, taking the full expectation on both sides of (39) and dropping the penultimate term, we obtain
+
+
+2
+δk
+E [Lk+1 ] ≤ E [Lk ] − C81 E ∥y k − xk ∥2 + ∥y k − xk−1 ∥2 + 22η
+τ 2κ
+2
+
+2
+
+C1 η
+22η δk
+k 2
+≤ E [Lk ] − 8(2+3L
+2 η 2 ) ∥w ∥ +
+τ 2κ ,
+
+18
+
+Q. Tran-Dinh and N. Nguyen-Trung
+
+where we have used (13) in the last inequality. Telescoping this inequality from k := 0 to k := K and
+PK
+denoting SK := k=0 δk , we can show that
+1
+K+1
+
+PK
+
+k=0 E
+
+ k 2
+2 2
+η )
+176(2+3L2 η 2 )
+∥w ∥ ≤ 8(2+3L
+C1 η 2 (K+1) E [L0 ] + C1 τ 2 κ(K+1) SK .
+
+(40)
+
+1
+Now, since γ = 4η
+, x−2 = x−1 = y −1 = x0 , e−1 = 0, and y 0 = x0 + ηw0 , we have
+2
+
+0 2
+E [L0 ] ≤ E [Q0 ] ≤ ∥x0 + ηw0 − x⋆ ∥2 + (1 − γη)η 2 ∥w0 ∥2 ≤ 2∥x0 − x⋆ ∥2 + 11η
+4 ∥w ∥ .
+1
+Using this inequality and L2 η 2 ≤ 134
+, we obtain from (40) the estimate (37).
+P∞
+Finally, the almost sure summability bound k=0 ∥Gxk + ξ k ∥2 < +∞ and the almost-sure convergence of {xk } in the remaining parts are similar to the proof of Theorem 3.1.
+□
+
+In terms of convergence rates, Theorem 4.1 still achieves a O 1/k best-iterate rate for the expected
+squared residual norm E[∥Gxk + ξ k ∥2 ], as in Theorem 3.1. However, the second condition 4κτ 2 L2 ≥
+22(Θ + Θ̂) in (36) differs from the requirement κL2 ≥ Θ + Θ̂ in (21), which leads to different oracle
+complexities. To the best of our knowledge, Theorem 4.1 is the first result in the literature to establish
+both a convergence rate and almost-sure convergence for biased variance-reduced methods that
+solve (CI) under Assumption 1.1.
+
+4.3 Oracle complexity of VrFRBS with concrete estimators
+In this subsection, we derive the oracle complexity of (VrFRBS) using three concrete estimators:
+L-SARAH, Hybrid-SGD, and Hybrid-SVRG presented in Subsection 4.1.
+Corollary 4.1 Under the same conditions and settings as in Theorem 4.1, we assume that the LSARAH estimator Sek defined by (SARAH) is used in (VrFRBS). Then, for a given tolerance ϵ > 0,
+the expected total number E [TG ] of G(·, ξ) calls to achieve E[∥Gx̄K + ξ¯K ∥2 ] ≤ ϵ2 is at most
+
+
+
+k
+(a) O n3/4ϵ−2 for the finite-sum setting (F), where S :=S k , p := O n−1/4 , and b := O n3/4
+.
+
+(b) O ϵ−5 for the expectation setting (E), where p = O ϵ , b = O ϵ−3 , and nk = n = O ϵ−4 .
+In both settings, the expected total number of JηT evaluations is at most E [TJ ] = O ϵ−2 .
+k
+
+Proof (a) For the finite-sum setting (F), since S = S k , we have SK ≤ S∞ = 0, and (37) reduces to
+
+
+17R20
+E ∥Gx̄K + ξ¯K ∥2 ≤ C1 (K+1)
+,
+
+where
+
+0
+0 2
+R20 := η22 ∥x0 − x⋆ ∥2 + 11
+4 ∥Gx + ξ ∥ .
+
+
+
+For a given tolerance ϵ > 0, to achieve E ∥Gx̄K + ξ¯K ∥2 ≤ ϵ2 , from the last inequality, we require
+17R2
+
+2
+
+2
+
+, and Θ̂ = 2(1−p)L
+K = C1 ϵ20 . Moreover, from Lemma 4.1, since τ = p, κ = p2 , Θ = 8(1−p)L
+b
+b  , the
+110
+2 2
+3
+second condition 4L τ κ ≥ 22(Θ+Θ̂) in (36) holds if p ≥ b . Hence, we can choose b := O p13 ≥ 110
+p3
+to fulfill this condition. In this case, the expected total number of Gi evaluations is at most
+E [TGi ] = K(2pn + 2(1 − p)b) = O
+
+R20 (pn+p−3 ) 
+.
+ϵ2
+
+
+n3/4 R20 
+, then E [TGi ] = O
+. The expected total number of JηT
+Clearly, if we choose p := O n−1/4
+ϵ2
+
+evaluations is E [TJ ] = K = O ϵ−2 .
+2
+PK
+PK pσ2
+(b) For the expectation setting (E), we have SK :=
+= p(K+1)σ
+. From
+k=0 δk =
+k=0 n
+n
+
+
+2(1−p)L2
+8(1−p)L2
+p
+K
+K 2
+¯
+Lemma 4.1, since τ = p, κ = 2 , Θ =
+, and Θ̂ =
+, to achieve E ∥Gx̄ + ξ ∥ ≤ ϵ2 ,
+b
+b
+from (37), we require
+17R20
+17R20
+712
+712σ 2
+2
+C1 (K+1) + C1 p3 (K+1) SK = C1 (K+1) + C1 p2 n ≤ ϵ .
+
+Unbiased and Biased Variance-Reduced Forward-Reflected-Backward Splitting Methods
+34R2
+
+19
+
+2
+
+2
+0
+This condition holds if both C1 (K+1)
+≤ ϵ2 and 1424σ
+C1 p2 n ≤ ϵ are simultaneously satisfied. These con2
+
+
+R
+ditions hold if we choose K = O ϵ20 and p = O ϵ√1 n . In this case, we still choose b = O p13 to
+guarantee the second condition of (36). As a consequence, the expected total number of G(·, ξ) calls
+is at most
+ 2 √
+
+R
+E [TG ] = K(2np + 2(1 − p)b) = O ϵ20 ϵn + n3/2 ϵ3 .
+
+
+
+1/2 
+Clearly, if we choose n3/2 ϵ3 = O n ϵ , or equivalently, n = O ϵ14 , then weobtain E [TG ] = O ϵ−5 .
+The expected total number of JηT evaluations remains E [TJ ] = K = O ϵ−2 .
+□
+Corollary 4.2 Under the same conditions and settings as in Theorem 4.1, we assume
+that the Hybrid
+SGD estimator Sek defined by (HSGD) is used in (VrFRBS) with b = b̂ = O ϵ−3 for a given tolerance
+K
+ϵ > 0. Then, the expected total numbers
+and
+ of G(·, ξ) calls −2
+ JηT evaluations to achieve E[∥Gx̄ +
+K
+2
+2
+−5
+ξ¯ ∥ ] ≤ ϵ are at most E[TG ] = O ϵ
+and E [TJ ] = O ϵ
+, respectively.
+Proof Since Sek is constructed by (HSGD), by Lemma 4.2, we have τ := ω, κ := ω(2 − ω), Θ =
+2 2
+2 2
+PK
+L
+16(1−ω)2 L2
+, Θ̂ = 4(1−ω)
+, and δk := 2ω 2 σk2 . Thus, we get SK = k=0 δk = 2σ ω b̂(K+1) . The second
+b
+b
+
+
+
+condition 4L2 τ 2 κ ≥ 22(Θ + Θ̂) in (36) holds if b = O 13 . To achieve E ∥Gx̄K + ξ¯K ∥2 ≤ ϵ2 , from
+ω
+
+(37), we require
+17R20
+17R20
+356
+712σ 2
+2
+C1 (K+1) + C1 κτ 2 (K+1) SK ≤ C1 (K+1) + C1 ω b̂ ≤ ϵ .
+
+This condition holds if we choose K = O
+of G(·, ξ) evaluations is at most
+
+2 
+R20 
+and b̂ = O ϵσ2 ω . Therefore, the expected total number
+ϵ2
+
+E [TG ] = K(2b + 2b̂) = O
+
+R20
+ϵ2
+
+1
+σ2
+ω 3 + ϵ2 ω
+
+
+
+.
+
+
+
+In particular,
+if we choose ω = O ϵ , then we get E [TG ] = O ϵ−5 . In this case, both
+b and b̂ are
+
+
+O ϵ−3 . The expected total number of JηT evaluations remains E [TJ ] = K = O ϵ−2 .
+□
+Corollary 4.3 Under the same conditions and settings as in Theorem 4.1, we assume that the HSVRG estimator Sek defined by (HSVRG) is used in (VrFRBS). Then, for a given tolerance ϵ > 0,
+the expected total number E [TG ] of G(·, ξ) calls to achieve E[∥Gx̄K + ξ¯K ∥2 ] ≤ ϵ2 is at most
+
+
+k
+(a) O n3/4 ϵ−2 for the finite-sum setting (F), where we choose S := S k , p := O n−1/4 , b :=
+
+
+O n3/4 , and b̂ := O n3/4 .
+
+
+
+
+(b) O ϵ−5 for the expectation setting (E), where we choose p = O ϵ , b = O ϵ−3 , b̂ = O ϵ−3 , and
+nk = n = O ϵ−3 .
+
+In both settings, the expected total number of JηT evaluations is at most E [TJ ] = O ϵ−2 .
+Proof (a) For the finite-sum setting (F), since we use the exact evaluation for Gwk , we have δk = 0,
+leading to SK ≤ S∞ = 0. Then, (37) reduces to
+
+
+17R20
+E ∥Gx̄K + ξ¯K ∥2 ≤ C1 (K+1)
+
+with
+
+0
+0 2
+R20 := η22 ∥x0 − x⋆ ∥2 + 11
+4 ∥Gx + ξ ∥ .
+
+
+
+17R2
+R2 
+To achieve E ∥Gx̄K + ξ¯K ∥2 ≤ ϵ2 , we require K := C1 ϵ20 = O ϵ20 . If we choose ω sufficiently small
+p
+such that ω(2
+Lemma 4.3, since τ = ω, κ = ω(2 − ω),
+h − ω) ≤ 4 ,i then we have κh= ω(2 − ω). From
+i
+2
+(1−ω)2
++ 4ω
+b
+b̂p2
+
+2
+
+2
+
+, and Θ̂ = 4L2 (1−ω)
++ 4ω
+, the condition 4L2 τ 2 κ ≥ 22(Θ + Θ̂) in (36)
+b
+b̂p2
+i
+h
+2
+2
+becomes 4L2 ω 3 (2 − ω) ≥ 440L2 (1−ω)
++ 4ω
+, which holds if
+b
+b̂p2
+Θ = 16L2
+
+3
+(1−ω)2
+≤ ω (2−ω)
+b
+220
+
+3
+
+and
+
+4ω 2
+≤ ω (2−ω)
+.
+220
+b̂p2
+
+20
+
+Q. Tran-Dinh and N. Nguyen-Trung
+
+
+ω3
+. Thus, we can choose b := O ω13 ≥ 220
+Since ω ∈ (0, 1], the first condition holds if 1b ≤ 220
+ω 3 . Similarly,
+
+ω
+1
+880
+the second condition holds if b̂p4 2 ≤ 220
+. In this case, we can choose b̂ := O ωp
+≥
+2
+ωp2 . Therefore,
+the expected total number of Gi evaluations is at most
+E [TG ] = K(2b + 2b̂ + np) = O
+
+
+
+R20
+ϵ2
+
+1
+1
+ω 3 + ωp2 + np
+
+
+
+.
+
+
+
+
+R2
+In particular, if we choose ω := O p ≤ p8 , then E [TG ] = O ϵ20 p13 +np . Moreover, if p = O n−1/4 ,
+
+
+R2 n3/4 
+then we get E [TG ] = O 0ϵ2
+. In this case, we obtainb = O n3/4 and b̂ = O n3/4 . The expected
+total number of JηT evaluations is E [TJ ] = K = O ϵ−2 .
+2
+2
+PK
+PK
+2 2
+. If we
+(b) For the expectation setting (E), we have SK := k=0 δk = k=0 2ωnσ = 2ω (K+1)σ
+n
+choose ω sufficiently small such thathω(2 − ω) ≤ p4i , then we haveh κ = ω(2 − ω).
+From
+Lemma
+4.3,
+i
+2
+
+2
+
+2
+
+2
+
+since τ = ω, κ = ω(2 − ω), Θ = 16L2 (1−ω)
++ 8ω
+, and Θ̂ = 4L2 (1−ω)
++ 8ω
+, we can still choose
+b
+b
+b̂p2
+b̂p2
+
+
+1
+1
+2 2
+b := O ω3 and b̂ := O ωp2 to satisfy the condition 4L τ κ ≥ 22(Θ + Θ̂) in (36).
+
+
+Now, to achieve E ∥Gx̄K + ξ¯K ∥2 ≤ ϵ2 , from (37), we require
+17R20
+17R20
+356
+712σ 2
+2
+C1 (K+1) + C1 τ 2 κ(K+1) SK ≤ C1 (K+1) + C1 ωn ≤ ϵ .
+34R2
+
+2
+
+2
+0
+This condition holds if both C1 (K+1)
+≤ ϵ2 and 1424σ
+C1 ωn ≤ ϵ are simultaneously satisfied. These condi2
+
+R
+tions hold if we choose K = O ϵ20 and ω = O ϵ21n . As a consequence, the expected total number
+of G(·, ξ) calls is at most
+
+E [TG ] = K(2b + 2b̂ + np) = O
+
+
+
+R20
+ϵ2
+
+1
+1
+ω 3 + ωp2 + np
+
+
+
+.
+
+
+
+In particular, if we choose ω := O p ≤ p8 , then we also have p = O ϵ21n . This choice leads to
+
+
+
+R2
+R2
+E [TG ] = O ϵ20 p13 + np = O ϵ20 ϵ6 n3 + ϵ13 . If we choose n = O ϵ−3 , then this complexity
+
+
+
+
+
+becomes E [TG ] = O ϵ−5 . In this case, we have p = O ϵ , ω = O ϵ , b = O ϵ−3 , and b̂ = O ϵ−3 .
+The expected total number of JηT evaluations is E [TJ ] = K = O ϵ−2 .
+□
+
+For the finite-sum setting (F), Corollaries 4.1 and 4.3 both yield an oracle complexity of O n3/4 ϵ−2 .
+This improves upon deterministic FRBS by a factor of n1/4 . However, it is worse than the O n2/3 ϵ−2
+1
+complexity obtained by the unbiased SVRG and SAGA variants in Subsection 3.3 by a factor n 12 . We
+believe this gap is likely an artifact of our analysis rather than a limitation of the estimators themselves.
+This behavior also contrasts with nonconvex optimization, where biased variance-reduced estimators
+such as SARAH and Hybrid SGD can achieve optimal oracle complexities that are better than those of
+SVRG and SAGA. It therefore remains an open question whether biased variance-reduced estimators
+in (VrFRBS) can achieve a better oracle complexity than unbiased ones when solving (CI).
+
+For the expectation setting (E), Corollaries 4.1, 4.2, and 4.3 give an oracle complexity of O ϵ−5 ,
+which is worse than O ϵ−10/3 for SVRG and O ϵ−4 ln(ϵ−1 ) for the increasing mini-batch SGD
+variant. Again, we conjecture that this gap is an artifact of our analysis.
+5 Numerical Experiments
+In this section, we provide two numerical examples to evaluate our methods and compare them with
+recent algorithms from the literature. All algorithms are implemented in Python and run on the
+Longleaf HPC cluster using NVIDIA A100 (40 GB) and L40 (48 GB) GPUs.
+
+Unbiased and Biased Variance-Reduced Forward-Reflected-Backward Splitting Methods
+
+21
+
+5.1 AUC optimization for classification with imbalanced data
+(a) Mathematical model. Many real-world machine learning tasks such as bot detection, financial fraud identification, and medical diagnosis frequently require solving classification problems with
+highly imbalanced data. In these scenarios, training a classifier based on accuracy is often ineffective (i.e., the model only needs to assign the negative label to all instances to achieve near perfect
+accuracy), necessitating the use of alternative objectives.
+The Area Under the ROC Curve (AUC) is a robust metric for such cases, quantifying the probability that a classifier ranks a randomly chosen positive instance higher than a randomly chosen negative
+instance. However, directly optimizing AUC is computationally expensive because its pairwise nature
+requires comparing O(n2 ) pairs for n data instances, which is prohibitive for large-scale datasets. To
+overcome this challenge, [83] introduced a reformulation based on the square loss, transforming the
+problem into the following minimax optimization model:
+Z
+min max
+L(w, a, b, α; z)dρ(z),
+(41)
+(w,a,b)∈Ω1 α∈Ω2
+
+Z
+
+where z := (x, y) ∈ Z represents i.i.d. samples drawn from an unknown distribution ρ on Z = X × Y,
+κ := supx∈X ∥x∥ < +∞, Ω1 := {(w, a, b) ∈ Rd+2 : ∥w∥ ≤ R, |a| ≤ Rκ, |b| ≤ Rκ}, Ω2 := {α ∈ R :
+|α| ≤ 2Rκ}, and the function L is defined for a data point z = (x, y) as follows:
+L(w, a, b, α; z) := (1 − q)(w⊤ x − a)2 I[y=1] + q(w⊤ x − b)2 I[y=−1]
+
++ 2(1 + α) qw⊤ xI[y=−1] − (1 − q)w⊤ xI[y=1] − q(1 − q)α2 .
+Here, w represents the model parameters, a and b are the estimated mean scores for the positive and
+negative classes, respectively, α is the dual variable, and q is the prior probability of the positive class.
+If we assume that ρ is a uniform distribution, then (41) can equivalently be written as the following
+finite-sum minimax optimization problem:
+o
+n
+Pn
+min max f (w, a, b) + n1 i=1 Li (w, a, b, α; zi ) − g(α) ,
+(42)
+d+2 α∈R
+w,a,b∈R
+
+where Li (w, a, b, α) := L(w, a, b, α; zi ), and f (w, a, b) := δΩ1 (w, a, b) and g(α) := δΩ2 (α) are the
+indicators of Ω1 and Ω2 , respectively. Let us define
+ 
+
+
+
+
+w
+∇w Li (w, a, b, α)
+∂w f (w, a, b)
+a
+ ∇a Li (w, a, b, α) 
+ ∂a f (w, a, b) 
+
+
+
+
+
+x := 
+ b  , Gi x :=  ∇b Li (w, a, b, α)  , and T x :=  ∂b f (w, a, b)  ,
+α
+−∇α Li (w, a, b, α)
+∂α g(α)
+Then, the optimality condition of problem (42) can be written as 0 ∈ Gx + T x, where Gx =
+Pn
+1
+i=1 Gi x. This is exactly of the finite-sum form (2) in the setting (F).
+n
+Moreover, if we denote by I+ := {i ∈ [n] : yi = 1} and I− := {i ∈ [n] : yi = −1} the index
+sets of positive and negative classes, respectively, by n+ := |I+ | and n− := |I− | their corresponding
+P
+P
+cardinalities, by µ+ := n1+ i∈I+ xi and µ− := n1− i∈I− xi their corresponding class means, and by
+P
+P
+1
+⊤
+S+ := n1+ i∈I+ xi x⊤
+i and S− := n−
+i∈I− xi xi their corresponding class second-moment matrices,
+then we can express G as an affine mapping Gx = Qx + r, where the matrix Q is given by
+
+
+S+ + S−
+−µ+ −µ− µ− − µ+
+
+
+−µ⊤
+1
+0
+0
++
+,
+Q := 2q(1 − q) 
+⊤
+
+
+−µ−
+0
+1
+0
+⊤
+−(µ− − µ+ )
+0
+0
+1
+which completely depends on the dataset. Thus, G is L-Lipschitz continuous with L := ∥Q∥2 .
+
+22
+
+Q. Tran-Dinh and N. Nguyen-Trung
+
+(b) Data generation and experiment setup. We generate a synthetic imbalanced dataset consisting of n samples and d features. The feature matrix X ∈ Rn×d is sampled from a standard normal
+distribution N (0, 1), and a ground truth weight vector w∗ ∈ Rd is generated from the same distribution and normalized to unit norm. The noisy scores are then computed as s = Xw∗ + ϵ, where
+ϵ ∼ N (0, σ 2 ) represents additive noise. To strictly enforce a target positive class ratio q, binary labels
+y ∈ {1, −1}n are assigned by thresholding the scores at the (1 − q)-th percentile.
+We consider two experiments: Experiment 1 with n = 50, 000 and d = 250, leading to p = 253,
+and Experiment 2 with n = 100, 000 and d = 500, leading to p = 503. Each experiment is run five
+∥F xk ∥
+times, and then we report the average relative forward-backward splitting residual norm ∥Fηη x0 ∥ over
+1000 epochs, where one epoch corresponds to n component-operator evaluations of Gi .
+(c) Algorithms and parameters. We consider 6 variants of our VrFRBS method with different
+variance-reduced estimators: 3 unbiased ones — L-SVRG (VrFRBS-SVRG), SAGA (VrFRBS-SAGA), and
+increasing mini-batch SGD (VrFRBS-SGD (imb)), and 3 biased instances — SARAH (VrFRBS-SARAH),
+HSGD (VrFRBS-HSGD), and HSVRG (VrFRBS-HSVRG). The two competitors are the variance-reduced
+forward-reflected-backward splitting scheme (VFRBS) in [2] and the variance-reduced extragradient
+method (VEG) in [1]. Both VFRBS and VEG are variants of EG and use loopless SVRG estimators.
+After tuning each method, the parameters used in these algorithms are chosen as follows:
+1
+, a mini-batch size b = ⌊0.5n2/3 ⌋, and p = n−1/3 .
+⋄ For VrFRBS-SVRG, we choose η = 5L
+1
+⋄ For VrFRBS-SAGA, we choose η = 14L , a mini-batch size b = ⌊0.5n2/3 ⌋.
+1
+1
+⋄ For VrFRBS-SGD (imb), we choose η = 2L
+(Experiment 1 ) and η = 4.5L
+(Experiment 2 ), and an
+3/4
+increasing mini-batch size bk = min{n, max{1, ⌊0.01n(k + 1) ⌋}}.
+1
+⋄ For VrFRBS-SARAH, we choose η = 3.5L
+, a mini-batch size b = ⌊0.25n3/4 ⌋, and p = n−1/4 .
+1
+⋄ For VrFRBS-HSGD, we choose η = 1.5L
+, a mini-batch size b = ⌊0.25n3/4 ⌋, ω = 0.5.
+1
+⋄ For VrFRBS-HSVRG, we choose η = 5.5L , a mini-batch size b = ⌊0.25n3/4 ⌋, p = n−1/3 , and ω = 0.5.
+⋄ For VFRBS,
+we set η = 7ηdef and a mini-batch size b = ⌊0.5n2/3 ⌋, and p = n−1/3 , where ηdef :=
+√
+0.95(1− 1−p)
+is its theoretical default stepsize.
+2L
+⋄ For √VEG, we choose η = 6ηdef and a mini-batch size b = ⌊0.5n2/3 ⌋, and p = n−1/3 , where ηdef :=
+0.95 1−α
+is its theoretical default stepsize with α := 1 − p.
+L
+
+Note that the stepsize η above for each algorithm is manually tuned to achieve the best performance.
+Consequently, some values exceed the theoretical thresholds established in the theorems, which are
+sufficient but not necessarily optimal. Similarly, the stepsizes for the VFRBS and VEG baselines are
+larger than those originally proposed, as the theoretical values did not yield the best results in our
+experiments.
+(d) Numerical results. The numerical results are presented in Figure 1, where the vertical axis
+∥F xk ∥
+
+shows the relative residual norm ∥Fηη x0 ∥ , while the horizontal axis shows the number of epochs.
+As illustrated in Figure 1, VrFRBS-SVRG emerges as the most efficient algorithm in this experiment.
+It converges slightly faster than the three variants of (VrFRBS) utilizing (SAGA), (SARAH), and
+(HSVRG) estimators, while significantly outperforming the remaining methods. Interestingly, unlike
+in stochastic optimization, so far, we observe that biased estimators such as SARAH or HSVRG do not
+surpass unbiased ones in this more general minimax setting. This observation is consistent with our
+theoretical oracle-complexity results. The two baseline competitors, VFRBS and VEG, do not converge
+as rapidly as our top-performing variants, though they remain faster than or at least comparable
+to the VrFRBS-HSGD variant. Comparing the two hybrid-type biased estimators, the variant using
+(HSVRG) strongly outperforms the one using (HSGD). This superiority can be attributed to the
+variance-reduction property inherent in the unbiased component of HSVRG. Finally, VrFRBS-SGD
+(imb) exhibits the least competitive performance, barely reaching a relative operator norm of 10−6
+after 1000 epochs, which reflects the poor oracle complexity derived in our theoretical analysis.
+
+Unbiased and Biased Variance-Reduced Forward-Reflected-Backward Splitting Methods
+
+10 8
+
+VrFRBS-SVRG
+VrFRBS-SAGA
+VrFRBS-SGD (imb)
+VrFRBS-SARAH
+VrFRBS-HSVRG
+VrFRBS-HSGD
+VFRBS
+VEG
+
+10 11
+10 14
+10 17
+0
+
+200
+
+400
+
+Epochs
+
+600
+
+800
+
+x0
+
+10 2
+
+xk /
+
+Experiment 2: n = 100000, p = 503
+
+10 5
+
+Relative operator norm
+
+x0
+
+10 5
+
+Relative operator norm
+
+10 2
+
+xk /
+
+Experiment 1: n = 50000, p = 253
+
+23
+
+1000
+
+VrFRBS-SVRG
+VrFRBS-SAGA
+VrFRBS-SGD (imb)
+VrFRBS-SARAH
+VrFRBS-HSVRG
+VrFRBS-HSGD
+VFRBS
+VEG
+
+10 8
+10 11
+10 14
+10 17
+0
+
+200
+
+400
+
+Epochs
+
+600
+
+800
+
+1000
+
+Fig. 1: The performance of the 6 variants of (VrFRBS) and their competitors on the AUC optimization problem (42),
+averaged over 5 problem instances
+
+We also observe highly consistent results between Experiments 1 and Experiment 2, even though
+both the sample size and dimension are doubled, illustrating the stability and scalability of our methods
+with respect to problem size.
+5.2 Policy evaluation with linear approximation
+(a) Mathematical model. Policy evaluation, which estimates the value function of a Markov Decision Process (MDP) under a given policy, is a crucial step in many reinforcement learning algorithms. Consider an infinite-horizon discounted-reward problem in which an MDP is characterized
+a
+a
+by (S, A, Ps,s
+′ , R, γ), where S is the state space, A is the action space, Ps,s′ denotes the transition
+probabilities, R(s, a) is the immediate reward received after taking action a at state s, and γ is the
+discount factor. The value function associated with a given policy π is defined by
+ P∞ t
+
+V π := [V π (1), · · · , V π (|S|)]⊤ , where V π (s) := E
+t=0 γ R(st , at ) | s0 = s, π .
+Then, it is well-known that V π is the unique fixed point of the Bellman operator T π defined by
+T π (u) := Rπ + γP π u for u ∈ R|S| , where
+Rπ := [Rπ (1), · · · , Rπ (|S|)]⊤ is the expected reward vector
+
+π
+under policy π with R (s) := Eπ(a|s) R(s, a) and P π is the transition matrix induced by the policy
+a
+π, defined elementwise as P π (s, s′ ) := Eπ(a|s) Pss
+′ .
+In many scenarios, the state space S is large or even infinite, and consequently, evaluating the
+exact value function is extremely expensive or even infeasible. One approach is to approximate V π by
+a linear function V̂ π (s) := ϕ(s)⊤ θ, where ϕ : S → Rd is a given feature map and θ ∈ Rd is the model
+parameter that we need to learn. This reduces the problem dimension from |S| (very large or infinite)
+to d ≪ |S|. Since V̂ π (s) approximates V π , the unique fixed-point of T π , we can find θ by minimizing
+the [Empirical] Mean Squared Projected Bellman Error (EM-MSPBE) as follows:
+n
+o
+min 21 ∥Âθ − b̂∥2Ĉ −1 + νf (θ) .
+(43)
+d
+θ∈R
+
+Here, given a dataset of n transitions D := {(st , at , rt , st+1 )}nt=1 , denote ϕt := ϕ(st ), ϕ′t := ϕ(st+1 ),
+Pn
+Pn
+Pn
+and let Â := n1 t=1 At , b̂ := n1 t=1 bt , and Ĉ := n1 t=1 Ct with At := ϕt (ϕt − γϕ′t )⊤ , bt := rt ϕt ,
+and Ct := ϕt ϕ⊤
+t . Moreover, f (θ) is a regularizer added to the objective function and ν > 0 is a
+regularization parameter. Following [28], we assume that Ĉ is positive definite and Â has full rank.
+Due to the weighted norm ∥·∥Ĉ −1 , the current objective function of (43) does not admit a finite-sum
+structure. We follow [28] to reformulate (43) into the following finite-sum minimax problem:
+o
+n
+Pn
+min max νf (θ) + n1 t=1 Lt (θ, w) ,
+(44)
+d
+d
+θ∈R w∈R
+
+24
+
+Q. Tran-Dinh and N. Nguyen-Trung
+
+where w ∈ Rd is the dual variable acting as a critic, and Lt (θ, w) = −w⊤ At θ − 12 ∥w∥2Ct + w⊤ bt .
+Pd
+We choose f (θ) := j=1 pλ,a (θj ) as the SCAD (Smoothly Clipped Absolute Deviation) regularizer
+[31], where pλ,a denotes the SCAD penalty with parameters λ > 0 and a > 2. If we define x :=
+Pn
+1
+[θ, w] ∈ R2d , Gt x := [∇θ Lt (θ, w), −∇w Lt (θ, w)] = [−A⊤
+t w, At θ + Ct w − bt ], Gx = n
+t=1 Gt x, and
+T x := [ν∂f (θ), 0], then (44) reduces to 0 ∈ Gx + T x, a special case of (CI).
+The following proposition shows that, under appropriate conditions of A and Ĉ, G + T is ρco-hypomonotone, and thus every x⋆ ∈ zer(G + T ) is a ρ-weak-Minty solution. The proof of this
+proposition can be found in Appendix D.
+Proposition 5.1 Suppose that C ≻ 0. Let µ := λmin (Â⊤ Ĉ −1 Â) and c := λmin (Ĉ). If ν < (a − 1)µ,
+ν
+then Φ := G+T in the (CI) reformulation of (44) is ρ-co-hypomonotone with ρ :=
+√ ν 2 .
+√
+(a−1)c
+
+µ−
+
+a−1
+
+(b) Experiment setup and data. We evaluate the performance of the 6 different variants of
+(VrFRBS) through two experiments: Experiment 1 and Experiment 2.
+• In Experiment 1, we consider a randomly generated MDP with 1,000 states and 20 actions. The
+transition probabilities are chosen as P (s′ |s, a) ∝ pass′ + 10−5 , where pass′ ∼ U [0, 1]. The actionselection policy and initial distribution were generated in a similar way. The dataset consists of
+n = 20,000 transitions. Each state is represented by a 201-dimensional feature vector, where 200 of
+the features were sampled from a uniform distribution, and the last feature was set to the constant
+value 1 to handle the bias term. The discount factor is chosen as γ = 0.95.
+• In Experiment 2, we consider the Mountain Car problem [73, Example 9.2]. Instead of a random
+policy, we first use the SARSA algorithm with d = 300 CMAC features to obtain a good policy.
+Then, we run this policy for n = 20,000 transitions to obtain the dataset. Here, we choose the
+discount factor to be γ = 0.99.
+For each problem instance, we first check the raw empirical matrices, and found that they satisfy
+the assumptions required by Proposition 5.1 in Experiment 1. In Experiment 2, some CMAC features
+are inactive or redundant along the finite trajectory, resulting in rank-deficient empirical matrices.
+This issue can be addressed, for example, by removing redundant features, or applying an appropriate
+dimension-reduction procedure. However, to preserve the original feature dimension and experimental
+setup, we apply, only when needed, a small diagonal stabilization with relative magnitude 10−3 .
+Otherwise, the raw matrices are left unchanged.
+For the SCAD regularizer,
+q we cchoose λ = 0.1, a = 3.7, and ν = 0.99 minj νmax,j , where νmax,j =
+q j 2
+−1
+j
+, cj = λmin (Ĉj ), and µj = λmin (Â⊤
+(a − 1)µj 1+qj with qj = 32√134L
+j Ĉj Âj ) are obtained from
+j
+
+the data of the problem instance j. This choice ensures that Lj ρj ≤ 32√1134 and ν < (a − 1)µj for
+every problem instance j. We run each experiment five times and report the average relative norm
+∥Fη xk ∥
+∥Fη x0 ∥ over 5000 epochs, where one epoch is defined as n evaluations of Gi .
+(c) Algorithms and parameters. Similar to Subsection 5.1, we still consider 6 variants of our
+VrFRBS algorithm and the two competitors VFRBS and VEG. The parameters are chosen as folPn
+lows: First, since Gx = n1 t=1 Gt x + g is affine, it is L-average Lipschitz continuous with L :=
+
+
+Pn
+1/2
+λmax n1 t=1 G⊤
+. Next, having L, we set other parameters as follows.
+t Gt
+0.99
+⋄ For VrFRBS-SVRG, we choose η = 3√
+, a mini-batch size b = ⌊0.5n2/3 ⌋, and p = n−1/3 .
+2L
+0.99
+⋄ For VrFRBS-SAGA, we choose η = 3√
+, a mini-batch size b = ⌊0.5n2/3 ⌋.
+2L
+√
+⋄ For VrFRBS-SGD(imb), we set η = 30.99
+, a mini-batch size bk = min{n, max{1, ⌊0.025n(k +1)3/4 ⌋}}.
+2L
+
+⋄ For VrFRBS-SARAH, we choose η = √0.99
+, a mini-batch size b = ⌊0.25n3/4 ⌋, and p = n−1/4 .
+134L
+⋄ For VrFRBS-HSVRG, we choose η = √0.99
+, a mini-batch size b = ⌊0.25n3/4 ⌋, p = n−1/3 , and ω = 0.5.
+134L
+⋄ For VrFRBS-HSGD, we choose η = √0.99
+, a mini-batch size b = ⌊0.25n3/4 ⌋, and ω = 0.5.
+134L
+
+Unbiased and Biased Variance-Reduced Forward-Reflected-Backward Splitting Methods
+
+25
+
+√
+
+1−p)
+⋄ For VFRBS, we use its theoretical default stepsize η = ηdef := 0.95(1−
+, a mini-batch size b =
+2L
+2/3
+−1/3
+⌊0.5n ⌋, and p = n
+.
+√
+⋄ For VEG, we use its theoretical default stepsize η = ηdef := 0.95 L1−α with α := 1 − p, a mini-batch
+size b = ⌊0.5n2/3 ⌋, and p = n−1/3 .
+
+(d) Numerical results. The numerical results for this example are presented in Figure 2.
+Experiment 1: Synthetic Random MDP (n = 20000, p = 402)
+
+10 1
+
+Experiment 2: Mountain Car (n = 20000, p = 600)
+100
+
+10 2
+
+0
+
+1000
+
+2000
+
+Epochs
+
+3000
+
+4000
+
+5000
+
+x0
+
+VrFRBS-SVRG
+VrFRBS-SAGA
+VrFRBS-SGD (imb)
+VrFRBS-SARAH
+VrFRBS-HSVRG
+VrFRBS-HSGD
+VFRBS
+VEG
+
+10 1
+
+Relative operator norm
+
+Relative operator norm
+
+xk /
+
+x0
+
+VrFRBS-SVRG
+VrFRBS-SAGA
+VrFRBS-SGD (imb)
+VrFRBS-SARAH
+VrFRBS-HSVRG
+VrFRBS-HSGD
+VFRBS
+VEG
+
+xk /
+
+100
+
+10 2
+
+0
+
+1000
+
+2000
+
+Epochs
+
+3000
+
+4000
+
+5000
+
+Fig. 2: The performance of the 6 variants of (VrFRBS) and their competitors on the policy evaluation problem (44),
+averaged over 5 problem instances
+
+As shown in Figure 2, the top-performing variants from Subsection 5.1, namely VrFRBS-SVRG,
+VrFRBS-SAGA, VrFRBS-SARAH, and VrFRBS-HSVRG, continue to yield the best results in this policy evaluation task. However, the variant utilizing the (SAGA) estimator now converges faster than the other
+three, and this advantage is more pronounced in Experiment 2. VrFRBS-HSGD and VrFRBS-SGD(imb),
+together with the baseline competitors VFRBS and VEG, exhibit the slowest convergence overall.
+Acknowledgements and Declarations
+Acknowledgements. This work is partly supported by the National Science Foundation: NSF-RTG
+grant No. NSF DMS-2134107 and the Office of Naval Research (ONR), grant No. N00014-23-1-2588.
+Conflicts of interest/competing interests. The authors declare that they have no conflicts of
+interest or competing interests related to this work.
+Data availability. We evaluate our methods and their competitors using both synthetic datasets,
+generated according to the procedure described herein, and publicly available data from [73].
+A Appendix: Technical lemmas
+This appendix recalls two technical lemmas, which will be used in our convergence analysis. The first lemma is the
+well-known Robbins-Siegmund supermartingale theorem in [67].
+Lemma A.1 ([67]) Let {Uk }, {αk }, {Vk } and {Rk } be sequencesP
+of nonnegative integrable
+P∞ random variables on some
+arbitrary probability space and adapted to the filtration {Fk } with ∞
+α
+<
++∞
+and
+k
+k=0
+k=0 Rk < +∞ almost surely,
+and
+E [Uk+1 | Fk ] ≤ (1 + αk )Uk − Vk + Rk ,
+(45)
+P∞
+almost surely for all k ≥ 0. Then, {Uk } converges almost surely to a nonnegative random variable U and
+k=0 Vk <
++∞ almost surely.
+The following lemma can be proved similarly to [19, Theorem 3.2.] and [25, Proposition 4.1.]. We recall it here
+without repeating the proof to cover the composite mapping Φ in (CI).
+
+26
+
+Q. Tran-Dinh and N. Nguyen-Trung
+
+Lemma A.2 Suppose that gra(Φ) of Φ in (CI) is closed. Let {xk } be a sequence of random vectors such that for
+all x⋆ ∈ zer(Φ), the sequence {∥xk − x⋆ ∥2 } converges almost surely to a nonnegative random variable. In addition,
+assume that {∥wk ∥} for (xk , wk ) ∈ gra(Φ) also almost surely converges to zero. Then, {xk } converges almost surely to
+a zer(Φ)-valued random variable x⋆ ∈ zer(Φ).
+
+B Appendix: The Proof of Technical Results in Section 3
+This appendix provides the missing proof of the technical results in Section 3.
+
+B.1 The proof of Lemma 3.2 — The L-SVRG estimator
+First, let Gx̃k be the exact evaluation of G at x̃k . We define
+bk := Gx̃k − GB x̃k + 2GB xk − GB xk−1
+S
+k
+k
+k
+
+and
+
+rk := Gx̃k − Gx̃k .
+
+(46)
+
+ek = S
+bk + rk . Since EB [Gx̃k ] = Gx̃k , EB [GB x] = Gx for x = xk and x = xk−1 , we have EB [rk ] = 0,
+Then, we have S
+k
+k
+k
+k
+and consequently
+ek ] = Gx̃k − Gx̃k + 2Gxk − Gxk−1 = S k .
+(47)
+EBk [S
+Taking the conditional expectation Ek [·] on both sides of this relation, we verify the first line of (14).
+Next, let us define X k (ξ) := 2G(xk , ξ) − G(xk−1 , ξ) − G(x̃k , ξ). Then, we have Eξ [X k (ξ)] = 2Gxk − Gxk−1 − Gx̃k =
+1 P
+k
+k
+k
+k
+k
+k
+bk = 1 P
+bk
+S −Gx̃k =: X̄ k and S
+ξ∈Bk X (ξ)+Gx̃ due to (46). Consequently, we have S −S = b
+ξ∈Bk (X (ξ)− X̄ ).
+b
+Utilizing this expression, we can show that
+
+
+k
+k 2
+bk − S k ∥2 ] = EB ∥ 1 P
+EBk [∥S
+ξ∈Bk (X (ξ) − X̄ )∥
+k
+b
+ k
+
+P
+1
+○
+k 2
+= b12
+ξ∈Bk Eξ ∥X (ξ) − X̄ ∥
+2
+○
+
+≤ b12
+
+P
+
+(48)
+
+ k
+
+2
+ξ∈Bk Eξ ∥X (ξ)∥
+
+
+
+= 1b Eξ ∥2G(xk , ξ) − G(xk−1 , ξ) − G(x̃k , ξ)∥2 ,
+ˆk :=
+where
+○ holds due to the i.i.d. property of Bk and 2
+○ holds due to the property of variance. Let us denote by ∆
+ 1
+
+1
+k , ξ) − G(xk−1 , ξ) − G(x̃k , ξ)∥2 . Then, by the update rule (17) of x̃k , and Young’s inequality, for any c > 0,
+E
+∥2G(x
+b ξ
+we have
+
+
+T[1] := Eξ,x̃k ∥2G(xk , ξ) − G(xk−1 , ξ) − G(x̃k , ξ)∥2
+
+
+= (1 − p)Eξ ∥2G(xk , ξ) − G(xk−1 , ξ) − G(x̃k−1 , ξ)∥2
+
+
++ pEξ ∥2G(xk , ξ) − G(xk−1 , ξ) − G(xk−1 , ξ)∥2
+
+
+≤ (1 − p)(1 + c)Eξ ∥2G(xk−1 , ξ) − G(xk−2 , ξ) − G(x̃k−1 , ξ)∥2
+
+
+(1−p)(1+c)
++
+Eξ ∥2(G(xk , ξ) − G(xk−1 , ξ)) − (G(xk−1 , ξ) − G(xk−2 , ξ))∥2
+c
+
+
++ 4pEξ ∥G(xk , ξ) − G(xk−1 , ξ)∥2
+
+
+≤ (1 − p)(1 + c)Eξ ∥2G(xk−1 , ξ) − G(xk−2 , ξ) − G(x̃k−1 , ξ)∥2
+ 8(1−p)(1+c)
+ 
+
++
++ 4p Eξ ∥G(xk , ξ) − G(xk−1 , ξ)∥2
+c
+
+
+2(1−p)(1+c)
++
+Eξ ∥G(xk−1 , ξ) − G(xk−2 , ξ)∥2 .
+c
+p
+Let us choose c := 2(1−p)
+> 0. Then, by applying (3) from Assumption 1.1, we obtain from the last inequality that
+
+
+
+T[1] := Eξ,x̃k ∥2G(xk , ξ) − G(xk−1 , ξ) − G(x̃k , ξ)∥2
+
+
+
+≤ 1− p
+Eξ ∥2G(xk−1 , ξ) − G(xk−2 , ξ) − G(x̃k−1 , ξ)∥2
+2
++
+
+4(4−6p+3p2 )L2
+2(2−3p+p2 )L2
+∥xk − xk−1 ∥2 +
+∥xk−1 − xk−2 ∥2 .
+p
+p
+
+Multiplying this expression by 1b , then taking the conditional expectation Ek [·] on both sides of the result, and using
+ˆk , 4 − 6p + 3p2 ≤ 4, and 2 − 3p + p2 ≤ 2, we get
+the definition of ∆
+
+ˆk ] ≤ 1 − p ∆
+ˆk−1 + 16L2 ∥xk − xk−1 ∥2 + 4L2 ∥xk−1 − xk−2 ∥2 .
+E k [∆
+2
+bp
+bp
+Now, we consider two cases.
+
+(49)
+
+Unbiased and Biased Variance-Reduced Forward-Reflected-Backward Splitting Methods
+
+27
+
+ek = S
+bk , and thus, Ek [S
+ek ] = Ek [S
+bk ] = S k , which fulfills the first
+(a) First, if Gx̃k = Gx̃k (exact evaluation), then S
+condition of (14).
+(48)
+
+ˆk ] = Ek [∆k ], which
+ˆk , then we also have Ek [∥S
+ek − S k ∥2 ] = Ek [∥S
+bk − S k ∥2 ] ≤ Ek [∆
+Next, if we define ∆k := ∆
+satisfies the second condition of (14).
+ˆk , we obtain from (49) that
+Finally, since ∆k = ∆
+
+2
+2
+Ek [∆k ] ≤ 1 − p
+∆k−1 + 16L
+∥xk − xk−1 ∥2 + 4L
+∥xk−1 − xk−2 ∥2 .
+2
+bp
+bp
+2
+
+2
+
+This shows that the third condition of (14) holds with κ := p
+, Θ := 16L
+, Θ̂ := 4L
+, and δk := 0.
+2
+bp
+bp
+1 P
+k
+k
+k
+(b) Second, if Gx̃ is constructed by the mega-batch estimator Gx̃ := n
+ξ∈Mk G(x̃ , ξ), we have from (46) that
+k
+
+2
+
+σ
+ek ] = S k , which fulfills the first condition
+rk := Gx̃k − Gx̃k and Ek [∥Gx̃k − Gx̃k ∥2 ] ≤ n
+. From (47), we have Ek [S
+k
+of (14).
+Next, by Young’s inequality, for any µ > 0, we have
+
+ek − S k ∥2 ] ≤ (1 + µ)Ek [∥S
+bk − S k ∥2 ] + 1+µ Ek [∥Gx̃k − Gx̃k ∥2 ]
+Ek [∥S
+µ
+ˆk ] + (1+µ)σ
+≤ (1 + µ)Ek [∆
+µn
+
+2
+
+(50)
+
+k
+
+2
+
+ˆk + (1+µ)σ ].
+= Ek [(1 + µ)∆
+µn
+k
+
+2
+
+ek − S k ∥2 ] ≤ Ek [∆k ], which shows
+ˆk + (1+µ)σ , then (50) shows that Ek [∥S
+Therefore, if we define ∆k := (1 + µ)∆
+µnk
+that the second condition of (14) holds.
+Finally, combining (49) and (50) and using the definition of ∆k and nk ≥ nk−1 , we have
+
+16(1+µ)L2
+4(1+µ)L2
+(1+µ)pσ 2
+Ek [∆k ] ≤ 1 − p
+.
+∆k−1 +
+∥xk − xk−1 ∥2 +
+∥xk−1 − xk−2 ∥2 + 2µn
+2
+bp
+bp
+k
+
+This inequality shows that the third condition of (14) holds with κ := p
+, Θ :=
+2
+
+2
+
+16(1+µ)L
+bp
+
+, Θ̂ :=
+
+4(1+µ)L2
+, and
+bp
+
+(1+µ)pσ 2
+
+.
+δk := 2µn
+k
+Since we have verified Definition 3.1 for the two cases (a) and (b), we have completed the proof.
+
+□
+
+B.2 The proof of Lemma 3.4 — The descent property of the Lyapunov function
+Since wk and y k are Fk -measurable and Ek [ek ] = 0, we have
+Ek [⟨ek , wk ⟩] = ⟨Ek [ek ], wk ⟩ = 0
+
+and
+
+Ek [⟨ek , y k − x⋆ ⟩] = ⟨Ek [ek ], y k − x⋆ ⟩ = 0.
+
+(51)
+
+Taking the conditional expectation Ek [·] on both sides of (12), and using the relations in (51), and ∥Gxk − Gxk−1 ∥2 ≤
+L2 ∥xk − xk−1 ∥2 due to the L-Lipschitz continuity of G, we obtain
+
+
+2
+Ek ∥y k+1 − x⋆ ∥2 ≤ ∥y k − x⋆ ∥2 − 2η⟨wk , xk − x⋆ ⟩ − ∥y k − xk ∥2 + ηL
+∥xk − xk−1 ∥2
+γ
+ k+1
+
+
+
+− (1 − γη)Ek ∥y
+− xk ∥2 + 2η 2 Ek ∥ek ∥2 .
+By (5) of Assumption 1.1, we have ⟨wk , xk − x⋆ ⟩ ≥ −ρ∥wk ∥2 . Moreover, since wk = η −1 (y k − xk ) + wk − ŵk =
+η −1 (y k − xk ) + Gxk − Gxk−1 due to (9) and (11), by Young’s inequality, we get
+⟨wk , xk − x⋆ ⟩ ≥ −ρ∥wk ∥2
+= −ρ∥η −1 (y k − xk ) + Gxk − Gxk−1 ∥2
+≥ − η2ρ2 ∥y k − xk ∥2 − 2ρ∥Gxk − Gxk−1 ∥2
+≥ − η2ρ2 ∥y k − xk ∥2 − 2ρL2 ∥xk − xk−1 ∥2 .
+Combining the last two inequalities, for some c > 0, we can derive that
+
+
+ k
+
+Ek ∥y k+1 − x⋆ ∥2 ≤ ∥y k − x⋆ ∥2 − 1 − 4ρ
+∥y − xk ∥2 + L2 η 4ρ + γ1 ∥xk − xk−1 ∥2
+η
+ k+1
+
+
+
+− (1 − γη)Ek ∥y
+− xk ∥2 + 2η 2 Ek ∥ek ∥2
+h
+i
+≤ ∥y k − x⋆ ∥2 − 1 − 4ρ
+− 2L2 η 4ρ + γ1 + c ∥y k − xk ∥2
+η
+
+
+
+− (1 − γη)Ek ∥y k+1 − xk ∥2 + 2L2 η 4ρ + γ1 + c ∥y k − xk−1 ∥2
+
+
+− cL2 η∥xk − xk−1 ∥2 + 2η 2 Ek ∥ek ∥2 ,
+
+(52)
+
+28
+
+Q. Tran-Dinh and N. Nguyen-Trung
+
+where we have used Young’s inequality ∥xk − xk−1 ∥2 ≤ 2∥xk − y k ∥2 + 2∥y k − xk−1 ∥2 in the last line.
+Next, from (14) of Definition 3.1, we have
+
+
+Ek ∥ek ∥2 ≤ Ek [∆k ]
+
+
+ k−1
+
+∆k−1 − Ek [∆k ] + Θ̂
+∥x
+− xk−2 ∥2 − ∥xk − xk−1 ∥2 + δκk
+≤ 1−κ
+κ
+κ
+Θ̂
+∥xk − xk−1 ∥2 .
++ Θ+
+κ
+
+Substituting this inequality into (52), we get
+h
+
+i
+
+Ek ∥y k+1 − x⋆ ∥2 ≤ ∥y k − x⋆ ∥2 − 1 − 4ρ
+− 2L2 η 4ρ + γ1 + c ∥y k − xk ∥2
+η
+
+
+
+− (1 − γη)Ek ∥y k+1 − xk ∥2 + 2L2 η 4ρ + γ1 + c ∥y k − xk−1 ∥2
+
+
+2 
+2η 2 (1−κ) 
++
+∆k−1 − Ek [∆k ] + 2ηκ Θ̂ ∥xk−1 − xk−2 ∥2 − ∥xk − xk−1 ∥2
+κ
+2
+
+2η 2 (Θ+Θ̂) 
+∥xk − xk−1 ∥2 + 2ηκδk .
+− cL2 η −
+κ
+Using Pk from (19), the last estimate leads to
+h
+i
+Ek [Pk+1 ] ≤ Pk − 1 − 4ρ
+− 2L2 η 4ρ + γ1 + c ∥y k − xk ∥2
+η
+h
+i
+− 1 − γη − 2L2 η 4ρ + γ1 + c ∥y k − xk−1 ∥2
+−
+
+2
+η[cκL2 −2η(Θ+Θ̂)]
+∥xk − xk−1 ∥2 + 2ηκδk ,
+κ
+
+□
+
+which proves (20).
+
+C Appendix: The Proof of Technical Results in Section 4
+This appendix presents the missing proof of the technical results in Section 4.
+
+C.1 The proof of Lemma 4.1 — The L-SARAH estimator
+k
+ek constructed by (SARAH), we denote X k (ξ) := 2G(xk , ξ)−3G(xk−1 , ξ)+G(xk−2 , ξ) and X k := 1 P
+For S
+ξ∈Bk X (ξ).
+b
+k
+k
+k
+k−1
+k−2
+k
+k−1
+k
+k
+k−1
+k−2
+Then, we have Eξ [X (ξ)] = X̄ := 2Gx − 3Gx
++ Gx
+= S −S
+and EBk [X ] = 2Gx − 3Gx
++ Gx
+=
+S k − S k−1 = X̄ k . Applying these facts, the i.i.d. property of the mini-batch Bk , and Young’s inequality, we can derive
+that
+P
+EBk [∥X k − S k + S k−1 ∥2 ] = EBk [∥ 1b ξ∈Bk (X k (ξ) − X̄ k )∥2 ]
+P
+k
+k 2
+= b12
+ξ∈Bk Eξ [∥X (ξ) − X̄ ∥ ]
+
+
+1 P
+k
+2
+k
+2
+= b2
+ξ∈Bk Eξ [∥X (ξ)∥ ] − ∥Eξ [X (ξ)]∥
+
+≤ 1b Eξ [∥X k (ξ)∥2 ]
+= 1b Eξ [∥2G(xk , ξ) − 3G(xk−1 , ξ) + G(xk−2 , ξ)∥2 ]
+≤ 8b Eξ [∥G(xk , ξ) − G(xk−1 , ξ)∥2 ]
++ 2b Eξ [∥G(xk−1 , ξ) − G(xk−2 , ξ)∥2 ].
+Utilizing (3) in Assumption 1.1, we obtain from the last expression that
+2
+
+2
+
+EBk [∥X k − S k + S k−1 ∥2 ] ≤ 8L
+∥xk − xk−1 ∥2 + 2L
+∥xk−1 − xk−2 ∥2 .
+b
+b
+
+(53)
+
+Next, let sk be the random variable representing the switching rule in (SARAH). Then, we have
+ek − S k ∥2 ] = (1 − p)EB [∥S
+ek−1 + X k − S k ∥2 ] + pEB [∥S k − S k ∥2 ]
+Esk ,Bk [∥S
+k
+k
+k
+
+ek−1 − S k−1 + (X k − S k + S k−1 )∥2 ] + pEB [∥S − S k ∥2 ]
+= (1 − p)EBk [∥S
+k
+ek−1 − S k−1 ∥2 + 2(1 − p)EB [⟨S
+ek−1 − S k−1 , X k − S k + S k−1 ⟩]
+= (1 − p)∥S
+k
+k
+
++ (1 − p)EBk [∥X k − S k + S k−1 ∥2 ] + pEBk [∥S − S k ∥2 ]
+1
+○
+
+ek−1 − S k−1 ∥2 + (1 − p)EB [∥X k − S k + S k−1 ∥2 ]
+= (1 − p)∥S
+k
+k
+
++ pEBk [∥S − S k ∥2 ]
+(53)
+
+8(1−p)L2
+∥xk − xk−1 ∥2
+b
+2
+k
+2(1−p)L
++
+∥xk−1 − xk−2 ∥2 + pEBk [∥S − S k ∥2 ]
+b
+
+ek−1 − S k−1 ∥2 +
+≤ (1 − p)∥S
+
+Unbiased and Biased Variance-Reduced Forward-Reflected-Backward Splitting Methods
+
+29
+
+k
+k
+k−1 ] = 0 and X k −S k +S k−1 is conditionally independent of S
+ek−1 −S k−1 .
+Here, we have used in 1
+○ that EB [X −S +S
+k
+k
+
+Taking the conditional expectation Ek [·] on both sides of this inequality and using the fact that Ek [∥S − S k ∥2 ] ≤ σk2 ,
+we get
+2
+ek − S k ∥2 ] ≤ (1 − p)∥S
+ek−1 − S k−1 ∥2 + 8(1−p)L ∥xk − xk−1 ∥2
+Ek [∥S
+b
+
+2(1−p)L2
++
+∥xk−1 − xk−2 ∥2 + pσk2 .
+b
+
+ek − S k ∥2 , then the last inequality shows that S
+ek constructed by (SARAH) satisfies the
+Clearly, if we denote ∆k := ∥S
+8(1−p)L2
+2(1−p)L2
+, Θ̂ :=
+, and δk := pσk2 .
+b
+b
+k
+k
+[S ] = S , we have
+
+last two conditions in (29) of Definition 4.1 with κ := p, Θ :=
+Finally, using again EBk [X k ] = S k − S k−1 and EMk
+
+ek ] = (1 − p)EB [S
+ek−1 + X k ] + pEM [S k ]
+E k [S
+k
+k
+ek−1 + S k − S k−1 ) + pS k
+= (1 − p)(S
+ek−1 − S k−1 ) + S k .
+= (1 − p)(S
+ek satisfies the first condition in (29) of Definition 4.1 with τ := p.
+This expression shows that S
+
+□
+
+C.2 The proof of Lemma 4.2 — The HSGD estimator
+ek defined by (HSGD), let ek := S
+ek − S k be the approximation error between S
+ek and S k . Let X k (ξ) :=
+First, for S
+k
+k
+k−1
+k−2
+k
+k−1
+k−2
+k
+k
+2G(x , ξ) − 3G(x
+, ξ) + G(x
+, ξ) − (2Gx − 3Gx
++ Gx
+) and Y := S B̂k − S . Then, it follows immediately
+that Eξ [X k (ξ)] = 0 and EB̂ [Y k ] = 0 by our assumption.
+k
+P
+Next, if we denote X k := 1b ξ∈Bk X k (ξ), then similar to the proof of (53) in Lemma 4.1, we have
+2
+
+2
+
+EBk [∥X k ∥2 ] ≤ 8L
+∥xk − xk−1 ∥2 + 2L
+∥xk−1 − xk−2 ∥2 .
+b
+b
+
+(54)
+
+Now, utilizing again the update (HSGD) and the definitions of X k and Y k , we can write
+ek
+
+ek − S k
+S
+
+=
+(HSGD)
+
+=
+
+
+
+ek−1 + (1 − ω) 2GB xk − 3GB xk−1 + GB xk−2 + ωS k − S k
+(1 − ω)S
+B̂k
+k
+k
+k
+
+=
+
+ek−1 − S k−1 ) + ω(S k − S k )
+(1 − ω)(S
+B̂k
+
+
++ (1 − ω) 2GBk xk − 3GBk xk−1 + GBk xk−2 − (S k − S k−1 )
+
+=
+
+(1 − ω)ek−1 + (1 − ω)X k + ωY k .
+
+(55)
+
+This expression leads to
+∥ek ∥2 = (1 − ω)2 ∥ek−1 ∥2 + (1 − ω)2 ∥X k ∥2 + ω 2 ∥Y k ∥2
++ 2(1 − ω)2 ⟨ek−1 , X k ⟩ + 2ω(1 − ω)⟨X k , Y k ⟩ + 2ω(1 − ω)⟨ek−1 , Y k ⟩.
+Taking the conditional expectation E(B ,B̂ ) [·] on both sides of this expression and using E(B ,B̂ ) [X k ] = EB̂ [EBk [X k |
+k
+
+k
+
+k
+
+k
+
+k
+
+B̂k ]] = 0 and E(B ,B̂ ) [Y k ] = EBk [EB̂ [Y k | Bk ]] = 0, we can show that
+k
+
+k
+
+k
+
+E(B ,B̂ ) [∥ek ∥2 ] = (1 − ω)2 ∥ek−1 ∥2 + (1 − ω)2 EBk [∥X k ∥2 ] + ω 2 EB̂ [∥Y k ∥2 ]
+k
+
+k
+
+k
+
++ 2(1 − ω)ωE(B ,B̂ ) [⟨X k , Y k ⟩].
+k
+
+(56)
+
+k
+
+Here, we have used the facts that X k only depends on Bk and Y k only depends on B̂k .
+Now, we consider two cases as follows.
+(i) If Bk and B̂k are independent, then E(B ,B̂ ) [⟨X k , Y k ⟩ | Fk ] = 0. Using this fact, (54), and σk2 := EB̂ [∥Y k ∥2 ] into
+k
+k
+k
+(56), and then taking the conditional expectation Ek [·] on both sides of the result, we obtain
+Ek [∥ek ∥2 ] ≤ (1 − ω)2 ∥ek−1 ∥2 +
+
+8(1−ω)2 L2
+2(1−ω)2 L2
+∥xk − xk−1 ∥2 +
+∥xk−1 − xk−2 ∥2 + ω 2 σk2 .
+b
+b
+
+ek constructed by (HSGD) satisfies the
+Clearly, if we define ∆k := ∥ek ∥2 , then the last inequality shows that S
+last two conditions of (29) of Definition 4.1 with κ := ω(2 − ω) ∈ [0, 1], Θ :=
+δk := ω 2 σk2 .
+
+8(1−ω)2 L2
+2(1−ω)2 L2
+, Θ̂ :=
+, and
+b
+b
+
+30
+
+Q. Tran-Dinh and N. Nguyen-Trung
+
+(ii) If Bk and B̂k are not independent, then by Young’s inequality, we have
+2(1 − ω)ωE(B ,B̂ ) [⟨X k , Y k ⟩] ≤ (1 − ω)2 EBk [∥X k ∥2 ] + ω 2 EB̂ [∥Y k ∥2 ].
+k
+
+k
+
+k
+
+Substituting this inequality, (54), and σk2 := EB̂ [∥Y k ∥2 ] into (56), and taking the conditional expectation Ek [·] on
+k
+both sides of the result, we obtain
+Ek [∥ek ∥2 ] ≤ (1 − ω)2 ∥ek−1 ∥2 +
+
+16(1−ω)2 L2
+4(1−ω)2 L2
+∥xk − xk−1 ∥2 +
+∥xk−1 − xk−2 ∥2 + 2ω 2 σk2 .
+b
+b
+
+ek constructed by (HSGD) satisfies the last two
+Again, if we define ∆k := ∥ek ∥2 , then the last inequality shows that S
+16(1−ω)2 L2
+
+4(1−ω)2 L2
+
+conditions of (29) of Definition 4.1 with κ := ω(2 − ω) ∈ (0, 1], Θ :=
+, Θ̂ :=
+, and δk := 2ω 2 σk2 .
+b
+b
+Finally, since EBk [X k ] = 0 and EB̂ [Y k ] = 0, it is easy to obtain from (55) that E(B ,B̂ ) [ek ] = (1 − ω)ek−1 . Taking
+k
+k
+k
+the conditional expectation Ek [·] on both sides of this expression, we verify the first condition of (29) in Definition 4.1
+with τ := ω.
+□
+
+C.3 The proof of Lemma 4.3 — The HSVRG estimator
+ek constructed by (HSVRG), let ek := S
+ek −S k . We also define X k (ξ) := 2G(xk , ξ)−3G(xk−1 , ξ)+G(xk−2 , ξ)−
+First, for S
+k
+(2Gxk − 3Gxk−1 + Gxk−2 ) and Y k := S B̂k − S k . Then, we have Eξ [X k (ξ)] = 0 and EB̂ [Y k ] = 0 by our assumption.
+k
+P
+In addition, if we denote X k := 1b ξ∈Bk X k (ξ), then similar to the proof of (53) in Lemma 4.1, we also have
+2
+
+2
+
+EBk [∥X k ∥2 ] ≤ 8L
+∥xk − xk−1 ∥2 + 2L
+∥xk−1 − xk−2 ∥2 .
+b
+b
+
+(57)
+
+Moreover, to avoid ambiguity, let Dk and dk denote the quantities ∆k and δk associated with the SVRG estimator
+k
+S B̂k as defined in Lemma 3.2, thereby distinguishing them from the quantities ∆k and δk constructed below for the
+(HSVRG) estimator. Then, we know from Lemma 3.2 that
+
+ Ek [∥Y k ∥2 ] ≤ Ek [Dk ],
+)Dk−1 +
+≤ (1 − p
+2
+
+ Ek [Dk ]
+
+16(1+µ)L2
+4(1+µ)L2
+∥xk − xk−1 ∥2 +
+∥xk−1 − xk−2 ∥2 + dk ,
+b̂p
+b̂p
+
+(58)
+
+k
+
+where µ := 0 and dk := 0 if the snapshot operator Gwk = Gwk in S B̂k is evaluated exactly, and µ > 0 and dk :=
+P
+(1+µ)pσ 2
+k
+if Gwk = n1
+ξ∈Mk G(w , ξ) is a mega-batch estimator of size nk .
+2µnk
+k
+Next, similar to (56) in the proof of Lemma 4.2 in Appendix C.2, we can prove that
+E(B ,B̂ ) [∥ek ∥2 ] = (1 − ω)2 ∥ek−1 ∥2 + (1 − ω)2 EBk [∥X k ∥2 ] + ω 2 EB̂ [∥Y k ∥2 ]
+k
+
+k
+
+k
+
++ 2(1 − ω)ωE(B ,B̂ ) [⟨X k , Y k ⟩].
+k
+
+(59)
+
+k
+
+Now, we consider two cases as follows.
+(a) If Bk and B̂k are independent, then E(B ,B̂ ) [⟨X k , Y k ⟩ | Fk ] = 0. Substituting this fact and (57) into (59), and
+k
+k
+then taking the conditional expectation Ek [·] on both sides of the result and using the first line of (58), we obtain
+Ek [∥ek ∥2 ] ≤ (1 − ω)2 ∥ek−1 ∥2 +
+
+8(1−ω)2 L2
+2(1−ω)2 L2
+∥xk − xk−1 ∥2 +
+∥xk−1 − xk−2 ∥2 + ω 2 Ek [Dk ].
+b
+b
+
+Multiplying both sides of the second line of (58) by c > 0, then adding the result to the last inequality and
+rearranging the result, we get
+h
+i
+(1−ω)2
+2c(1+µ)
+Ek [∥ek ∥2 + (c − ω 2 )Dk ] ≤ (1 − ω)2 ∥ek−1 ∥2 + c(1 − p
+)Dk−1 + 8L2
++
+∥xk − xk−1 ∥2
+2
+b
+b̂p
+h
+i
+2
+2c(1+µ)
+(1−ω)
++ 2L2
++
+∥xk−1 − xk−2 ∥2 +cdk .
+b
+
+(60)
+
+b̂p
+
+
+
+We need to choose c > ω 2 such that (1 − ω)2 ∥ek−1 ∥2 + c(1 − p
+)Dk−1 ≤ (1 − κ) ∥ek−1 ∥2 + (c − ω 2 )Dk−1 for some
+2
+κ ∈ (0, 1], which holds if
+(1 − ω)2 ≤ 1 − κ
+
+and
+
+) ≤ (1 − κ)(c − ω 2 ).
+c(1 − p
+2
+
+Since c − ω 2 > 0, these conditions hold if we have
+κ ≤ min{ω(2 − ω),
+
+cp
+−ω 2
+2
+c−ω 2
+
+}.
+
+(61)
+
+Unbiased and Biased Variance-Reduced Forward-Reflected-Backward Splitting Methods
+
+31
+
+2
+
+Clearly, if we choose c := 4ω
+> ω 2 , then the choice κ := min{ω(2 − ω), p
+} ∈ (0, 1] satisfies this condition at
+p
+4
+equality.
+4
+Now, under this choice of c and κ, if we define ∆k := ∥ek ∥2 + (c − ω 2 )Dk = ∥ek ∥2 + ( p
+− 1)ω 2 Dk , then (60)
+becomes
+i
+h
+2c(1+µ)
+(1−ω)2
++
+∥xk − xk−1 ∥2
+Ek [∆k ] ≤ (1 − κ)∆k−1 + 8L2
+b
+b̂p
+h
+i
+2
+(1−ω)2
+2c(1+µ)
++ 2L2
+∥xk−1 − xk−2 ∥2 + 4ω
++
+dk .
+b
+p
+b̂p
+
+ek constructed by (HSVRG) satisfies the last two conditions of (29) of Definition 4.1 with Θ :=
+Thishshows that S
+i
+h
+i
+8L2
+
+(1−ω)2
+8(1+µ)ω 2
++
+b
+b̂p2
+
+, Θ̂ := 2L2
+
+(1−ω)2
+8(1+µ)ω 2
++
+b
+b̂p2
+
+2
+
+, κ := min{ω(2 − ω), p
+}, and δk := 4ω
+dk .
+4
+p
+
+(b) If Bk and B̂k are not independent, then by Young’s inequality, we have
+2(1 − ω)ωE(B ,B̂ ) [⟨X k , Y k ⟩] ≤ (1 − ω)2 EBk [∥X k ∥2 ] + ω 2 EB̂ [∥Y k ∥2 ].
+k
+
+k
+
+k
+
+Substituting this inequality into (59), then taking the conditional expectation Ek [·] on both sides of the result and
+using the first line of (58), we obtain
+Ek [∥ek ∥2 ] ≤ (1 − ω)2 ∥ek−1 ∥2 +
+
+16(1−ω)2 L2
+4(1−ω)2 L2
+∥xk − xk−1 ∥2 +
+∥xk−1 − xk−2 ∥2 + 2ω 2 Ek [Dk ].
+b
+b
+
+4
+By a similar proof as in (a), if we define ∆k := ∥ek ∥2 + ( p
+− 1)ω 2 Dk , then we can use the last inequality to
+k
+e constructed by (HSVRG) satisfies the last two conditions of (29) of Definition 4.1 with Θ :=
+showh that S
+i
+h
+i
+2
+2(1−ω)2
+8(1+µ)ω 2
+2(1−ω)2
+8(1+µ)ω 2
++
++
+}, and δk := 4ω
+dk .
+8L2
+, Θ̂ := 2L2
+, κ := min{ω(2 − ω), p
+2
+2
+b
+b
+4
+p
+b̂p
+
+b̂p
+
+Finally, similar to Lemma 4.2, we can prove that (HSVRG) satisfies the first condition of (29) in Definition 4.1 with
+τ := ω.
+□
+
+C.4 The proof of Lemma 4.4 — The property of Qk
+ 
+First, utilizing the first condition Ek ek = (1 − τ )ek−1 from (29), and Young’s inequality, for c1 > 0 in Qk from (30),
+we have
+
+
+
+
+
+
+Ek ⟨ek , y k − x⋆ ⟩ = Ek ⟨ek , y k−1 − x⋆ ⟩ + Ek ⟨ek , y k − y k−1 ⟩
+
+
+≥ (1 − τ )⟨ek−1 , y k−1 − x⋆ ⟩ − c21 Ek ∥ek ∥2 − 2c1 ∥y k − y k−1 ∥2 .
+1
+
+This inequality implies that
+h
+
+
+
+i
+Ek ⟨ek , y k − x⋆ ⟩ ≥ 1−τ
+⟨ek−1 , y k−1 − x⋆ ⟩ − Ek ⟨ek , y k − x⋆ ⟩
+τ
+
+
+c1
+Ek ∥ek ∥2 − 2c1 τ ∥y k − y k−1 ∥2 .
+− 2τ
+
+(62)
+
+1
+
+Next, using again Young’s inequality, the relation wk = η −1 (y k − xk ) + Gxk − Gxk−1 from (11) as before, and then
+the L-Lipschitz continuity of G for any c2 > 0, we have
+⟨ek , wk ⟩ ≤ c22 ∥ek ∥2 + 2c1 ∥wk ∥2
+2
+
+≤ c22 ∥ek ∥2 + c 1η2 ∥y k − xk ∥2 + c1 ∥Gxk − Gxk−1 ∥2
+2
+
+2
+2
+
+≤ c22 ∥ek ∥2 + c 1η2 ∥y k − xk ∥2 + L
+∥xk − xk−1 ∥2 .
+c
+2
+
+2
+
+Similar to the proof of (52), we have
+
+
+ k
+
+∥y − xk ∥2 + L2 η 4ρ + γ1 ∥xk − xk−1 ∥2
+Ek ∥y k+1 − x⋆ ∥2 ≤ ∥y k − x⋆ ∥2 − 1 − 4ρ
+η
+
+
+
+
+− (1 − γη)Ek ∥y k+1 − xk ∥2 + 2η 2 Ek ∥ek ∥2
+ k k
+
+
+
+− 2ηEk ⟨e , y − x⋆ ⟩ + 2η 2 Ek ⟨ek , wk ⟩ .
+Substituting (62) and (63) into the last inequality, we can show that
+
+
+
+ k
+Ek ∥y k+1 − x⋆ ∥2 ≤ ∥y k − x⋆ ∥2 − 1 − 4ρ
+− c2 ∥y k − xk ∥2 + L2 η 4ρ + γ1 + 2η
+∥x − xk−1 ∥2
+η
+c2
+2
+ k+1
+
+
+
+
+c1
+k
+2
+k
+2
+− (1 − γη)Ek ∥y
+− x ∥ + η 2η + τ + c2 η Ek ∥e ∥
+h
+
+i
+2η(1−τ )
+k−1
+k−1
+⟨e
+,y
+− x⋆ ⟩ − Ek ⟨ek , y k − x⋆ ⟩ + c ητ ∥y k − y k−1 ∥2 .
+−
+τ
+1
+
+(63)
+
+32
+
+Q. Tran-Dinh and N. Nguyen-Trung
+
+By Young’s inequality again, we get ∥xk − xk−1 ∥2 ≤ 2∥xk − y k ∥2 + 2∥y k − xk−1 ∥2 and ∥y k − y k−1 ∥2 ≤ 2∥y k − xk−1 ∥2 +
+2∥xk−1 − y k−1 ∥2 . Substituting these inequalities into the last estimate, for any c > 0, we get
+h
+
+i k
+
+Ek ∥y k+1 − x⋆ ∥2 ≤ ∥y k − x⋆ ∥2 − 1 − 4ρ
+− c2 − 2L2 η c + 4ρ + γ1 + 2η
+∥y − xk ∥2
+η
+c2
+2
+ k+1
+
+− (1 − γη)Ek ∥y
+− xk ∥2 + c2ητ ∥y k−1 − xk−1 ∥2 − cL2 η∥xk − xk−1 ∥2
+1
+i
+h
+ 
+
+2η 
+2η
+1
+2
+∥y k − xk−1 ∥2 + η 2η + cτ1 + c2 η Ek ∥ek ∥2
++ c τ + 2L η c + 4ρ + γ + c
+1
+2
+h
+
+i
+2η(1−τ )
+−
+⟨ek−1 , y k−1 − x⋆ ⟩ − Ek ⟨ek , y k − x⋆ ⟩ .
+τ
+Using Qk from (30), we can show that
+h
+i k
+Ek [Qk+1 ] ≤ Qk − 1 − c2ητ − 4ρ
+− c2 − 2L2 η c + 4ρ + γ1 + 2η
+∥y − xk ∥2
+η
+c2
+1
+2
+n
+h
+io
+
+− 1 − γη − c2ητ + 2L2 η c + 4ρ + γ1 + 2η
+∥y k − xk−1 ∥2
+c2
+1
+
+
+
+− cL2 η∥xk − xk−1 ∥2 + η 2η + cτ1 + c2 η Ek ∥ek ∥2 .
+This proves (31).
+Next, by Young’s inequality, we can easily show that
+8(1−τ )2 η 2
+2η(1−τ ) k−1
+⟨e
+, x⋆ − y k−1 ⟩ ≥ −
+∥ek−1 ∥2 − 14 ∥y k − x⋆ ∥2
+τ
+τ2
+1
+k
+− 2 ∥y − xk−1 ∥2 − 12 ∥y k−1 − xk−1 ∥2 .
+
+Using this inequality into Qk from (30), we obtain
+Qk ≥ 43 ∥y k − x⋆ ∥2 + 1−2γη
+∥y k − xk−1 ∥2 +
+2
+
+
+8(1−τ )2 η 2
+2η
+− 12 ∥xk−1 − y k−1 ∥2 −
+∥ek−1 ∥2 ,
+c1 τ
+τ2
+□
+
+which proves (32).
+
+C.5 The proof of Lemma 4.5 — The descent property of the Lyapunov function
+1
+Let us choose c1 = 4η
+, c2 = 8, γ := 4η
+, and c = 4η in (31). Then, from (31), we have
+τ
+h
+i
+2
+Ek [Qk+1 ] ≤ Qk − 41 − 4ρ
+− L2 η 33η + 16ρ ∥y k − xk ∥2
+η
+h
+i
+2
+− 14 − L2 η 33η + 16ρ ∥y k − xk−1 ∥2
+ 
+
+− 4L2 η 2 ∥xk − xk−1 ∥2 + η 2 τ42 + 10 Ek ∥ek ∥2 .
+
+This inequality implies
+T[1] := Ek [Qk+1 ] +
+
+
+
+8(1−τ )2 η 2
+Ek ∥ek ∥2
+τ2
+
+h
+i
+2
+8(1−τ )2 η 2
+≤ Qk +
+∥ek−1 ∥2 − 14 − 4ρ
+− L2 η 33η + 16ρ ∥y k − xk ∥2
+η
+τ2
+h
+i
+2
+8(1−τ )2 η 2
+∥ek−1 ∥2
+− 14 − L2 η 33η + 16ρ ∥y k − xk−1 ∥2 −
+τ2
+
+
+
+− 4L2 η 2 ∥xk − xk−1 ∥2 + η 2 τ122 + 10 Ek ∥ek ∥2 ,
+where we have used (1 − τ )2 ≤ 1 for all τ ∈ (0, 1]. Next, from (29) of Definition 4.1, we have
+
+
+Ek ∥ek ∥2 ≤ Ek [∆k ]
+
+
+
+ k−1
+∆k−1 − Ek [∆k ] + Θ̂
+∥x
+− xk−2 ∥2 − ∥xk − xk−1 ∥2 + δκk
+≤ 1−κ
+κ
+κ
+
+(64)
+
+Θ̂
++ Θ+
+∥xk − xk−1 ∥2 .
+κ
+
+Substituting this inequality (64) into T[1] , and using Lk from (33), we get
+h
+i
+2
+Ek [Lk+1 ] ≤ Lk − 14 − 4ρ
+− L2 η 33η + 16ρ ∥y k − xk ∥2
+η
+h
+i
+2
+8(1−τ )2 η 2
+− 14 − L2 η 33η + 16ρ ∥y k − xk−1 ∥2 −
+∥ek−1 ∥2
+τ2
+
+
+ k
+ 2
+Θ̂
+− η 2 4L2 − τ122 + 10 Θ+
+∥x − xk−1 ∥2 + τ122 + 10 η κδk ,
+κ
+which proves (34).
+Finally, from (33) and (32), we can show that
+Lk ≥ Qk +
+which proves (35).
+
+8(1−τ )2 η 2
+∥ek−1 ∥2 ≥ 34 ∥y k − x⋆ ∥2 ,
+τ2
+
+□
+
+Unbiased and Biased Variance-Reduced Forward-Reflected-Backward Splitting Methods
+
+33
+
+D Appendix: The Proof of Proposition 5.1 in Section 5
+First, since Â is full-row rank, and Ĉ ≻ 0, we have µ := λmin (Â⊤ Ĉ −1 Â) ≥
+
+σmin (Â)2
+> 0 and c := λmin (Ĉ) > 0. Next,
+λmax (Ĉ)
+
+1
+let θ, θ′ ∈ Rd , ξ ∈ ∂f (θ), and ξ ′ ∈ ∂f (θ′ ) be arbitrarily. By [31], f is a−1
+-weakly convex. Hence, we get
+1
+⟨ξ − ξ ′ , θ − θ′ ⟩ ≥ − a−1
+∥θ − θ′ ∥2 .
+
+Let x = [θ, w], x′ = [θ′ , w′ ], u ∈ Φx, and u′ ∈ Φx′ . Then, we can compute that
+u − u′ =
+
+ 
+
+[u − u′ ]θ
+−Â⊤ (w − w′ ) + ν(ξ − ξ ′ )
+=
+.
+′
+′
+′
+[u − u ]w
+Â(θ − θ ) + Ĉ(w − w )
+
+
+
+In this case, by taking the inner product of u − u′ and x − x′ , the last relation gives
+ν
+∥θ − θ′ ∥2 + ∥Ĉ 1/2 (w − w′ )∥2 .
+⟨u − u′ , x − x′ ⟩ = ν⟨ξ − ξ ′ , θ − θ′ ⟩ + ⟨Ĉ(w − w′ ), w − w′ ⟩ ≥ − a−1
+
+(65)
+
+We consider two cases.
+• Case 1. If ⟨u − u′ , x − x′ ⟩ ≥ 0, then the desired co-hypomonotonicity of Φ holds for any ρ ≥ 0.
+ν
+• Case 2. If ⟨u − u′ , x − x′ ⟩ < 0, then we get from (65) that ∥Ĉ 1/2 (w − w′ )∥2 < a−1
+∥θ − θ′ ∥2 . Moreover, with
+µ := λmin (Â⊤ Ĉ −1 Â), for any s ∈ Rd , we have ∥Ĉ −1/2 Âs∥2 = s⊤ Â⊤ Ĉ −1/2 Ĉ −1/2 Âs = s⊤ Â⊤ Ĉ −1 Âs ≥ µ∥s∥2 .
+From the above two inequalities, and Ĉ −1/2 [u−u′ ]w = Ĉ −1/2 Â(θ −θ′ )+ Ĉ 1/2 (w −w′ ), using the triangle inequality,
+and ν < (a − 1)µ, we can derive that
+∥Ĉ −1/2 [u − u′ ]w ∥ ≥ ∥Ĉ −1/2 Â(θ − θ′ )∥ − ∥Ĉ 1/2 (w − w′ )∥
+q
+
+√
+ν
+≥
+µ − a−1
+∥θ − θ′ ∥ ≥ 0.
+However, for c = λmin (Ĉ), we also have
+
+√
+∥[u − u′ ]w ∥ = ∥Ĉ 1/2 Ĉ −1/2 [u − u′ ]w ∥ ≥ c∥Ĉ −1/2 [u − u′ ]w ∥.
+Combining the last two relations, we obtain
+∥θ − θ′ ∥2 ≤
+c
+
+1
+1
+2 ∥[u − u′ ]w ∥2 ≤ √ q
+2 ∥u − u′ ∥2 .
+q
+√
+ν
+ν
+µ− a−1
+c
+µ− a−1
+
+Finally, dropping the last term on the right-hand side of (65) and then substituting the last relation into the resulting
+inequality, we arrive at
+ν
+2 ∥u − u′ ∥2 .
+⟨u − u′ , x − x′ ⟩ ≥ −
+q
+√
+ν
+(a−1)c
+
+µ−
+
+a−1
+
+ν
+
+This shows that Φ is ρ-co-hypomonotone with ρ :=
+(a−1)c
+
+From both cases, we conclude that Φ is ρ-co-hypomonotone.
+
+√
+µ−
+
+q
+
+ν
+a−1
+
+2 ≥ 0.
+□
+
+References
+1. A. Alacaoglu and Y. Malitsky. Stochastic variance reduction for variational inequality methods. In Conference on
+Learning Theory, pages 778–816. PMLR, 2022.
+2. A. Alacaoglu, Y. Malitsky, and V. Cevher. Forward-reflected-backward method with variance reduction. Comput.
+Optim. Appl., 80(2):321–346, 2021.
+3. M. Arjovsky, S. Chintala, and L. Bottou. Wasserstein generative adversarial networks. In International Conference
+on Machine Learning, pages 214–223, 2017.
+4. M. G. Azar, I. Osband, and R. Munos. Minimax regret bounds for reinforcement learning. In International
+Conference on Machine Learning, pages 263–272. PMLR, 2017.
+5. H. H. Bauschke and P. Combettes. Convex Analysis and Monotone Operators Theory in Hilbert Spaces. SpringerVerlag, 2nd edition, 2017.
+6. H. H. Bauschke, W. M. Moursi, and X. Wang. Generalized monotone operators and their averaged resolvents.
+Math. Program., 189(Series B):55–74, 2021.
+7. A. Ben-Tal, L. El Ghaoui, and A. Nemirovski. Robust optimization. Princeton University Press, 2009.
+8. D.B. Bertsimas, D. Brown and C. Caramanis. Theory and Applications of Robust Optimization. SIAM Review,
+53(3):464–501, 2011.
+
+34
+
+Q. Tran-Dinh and N. Nguyen-Trung
+
+9. A. Beznosikov, E. Gorbunov, H. Berard, and N. Loizou. Stochastic gradient descent-ascent: Unified theory and
+new efficient methods. In International Conference on Artificial Intelligence and Statistics, pages 172–235. PMLR,
+2023.
+10. A. Böhm. Solving nonconvex-nonconcave min-max problems exhibiting weak Minty solutions. Transactions on
+Machine Learning Research, 2022.
+11. R. I. Bot, P. Mertikopoulos, M. Staudigl, and P. T. Vuong. Forward-backward-forward methods with variance
+reduction for stochastic variational inequalities. arXiv preprint arXiv:1902.03355, 2019.
+12. R. I. Boţ, P. Mertikopoulos, M. Staudigl, and P. T. Vuong. Minibatch forward-backward-forward methods for
+solving stochastic variational inequalities. Stochastic Systems, 11(2):112–139, 2021.
+13. X. Cai, A. Alacaoglu, and J. Diakonikolas. Variance reduced Halpern iteration for finite-sum monotone inclusions.
+In The 12th International Conference on Learning Representations (ICLR), pages 1–33, 2024.
+14. X. Cai, C. Song, C. Guzmán, and J. Diakonikolas. A stochastic Halpern iteration with variance reduction for stochastic monotone inclusion problems. In Proceedings of the 12th International Conference on Learning Representations
+(ICLR 2022), 2022.
+15. Y. Cai, A. Oikonomou, and W. Zheng. Tight last-iterate convergence of the extragradient and the optimistic gradient
+descent-ascent algorithm for constrained monotone variational inequalities. arXiv preprint arXiv:2204.09228, 2022.
+16. Y. Carmon, Y. Jin, A. Sidford, and K. Tian. Variance reduction for matrix games. Advances in Neural Information
+Processing Systems, 32, 2019.
+17. T. Chavdarova, G. Gidel, F. Fleuret, and S. Lacoste-Julien. Reducing noise in gan training with variance reduced
+extragradient. Advances in Neural Information Processing Systems, 32:393–403, 2019.
+18. P. L. Combettes and T. Pennanen. Proximal methods for cohypomonotone operators. SIAM J. Control Optim.,
+43(2):731–742, 2004.
+19. P. L. Combettes and J.-C. Pesquet. Stochastic quasi-Fejér block-coordinate fixed point iterations with random
+sweeping. SIAM J. Optim., 25(2):1221–1248, 2015.
+20. S. Cui and U.V. Shanbhag. On the analysis of variance-reduced and randomized projection variants of single
+projection schemes for monotone stochastic variational inequality problems. Set-Valued and Variational Analysis,
+29(2):453–499, 2021.
+21. A. Cutkosky and F. Orabona. Momentum-based variance reduction in non-convex SGD. In Advances in Neural
+Information Processing Systems, pages 15210–15219, 2019.
+22. Stella Dafermos. Traffic equilibrium and variational inequalities. Transportation Science, 14(1):42–54, 1980.
+23. C. Daskalakis, A. Ilyas, V. Syrgkanis, and H. Zeng. Training GANs with Optimism. In International Conference
+on Learning Representations (ICLR 2018), pages 1–9, 2018.
+24. C. Daskalakis and I. Panageas. The limit points of (optimistic) gradient descent in min-max optimization. Advances
+in neural information processing systems, 31, 2018.
+25. D. Davis. Variance reduction for root-finding problems. Math. Program., pages 1–36, 2022.
+26. A. Defazio, F. Bach, and S. Lacoste-Julien. SAGA: A fast incremental gradient method with support for non-strongly
+convex composite objectives. In Advances in Neural Information Processing Systems (NIPS), pages 1646–1654,
+2014.
+27. J. Diakonikolas, C. Daskalakis, and M. Jordan. Efficient methods for structured nonconvex-nonconcave min-max
+optimization. In International Conference on Artificial Intelligence and Statistics, pages 2746–2754. PMLR, 2021.
+28. S. S. Du, J. Chen, L. Li, L. Xiao, and D. Zhou. Stochastic variance reduction methods for policy evaluation. In
+International Conference on Machine Learning, pages 1049–1058. PMLR, 2017.
+29. W. Du, D. Xu, X. Wu, and H. Tong. Fairness-aware agnostic federated learning. In Proceedings of the 2021 SIAM
+International Conference on Data Mining (SDM), pages 181–189. SIAM, 2021.
+30. F. Facchinei and J.-S. Pang. Finite-dimensional variational inequalities and complementarity problems, volume
+1-2. Springer-Verlag, 2003.
+31. J. Fan and R. Li. Variable selection via nonconcave penalized likelihood and its oracle properties. Journal of the
+American statistical Association, 96(456):1348–1360, 2001.
+32. C. Fang, C. J. Li, Z. Lin, and T. Zhang. SPIDER: Near-optimal non-convex optimization via stochastic path
+integrated differential estimator. In Advances in Neural Information Processing Systems, pages 689–699, 2018.
+33. I. Goodfellow, J. Pouget-Abadie, M. Mirza, B. Xu, D. Warde-Farley, S. Ozair, A. Courville, and Y. Bengio. Generative adversarial nets. In Advances in neural information processing systems, pages 2672–2680, 2014.
+34. E. Gorbunov, H. Berard, G. Gidel, and N. Loizou. Stochastic extragradient: General analysis and improved rates.
+In International Conference on Artificial Intelligence and Statistics, pages 7865–7901. PMLR, 2022.
+35. E. Gorbunov, N. Loizou, and G. Gidel. Extragradient method: O(1/k) last-iterate convergence for monotone
+variational inequalities and connections with cocoercivity. In International Conference on Artificial Intelligence
+and Statistics, pages 366–402. PMLR, 2022.
+36. E. Gorbunov, A. Taylor, and G. Gidel. Last-iterate convergence of optimistic gradient method for monotone
+variational inequalities. Advances in neural information processing systems, 35:21858–21870, 2022.
+37. K. Huang, N. Wang, and S. Zhang. An Accelerated Variance Reduced Extra-Point Approach to Finite-Sum VI and
+Optimization. SIAM J. Optim., 36(2):1154–1181, 2026.
+
+Unbiased and Biased Variance-Reduced Forward-Reflected-Backward Splitting Methods
+
+35
+
+38. A. N. Iusem, A. Jofré, R. I. Oliveira, and P. Thompson. Extragradient method with variance reduction for stochastic
+variational inequalities. SIAM J. Optim., 27(2):686–724, 2017.
+39. R. Johnson and T. Zhang. Accelerating stochastic gradient descent using predictive variance reduction. In Advances
+in Neural Information Processing Systems (NIPS), pages 315–323, 2013.
+40. Rie Johnson and Tong Zhang. Accelerating stochastic gradient descent using predictive variance reduction. In
+NIPS, pages 315–323, 2013.
+41. A. Juditsky, A. Nemirovski, and C. Tauvel. Solving variational inequalities with stochastic mirror-prox algorithm.
+Stochastic Systems, 1(1):17–58, 2011.
+42. A. Kannan and U. V. Shanbhag. Optimal stochastic extragradient schemes for pseudomonotone stochastic variational inequality problems and their variants. Comput. Optim. Appl., 74(3):779–820, 2019.
+43. I.V. Konnov. Combined relaxation methods for variational inequalities. Springer-Verlag, 2001.
+44. G.M. Korpelevich. The extragradient method for finding saddle points and other problems. Matecon, 12:747–756,
+1976.
+45. D. Kovalev, S. Horvath, and P. Richtarik. Don’t jump through hoops and remove those loops: SVRG and Katyusha
+are better without the outer loop. In Algorithmic Learning Theory, pages 451–467. PMLR, 2020.
+46. G. Lan. First-order and Stochastic Optimization Methods for Machine Learning. Springer, 2020.
+47. D. Levy, Y. Carmon, J. C. Duchi, and A. Sidford. Large-scale methods for distributionally robust optimization.
+Advances in Neural Information Processing Systems, 33:8847–8860, 2020.
+48. C. J. Li, Y. Yu, N. Loizou, G. Gidel, Y. Ma, N. Le Roux, and M. Jordan. On the convergence of stochastic
+extragradient for bilinear games using restarted iteration averaging. In International Conference on Artificial
+Intelligence and Statistics, pages 9793–9826. PMLR, 2022.
+49. Z. Li, H. Bao, X. Zhang, and P. Richtárik. PAGE: A simple and optimal probabilistic gradient estimator for
+nonconvex optimization. International conference on machine learning, pages 6286–6295, 2021.
+50. Y. Luo and Q. Tran-Dinh. Extragradient-type methods for co-monotone root-finding problems. (UNC-STOR
+Technical Report), 2022.
+51. A. Madry, A. Makelov, L. Schmidt, D. Tsipras, and A. Vladu. Towards deep learning models resistant to adversarial
+attacks. In International Conference on Learning Representations, 2018.
+52. Y. Malitsky. Projected reflected gradient methods for monotone variational inequalities. SIAM J. Optim., 25(1):502–
+520, 2015.
+53. Y. Malitsky. Golden ratio algorithms for variational inequalities. Math. Program., 184(1–2):383–410, 2020.
+54. Y. Malitsky and M. K. Tam. A forward-backward splitting method for monotone inclusions without cocoercivity.
+SIAM J. Optim., 30(2):1451–1472, 2020.
+55. P. Mertikopoulos, B. Lecouat, H. Zenati, C.-S. Foo, V. Chandrasekhar, and G. Piliouras. Optimistic mirror descent
+in saddle-point problems: Going the extra (gradient) mile. In International Conference on Learning Representations
+(ICLR), pages 1–23, 2019.
+56. K. Mishchenko, A. Khaled, and P. Richtárik. Random reshuffling: Simple analysis with vast improvements. Advances
+in Neural Information Processing Systems, 33:17309–17320, 2020.
+57. K. Mishchenko, D. Kovalev, E. Shulgin, P. Richtárik, and Y. Malitsky. Revisiting stochastic extragradient. In
+International Conference on Artificial Intelligence and Statistics, pages 4573–4582. PMLR, 2020.
+58. A. Nemirovski, A. Juditsky, G. Lan, and A. Shapiro. Robust stochastic approximation approach to stochastic
+programming. SIAM J. on Optimization, 19(4):1574–1609, 2009.
+59. L. M. Nguyen, J. Liu, K. Scheinberg, and M. Takáč. SARAH: A novel method for machine learning problems using
+stochastic recursive gradient. In Proceedings of the 34th International Conference on Machine Learning, pages
+2613–2621, 2017.
+60. M. A. Noor. Extragradient methods for pseudomonotone variational inequalities. J. Optim. Theory Appl.,
+117(3):475–488, 2003.
+61. M. A. Noor and E.A. Al-Said. Wiener–Hopf equations technique for quasimonotone variational inequalities. J.
+Optim. Theory Appl., 103:705–714, 1999.
+62. B. Palaniappan and F. Bach. Stochastic variance reduction methods for saddle-point problems. In Advances in
+Neural Information Processing Systems, pages 1416–1424, 2016.
+63. T. Pethick, O. Fercoq, P. Latafat, P. Patrinos, and V. Cevher. Solving stochastic weak Minty variational inequalities
+without increasing batch size. In Proceedings of International Conference on Learning Representations (ICLR),
+pages 1–34, 2023.
+64. R. R. Phelps. Convex functions, monotone operators and differentiability, volume 1364. Springer, 2009.
+65. L. D. Popov. A modification of the Arrow-Hurwicz method for search of saddle points. Math. notes of the Academy
+of Sciences of the USSR, 28(5):845–848, 1980.
+66. Sashank J. Reddi, Ahmed Hefny, Suvrit Sra, Barnabás Póczos, and Alexander J. Smola. Stochastic variance
+reduction for nonconvex optimization. In ICML, pages 314–323, 2016.
+67. H. Robbins and D. Siegmund. A convergence theorem for non negative almost supermartingales and some applications. In Optimizing methods in statistics, pages 233–257. Elsevier, 1971.
+68. Herbert Robbins and Sutton Monro. A stochastic approximation method. The Annals of Mathematical Statistics,
+22(3):400–407, 1951.
+
+36
+
+Q. Tran-Dinh and N. Nguyen-Trung
+
+69. R. Rockafellar and R. Wets. Variational Analysis, volume 317. Springer, 2004.
+70. R.T. Rockafellar. Monotone operators and the proximal point algorithm. SIAM J. Control Optim., 14:877–898,
+1976.
+71. R.T. Rockafellar and R. J-B. Wets. Variational Analysis. Springer-Verlag, 1997.
+72. E. K. Ryu and S. Boyd. Primer on monotone operator methods. Appl. Comput. Math, 15(1):3–43, 2016.
+73. R. S. Sutton and A. G. Barto. Reinforcement Learning: An Introduction. Adaptive Computation and Machine
+Learning series. MIT Press, Cambridge, MA, second edition, 2018.
+74. Q. Tran-Dinh. VFOSA: Variance-Reduced Fast Operator Splitting Methods for Stochastic Generalized Equations.
+J. Mach. Learn. Res. (JMLR), 16:1–68, 2025.
+75. Q. Tran-Dinh and Y. Luo. Randomized Block-Coordinate Optimistic Gradient Algorithms for Root-Finding Problems. Math. Oper. Res., 51(1):746–782, 2025.
+76. Q. Tran-Dinh and N. Nguyen-Trung. VFOG: Variance-reduced fast optimistic gradient methods for a class of
+nonmonotone generalized equations. arXiv preprint arXiv:2508.16791, 2025.
+77. Q. Tran-Dinh and N. Nguyen-Trung. Revisiting Extragradient-type methods–Part 1: Generalizations and sublinear
+convergence rates. Comput. Optim. Appl., 94(1):141–210, 2026.
+78. Q. Tran-Dinh, N. H. Pham, D. T. Phan, and L. M. Nguyen. A hybrid stochastic optimization framework for
+stochastic composite nonconvex optimization. Math. Program., 191:1005–1071, 2022.
+79. Quoc Tran-Dinh. Variance-Reduced Forward-Reflected-Backward Splitting Methods for Nonmonotone Generalized
+Equations. Forty-Second International Conference on Machine Learning (ICML), 2025.
+80. P. Tseng. A modified forward-backward splitting method for maximal monotone mappings. SIAM J. Control and
+Optim., 38(2):431–446, 2000.
+81. V. Phan Tu. On the weak convergence of the extragradient method for solving pseudo-monotone variational
+inequalities. J. Optim. Theory Appl., 176(2):399–409, 2018.
+82. J. Yang, N. Kiyavash, and N. He. Global convergence and variance-reduced optimization for a class of nonconvexnonconcave minimax problems. arXiv preprint arXiv:2002.09621, 2020.
+83. Y. Ying, L. Wen, and S. Lyu. Stochastic Online AUC Maximization. In D. Lee, M. Sugiyama, U. Luxburg, I. Guyon,
+and R. Garnett, editors, Advances in Neural Information Processing Systems, volume 29. Curran Associates, Inc.,
+2016.
+84. F. Yousefian, A. Nedić, and U. V. Shanbhag. On stochastic mirror-prox algorithms for stochastic cartesian variational inequalities: Randomized block coordinate and optimal averaging schemes. Set-Valued and Variational
+Analysis, 26:789–819, 2018.
+85. Y. Yu, T. Lin, E. V. Mazumdar, and M. Jordan. Fast distributionally robust learning with variance-reduced minmax optimization. In International Conference on Artificial Intelligence and Statistics, pages 1219–1250. PMLR,
+2022.
+86. K. Zhang, Z. Yang, and T. Başar. Multi-agent reinforcement learning: A selective overview of theories and algorithms. Handbook of reinforcement learning and control, pages 321–384, 2021.
+
+

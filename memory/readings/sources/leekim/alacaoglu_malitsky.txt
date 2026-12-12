@@ -1,0 +1,2207 @@
+                                            Stochastic Variance Reduction for Variational Inequality Methods
+                                                                              Ahmet Alacaoglu∗                     Yura Malitsky†
+
+
+                                                                                                 Abstract
+                                                      We propose stochastic variance reduced algorithms for solving convex-concave saddle point problems,
+
+
+
+
+arXiv:2102.08352v2 [math.OC] 11 Jun 2022
+                                                  monotone variational inequalities, and monotone inclusions. Our framework applies to extragradient,
+                                                  forward-backward-forward, and forward-reflected-backward methods both in Euclidean and Bregman se-
+                                                  tups. All proposed methods converge in the same setting as their deterministic counterparts and they
+                                                  either match or improve the best-known complexities for solving structured min-max problems. Our
+                                                  results reinforce the correspondence between variance reduction in variational inequalities and minimiza-
+                                                  tion. We also illustrate the improvements of our approach with numerical evaluations on matrix games.
+
+
+                                           1      Introduction
+                                           In this paper, we focus on solving variational inequalities (VI):
+                                                                 find z∗ ∈ Z       such that     hF (z∗ ), z − z∗ i + g(z) − g(z∗ ) ≥ 0,   ∀z ∈ Z,            (1)
+                                           where F is a monotone operator and g is a proper convex lower semicontinuous function. This formulation
+                                           captures optimality conditions for minimization/saddle point problems, see [FP07, Section 1.4.1].
+                                               In the last decade there have been at least two surges of interest to VIs. Both were motivated by the need
+                                           to solve min-max problems. The first surge came from the realization that many nonsmooth problems can be
+                                           solved more efficiently if they are formulated as saddle point problems [Nes05; Nem04; CP11; EZC10]. The
+                                           second has been started by machine learning community, where solving nonconvex-nonconcave saddle point
+                                           problems became of paramount importance [Gid+19; GM18; Mer+19]. Additionally, VIs have applications
+                                           in game theory, control theory, and differential equations, see [FP07].
+                                               A common structure encountered in min-max problems is that the operator F can be written as a finite-
+                                           sum: F = F1 + · · · + FN , see Section 5 for concrete examples. Variance reduction techniques use this specific
+                                           form to improve the complexity of deterministic methods in minimization. Existing results on variance
+                                           reduction for saddle point problems show that these techniques improve the complexity for bilinear problems
+                                           compared to deterministic methods. However, in general these methods require stronger assumptions to
+                                           converge than the latter do (see Table 1). At the same time, stochastic methods that have been shown to
+                                           converge under only monotonicity do not have complexity advantages over the deterministic methods.
+                                               Such a dichotomy does not exist in minimization: variance reduction comes with no extra assumptions.
+                                           This points out to a fundamental lack of understanding for its use in saddle point problems. Our work shows
+                                           that there is indeed a natural correspondence between variance reduction in variational inequalities and
+                                           minimization. In particular, we propose stochastic variants of extragradient (EG), forward-backward-forward
+                                           (FBF), and forward-reflected-backward (FoRB) methods which converge under mere monotonicity. For the
+                                           bilinear case our results match the best-known complexities, while for the nonbilinear, we do not require
+                                           bounded domains as in the previous work and we improve the best-known complexity by a logarithmic factor,
+                                           using simpler algorithms. Recently, [HXZ21] established the optimality of our algorithms with matching lower
+                                           bounds, for solving (potentially nonbilinear) convex-concave min-max problems with finite sum form.
+                                               We also show application of our techniques for solving monotone inclusions and strongly monotone prob-
+                                           lems. Our results for monotone inclusions potentially improve the rate of deterministic methods (depending
+                                           on the Lipschitz constants) and they seem to be the first such result in the literature. We illustrate practical
+                                           benefits of our new algorithms by comparing with deterministic methods and an existing variance reduction
+                                           scheme in Section 6.
+                                               ∗ University of Wisconsin-Madison, USA, email: alacaoglu@wisc.edu
+                                               † Linköping University, Sweden, email: yurii.malitskyi@liu.se
+
+
+
+
+                                                                                                           1
+                                       Assumptions                                          Complexity
+           EG/MP, FBF, FoRB†                                                                O NL
+                                                                                                   
+                                       F is monotone                                           ε
+                                                                                                 F
+
+
+
+                                                                     ˜
+                                       F is monotone & z 7→ hF (z) + ∇g(z), z − ui
+                                                                                               √     
+           EG/MP‡                                                                           O N+ Nε
+                                                                                                    L
+                                       is convex for any u
+                                                                                                 √     
+           EG/MP‡                      F is monotone & bounded domains                      Õ N + Nε
+                                                                                                      L
+
+
+           FoRB∗                                                                                  NL
+                                                                                                      
+                                       F is monotone                                        O N+ ε
+                                                                                                  √
+           This paper                                                                                  
+                                       F is monotone                                        O N+ N  ε
+                                                                                                      L
+           EG/MP, FBF, FoRB
+                                                PN
+Table 1: Table of algorithms with F (z) =        F (z). EG: Extragradient, MP: Mirror-Prox, FBF: forward-
+                                              i=1 i
+backward-forward, FoRB: forward-reflected-backward. ˜∇g denotes a subgradient of g. † [Kor76; Tse00; Nem04;
+       ‡          ∗
+MT20], [Car+19], [AMC21].
+
+
+1.1    Related works
+Variational inequalities. The standard choices for solving VIs have been methods such as extragra-
+dient (EG)/Mirror-Prox (MP) [Kor76; Nem04], forward-backward-forward (FBF) [Tse00], dual extrapola-
+tion [Nes07] or reflected gradient/forward-reflected-backward (FoRB) [Mal15; MT20]1 . These methods differ
+in the number of operator calls and projections (or proximal operators) used each iteration, and conse-
+quently, can be preferable to one another in different settings. The standard convergence results for these
+algorithms include global iterates’ convergence, complexity O(ε−1 ) for monotone problems and linear rate
+of convergence for strongly monotone problems.
+
+Variance reduction. Variance reduction has revolutionized stochastic methods
+                                                                        PN       in optimization. This
+technique applies to finite sum minimization problem of the form minx N1 i=1 fi (x). Instead of using a
+random sample gk = ∇fi (xk ) as SGD does, variance reduction methods use
+
+                                       gk = ∇f (wk ) + ∇fi (xk ) − ∇fi (wk ).                                    (2)
+
+A good choice of wk decreases the “variance” E kgk −∇f (xk )k2 compared to E k∇fi (xk )−∇f (xk )k2 that SGD
+has. A simple idea that is easy to explain to undergraduates, easy to implement, and most importantly that
+provably brings us a better convergence rate than pure SGD and GD in a wide range of scenarios. Classical
+works include [JZ13; DBL14]. For a more thorough list of references, see the recent review [Gow+20].
+
+Variance reduction and VIs. One does not need to be meticulous to quickly find finite sum problems
+where existing variance reduction methods do not work. In the convex world, the first that comes to mind
+is non-smoothness. As already mentioned, saddle point reformulations often come to rescue.
+    The work [BB16] was seminal in using variance reduction for saddle point problems and monotone inclu-
+sions in general. In particular, the authors studied stochastic variance reduced variants of forward-backward
+algorithm and proved linear convergence under strong monotonicity. For bilinearly coupled problems, the
+complexity in [BB16] improves the deterministic method in the strongly monotone setting. [Cha+19] de-
+veloped an extragradient method with variance reduction and analyzed its convergence under strong mono-
+tonicity assumption. Unfortunately, the worst-case complexity in this work was less favorable than [BB16].
+    Strong monotonicity may seem like a fine assumption, similar to strong convexity in minimization. While
+algorithmically it is true, in applications with min-max, the former is far less frequent. For instance, the
+operator F associated with a convex-concave saddle point problem is monotone, but not strongly monotone
+without further assumptions. Thus, it is crucial to remove this assumption.
+    An influential work in this direction is by [Car+19], where the authors proposed a randomized variant
+of Mirror-Prox. The authors focused primarily on matrix games and for this important case, they improved
+  1 In the unconstrained setting, this method is also known as Optimistic Mirror Descent (OMD) or Optimistic Gradient
+
+Descent Ascent (OGDA) [RS13; Das+18] and is also equivalent to the classical Popov’s method [Pop80]
+
+
+                                                           2
+complexity over deterministic methods. However, because of this specialization, more general cases required
+additional assumptions. In particular, for problems beyond matrix games, the authors assumed that either
+                ˜
+z 7→ hF (z) + ∇g(z),   z − ui is convex for all u [Car+19, Corollary 1] or that domain is bounded [Car+19,
+Algorithm 5, Corollary 2]: in particular, domain diameter is used as a parameter for this algorithm. As one
+can check, the former might not hold even for convex minimization problems with F = ∇f . The latter, on
+the other hand, while already restrictive, requires a more complicated three-loop algorithm, which incurred
+an additional logarithmic factor into total complexity.
+    There are other works that did not improve complexity but introduced new ideas. An algorithm similar in
+spirit to ours is due to [AMC21], where variance reduction is applied to FoRB. This algorithm was the first to
+converge under only monotonicity, but did not improve complexity of deterministic methods. Several works
+studied VI methods in the stochastic setting and showed slower rates with decreasing step sizes [Mis+20;
+Böh+20], or increasing mini-batch sizes [Ius+17; Boţ+21; CS21], or extra assumptions [Gor+22].
+
+1.2    Outline of results and comparisons
+Throughout the paper, we assume access to a stochastic oracle Fξ such that E[Fξ (z)] = F (z).
+
+Complexity and ε-accurate solution. A point z̄ is an ε-accurate solution if E [Gap(z̄)] ≤ ε, where Gap
+is defined in Section 2.3.1. Complexity of the algorithm is defined as the number of calls to Fξ to reach an
+ε-accurate solution. In general, we suppose that evaluation of F is N times more expensive than Fξ . For
+specific problems with bilinear coupling, we measure the complexity in terms of arithmetic operations.
+                                                                             PN
+Nonbilinear finite-sum problems. We consider the problem (1) with F = i=1 Fi where F is monotone,
+LF -Lipschitz, and it is L-Lipschitz in mean, in view of Assumption 1(iv). In this setting, our variance
+reduced variants of EG, FBF, and FoRB (Corollary 2.7, Corollary 4.3, Corollary 4.8) have complexity O N +
+√
+  N Lε−1 compared to the deterministic methods with O N LF ε−1 .
+                                                                  
+                                                                    √
+   Our methods improve over deterministic variants as long as L ≤ N LF . This is a similar improvement
+over deterministic complexity, as accelerated variance reduction does for minimization problems [WS16;
+All17]. To our knowledge, the only precedent with a result similar to ours is the work [Car+19], where
+spurious assumptions were required (see Section 1.1 and Table 1), complexity had additional logarithmic
+terms and a complicated three-loop algorithm was needed.
+
+Bilinear
+        problems. When we focus
+                               on bilinear problems (App. 5.1), the complexity of our methods is
+            p              −1
+Õ nnz(A) + nnz(A)(m + n)Lε    , where L = kAkFrob with Euclidean setup and L = kAkmax with sim-
+plex constraints and the entropic setup. In contrast, the complexity of deterministic method is Õ nnz(A)LF ε−1 ,
+                                                                                                                
+
+where LF = kAk with Euclidean setup and LF = kAkmax with the entropic setup. Our complexity shows
+strict improvements over deterministic methods when A is dense. Our variance reduced variants for FBF
+and FoRB enjoy similar guarantees and obtain the same complexities (Corollary 4.3, Corollary 4.8).
+    In both settings this complexity was first obtained by [Car+19]. Our results generalize the set of problems
+where this complexity applies due to less assumptions (for example, linearly constrained convex optimization)
+and also use more practical/simpler algorithms (see Section 6 for an empirical comparison). Note that our
+variance reduced Mirror-Prox in Alg. 2 is different from the Mirror-Prox variant in [Car+19, Alg. 1, Alg. 2].
+
+How to read the paper? We summarize the main results in Table 2. We recommend a reader, who
+wants a quick grasp of the idea, to refer to Section 2. This should be sufficient for understanding our main
+technique. The extension to Bregman case is technical in nature and noticing the reason for using a double
+loop algorithm in this case requires a good deal of understanding of proposed analysis.
+   For the most general case with Bregman distances, a reader can skip Section 2 without losing much and
+go directly to Section 3. We kept Section 2 for a clearer exposition of the main ideas via a simpler algorithm
+and analysis. We tried to make the sections self-contained and the proofs isolated: convergence rate and
+convergence of iterates are separated.
+   Finally, one can read Section 4 right after Section 2 to see how the same ideas give rise to variance reduced
+FBF and FoRB algorithms with similar guarantees and ability to solve monotone inclusions. In this section,
+
+
+                                                       3
+                                         Rate & Complexity                 Convergence of iterates
+              Euclidean setup
+              EG: Section 2              Theorem 2.5, Corollary 2.7        Theorem 2.3
+              FBF, FoRB: Section 4       Corollary 4.3, Corollary 4.8      Theorem 4.2, Theorem 4.5
+              Bregman setup
+                                                                                       —
+              MP: Section 3              Theorem 3.6, Corollary 3.7
+
+                                           Table 2: Structure of the paper
+
+
+we also illustrate how to obtain linear rate of convergence with strong convexity. Section 5 clarifies how to
+apply our developments to specific problems such as matrix games and linearly constrained optimization.
+Most of the proofs are given with the corresponding results; remaining proofs are deferred to Section 8.
+
+Practical guide.      We give the parameters recommended in practice in Remark 2.1, Remark 3.1, Re-
+mark 4.4 for Algorithm 1, Algorithm 2, Algorithm 4, respectively. These parameters are optimized to obtain
+the best complexity in terms of dependence to problem dimensions (and not dependence to constants) and
+we use them in our numerical experiments in Section 6. For convenience we also specify the updates in the
+important case of matrix games with entropic setup in Section 5.1.2.
+
+
+2      Euclidean setup
+To illustrate our technique, we pick extragradient method due to the simplicity of its analysis, its extension
+to Bregman distances and its wide use in the literature.
+
+2.1     Preliminaries
+Let Z be a finite dimensional vector space with Euclidean inner product h·, ·i and norm k · k. The notation
+[N ] represents the set {1, . . . , N }. We say F : dom g → Z    is monotone if for all x, y, hF (x) − F (y), x − yi ≥
+0. Proximal operator is defined as proxg (x) = argminy g(y) + 12 ky − xk2 . For a proper convex lower
+semicontinuous (lsc) g, domain is defined as dom g = {z : g(z) < +∞} and the following prox-inequality is
+standard
+                       z̄ = proxg (z)      ⇐⇒      hz̄ − z, u − z̄i ≥ g(z̄) − g(u),     ∀u ∈ Z.                     (3)
+We continue with our assumptions.
+
+    Assumption 1.
+      (i) The solution set Sol of (1) is nonempty.
+    (ii) The function g : Z → R ∪ {+∞} is proper convex lower semicontinuous.
+
+    (iii) The operator F is monotone.
+    (iv) The operator F has a stochastic oracle Fξ that is unbiased F (z) = E [Fξ (z)] and L-Lipschitz in
+         mean:
+                              E kFξ (u) − Fξ (v)k2 ≤ L2 ku − vk2 ,
+                                                  
+                                                                       ∀u, v ∈ Z.
+
+                                                                 PN
+Finite sum. Suppose F has a finite sum representation F = i=1 Fi , where each Fi is Li -Lipschitz and
+                                                                                             PN
+the full operator F is LF -Lipschitz. By triangle inequality it follows, of course, that LF ≤ i=1 Li . On
+           PN
+one hand, i=1 Li can be much larger than LF . On the other, it might be the case that Li are easy to
+compute, but not a true LF . Then the latter inequality gives us the most natural upper bound on LF . The
+two simplest stochastic oracles can be defined as follows
+
+
+                                                          4
+Algorithm 1 Extragradient with variance reduction
+  Input: Set p ∈ (0, 1], probability distribution Q, step size τ , α ∈ (0, 1), z0 = w0
+  for k = 0, 1, . . . do
+    z̄k = αzk + (1 − α)wk
+    zk+1/2 = proxτ g (z̄k − τ F (wk ))
+    Draw an index ξk according to Q
+    zk+1 = proxτ g (z̄k − τ [F (wk ) + Fξk (zk+1/2 ) − Fξk (wk )])
+             (
+                zk+1 , with probability p
+    wk+1 =
+                wk , with probability 1 − p
+  end for
+
+                                                                                     q P
+  1. Uniform sampling: Fξ (z) = N Fi (z), qi = Pr{ξ = i} = N1 . In this case, L =     N i∈[N ] L2i .
+
+  2. Importance sampling: Fξ (z) = q1i Fi (z),     qi = Pr{ξ = i} = P Li L . In this case, L =
+                                                                                                   P
+                                                                                j
+                                                                                                      i∈[N ] Li .
+                                                                       j∈[N ]
+
+
+   This example is useful in several regards. First, it is one of the most general problems that proposed
+algorithms can tackle and for concreteness it is useful to keep it as a reference point. Second, this problem
+even in its generality already indicates possible pitfalls caused by non-optimal stochastic oracles. If L of our
+stochastic oracle is much worse (meaning larger) than LF , it may eliminate all advantages of cheap stochastic
+oracles. In the sequel, for finite-sum problems, we assume that ξ ∈ [N ], similar to the two oracles described
+above.
+
+2.2    Extragradient with variance reduction
+The classical stochastic variance reduced gradient (SVRG) [JZ13] uses a double loop structure (looped):
+the full gradients are computed in the outer loop and the cheap variance reduced gradients (2) are used in
+the inner loop. Works [KHR20; Hof+15] proposed a loopless variant of SVRG, where the outer loop was
+eliminated and instead full gradients were computed once in a while according to a randomized rule. Both
+methods share similar guarantees, but the latter variant is slightly simpler to analyze and implement.
+    We present the loopless version of extragradient with variance reduction in Alg. 1. Every iteration
+requires two stochastic oracles Fξ and one F with probability p. Parameter α is the key in establishing a
+favorable complexity. While convergence of (zk ) to a solution will be proven for any α ∈ [0, 1), a good total
+complexity requires a specific choice of α. Therefore, the specific form of z̄k is important. Later, we see that
+with α = 1 − p, Alg. 1 has the claimed complexity in Table 1. It is interesting to note that by eliminating
+all randomness, Alg. 1 reduces to extragradient.
+                                                                                             √
+                                                                                         0.99 p
+Remark 2.1. For running Alg. 1 in practice, we suggest p = N2 , α = 1−p, and τ =            L   . Specific problem
+may require a more careful examination of “optimal” parameters (see App. 5.1).
+
+2.3    Analysis
+In Alg. 1, we have two sources of randomness at each iteration: the index ξk which is used for computing zk+1
+and the choice of wk (the snapshot point). We use the following notation for the conditional expectations:
+E[·|σ(ξ0 , . . . , ξk−1 , wk )] = Ek [·] and E[·|σ(ξ0 , . . . , ξk , wk )] = Ek+1/2 [·].
+    For the iterates (zk ), (wk ) of Alg. 1 and any z ∈ dom g, we define
+                                                              1−α
+                                    Φk (z) := αkzk − zk2 +        kwk − zk2 .
+                                                               p
+We see in the following lemma how Φk naturally arises in our analysis as the Lyapunov function.
+
+
+
+
+                                                          5
+                                                                            √
+Lemma 2.2. Let Assumption 1 hold, α ∈ [0, 1), p ∈ (0, 1], and τ = 1−α     L γ, for γ ∈ (0, 1). Then for (zk )
+generated by Alg. 1 and any z∗ ∈ Sol, it holds that
+                                                                                              
+             Ek [Φk+1 (z∗ )] ≤ Φk (z∗ ) − (1 − γ) (1 − α)kzk+1/2 − wk k2 + Ek kzk+1 − zk+1/2 k2 .
+
+                          P∞                                                
+                                                                                 1
+Moreover, it holds that    k=0   (1 − α)Ekzk+1/2 − wk k2 + Ekzk+1 − zk+1/2 k2 ≤ 1−γ Φ0 (z∗ ).
+
+Proof. A reader may find it simpler to follow the analysis by assuming that g is the indicator function of
+some convex set. Then since all iterates are feasible, we would have g(zk ) = 0.
+    Let us denote Fb(zk+1/2 ) = F (wk ) + Fξk (zk+1/2 ) − Fξk (wk ). By prox-inequality (3) applied to the
+definitions of zk+1 and zk+1/2 , we have that for all z,
+
+                          hzk+1 − z̄k + τ Fb(zk+1/2 ), z − zk+1 i ≥ τ g(zk+1 ) − τ g(z),
+                                                                                                              (4)
+                      hzk+1/2 − z̄k + τ F (wk ), zk+1 − zk+1/2 i ≥ τ g(zk+1/2 ) − τ g(zk+1 ).
+
+We sum two inequalities, use the definition of Fb(zk+1/2 ), and arrange to get
+
+                   hzk+1 − z̄k , z − zk+1 i + hzk+1/2 − z̄k , zk+1 − zk+1/2 i
+                                           + τ hFξk (wk ) − Fξk (zk+1/2 ), zk+1 − zk+1/2 i
+                                           + τ hFb(zk+1/2 ), z − zk+1/2 i ≥ τ [g(zk+1/2 ) − g(z)].            (5)
+
+For the first inner product we use definition of z̄k and identity 2ha, bi = ka + bk2 − kak2 − kbk2
+
+        2hzk+1 − z̄k , z − zk+1 i = 2αhzk+1 − zk , z − zk+1 i + 2(1 − α)hzk+1 − wk , z − zk+1 i
+          = α kzk − zk2 − kzk+1 − zk2 − kzk+1 − zk k2
+                                                          
+
+              + (1 − α) kwk − zk2 − kzk+1 − zk2 − kzk+1 − wk k2
+                                                                      
+
+         = αkzk − zk2 − kzk+1 − zk2 + (1 − α)kwk − zk2 − αkzk+1 − zk k2 − (1 − α)kzk+1 − wk k2 .              (6)
+
+Similarly, for the second inner product in (5) we deduce
+
+  2hzk+1/2 − z̄k , zk+1 − zk+1/2 i = αkzk+1 − zk k2 − kzk+1 − zk+1/2 k2 + (1 − α)kzk+1 − wk k2
+                                                              − αkzk+1/2 − zk k2 − (1 − α)kzk+1/2 − wk k2 . (7)
+
+For the remaining terms in (5), we plug in z = z∗ , use that zk+1/2 , wk is deterministic under the conditioning
+                                                                  
+of Ek and Ek [Fb(zk+1/2 )] = Ek F (wk ) + Fξk (zk+1/2 ) − Fξk (wk ) = F (zk+1/2 ) to obtain
+            h                                                  i
+          Ek hFb(zk+1/2 ), z∗ − zk+1/2 i + g(z∗ ) − g(zk+1/2 )
+             = hF (zk+1/2 ), z∗ − zk+1/2 i + g(z∗ ) − g(zk+1/2 )            (Ek [F (wk ) − Fξk (wk )] = 0)
+             ≤ hF (z∗ ), z∗ − zk+1/2 i + g(z∗ ) − g(zk+1/2 ) ≤ 0            (monotonicity and (1))            (8)
+
+and
+                                                              
+              Ek 2τ hFξk (wk ) − Fξk (zk+1/2 ), zk+1 − zk+1/2 i
+                                                                
+            ≤ Ek 2τ kFξk (wk ) − Fξk (zk+1/2 )kkzk+1 − zk+1/2 k             (Cauchy-Schwarz)
+                2
+              τ
+                  Ek kFξk (zk+1/2 ) − Fξk (wk )k2 + γEk kzk+1 − zk+1/2 k2
+                                                                       
+            ≤                                                                 (Young’s ineq.)
+               γ
+            ≤ (1 − α)γkzk+1/2 − wk k2 + γEk kzk+1 − zk+1/2 k2 .
+                                                                  
+                                                                     (Assumption 1(iv))                       (9)
+
+We use (6), (7), (8), and (9) in (5), after taking expectation Ek and letting z = z∗ , to deduce
+
+         Ek kzk+1 − z∗ k2 ≤ αkzk − z∗ k2 + (1 − α)kwk − z∗ k2 − (1 − α) (1 − γ)kzk+1/2 − wk k2
+                           
+
+                                                            − (1 − γ) Ek kzk+1 − zk+1/2 k2 .
+                                                                                           
+                                                                                                             (10)
+
+
+                                                         6
+By the definition of wk+1 and Ek+1/2 , it follows that
+                                                                               
+           1−α                                                             1
+                 Ek+1/2 kwk+1 − z∗ k2 = (1 − α)kzk+1 − z∗ k2 + (1 − α)       − 1 kwk − z∗ k2 .
+                                     
+                                                                                                               (11)
+             p                                                             p
+                                                             
+We add (11) to (10) and apply the tower property Ek Ek+1/2 [·] = Ek [·] to deduce
+
+                    1−α                                 1−α
+  αEk kzk+1 − z∗ k2 +   Ek kwk+1 − z∗ k2 ≤ αkzk − z∗ k2 +      kwk − z∗ k2
+                                       
+                      p                                     p
+                                                                                          
+                                    − (1 − γ) (1 − α)kzk+1/2 − wk k2 + Ek kzk+1 − zk+1/2 k2 .
+                                                                          
+
+
+Using the definition of Φk (z), we obtain the first result. Applying total expectation and summing the
+inequality yields the second result.                                                                
+    To show the almost sure convergence of the sequence (zk ), we need Fξ to be continuous for all ξ. For a
+finite sum example it follows automatically from Assumption 1. The proof is given in Section 8.
+                                                                                                           √
+Theorem 2.3. Let Assumption 1 hold, Fξ be continuous for all ξ, α ∈ [0, 1), p ∈ (0, 1], and τ = 1−α      L γ,
+for γ ∈ (0, 1). Then, almost surely there exists z∗ ∈ Sol such that (zk ) generated by Alg. 1 converges to z∗ .
+
+2.3.1   Convergence rate and complexity for monotone case
+In the general monotone case, the convergence measure is the gap function given by
+                                            
+                              Gap(w) = max hF (z), w − zi + g(w) − g(z) ,
+                                           z∈C
+
+where C is a compact subset of Z that we use to handle the possibility of unboundedness of dom g (see [Nes07,
+Lemma 1]). Since we work in probabilistic setting, naturally our convergence measure will be based on
+E[Gap(w)]. We start with a simple lemma for “switching” the order of maximum and expectation, which is
+required for showing convergence of expected gap. This technique is standard for such purpose [Nem+09]
+and the proof is given in Section 8.
+Lemma 2.4. Let F = (Fk )k≥0 be a filtration and (uk ) a stochastic process adapted to F with E[uk+1 |Fk ] = 0.
+Then for any K ∈ N, x0 ∈ Z, and any compact set C ⊂ Z,
+                       "     K−1
+                                           #                           K−1
+                             X                       1               1 X
+                     E max       huk+1 , xi ≤ max kx0 − xk2 +              Ekuk+1 k2 .
+                         x∈C                    x∈C 2                2
+                                k=0                                     k=0
+
+   We now continue with the main result of this section.
+                                                                              √
+                                                                                  1−α
+Theorem 2.5. Let Assumption 1 hold, p ∈ (0, 1], α = 1 − p, and τ =                L γ, for γ ∈ (0, 1).   Then, for
+     1
+       PK−1
+zK = K  k=0 zk+1/2 , it follows that
+                                                           
+                                           K
+                                                       L
+                                     E Gap(z ) = O √          .
+                                                        pK
+                       √
+                         p
+In particular, for τ = 2L , the rate is E Gap(zK ) ≤ 17.5L
+                                                                       2
+                                                       pK maxz∈C kz0 − zk .
+                                                     √
+
+
+   Recall that we measure complexity in terms of calls to the stochastic oracle Fξ (·) and we assumed that
+the cost of computing F (·) is N times that of Fξ (·). For a finite sum example, this is a natural assumption.
+Remark 2.6. For Alg. 1, since per iteration cost is pN + 2 calls to Fξ in expectation, the result is “average”
+total complexity: expected number of calls to get a small expected gap.
+Corollary 2.7. In
+                the setting
+                           of Theorem 2.5, the average total complexity
+                                                                    √      of Alg. 1 to reach ε-accuracy is
+O N + (pN + 2) 1 + √Lpε . In particular, for p = N2 it is O N + N     ε
+                                                                        L
+                                                                           .
+
+
+                                                         7
+Proof of Theorem 2.5. As we have already mentioned, when all randomness is eliminated, that is Fξ = F
+and p = 1, Algorithm 1 reduces to the extragradient. In that case, the convergence rate O(1/K) would
+follow almost immediately from the proof of Lemma 2.2. In a stochastic setting the proof is more subtle and
+we have to rely on Lemma 2.4 to deal with the error terms caused by randomness. Let
+
+                           Θk+1/2 (z) = hF (zk+1/2 ), zk+1/2 − zi + g(zk+1/2 ) − g(z).
+
+We will proceed as in Lemma 2.2 before getting (10). In particular, using (6) and (7) in (5) gives
+
+     2τ Θk+1/2 (z) + kzk+1 − zk2 ≤ αkzk − zk2 + (1 − α)kwk − zk2
+                                    + 2τ hFξk (wk ) − Fξk (zk+1/2 ), zk+1 − zk+1/2 i
+                                    − (1 − α)kzk+1/2 − wk k2 − kzk+1 − zk+1/2 k2
+                                    + 2τ hF (zk+1/2 ) − Fξk (zk+1/2 ) − F (wk ) + Fξk (wk ), zk+1/2 − zi,   (12)
+                                      |                                {z                               }
+                                                                             e1 (z,k)
+
+
+where we call the last term by e1 (z, k).
+   Now, we set α = 1 − p. We want to rewrite (12) using Φk (z) = (1 − p)kzk − zk2 + kwk − zk2 . For this,
+we need to add kwk+1 − zk2 − kwk − zk2 to both sides. Then, we define the error
+
+             e2 (z, k) = pkwk − zk2 + kwk+1 − zk2 − kwk − zk2 − pkzk+1 − zk2
+                     = 2hpzk+1 + (1 − p)wk − wk+1 , zi − pkzk+1 k2 − (1 − p)kwk k2 + kwk+1 k2 .             (13)
+
+With this at hand, we can cast (12) as
+
+                   2τ Θk+1/2 (z) + Φk+1 (z) ≤ Φk (z) + e1 (z, k) + e2 (z, k)
+                                                 + 2τ hFξk (wk ) − Fξk (zk+1/2 ), zk+1 − zk+1/2 i
+                                                 − pkzk+1/2 − wk k2 − kzk+1 − zk+1/2 k2 .
+
+We sum this inequality over k = 0, . . . , K − 1, take maximum of both sides over z ∈ C, and then take total
+expectation to obtain
+                                                       "    K−1
+                                                                                         #
+                                                            X
+                              K
+                                                                                     
+                 2τ KE Gap(z ) ≤ max Φ0 (z) + E max              e1 (z, k) + e2 (z, k)
+                                        z∈C                    z∈C
+                                                                     k=0
+                                              K−1
+                                              X                                             
+                                       −E           kzk+1 − zk+1/2 k2 + pkzk+1/2 − wk k2
+                                              k=0
+                                                 K−1
+                                                 X                                                
+                                       + 2τ E           hFξk (wk ) − Fξk (zk+1/2 ), zk+1 − zk+1/2 i         (14)
+                                                 k=0
+                   K−1
+                                  
+                                               
+                        Θk+1/2 (z) ≥ KE Gap(zK ) , which follows from monotonicity of F , linearity of
+                    P
+where we used E max
+                   z∈C k=0
+zk+1/2 7→ hF (z), zk+1/2 − zi, and convexity of g.
+   The tower property, the estimation from (9), and 1 − α = p applied on (14) imply
+                                                      "    K−1
+                                                                                       #
+                                                           X
+                                   K
+                                                                                   
+                     2τ KE Gap(z ) ≤ max Φ0 (z) + E max         e1 (z, k) + e2 (z, k) .                     (15)
+                                           z∈C                   z∈C
+                                                                       k=0
+
+Therefore, the proof will be complete upon deriving an upper bound for the second term on RHS. We will
+instantiate Lemma 2.4 twice for bounding this term. First, for e1 (z, k) we set in Lemma 2.4,
+                                                                                                               
+    Fk = σ(ξ0 , . . . , ξk−1 , wk ), x̃0 = z0 , uk+1 = 2τ [Fξk (zk+1/2 ) − Fξk (wk )] − [F (zk+1/2 ) − F (wk )] ,
+
+
+
+                                                           8
+where by definition we set F0 = σ(ξ0 , ξ−1 , w0 ) = σ(ξ0 ). With this, we obtain the bound
+       "     K−1
+                           #   "      K−1
+                                                     #      "K−1                 #   "     K−1
+                                                                                                         #
+             X                        X                      X                             X
+    E max         e1 (z, k) = E max       huk+1 , zi − E         huk+1 , zk+1/2 i = E max      huk+1 , zi
+         z∈C                            z∈C                                                                z∈C
+               k=0                             k=0                        k=0                                    k=0
+                                                              K−1
+                                       1           1          X
+                                 ≤ max kz0 − zk2 +                     E kuk+1 k2
+                                   z∈C 2           2
+                                                               k=0
+                                                                       K−1
+                                       1                   X
+                                 ≤ max kz0 − zk2 + 2τ 2 L2   E kzk+1/2 − wk k2 ,                                       (16)
+                                   z∈C 2
+                                                                       k=0
+
+where the second equality follows by the tower property, Ek [uk+1 ] = 0, and Fk -measurability of zk+1/2 . The
+last inequality is due to
+
+       E kuk+1 k2 = E Ek kuk+1 k2 ≤ 4τ 2 E Ek kFξk (zk+1/2 ) − Fξk (wk )k2 ≤ 4τ 2 L2 E kzk+1/2 − wk k2 ,
+                                                                        
+
+
+where we use the tower property, E kX − E Xk2 ≤ E kXk2 , and Assumption 1(iv).
+  Secondly, we set in Lemma 2.4
+
+                 Fk = σ(ξ0 , . . . , ξk , wk ),       x̃0 = z0 ,         uk+1 = pzk+1 + (1 − p)wk − wk+1 ,
+                                                       
+and use E Ek+1/2 [kwk+1 k2 − pkzk+1 k2 − (1 − p)kwk k2 ] = 0, to obtain the bound
+                       "         K−1
+                                               #         "         K−1
+                                                                                      #
+                                 X                                 X
+                     E max             e2 (z, k) = 2 E max               huk+1 , zi
+                           z∈C                               z∈C
+                                 k=0                               k=0
+                                                                             K−1
+                                                                             X
+                                                    ≤ max kz0 − zk2 +              E kuk+1 k2
+                                                      z∈C
+                                                                             k=0
+                                                                                          K−1
+                                                                                          X
+                                                    = max kz0 − zk2 + p(1 − p)                  E kzk+1 − wk k2 ,      (17)
+                                                      z∈C
+                                                                                          k=0
+
+where the inequality follows from Lemma 2.4 and the second equality from the derivation
+
+                 E kuk+1 k2 = E Ek+1/2 kuk+1 k2 = E Ek+1/2 k Ek+1/2 [wk+1 ] − wk+1 k2
+                                                                                   
+
+                             = E Ek+1/2 kwk+1 k2 − k Ek+1/2 [wk+1 ] k2
+                                                                      
+
+                             = E pkzk+1 k2 + (1 − p)kwk k2 − kpzk+1 + (1 − p)wk k2
+                                                                                  
+
+                                  = p(1 − p) E kzk+1 − wk k2 ,
+
+which uses E kX − E Xk2 = E kXk2 − k E Xk2 .
+   Combining (16), (17), and (15), we finally arrive at
+                                                                     K−1
+                                                 1                   X
+               2τ KE Gap(zK ) ≤ max Φ0 (z) + max kz0 − zk2 + 2τ 2 L2     E kzk+1/2 − wk k2
+                            
+                                z∈C          z∈C 2
+                                                                                                k=0
+                                                                                K−1
+                                                                                X
+                                         + max kz0 − zk2 + p(1 − p)                   E kzk+1 − wk k2                  (18)
+                                              z∈C
+                                                                                k=0
+
+
+
+
+                                                                   9
+We have to estimate terms under the sum:
+                       "K−1                                               #
+                        X
+                              2 2              2                      2
+                                                                        
+                     E      2τ L kzk+1/2 − wk k + p(1 − p)kzk+1 − wk k
+                            k=0
+                            "K−1                                                     #
+                             X
+                                                          2                  2
+                                                                                 
+                     ≤ pE          2kzk+1/2 − wk k + kzk+1 − wk k
+                             k=0
+                            "K−1                                                                             #
+                             X              √                     2
+                                                                             √                          2
+                                                                                                            
+                     ≤ pE          (2 +          2)kzk+1/2 − wk k + (2 +         2)kzk+1 − zk+1/2 k
+                             k=0
+                          √
+                       2+ 2             3.5
+                     ≤      Φ0 (z∗ ) ≤       max Φ0 (z),                                                         (19)
+                        1−γ            1 − γ z∈C
+
+where the first inequality in (19) uses Lemma 2.2 and 1 − α = p.
+  Now we will use that w0 = z0 and, hence, Φ0 (z) = (2 − p)kz0 − zk2 ≤ 2kz0 − zk2 in (18). This yields
+                                                                         
+                         K            3    7                 2      1    1
+                                                                              max kz0 − zk2 .
+                           
+          2τ KE Gap(z ) ≤ 2 + +                  max kz0 − zk = 7     +
+                                      2 1 − γ z∈C                   2 1 − γ z∈C
+                     √
+                     pγ
+Finally, using τ =   L , we obtain
+                                                                                                     
+                                   7L                    1   1                                    L
+                     E Gap(zK ) ≤ √                                                      2
+                              
+                                                           +           max kz0 − zk = O          √          .
+                                 2 pγK                   2 1−γ         z∈C                         pK
+                                     √
+                                         p                             17.5L               2
+In particular, with a stepsize τ = 2L , the right-hand side reduces to √ pK maxz∈C kz0 − zk .                      
+
+Proof
+l        Corollary 2.7. In average each iteration costs pN + 2 calls
+    of m                                                        to Fξ .  To reach ε-accuracy we need
+ O √pεL
+            iterations. Hence, the total average complexity is O (pN√+2)L
+                                                                     pε     . Finally, the optimal choice
+               √ 
+                   NL
+p = N2 gives O     ε    complexity.                                                                    
+
+   To see the justification
+                                  choice of α = 1 − p, consider the proof with any choice of α. The resulting
+                            for the
+                            √
+                     1       1−α
+bound will be O   √
+                    1−α
+                         + p       . Then α = 1 − p optimizes it in terms of p dependence. Our rate guarantee
+on Theorem 2.5 is on the averaged iterate zK , which is shown to be necessary to get the O(1/K) rate for
+deterministic extragradient in [Gol+20].
+
+
+3     Bregman setup
+3.1    Preliminaries
+In this section, we assume that Z is a normed vector space with a dual space Z ∗ and primal-dual norm pair
+k · k and k · k∗ . Let h : Z → R ∪ {+∞} be a proper convex lsc function that satisfies (i) dom g ⊆ dom h,
+(ii) h is differentiable over dom ∂h, (iii) h is 1-strongly convex on dom g. Then we can define the Bregman
+distance D : dom g × dom ∂h → R+ associated with h by
+
+                                   D(u, v) := h(u) − h(v) − h∇h(v), u − vi.
+
+Note that since h is 1-strongly convex with respect to norm k · k, we have D(u, v) ≥ 21 ku − vk2 .
+   Naturally, we shall say that F : dom g → Z ∗ is LF -Lipschitz, if kF (u) − F (v)k∗ ≤ LF ku − vk, ∀u, v.
+However, Lipschitzness for a stochastic oracle this time will be more involved. Evidently, we prefer stochastic
+oracles Fξ of F with as small L as possible. Moreover, the proof of Lemma 2.2 indicates that in k-th iteration
+we need Lipschitzness only for already known two iterates. Hence, following [GK95; Car+19], in contrast
+to Alg. 1, we will not fix distribution Q in the beginning, but allow it to vary from iteration to iteration.
+Formally, this amounts to the following definition.
+
+
+                                                              10
+Algorithm 2 Mirror-prox with variance reduction
+                                                     −1
+ 1: Input: Step size τ , α ∈ (0, 1), K > 0. Let zj        = z00 = w0 = z0 , ∀j ∈ [K]
+ 2: for s = 0, 1 . . . do
+ 3:   for k = 0, 1 . . . K − 1
+                             n do                                               o
+ 4:     zsk+1/2 = argminz g(z) + hF (ws ), zi + ατ D(z, zsk ) + 1−α
+                                                                  τ  D(z, w̄ s
+                                                                               )
+ 5:     Fix distribution Qzsk+1/2 ,ws and sample ξks according to it
+ 6:     Fb(zsk+1/2 ) = F (ws ) + Fξks (zsk+1/2 ) − Fξks (ws )
+                           n                                                        o
+ 7:     zsk+1 = argminz g(z) + hFb(zsk+1/2 ), zi + ατ D(z, zsk ) + 1−α
+                                                                    τ  D(z, w̄  s
+                                                                                  )
+ 8:   end for P
+               1     K     s
+ 9:   ws+1 = K       k=1 zk
+                       1   K
+      ∇h(w̄s+1 ) = K                s
+                         P
+10:                        k=1 ∇h(zk )
+       s+1     s
+11:   z0 = zK
+12: end for
+
+
+
+Definition 1. We say that F has a stochastic oracle Fξ that is variable L-Lipschitz in mean, if for any
+u, v ∈ dom g there exists a distribution Qu,v such that
+  (i) F is unbiased: F (z) = Eξ∼Qu,v [Fξ (z)] ∀z ∈ dom g;
+                                
+ (ii) Eξ∼Qu,v kFξ (u) − Fξ (v)k2∗ ≤ L2 ku − vk2 .
+
+   Note that the second condition holds only for given u, v, but the constant L is universal for all u, v.
+Changing u, v also changes a distribution, hence the name “variable”. Without loss of generality, we denote
+any distribution that realizes the above Lipschitz bound for given u, v by Qu,v . This definition resembles
+the one in [Car+19, Definition 2]. It is easy to see when Qu,v = Q for all u, v, we get the same definition as
+before in Assumption 1.
+   We now introduce Assumption 2 which will replace and generalize Assumption 1(iv).
+
+  Assumption 2. The operator F : dom g → Z ∗ has a stochastic oracle Fξ that is variable L-Lipschitz
+  in mean (see Definition 1).
+
+
+3.2    Mirror-Prox with variance reduction
+    In this setting, we could simply adjust the steps of Alg. 1 and correspondingly the analysis of Lemma 2.2.
+However, to show a convergence rate, double randomization in Alg. 1 causes technical complications. For this
+reason, in the Bregman setup we propose a double loop variant of Alg. 1, similar to the classical SVRG [JZ13].
+Our algorithm can be seen as a variant of Mirror-Prox [Nem04] with variance reduction. Now it should be
+clear that Alg. 1 is a randomized version of Alg. 2 with p = K  1
+                                                                  and a particular choice D(z, z0 ) = 12 kz − z0 k22 .
+    The technical reason for this change is the calculation given in (13). In fact, all the other steps in the
+previous proofs would go through by using three point identity, except this step, which is inherently using
+the properties of `2 -norm. By removing double randomization and introducing double loop instead, step (13)
+will not be needed in the analysis of Bregman case.
+    Compared to Alg. 1, ws serves the same purpose as wk : the snapshot point in the language of SVRG [JZ13].
+Since we have two loops in this case, we get ws by averaging, again, similar to SVRG for non-strongly convex
+optimization [Red+16; AY16]. The difference due to Bregman setup is that we have the additional point w̄s
+that averages in the dual space. This operation does not incur additional cost.
+                                                                                                           √
+                                                                                                       0.99 p
+Remark 3.1. For running the algorithm in practice, we suggest K = N2 , α = 1 − K
+                                                                               1
+                                                                                 , and τ =                L   .
+
+
+
+
+                                                           11
+3.3    Analysis
+Similar to Euclidean case, we define for the iterates (zsk ) of Alg. 2 and any z ∈ dom g,
+                                                                          K
+                                                                          X
+                                       Φs (z) := αD(z, zs0 ) + (1 − α)          D(z, zjs−1 ),
+                                                                          j=1
+
+where Φ0 (z) = (α + K(1 − α))D(z, z0 ), due to the definition of z−1 in Alg. 2. Since we have two indices s, k
+in Alg. 2, we define Fks = σ(z01/2 , . . . , z0k−1/2 , . . . , zs1/2 , . . . , zsk+1/2 ) and Es,k [·] = E [·|Fks ].
+   To analyze zsk+1 and zsk+1/2 , we introduce the next lemma and provide its proof in Section 8.
+Lemma 3.2. Let g be proper convex lsc, and
+
+                               z+ = argmin {g(z) + hu, zi + αD(z, z1 ) + (1 − α)D(z, z2 )} .
+                                        z
+
+Then, for any z,
+
+                       g(z) − g(z+ ) + hu, z − z+ i ≥ D(z, z+ ) + α D(z+ , z1 ) − D(z, z1 )
+                                                                                                         
+
+                                                               +(1 − α) D(z+ , z2 ) − D(z, z2 ) .
+                                                                                               
+
+We now introduce some definitions to be used in the proofs of this section.
+
+ Θsk+1/2 (z) = hF (zsk+1/2 ), zsk+1/2 − zi + g(zsk+1/2 ) − g(z),                                                          (20)
+   e(z, s, k) = τ hF (zsk+1/2 ) − Fξks (zsk+1/2 ) − F (ws ) + Fξks (ws ), zsk+1/2 − zi.                                   (21)
+                                                                    1                      1−α s
+      δ(s, k) = τ hFξks (ws ) − Fξks (zsk+1/2 ), zsk+1 − zsk+1/2 i − kzsk+1 − zsk+1/2 k2 −    kzk+1/2 − ws k2 . (22)
+                                                                    2                       2
+The first expression will be needed for deriving the rate, the second term e(z, s, k) for controlling the error
+caused by maxz∈C E[·] 6= E maxz∈C [·], and the third term δ(s, k) will be nonpositive after taking expectation.
+                                                                     √
+                                                                         1−α
+Lemma 3.3. Let Assumption 1 hold, α ∈ [0, 1), and τ =                    L γ for γ ∈ (0, 1). We have the following:
+
+ (i) For any z ∈ Z and s, K ∈ N, it holds that
+                   K−1
+                   X                                                K
+                                                                    X
+                         τ Θsk+1/2 (z) + αD(z, zs+1
+                                                0 ) + (1 − α)              D(z, zsj )
+                   k=0                                              j=1
+                                                                   K
+                                                                   X                      K−1
+                                                                                          X
+                                         ≤ αD(z, zs0 ) + (1 − α)         D(z, zjs−1 ) +         [e(z, s, k) + δ(s, k)].
+                                                                   j=1                    k=0
+
+
+ (ii) For any solution z∗ , it holds that
+                                                                        K−1
+                                                      (1 − α)(1 − γ 2 ) X       h                i
+                         Es,0 Φs+1 (z∗ ) ≤ Φs (z∗ ) −                       Es,0 kzsk+1/2 − ws k2 .
+                                       
+                                                             2
+                                                                                k=0
+
+                      P∞ PK−1                                    2
+(iii) It holds that      s=0     k=0   E kzsk+1/2 − ws k2 ≤ (1−α)(1−γ      0
+                                                                      2 ) Φ (z∗ ).
+
+
+Remark 3.4. We use Lemma 3.3(i) and Lemma 3.3(iii) for proving the convergence rate. On the other
+hand, Lemma 3.3(ii) can be used to derive subsequential convergence, which we do not include for brevity.
+Proof of Lemma 3.3. Applying Lemma 3.2 to zsk+1/2 update, with z = zsk+1 , we have
+                                                        
+  τ g(zsk+1 ) − g(zsk+1/2 ) + hF (ws ), zsk+1 − zsk+1/2 i ≥ D(zsk+1 , zsk+1/2 )
+                                                                                                            
+                          + α D(zsk+1/2 , zsk ) − D(zsk+1 , zsk ) + (1 − α) D(zsk+1/2 , w̄s ) − D(zsk+1 , w̄s ) . (23)
+
+
+                                                              12
+Applying Lemma 3.2 to zsk+1 update with a general z ∈ Z, we have
+                                                
+  τ g(z) − g(zsk+1 ) + hFb(zsk+1/2 ), z − zsk+1 i ≥ D(z, zsk+1 )
+                                                                                                          
+                                      + α D(zsk+1 , zsk ) − D(z, zsk ) + (1 − α) D(zsk+1 , w̄s ) − D(z, w̄s ) .      (24)
+
+Note that for any u, v, the expression D(u, w̄s ) − D(v, w̄s ) is linear in terms of ∇h(w̄s ), that is
+                                                           K
+                                                        1 X
+                           D(u, w̄s ) − D(v, w̄s ) =          D(u, zs−1 ) − D(v, zjs−1 ) .
+                                                                                        
+                                                                    j                                                (25)
+                                                        K j=1
+
+Summing up (23) and (24) and using (25) with definition of Fb(zsk+1/2 ), we obtain
+                                                           
+         τ g(z) − g(zsk+1/2 ) + hFb(zsk+1/2 ), z − zsk+1/2 i ≥ D(z, zsk+1 ) − αD(z, zsk )
+                                     K                        K
+                                 1−α X              s−1   1−α X
+                               +           s
+                                        D(zk+1/2 , zj ) −        D(z, zjs−1 ) + D(zsk+1 , zsk+1/2 )
+                                  K j=1                    K j=1
+                               + τ hFξks (zsk+1/2 ) − Fξks (ws ), zsk+1 − zsk+1/2 i.                                 (26)
+
+By D(u, v) ≥ 21 ku − vk2 and Jensen’s inequality, we have
+
+                 K                           K
+             1−α X                       1−α X1 s                   1−α s
+                    D(zsk+1/2 , zs−1 ) ≥         kz     − zs−1 k2 ≥    kzk+1/2 − ws k2 ,                             (27)
+              K j=1              j
+                                          K j=1 2 k+1/2    j
+                                                                     2
+                                                1 s
+                        D(zsk+1 , zsk+1/2 ) ≥    kz   − zsk+1/2 k2 .                                                 (28)
+                                                2 k+1
+By using (20), (27), and (28) in (26), we deduce
+
+                                                        K
+                                                 1−α X
+  τ Θsk+1/2 (z) + D(z, zsk+1 ) ≤ αD(z, zsk ) +          D(z, zjs−1 )
+                                                  K j=1
+                                                                1                      1−α s
+          + τ hFξks (ws ) − Fξks (zsk+1/2 ), zsk+1 − zsk+1/2 i − kzsk+1 − zsk+1/2 k2 −        kzk+1/2 − ws k2
+                                                                2                         2
+                                                                         + τ hF (zsk+1/2 ) − Fb(zsk+1/2 ), zsk+1/2 − zi,
+                                                                             |                  {z                    }
+                                                                                              e(z,s,k)
+
+
+where we defined the last term as e(z, s, k) (see (21)). We sum this inequality over k to obtain the result in
+(i).
+     Next, similar to (9), we estimate by Assumption 2 and Young’s inequality
+
+         τ Es,k hFξks (ws ) − Fξks (zsk+1/2 ), zsk+1 − zsk+1/2 i
+                                                       2                                                    
+                                                        τ          s           s       2  1 s       s      2
+                                              ≤ Es,k       kFξks (w ) − Fξks (zk+1/2 )k∗ + kzk+1 − zk+1/2 k
+                                                         2                                2
+                                                  (1 − α)γ 2 s                   1
+                                              ≤             kzk+1/2 − ws k2 + Es,k kzsk+1 − zsk+1/2 k2 ,             (29)
+                                                      2                          2
+since τ 2 L2 = (1 − α)γ 2 . We take expectation of (26), plug in z = z∗ ; use (8), (29), (27), and (28) to get
+                                                  K
+                                              1−α X                   (1 − α)(γ 2 − 1) s
+        Es,k D(z∗ , zsk+1 ) ≤ αD(z∗ , zsk ) +        D(z∗ , zjs−1 ) +                 kzk+1/2 − ws k2 .
+                          
+                                                                                                                     (30)
+                                               K j=1                         2
+
+
+
+                                                            13
+By using Es,0 [·] = Es,0 [Es,k [·]], we have
+                                                    K
+                               h                1−α X                  (1 − α)(1 − γ 2 ) s               i
+     Es,0 D(z∗ , zsk+1 ) ≤ Es,0 αD(z∗ , zsk ) +        D(z∗ , zs−1
+                                                               j   ) −                  kz k+1/2 − w s 2
+                                                                                                      k    .                       (31)
+                                                 K j=1                        2
+
+Summing this inequality over k = 0, . . . , K − 1 and using the definition of Φs (z∗ ) together with zs+1
+                                                                                                      0   = zsK ,
+we derive (ii).
+   Finally, we take total expectation of (ii) and sum the inequality over s to obtain (iii).                  
+   In order to prove the convergence rate, we need the Bregman version of Lemma 2.4. The proof of the
+lemma is in Section 8.
+Lemma 3.5. Let F = (Fks )s≥0,k∈[0,K−1] be a filtration and (uks ) a stochastic process adapted to F with
+   s
+E[uk+1 |Fks ] = 0. Given x0 ∈ Z, for any S ∈ N and any compact set C ⊂ dom g
+                            "         S−1
+                                                             #                           S−1 K−1
+                                      X K−1
+                                          X                                        1XX
+                                                  s                                          s
+                          E max                 huk+1 , xi       ≤ max D(x, x0 ) +       E kuk+1 k2∗ .
+                                x∈C
+                                      s=0 k=0
+                                                                   x∈C             2 s=0
+                                                                                             k=0
+
+    We now continue with the main result of this section.
+                                                                                                              √
+                                                                                                                  1−α
+Theorem 3.6. Let Assumption 1(i,ii,iii) and Assumption 2 hold, α ∈ [0, 1), and τ =
+                  PS−1 PK−1 s                                                                                     L γ for γ ∈ (0, 1).
+                1
+Then, for zS = KS  s=0  k=0 zk+1/2 , it follows that
+
+
+                                                           8γ 2 
+                                                                              
+                                             1        
+                       E Gap(zS ) ≤
+                                
+                                                    1+ 1+         (α + K(1 − α)  max D(z, z0 ).
+                                           τ KS           1 − γ2                 z∈C
+
+                                                                                         √
+                                                                                          1−α
+Corollary 3.7. Let K = N2 and α = 1 − K
+                                      1         2
+                                         = 1 − N , and τ =                               L γ     for γ ∈ (0, 1). Then the total
+                                                                      √                                   √            √
+                                                                                                           1−α
+complexity of Alg. 2 to reach ε-accuracy is O                    N + L εN    . In particular, if τ =       3L     = 3√N2 L , the total
+                           √
+complexity is 2N + 43 εN L maxz∈C D(z, z0 ).
+Proof of Theorem 3.6. We start with the result of Lemma 3.3 and proceed similar to Theorem 2.5. Since
+zs+1
+ 0   = zsK , we use definition of Φs (z), and sum the inequality in Lemma 3.3(i) over s to obtain
+
+                          X K−1
+                          S−1 X                                               X K−1
+                                                                              S−1 X
+                                      τ Θsk+1/2 (z) + ΦS (z) ≤ Φ0 (z) +                  [e(z, s, k) + δ(s, k)]
+                          s=0 k=0                                              s=0 k=0
+                                      h      PS−1 PK−1             i               
+We take maximum and expectation, use E maxz∈C s=0 k=0 τ Θsk+1/2 (z) ≥ τ KSE Gap(zS ) to deduce
+                                             "    S−1
+                                                                  #    "S−1 K−1        #
+                                                  X K−1
+                                                      X                 XX
+                           S         0
+                            
+                τ KSE Gap(z ) ≤ max Φ (z) + E max       e(z, s, k) + E          δ(s, k) .
+                                          z∈C                      z∈C
+                                                                         s=0 k=0                    s=0 k=0
+
+          PS−1 PK−1
+    term E s=0 k=0 δ(s, k) is nonpositive by the tower property, Lipschitzness, Young’s inequality, and
+The √
+      p
+τ < L (the same arguments used in (29) can be applied here with δ(s, k) defined as (22)). Therefore,
+                                                              "    S−1
+                                                                                   #
+                                                                   X K−1
+                                                                       X
+                               τ KSE Gap(zS ) ≤ max Φ0 (z) + E max
+                                            
+                                                                         e(z, s, k) .
+                                                        z∈C                    z∈C
+                                                                                     s=0 k=0
+
+We bound the second term on RHS, similar to the proof of Theorem 2.5. For s ∈ {0, . . . , S − 1} and
+k ∈ {0, . . . , K − 1}, set Fks = σ(z01/2 , . . . , z0K−1/2 , . . . , zs1/2 , . . . , zsk+1/2 ), uk+1
+                                                                                                  s
+                                                                                                      = τ [Fb(zsk+1/2 ) − F (zsk+1/2 )] =
+
+
+
+
+                                                                     14
+τ [F (ws ) − Fξks (ws ) − F (zsk+1/2 ) + Fξks (zsk+1/2 )], which help us write
+                 "       S−1
+                                         #        "                                                            #
+                         X K−1
+                             X                            S−1
+                                                          X K−1
+                                                              X
+              E max               e(z, k) = E max                 τ hFb(zsk+1/2 ) − F (zsk+1/2 ), z − zsk+1/2 i
+                    z∈C                              z∈C
+                          s=0 k=0                           s=0 k=0
+                                                 "         S−1
+                                                                                #
+                                                           X K−1
+                                                               X                        S−1
+                                                                                        X K−1
+                                                                                            X
+                                                                        s                            s
+                                            = E max                   huk+1 , zi    −             Ehuk+1 , zsk+1/2 i
+                                                     z∈C
+                                                            s=0 k=0                     s=0 k=0
+                                                 "         S−1
+                                                                                #
+                                                           X K−1
+                                                               X
+                                                                        s
+                                            = E max                   huk+1 , zi ,
+                                                     z∈C
+                                                            s=0 k=0
+
+where the last equality is due to the tower property, Fks -measurability of zsk+1/2 and Es,k [uk+1
+                                                                                               s
+                                                                                                   ] = 0.
+                                              s   s
+  We apply Lemma 3.5 with the specified Fk , uk+1 to obtain
+               S−1
+                X K−1
+                    X         
+          E max       e(z, k)
+              z∈C
+                    s=0 k=0
+                                              S−1
+                                              X K−1
+                                                  X
+                          ≤ max D(z, z0 ) +                τ 2 EkFξks (zsk+1/2 ) − Fξks (ws ) + F (ws ) − F (zsk+1/2 )k2∗
+                            z∈C
+                                              s=0 k=0
+
+                                              X K−1
+                                              S−1 X
+                          ≤ max D(z, z0 ) +                4τ 2 EkFξks (zsk+1/2 ) − Fξks (ws )k2∗                           (32)
+                            z∈C
+                                              s=0 k=0
+                                              S−1
+                                              X K−1
+                                                  X
+                          ≤ max D(z, z0 ) +                4τ 2 L2 Ekzsk+1/2 − ws k2                                        (33)
+                            z∈C
+                                              s=0 k=0
+                                                   8τ L2
+                                                     2
+                          ≤ max D(z, z0 ) +                     Φ0 (z∗ ),                                                   (34)
+                            z∈C               (1 − α)(1 − γ 2 )
+where (32) is due to the tower property and EkX − EXk2∗ ≤ 2EkXk2∗ + 2kEXk2∗ ≤ 4EkXk2∗ , which fol-
+lows from triangle inequality, Young’s inequality, and Jensen’s inequality. Moreover, (33) is by variable
+Lipschitzness of Fξ , and the last step is by Lemma 3.3. Consequently, by Φ0 (z∗ ) ≤ maxz∈C Φ0 (z) =
+(α + K(1 − α)) maxz∈C D(z, z0 ) and τ 2 L2 = (1 − α)γ 2 we have
+                                                                   8τ 2 L2
+                                                                                       
+                  τ KSE Gap(zS ) ≤ max D(z, z0 ) + 1 +                              0
+                                  
+                                                                                  Φ   (z)
+                                        z∈C                   (1 − α)(1 − γ 2 )
+                                                    8γ 2 
+                                                                          
+                                     = 1+ 1+               (α + K(1  −   α)   max D(z, z0 ),
+                                                  1 − γ2                      z∈C
+
+which gives the result.                                                                                                       
+                                     1                                        1
+Proof of Corollary 3.7. As α = 1 − K   , it holds that α + K(1 − α) = 1 − K      + 1 ≤ 2. With this, from
+Theorem 3.6 it follows
+                                                     8γ 2 
+                                                                         
+                          S
+                                  1          
+                   E Gap(z ) ≤            1+ 1+             (α + K(1 − α) max D(z, z0 )
+                                 τ KS              1 − γ2                   z∈C
+                                                     2
+                                                                                
+                                    L            16γ                           L
+                               ≤√           3+           max D(z, z0 ) = O √         .                (35)
+                                   KγS          1 − γ 2 z∈C                    NS
+One epoch requiresl one
+                       evaluation of F and 2K of Fξ , therefore in totalwe have N+ 2K = 2N . To reach ε
+                            m                                                                      √
+accuracy, we need O         √L      epochs. Hence, the final complexity is O N + L ε N . Now, by setting γ = 31
+                             Nε
+in (35), we will get specific constants. In particular, we will have
+                                                                    √
+                                  S
+                                          15L                    15 2L
+                          E Gap(z ) ≤ √          max D(z, z0 ) = √      max D(z, z0 ).
+                                            KS z∈C                  N S z∈C
+                        √                                          √                  
+Consequently, since 30 2 < 43, the final complexity is 2N + 43 εN L maxz∈C D(z, z0 ) .                                        
+
+
+                                                                 15
+Algorithm 3 FBF with variance reduction
+ 1: Input: Probability p ∈ (0, 1], probability distribution Q, step size τ , α ∈ (0, 1). Let z0 = w0
+
+ 2: for k = 0, 1 . . . do
+ 3:      z̄k = αzk + (1 − α)wk
+ 4:      zk+1/2 = Jτ G (z̄k − τ F (wk ))
+ 5:      Draw an index ξk according to Q
+ 6:      zk+1 = z(k+1/2 − τ (Fξk (zk+1/2 ) − Fξk (wk ))
+                    zk+1 , with probability p
+ 7:      wk+1 =
+                    wk , with probability 1 − p
+ 8: end for
+
+
+
+Remark 3.8. Because we work with general norms, we had to use in (34) a crude inequality EkX −
+EXk2∗ ≤ 4EkXk2∗ . Of course, in the Euclidean case with D(z, z0 ) = 12 kz − z0 k2 this factor 4 is redun-
+                                         √
+                                           1−α
+dant. It is easy to see that setting τ =  2L   and the rest of the parameters as in Corollary 3.7 leads to
+           √                    
+ 2N + 13 εN L maxz∈C kz − z0 k2 total complexity for the Euclidean setting.
+
+
+4       Extensions
+In this section, we show how to obtain the variance reduced versions of two other operator splitting meth-
+ods: forward-backward-forward (FBF) [Tse00] and forward-reflected-backward (FoRB) [MT20] for monotone
+inclusions. We also show how to obtain linear convergence with Algorithm 1 when g in (1) is strongly convex.
+    Formally, the monotone inclusion problem is to find
+                                           z∗ ∈ Z such that 0 ∈ (F + G)(z∗ ),                                              (36)
+where Z is a finite dimensional vector space with Euclidean inner product and the rest of the assumptions
+are summarized in Assumption 3.
+
+    Assumption 3.
+
+       (i) The solution set Sol of (36) is nonempty: (F + G)−1 (0) 6= ∅.
+      (ii) The operators G : Z ⇒ Z and F : Z → Z are maximally monotone.
+      (iii) The operator F has an oracle Fξ that is unbiased F (z) = Eξ [Fξ (z)] and L-Lipschitz in mean:
+
+                                 Eξ kFξ (u) − Fξ (v)k2 ≤ L2 ku − vk2 ,
+                                                     
+                                                                            ∀u, v ∈ Z.
+
+We remark that one can use variable Lipschitz assumption from Assumption 2 instead of standard Lipschitz-
+ness, but we chose the latter for simplicity. Let us also recall the conditional expectation definitions based
+on the iterates of the algorithms: E[·|σ(ξ0 , . . . , ξk−1 , wk )] = Ek [·] and E[·|σ(ξ0 , . . . , ξk , wk ] = Ek+1/2 [·]. Next,
+the resolvent of an operator G is given by JG = (I + G)−1 where I is the identity operator. It is easy to see
+that when G = ∂g for proper convex lsc function g, inclusion (36) becomes the VI in (1) and JG = proxg .
+
+4.1       Forward-Backward-Forward with variance reduction
+    Forward-backward-forward (FBF) algorithm was introduced by Tseng in [Tse00]. On one hand, it is
+a modification of the forward-backward algorithm that does not require stronger assumptions than mere
+monotonicity. On the other, it is a modification of the extragradient method that works for general monotone
+inclusions and not just for variational inequalities. FBF reads as
+                                 (
+                                    zk+1/2 = Jτ G (zk − τ F (zk ))
+                                    zk+1 = zk+1/2 − τ F (zk+1/2 ) + τ F (zk ).
+
+                                                              16
+It is easy to see that FBF is equivalent to extragradient when G is absent. But when not, FBF applied to
+the VI requires one proximal operator every iteration, whereas extragradient requires two. This advantage
+can be important for the cases where proximal operator is computationally expensive [Böh+20].
+                                                                                                    √
+                                                                                                0.99 p
+Remark 4.1. For running Alg. 3 in practice, we suggest p = N2 , α = 1 − p, and τ =                 L   .
+   We keep the same notation as Section 2.3 and recall the definition of Φk for convenience
+                                                              1−α
+                                    Φk (z) = αkzk − zk2 +         kwk − zk2 .
+                                                               p
+We now continue with the main result for FBF.
+                                                                             √
+                                                                                 1−α
+Theorem 4.2. Let Assumption 3 hold, α ∈ [0, 1), p ∈ (0, 1], and τ =              L γ for γ ∈ (0, 1).       Then for (zk )
+generated by Alg. 3 and any z∗ ∈ Sol, it holds that
+
+                                             Ek [Φk+1 (z∗ )] ≤ Φk (z∗ ).
+
+Moreover, if Fξ is continuous for all ξ, then (zk ) converges to some z∗ ∈ Sol a.s.
+Proof. Let z = z∗ ∈ Sol which gives −F (z) ∈ G(z). Next, by the definition of zk+1/2 and resolvent,
+z̄k − τ F (wk ) ∈ zk+1/2 + τ G(zk+1/2 ). Combining these estimates with monotonicity of G lead to
+
+                        hzk+1/2 − z̄k + τ F (wk ), z − zk+1/2 i − τ hF (z), z − zk+1/2 i ≥ 0.
+
+We plug in the definition of zk+1 into this inequality to obtain
+                                                            
+         hzk+1 − z̄k + τ Fξk (zk+1/2 ) − Fξk (wk ) + F (wk ) , z − zk+1/2 i − hF (z), z − zk+1/2 i ≥ 0.             (37)
+
+We estimate the term with z̄k as in (6)
+
+        2hzk+1 − z̄k , z − zk+1/2 i = 2hzk+1 − zk+1/2 , z − zk+1/2 i + 2hzk+1/2 − z̄k , z − zk+1/2 i
+                     = kzk+1 − zk+1/2 k2 + kz − zk+1/2 k2 − kz − zk+1 k2 + 2hzk+1/2 − z̄k , z − zk+1/2 i
+                     = kzk+1 − zk+1/2 k2 − kz − zk+1 k2 + αkz − zk k2 + (1 − α)kwk − zk2
+                     − αkzk+1/2 − zk k2 − (1 − α)kzk+1/2 − wk k2 .                                                  (38)
+
+By taking conditional expectation and using that zk+1/2 is Fk -measurable, we deduce
+                                                                                                 
+         2τ Ek hFξk (zk+1/2 ) − Fξk (wk ) + F (wk ), z − zk+1/2 i = 2τ Ek hF (zk+1/2 ), z − zk+1/2 i .              (39)
+
+We use (38) and (39) in (37) to obtain
+
+  2τ hF (z) − F (zk+1/2 ), z − zk+1/2 i + Ek kzk+1 − zk2 ≤ αkzk − zk2 + (1 − α)kwk − zk2
+                                        + Ek kzk+1 − zk+1/2 k2 − αkzk+1/2 − zk k2 − (1 − α)kzk+1/2 − wk k2 .
+
+Note that, the first term in the LHS is nonnegative by monotonicity of F . Then we add (11) to this inequality
+and use kzk+1 − zk+1/2 k2 ≤ τ 2 L2 kzk+1/2 − wk k2 to obtain
+
+                              1−α                            1−α
+         αEk kzk+1 − zk2 +        kwk+1 − zk2 ≤ αkzk − zk2 +      kwk − zk2 − αkzk+1/2 − zk k2
+                               p                              p
+                                                           − (1 − α) − τ 2 L2 kzk+1/2 − wk k2 .
+                                                                             
+
+
+This derives the first result, which is the analogue of Lemma 2.2. To show almost sure convergence, we
+basically follow the proof of Theorem 2.3. First, using Robbins-Siegmund theorem and [CP15, Proposition
+2.3] as in Theorem 2.3, we obtain that there exists a probability 1 set Ξ of random trajectories such that
+∀θ ∈ Ξ and ∀z ∈ Sol, we have that αkzk (θ) − zk2 + 1−α                 2
+                                                        p kwk (θ) − zk converges, zk+1/2 (θ) − zk (θ) → 0,
+
+
+
+                                                         17
+Algorithm 4 FoRB with variance reduction
+ 1: Input: Probability p ∈ (0, 1], probability distribution Q, step size τ , α ∈ (0, 1). Let z0 = w0
+
+ 2: for k = 1, 2 . . . do
+ 3:   z̄k = αzk + (1 − α)wk
+ 4:   Draw an index ξk according to Q
+ 5:   zk+1 = J(τ G (z̄k − τ F (wk ) − τ (Fξk (zk ) − Fξk (wk−1 )))
+                 zk+1 , with probability p
+ 6:   wk+1 =
+                 wk , with probability 1 − p
+ 7: end for
+
+
+
+and zk+1/2 (θ) − wk (θ) → 0. The latter implies zk+1 (θ) − zk+1/2 (θ) → 0. Let z̃(θ) be a cluster point of the
+bounded sequence (zk (θ)). Instead of (55), we use the definitions of zk+1/2 , resolvent, and zk+1 to obtain
+                                                                                        
+  zk+1 (θ) − z̄k (θ) + τ Fξk (wk (θ)) − Fξk (zk+1/2 (θ)) + τ F (zk+1/2 (θ)) − F (wk (θ))
+                                                                                      ∈ τ (F + G) (zk+1/2 (θ)), (40)
+to show that z̃(θ) ∈ (F + G)−1 (0). In particular, we use that Fξ is continuous for all ξ, zk+1 − z̄k → 0, and
+zk+1/2 − wk → 0 almost surely. We use the same arguments as the proof of Theorem 2.3 to conclude.            
+   We next give the complexity of the algorithm for solving VI as Section 2.3.1. The derivation is essentially
+the same as Section 2.3.1 and therefore omitted.
+                                                        PK−1
+Corollary 4.3. Let α = 1 − p= 1 − N2 and     zK = K 1
+                                                          k=0 zk+1/2 . Then, the total complexity to get an
+                                     √    
+                                       NL
+ε-accurate solution to (1) is O N +        .
+
+4.2      Forward-reflected-backward with variance reduction: revisited
+In a similar spirit to FBF, but using a different idea, [MT20] proposed FoRB method
+                                 zk+1 = Jτ G (zk − τ [F (zk ) + F (zk ) − F (zk−1 )]) .
+This scheme generalizes optimistic gradient descent [RS13; Das+18] and in some particular cases is equivalent
+to Popov’s method [Pop80]. Later, in [AMC21], the authors suggested the most straightforward variance
+reduction modification of FoRB by combining FoRB and loopless SVRG [KHR20]. This algorithm had the
+drawback of small step sizes which lead to complexity bounds that do not improve upon the deterministic
+methods. As highlighted in the experiments of [AMC21], the small step size τ ∼ n1 seemed to be non-
+improvable for the given method. One possible speculation for this phenomenon might be that the method
+is too aggressive and therefore prohibits large step sizes. We will use the retracted iterate z̄k = αzk +(1−α)wk
+instead of the latest iterate zk in the update to improve complexity.
+    The advantage of FoRB compared to extragradient is similar to FBF. FoRB only needs one proximal
+operator, applied to VI. Compared to FBF, FoRB has a simpler update rule and, unlike FBF, it is easy to
+adjust to Bregman setting, see [AMC21; Zha22].
+                                                                                                 √
+                                                                                            0.99 p(1−p)
+Remark 4.4. For running Alg. 4 in practice, we suggest p = N2 , α = 1 − p, and τ =                L     .
+      Lyapunov function here is slightly more complicated than the ones in previous sections:
+                              1−α
+ Φk+1 (z) := αkzk+1 − zk2 +        kwk+1 − zk2 + 2τ hF (zk+1 ) − F (wk ), z − zk+1 i + (1 − α)kzk+1 − wk k2 .
+                                p
+                                                                            √
+                                                                              α(1−α)
+Theorem 4.5. Let Assumption 3 hold, α ∈ [0, 1), p ∈ (0, 1], and τ =            L     γ for γ ∈ (0, 1). Then for
+(zk ) generated by Alg. 4 and any z∗ ∈ Sol, it holds that Φk (z∗ ) is nonnegative and
+                                              Ek [Φk+1 (z∗ )] ≤ Φk (z∗ ).
+Moreover, if Fξ is continuous for all ξ, then (zk ) converges to some z∗ ∈ Sol a.s.
+
+
+                                                          18
+Remark 4.6. Note that again when randomness is null, Fξ = F and p = 1, Alg. 4 reduces to the original
+FoRB algorithm. Moreover, with α = 12 we recover the result in [MT20].
+Proof pof Theorem 4.5. Nonnegativity of Φk (z∗ ) is straightforward to prove by using Lipschitzness of F and
+τ L ≤ a(1 − α).
+    Let z = z∗ ∈ Sol which gives −F (z) ∈ G(z). Next, by the definitions of zk+1 and resolvent, z̄k −
+τ [F (wk ) − Fξk (wk−1 ) + Fξk (zk )] ∈ zk+1 + τ G(zk+1 ). Combining these estimates and monotonicity of G
+leads to
+
+             hzk+1 − z̄k + τ [F (wk ) − Fξk (wk−1 ) + Fξk (zk )] , z − zk+1 i − τ hF (z), z − zk+1 i ≥ 0.      (41)
+
+We split the first inner product and work with each term separately. First,
+
+           τ hF (wk ) − Fξk (wk−1 ) + Fξk (zk ), z − zk+1 i
+                             = τ hF (wk ) − F (zk+1 ), z − zk+1 i − τ hFξk (wk−1 ) − Fξk (zk ), z − zk+1 i
+                                + τ hF (zk+1 ), z − zk+1 i
+                             = τ hF (wk ) − F (zk+1 ), z − zk+1 i − τ hFξk (wk−1 ) − Fξk (zk ), z − zk i
+                                − τ hFξk (wk−1 ) − Fξk (zk ), zk − zk+1 i + τ hF (zk+1 ), z − zk+1 i.
+
+Second, as we derived in (6),
+
+               2hzk+1 − z̄k , z − zk+1 i = αkzk − zk2 − kzk+1 − zk2 + (1 − α)kwk − zk2
+                                                        − αkzk+1 − zk k2 − (1 − α)kzk+1 − wk k2 .
+
+Substituting the last two estimates into (41), we obtain
+
+                kzk+1 − zk2 + 2τ hF (zk+1 ) − F (wk ), z − zk+1 i + 2τ hF (z) − F (zk+1 ), z − zk+1 i
+            ≤ αkzk − zk2 + (1 − α)kwk − zk2 + 2τ hFξk (zk ) − Fξk (wk−1 ), z − zk i
+                 + 2τ hFξk (zk ) − Fξk (wk−1 ), zk − zk+1 i − αkzk+1 − zk k2 − (1 − α)kzk+1 − wk k2 .          (42)
+
+We take expectation conditioning on the knowledge of zk , wk , use Ek Fξk (zk ) = F (zk ), Ek Fξk (wk−1 ) =
+F (wk−1 ), and monotonicity of F for the third term in the LHS. This yields
+
+                  Ek kzk+1 − zk2 + 2τ hF (zk+1 ) − F (wk ), z − zk+1 i + (1 − α)kzk+1 − wk k2
+                                                                                             
+
+               ≤ αkzk − zk2 + (1 − α)kwk − zk2 + 2τ hF (zk ) − F (wk−1 ), z − zk i
+                  + 2τ Ek hFξk (zk ) − Fξk (wk−1 ), zk − zk+1 i − αkzk+1 − zk k2 .
+                                                                               
+                                                                                                               (43)
+
+Using Assumption 1(iv), Cauchy-Schwarz and Young’s inequalities, we can bound the last line above as
+
+                         Ek [2τ hFξk (zk ) − Fξk (wk−1 ), zk − zk+1 i − αkzk+1 − zk k2 ]
+                              2                                                                
+                              τ
+                       ≤ Ek       kFξk (zk ) − Fξk (wk−1 )k2 + αγkzk+1 − zk k2 − αkzk+1 − zk k2
+                              αγ
+                (1 − α)γ
+              ≤          Ek kFξk (zk ) − Fξk (wk−1 )k2 − (1 − γ)αkzk+1 − zk k2
+                   L2
+                         ≤ (1 − α)γkzk − wk−1 k2 − (1 − γ)αkzk+1 − zk k2 .                                     (44)
+
+Adding (11) and (44) to (43), we obtain
+
+                Ek [Φk+1 (z)] ≤ Φk (z) − (1 − α)(1 − γ)kzk − wk−1 k2 − (1 − γ)αkzk+1 − zk k2 .
+
+The rest of the proof is the same as Theorem 4.2. The only difference is that instead of (40), we have
+
+ zk+1 (θ) − z̄k (θ) + τ (Fξk (zk (θ)) − Fξk (wk−1 (θ))) + τ (F (zk+1 (θ)) − F (wk (θ))) ∈ τ (F + G) (zk+1 (θ)), (45)
+
+which gives the same conclusion as Fξ is continuous for all ξ, zk+1 −z̄k → 0, zk+1 −wk → 0 almost surely. 
+
+
+                                                         19
+Remark 4.7. Even though we will set the parameters α, p, τ by optimizing complexity, we observe that
+                                                                      1
+the requirements in Theorem 4.5 allows step sizes arbitrary close to 2L . This already shows flexibility of the
+                                                     p
+analysis, compared to the strict requirement of τ = 4L in [AMC21].
+    The improvement in the step size choice is due to using z̄k which allows us to use tighter estimations
+whereas the analysis in [AMC21] needs to make use of multiple Young’s inequalities. In particular, we use
+z∗ as an anchor point in (11), whereas [AMC21] uses zk as anchor point, which requires Young’s inequalities
+to transform to zk−1 and obtain a telescoping sum. Finally, as Corollary 4.3, we give the complexity of the
+algorithm for solving VI in the spirit of Section 2.3.1.
+                                                           PK−1
+Corollary 4.8. Let α = 1 − p = 1 − N2 and zK = K       1
+                                                            k=0 zk . Then, the total complexity to get an
+                                       √
+                                         NL
+ε-accurate solution to (1) is O N +         .
+
+4.3    Linear convergence
+In this section, we illustrate how to obtain linear convergence of Alg. 1 for solving VI (1) when g is µ-strongly
+convex. Alternatively, one can replace this assumption with strong monotonicity of F , which we omit for
+brevity. One can use the same arguments for FBF and FoRB variants in the previous sections to show linear
+convergence for solving strongly monotone inclusions.
+Theorem 4.9. Let√Assumption 1 hold, g be µ-strongly convex, and z∗ be the solution of (1). If we set
+                   p
+α = 1 − p and τ = 2L in Alg. 1, then it holds that
+                                                              k
+                                                        1            2
+                                            2
+                                 Ekzk − z∗ k ≤                          kz0 − z∗ k2 ,
+                                                     1 + c/3        1−p
+               n        √ o
+                   3p    pµ
+with c = min        8 , 2L  .
+
+Proof. In (4), we use strong convexity of g to have an additional term τ2µ kzk+1 − zk2 on the right-hand side
+of the first inequality. Next, we continue as in the proof of Lemma 2.2 to obtain, instead of (10),
+
+  (1 + τ µ) Ek kzk+1 − z∗ k2 ≤ αkzk − z∗ k2 + (1 − α)kwk − z∗ k2 − (1 − α)(1 − γ)kzk+1/2 − wk k2
+                           
+
+                                                                       − (1 − γ)Ek kzk+1 − zk+1/2 k2 .
+                                                                                                   
+
+We add (11) to this inequality after using the tower property, to deduce
+
+                             1−α                                 1−α
+  (α + τ µ) Ek kzk+1 − z∗ k2 +   Ek kwk+1 − z∗ k2 ≤ αkzk − z∗ k2 +      kwk − z∗ k2
+                                                
+                               p                                     p
+                                                                                           
+                                     − (1 − γ) (1 − α)kzk+1/2 − wk k2 + Ek kzk+1 − zk+1/2 k2 .
+                                                                          
+
+
+Since we set α = 1 − p and γ = 21 , we can rewrite it as
+
+  (1 − p + τ µ) Ek kzk+1 − z∗ k2 + Ek kwk+1 − z∗ k2 ≤ (1 − p)kzk − z∗ k2 + kwk − z∗ k2
+                                                
+
+                                                    1
+                                                      pkzk+1/2 − wk k2 + Ek kzk+1 − zk+1/2 k2 . (46)
+                                                                                            
+                                                 −
+                                                    2
+Next, by 2kuk2 + 2kvk2 ≥ ku + vk2 applied two times,
+           2c                   c                   2c 
+              Ek kzk+1 − z∗ k2 ≥ Ek kwk+1 − z∗ k2 − Ek Ek+1/2 kzk+1 − wk+1 k2
+                                                                                 
+           3                    3                   3
+                                c                   2c(1 − p)
+                               = Ek kwk+1 − z∗ k2 −           Ek kzk+1 − wk k2
+                                3                       3
+                                c                   4c                        4c
+                               ≥ Ek kwk+1 − z∗ k2 − Ek kzk+1 − zk+1/2 k2 − kzk+1/2 − wk k2 .
+                                3                   3                          3
+
+
+                                                        20
+                                                √
+                                                 pµ
+Using this inequality in (46) and that c ≤ 2L = τ µ gives us
+            c                         c 
+                 Ek kzk+1 − z∗ k2 + 1 +      Ek kwk+1 − z∗ k2 ≤ (1 − p)kzk − z∗ k2 + kwk − z∗ k2
+                                                              
+    1−p+
+             3                            3
+           1                                           4c
+               pkzk+1/2 − wk k2 + Ek kzk+1 − zk+1/2 k2 +     kzk+1/2 − wk k2 + Ek kzk+1 − zk+1/2 k2 . (47)
+                                                                                                   
+        −
+           2                                             3
+                                   p                                                                      c
+By our choice of c, we have 4c3 ≤ 2 and, therefore, the second line of (47) is nonpositive. Using 1 − p + 3 >
+             c
+(1 − p)(1 + 3 ) and taking total expectation, yields
+               c 
+                   E (1 − p)kzk+1 − z∗ k2 + kwk+1 − z∗ k2 ≤ E (1 − p)kzk − z∗ k2 + kwk − z∗ k2 .
+                                                                                                
+            1+
+                3
+By iterating this inequality, we obtain
+                                                            k
+                                                        1
+                                               2
+                             (1 − p)Ekzk − z∗ k ≤               (2 − p)kz0 − z∗ k2 ,
+                                                     1 + c/3
+which gives the result.                                                                                              
+                                    √                                                √                
+                                        p                                                  NL
+Corollary 4.10. Let p = N2 , τ = 2L . The total average complexity is O           N+       µ        log 1 .
+                                                                                                   pN +2
+Proof. The ε-accuracy is reached after O(log 1ε / log(1 + 3c )) iterations. This yields a factor log(1+ c
+                                                                                                          ) ≈  3
+3
+c (pN + 2) in total complexity. Using our choice for c, we obtain total average complexity
+                                                                             √
+                                 8 6L               32    24L               12 2N L
+                        max        ,√   (pN + 2) ≤     +√     = 16N +               .
+                                 p    pµ            p      pµ                   µ
+We lastly multiply the last estimate with log ε−1 .
+                                                 
+                                                                                                          
+                                                            √             
+Remark 4.11. In this case, Alg. 1 has complexity O N + N        µ
+                                                                  L
+                                                                      log 1ε , compared to the deterministic
+                      
+methods O N µLF log 1ε . This complexity recovers the previously obtained result in [BB16] and [Car+19,
+Section 5.4], where our advantage is having algorithmic parameters independent of µ and having more general
+assumptions.
+
+
+5     Applications
+5.1    Bilinear min-max problems
+In this section, we analyze the overall complexity of our method compared to deterministic extragradient
+and show the complexity improvements.
+
+Notation. For a vector x we use xi to denote its i-th coordinate and for an indexed vector xk it is xk,i .
+For a matrix A ∈ Rm×n we denote a number of its non-zero entries by nnz(A); it is exactly the complexity
+of computing Ax or A> y. q We use the spectral, Frobenius and max norms of A defined as kAk = σmax (A),
+           qP              Prank(A)
+kAkFrob =           2               σi (A)2 , and kAkmax = maxi,j |Aij |. For i-th row and j-th column of A
+               i,j Aij =     i=1
+we use a convenient notation Ai: and A:j . Here, for simplicity, we measure complexity in terms of arithmetic
+operations.
+
+Problem. The general problem that we consider is
+                                        min max hAx, yi + g1 (x) − g2 (y),
+                                        x∈Rn y∈Rm
+
+where g1 , g2 are proper convex lsc functions. We can formulate this problem as a VI by setting
+                                                > 
+                                                A y
+                            F (z) = F (x, y) =        ,    g(z) = g1 (x) + g2 (y).                                 (48)
+                                                −Ax
+
+                                                       21
+5.1.1   Linearly constrained minimization
+A classical example of bilinear saddle point problems is linearly constrained minimization
+                                                      min f (x) : Ax = b,
+                                                   x∈Rn
+
+where f is proper convex lsc. The equivalent min-max formulation corresponds to (48) when g1 (x) = f (x)
+and g2 (y) = hb, yi.
+    We will instantiate Alg. 1 for this problem. To make our presentation clearer, we consider only the most
+common scenario when nnz(A) > m + n.      In this setting, deterministic methods (extragradient, FBF, FoRB,
+                                      −1
+etc.) solve (51)
+                with O  nnz(A)kAkε        total complexity.
+                                                         As we see in the sequel, variance reduced methods
+                          p                          −1
+provide us O nnz(A) + nnz(A)(m + n)kAkFrob ε              total complexity. We now describe the definition of
+Fξ with two oracle choices. The first choice is the version of “importance” sampling described in Section 2.1.
+
+Oracle 1.    The fixed distribution (the same in every iteration) is defined as
+                       1
+                        ri Ai: yi                                        kAi: k22                         kA:j k22
+                                  
+             Fξ (z) =              ,      Pr{ξ = (i, j)} = ri cj , ri =           ,               cj =             .
+                         1
+                       − c A:j xj                                       kAk2Frob                         kAk2Frob
+                           j
+
+
+In the view of Assumption 1, the Lipschitz constant of Fξ can be computed as
+                                                "              #    m                 n
+                     2       1           2          1          2
+                                                                     X   1         2
+                                                                                       X   1
+           E kFξ (z)k2 = E      kA   y k
+                                   i: i 2    +  E     kA   x k
+                                                         :j j 2    =       kA   y k
+                                                                              i: i 2 +       kA:j xj k22
+                        i∼r ri2                j∼c c2                   r                 c
+                                                    j                i=1 i             j=1 j
+                           m                          n
+                           X 1                 2
+                                                      X 1                 2
+                       =           kAi: k22 (yi ) +           kA:j k22 (xj ) = kAk2Frob kzk22 .                        (49)
+                              r
+                           i=1 i
+                                                         c
+                                                      j=1 j
+
+
+Oracle 2. The second stochastic oracle is slightly more complicated, since it is iteration-dependent as [Car+19].
+We use the setting of Assumption 2. Given u = (ux , uy ) and v = (vx , vy ), for z = (x, y), we define
+                   1
+                     ri Ai: yi                                      |uyi − viy |2         |uxj − vjx |2
+                                 
+         Fξ (z) =                  , Pr{ξ = (i, j)} = ri cj , ri =                , cj =                ,
+                    − c1j A:j xj                                   kuy − vy k2           kux − vx k2
+
+and call the described distribution as Q(u, v). Similarly, in every iteration of Alg. 2 we define a distribution
+Q(zsk+1/2 , ws ) and sample ξ according to it.
+    Clearly, as before, Fξ is unbiased. It is easy to show that this oracle is variable kAkFrob -Lipschitz. Its
+proof is similar to the variable Lipschitz derivation that we will include for matrix games with Bregman
+distances, in Section 5.1.2.
+
+Complexity. We suppose that computing proximal operators proxg1 , proxg2 can be done efficiently in
+                                                                                    
+Õ(m + n) complexity. Our result in Theorem 2.5 stated that Alg. 1 has the rate O √L
+                                                                                   pK . Given that
+                                                                               m+n
+the expected cost of each iteration is O (p nnz(A) + m + n), setting p = nnz(A)     gives us the average total
+complexity                                       p                         !
+                                                    nnz(A)(m + n)kAkFrob
+                                  Õ nnz(A) +                                .                             (50)
+                                                             ε
+                                                                       l       m
+It is easy to see that Alg. 2 has the same complexity if we set K = nnz(A)
+                                                                         m+n .
+    Compared to the complexity of deterministic methods, this complexity improves dependingp    on the relation
+between kAkFrob and kAk. In particular, when A is a square dense matrix, due to kAkFrob ≤ rank(A)kAk,
+the bound in (50) improves that of deterministic VI methods. In (50) we suppress kz0 − z∗ k2 that is common
+to all methods considered in this paragraph.
+    Finally, we remark that the analysis in [Car+19, Section 5.2] requires the additional assumption that
+               ˜ (z), z − ui is convex for all u to apply to this case, where we denote a subgradient of f by
+z 7→ hF (z) + ∇f
+˜
+∇f . This assumption requires more structure on f .
+
+
+                                                               22
+5.1.2   Matrix games
+The problem in this case is written as
+                                                           min maxhAx, yi,                                                  (51)
+                                                           x∈X y∈Y
+
+where A ∈ Rm×n and X ⊂ Rn , Y ⊂ Rm are closed convex sets, projection onto each are easy to compute. In
+view of (48), we have g(z) = δX (x) + δY (y). As we shall see, our complexities in this case recover the ones
+in [Car+19]. We refer to Section 1.1 for a detailed comparison.
+    In the Euclidean setup, we suppose that the underlying space Z = Rn × Rm has a Euclidean structure
+with the norm k · k2 and, hence, it coincides with the dual Z ∗ . In this case, we can use Oracle 1 and Oracle 2
+from Section 5.1.1 and we obtain the same complexity as (50). The same discussions as Section 5.1.1 apply.
+                                                       Bregman setup
+            n             n
+                              Pn                                    m
+Let X = ∆ = {x ∈ R :            i=1 xi = 1, xi ≥ 0} and Y = ∆ . With this, problem (51) is known as a
+zero sum game. In this case, deterministic    algorithms formulated with a specific Bregman distance (given
+below) have O nnz(A)kAkmax ε−1 total complexity. These settings are standard and we recall them only
+                                     
+
+for reader’s convenience.                                p
+    For Z = Rm+n and z = (x,py) ∈ Z we define kzk = kxk21 + kyk21 . Correspondingly, Z ∗ = (Rm+n , k · k∗ )
+is the dual space with kz∗ k = kx∗ k2∞ + ky∗ k2∞ for z∗ = (x∗ , y∗ ). For z = (x, y) ∈ ∆n ×∆m we use the neg-
+                        Pn                      Pm                                            Pm+n
+ative entropy h1 (x) = i=1 xi log xi , h2 (y) = i=1 yi log yi and set h(z) = h1 (x) + h2 (y) = i=1 zi log zi .
+Then we define the Bregman distance as
+                                                                            X       zi
+                           D(z, z0 ) = h(z) − h(z0 ) − h∇h(z0 ), z − z0 i =   zi log 0 .
+                                                                            i
+                                                                                    zi
+
+Of course, this definition requires z0 to be in the relative interior of ∆n × ∆m ; normally it is satisfied
+automatically for the iterates of the algorithm (including our Alg. 2).
+   If we choose z0 = (x0 , y0 ) with x0 = n1 1n , y0 = m
+                                                       1
+                                                         1m , it is easy to see that
+                                    max         D(z, z0 ) ≤ log n + log m = log(mn).
+                                z∈∆n ×∆m
+
+We know that D satisfies D(z, z0 ) ≥ 12 kz − z0 k2 for all z, z0 ∈ ∆n × ∆m . Deterministic algorithms have
+constant kAkmax in their complexity, since F defined in (48) is kAkmax -Lipschitz:
+                    kF (z)k2∗ = kA> yk2∞ + kAxk2∞ ≤ kAk2max (kxk21 + kyk21 ) = kAk2max kzk2 .
+
+Oracle. The stochastic oracle here is similar to the Oracle 2 in Section 5.1.1 for the Euclidean case, but
+with adjustment to the `1 -norm. Again we are in the setting of Assumption 2. Given u = (ux , uy ) and
+v = (vx , vy ), for z = (x, y), we define
+                      1
+                        ri Ai: yi                                      |uyi − viy |         |uxj − vjx |
+                                    
+           Fξ (z) =                   , Pr{ξ = (i, j)} = ri cj , ri =               , cj =               ,
+                       − c1j A:j xj                                   kuy − vy k1          kux − vx k1
+
+and call the described distribution as Q(u, v). We show that Fξ is variable kAkmax -Lipschitz in view
+of Definition 1. Indeed, we have
+                                  2
+                                               kFξ (u − v)k2∗
+                                                             
+             E [kFξ (u) − Fξ (v)k∗ ] =  E
+         ξ∼Q(u,v)                              ξ∼Q(u,v)
+                                                                        "                       #
+                                              1          y    y 2           1        x    x 2
+                                = E               kAi: (ui − vi )kmax + E   2 kA:j (uj − vj )kmax
+                                    i∼r       ri2                      j∼c cj
+                                    m                                       n
+                                    X 1                                     X 1
+                                =              kAi: k2max |uyi − viy |2 +           kA:j k2max |uxj − vjx |2
+                                       r
+                                    i=1 i
+                                                                               c
+                                                                            j=1 j
+                                    m
+                                    X                                               n
+                                                                                    X
+                                ≤         kAk2max |uyi − viy |kuy − vy k1 +               kAk2max |uxj − vjx |kux − vx k1
+                                    i=1                                             j=1
+                                                       y
+                                = kAk2max                  − vy k21 + kuy − vx k21       = kAk2max ku − vk2 .
+                                                                                     
+                                                  ku
+
+
+                                                                  23
+Similarly, in every iteration of Alg. 2 we define a distribution Q(zsk+1/2 , ws ) and sample ξks according to it.
+This stochastic oracle was already used in [GK95] and used extensively after that, see [NN13; CHW12] and
+references therein. In [Car+19] this oracle was called “sampling from the difference”.
+
+Complexity. In this case, the complexity of deterministic algorithms (Mirror Prox,       FoRB)
+                                                                                               is
+                   −1                                                                      L
+                      
+O nnz(A)kAkmax ε        . Our result in Corollary 3.7 stated that Alg. 2 has the rate O  √
+                                                                                           KS
+                                                                                               . Given that the
+                                                                        l        m
+                                                                          nnz(A)
+cost of each epoch of Alg. 2 is O (nnz(A) + K(m + n)), setting K = m+n gives us the total complexity
+                                                     p                                   !
+                                                         nnz(A)(m + n)kAkmax
+                                    Õ nnz(A) +                                              ,
+                                                                 ε
+                                                                                                 √
+which, in the square dense case, improves the deterministic complexity by                            n.
+
+Updates. For concreteness we specify updates in lines 4–7 of Alg. 2. Let ws = (u, v), w̄s = (ūs , v̄s ).
+                                  s
+                            ∇h1 (xk+1/2 ) = α∇h1 (xks ) + (1 − α)∇h1 (ūs ) − τ A> vs
+                                  s
+                            ∇h2 (yk+1/2 ) = α∇h2 (yks ) + (1 − α)∇h2 (v̄s ) + τ Aus
+
+Then we form a distribution Q(zsk+1/2 , ws )
+                                                           s
+                                                         |yk+1/2,i − vis |                |xsk+1/2,i − usi |
+                    Pr{ξ = (i, j)} = ri cj ,      ri =     s                 ,    cj =     s
+                                                         kyk+1/2 − v s k1                kxk+1/2 − us k1
+
+and sample ξk = (i, j) according to Q(zsk+1/2 , ws ). Finally, we update xk+1
+                                                                          s        s
+                                                                              and yk+1 as
+
+                                                                             τ
+                       s
+                 ∇h1 (xk+1 ) = α∇h1 (xks ) + (1 − α)∇h1 (ūs ) − τ A> vs −            s
+                                                                                Ai: (yk+1/2,i − vis )
+                                                                             ri
+                                      s                 s
+                              = ∇h1 (xk+1/2 ) − τ Ai: kyk+1/2 − vs k sign(yk+1/2,i
+                                                                           s
+                                                                                     − vis )
+                       s             s                 s
+                 ∇h2 (yk+1 ) = ∇h2 (yk+1/2 ) + τ A:j kxk+1/2 − us k sign(xsk+1/2,j − usj )
+
+   Switching from dual variables ∇h1 (x) to primal x is elementary by duality:
+
+                                                                                 (eX1 , . . . , eXn )
+                            X = ∇h1 (x)           ⇐⇒       x = ∇h∗1 (X) =          Pn X
+                                                                                       i=1 e
+                                                                                                 i
+
+
+
+and similarly for y. Updates for w and ∇h(w̄) are straightforward by means of incremental averaging.
+
+5.2    Nonbilinear min-max problems
+An important example of nonbilinear min-max problems is constrained optimization
+
+                                  min f (x)    subject to         hi (x) ≤ 0, for i ∈ [N ],
+                                  x∈X
+
+where f, hi are smooth convex functions. We can map this problem to the VI template (1) by setting
+                                             PN
+                                  ∇f (x) +     i=1 yi ∇hi (x)
+                                                             
+                        F =                               >      ,     g(z) = δX (x) + δRN (y).
+                                   − h1 (x), . . . hN (x)                                 +
+
+
+
+
+One possible choice for stochastic oracles is to set
+                                                                     
+                                                 ∇f (x) + N yi ∇hi (x)
+                                      Fi (z) =                          ,                                      (52)
+                                                      N hi (x)ei
+
+
+                                                             24
+                                                                    EG                                                                 EG                      10−1
+                                                                                                                                                                                                          EG
+                                                                 EG-Car+19                                                          EG-Car+19                                                          EG-Car+19
+                100
+                                                                  EG-Alg2                                                            EG-Alg2                                                            EG-Alg2
+                                                                  EG-Alg1                                                            EG-Alg1                   10−2                                     EG-Alg1
+                                                                                                10−1
+
+
+
+
+ Duality gap                                                                      Duality gap                                                    Duality gap
+               10−1
+                                                                                                                                                               10−3
+
+
+                                                                                                10−2
+               10−2
+                                                                                                                                                               10−4
+
+
+
+               10−3                                                                             10−3                                                           10−5
+
+                      0    0.2       0.4           0.6           0.8        1                             0   0.2   0.4       0.6   0.8     1                            0   0.2   0.4           0.6   0.8     1
+                                           epoch                          ·104                                            epoch           ·104                                           epoch               ·104
+
+
+
+Figure 1: Euclidean setup. left: policeman and burglar matrix [Nem13], middle, right: two test matrices given
+in [Nem+09, Section 4.5].
+
+                101
+                                                                    MP                           100                                   MP                      10−1                                       MP
+                100                                              MP-Car+19                                                          MP-Car+19                                                          MP-Car+19
+                                                                                                10−1
+               10−1
+                                                                  MP-Alg2                                                            MP-Alg2                        −2
+                                                                                                                                                                                                        MP-Alg2
+                                                                                                                                                               10
+                                                                                                10−2
+               10−2
+
+
+
+
+ Duality gap                                                                      Duality gap                                                    Duality gap
+                                                                                                10−3
+               10−3                                                                                                                                            10−3
+                                                                                                10−4
+               10−4
+
+               10−5                                                                             10−5                                                           10−4
+
+               10−6                                                                             10−6
+
+               10−7                                                                             10−7                                                           10−5
+
+               10−8                                                                             10   −8
+
+                                                                                                                                                               10−6
+                      0   500    1,000     1,500         2,000    2,500   3,000                           0   0.2   0.4       0.6   0.8     1                            0   0.2   0.4       0.6       0.8     1
+                                           epoch                                                                          epoch           ·104                                           epoch               ·104
+
+
+
+                           Figure 2: Entropic setup. The same matrices in Figure 1 used in the same arrangement.
+
+
+where ei is the i-th standard basis vector. Of course, this form of the oracle will not necessarily be a good
+choice for specific applications.
+    In particular, as discussed in Section 1.2 and in the corollaries of our main theorems, our   √ results will
+apply in their full generality and they will improve deterministic complexity as long as L ≤ N LF , where
+L is the Lipschitz constant corresponding to stochastic oracle in view of Assumption 1 and LF is for the full
+operator. However, it is not clear that the generic choice in (52) will satisfy this requirement. Therefore, one
+should be careful to design suitable oracles depending on the particular structure of the problem to ensure
+complexity improvements. We refer to Section 1.1 for a detailed comparison with related works.
+
+
+6                    Numerical experiments
+In this section, we provide preliminary empirical evidence2 on how variance reduced methods for VIs perform
+in practice. By no means, this report is exhaustive, but only an illustration for showing (i) variance reduction
+helps in practice compared to deterministic methods and (ii) our approach is not only more general in theory
+but also offers practical advantages compared to the previous approach in [Car+19].
+    We focus on matrix games with simplex constraints in the Euclidean and entropic setups. In the Euclidean
+step, we use the projection to simplex from [Con16]. We compare deterministic extragradient (EG), existing
+variance-reduced method [Car+19] (EG-Car+19) and proposed Alg. 1 and Alg. 2. To distinguish from the
+Euclidean case, we write ‘MP’ instead of ‘EG’ for all algorithms. We have chosen three test problems used
+in the literature [Nem13; Nem+09] and fixed m = n = 500.
+    For all problems, we use the largest step sizes allowed by theory. In particular, EG uses 1/LF , where LF
+is the Lipschitz constant of the overall operator F . We also use the reported parameters from [Car+19] for
+EG-Car+19. In the Euclidean case, by tracing the proof of [Car+19, Proposition     √
+                                                                                       2], we observed that one
+                                      α            α                             L   m+n
+can improve the step size from η = 10L2 to η = 4L2 , where α is defined to be √           therein. Therefore, we
+                                                                                                                                                                         nnz(A)
+
+        2 Code can be found in https://github.com/ymalitsky/vr_for_vi
+
+
+
+
+                                                                                                                    25
+use the improved step size for EG-Car+19 for experiments with Euclidean setup. However, in the Bregman
+setup, we did not find a way to improve the step size of EG-Car+19, so we use the reported one.
+    In our methods, we use the parameters from Remarks 2.1 and 3.1. For performance measure, we use
+duality gap, which can be simply computed as maxi (Ax)i − minj (A> y)j due to simplex constraints. Cost
+of computing one F is counted as an epoch, and the cost of stochastic oracles are counted accordingly to
+match the overall cost.
+    We report the results in Figures 1 and 2. We see that variance reduced variants consistently outperform
+deterministic EG in all cases, as predicted in theory. Within variance reduced methods, due to the small
+step sizes of EG-Car+19, except the first dataset in the Euclidean setup, we observe our algorithms to also
+outperform EG-Car+19. Especially in the Bregman setting, the difference is noticeable since the analysis of
+EG-Car+19 requires smaller step sizes.
+
+
+7      Conclusions
+We conclude by discussing a few potential directions that our results could pave the way for.
+Sparsity. An important consideration in practice is to adapt to sparsity of the data. The recent work
+by [Car+20] built on the algorithm in [Car+19] and improved the complexity for matrix games in Euclidean
+setup, for sparse data, by using specialized data structures. We suspect that these techniques can also be
+used in our algorithms.
+Stochastic oracles. As we have seen for bilinear and nonbilinear problems, harnessing the structure is very
+important for devising suitable stochastic oracles with small Lipschitz constants. On top of our algorithms,
+an interesting direction is to study important nonbilinear min-max problems and devise particular Bregman
+distances and stochastic oracles to obtain complexity improvements.
+New algorithms. For brevity, we only showed the application of our techniques for extragradient, FBF,
+and FoRB methods. However, for more structured problems other extensions might be more suitable. Such
+structured problems arise, for example, when only partial strong convexity is present or when F is the sum
+of a skew-symmetric matrix and a gradient of a convex function.
+
+
+8      Appendix
+Proof of Theorem 2.3. By the proof of Lemma 2.2, without removing the term −αkzk+1/2 − zk k2 in (7), we
+have
+
+    Ek [Φk+1 (z∗ )] ≤ Φk (z∗ ) − (1 − γ) (1 − α)kzk+1/2 − wk k2 + Ek kzk+1 − zk+1/2 k2
+                                                                                      
+
+                                                                                     − αkzk+1/2 − zk k2 . (53)
+
+By Robbins-Siegmund theorem [RS71, Theorem 1], we have that Φk (z? ) converges a.s. and kzk+1/2 − zk k,
+kzk+1/2 − wk kconverges
+                            to 0 a.s.
+                                      
+                zk                    z∗
+    Let Zk =           and Z∗ =          , then Φk (z∗ ) = αkzk − z∗ k2 + 1−α          2               2
+                                                                           p kwk − z∗ k = kZk − Z∗ kQ with
+                wk                    z∗
+                                   1−α
+Q = diag(α, . . . , α, 1−α
+                        p , . . . , p ). Then applying [CP15, Proposition 2.3] to the inequality Ek kZk+1 −
+    2               2
+Z∗ kQ ≤ kZk − Z∗ kQ , we can construct Ξ, with P(Ξ) = 1, such that for all θ ∈ Ξ and ∀z∗ ∈ Sol kZk (θ) − Z∗ kQ
+converges and therefore, there exists Ξ with P(Ξ) = 1, such that
+                                                              1−α
+                   ∀θ ∈ Ξ and ∀z∗ ∈ Sol, αkzk (θ) − z∗ k2 +       kwk (θ) − z∗ k2 converges.              (54)
+                                                               p
+                                                       P∞
+Moreover, by taking
+               P∞ total expectation on    (53), we get k=1 Ekzk+1 −zk+1/2 k2 < ∞. By Fubini-Tonelli theo-
+                                       2
+                                                       P∞                                   P∞
+rem, we have E    k=1 kzk+1 − zk+1/2 k     < ∞ and since k=1 kzk+1 −zk+1/2 k2 is nonnegative, k=1 kzk+1 −
+zk+1/2 k2 < ∞ a.s. and thus kzk+1 − zk+1/2 k converges to 0 a.s.
+
+
+
+                                                       26
+   Let Ξ0 be the probability 1 set such that for all θ ∈ Ξ0 , zk+1 (θ) − zk+1/2 (θ) → 0, zk+1/2 (θ) − zk (θ) → 0,
+and zk+1/2 (θ) − wk (θ) → 0. Pick θ ∈ Ξ ∩ Ξ0 and let z̃(θ) be a cluster point of the bounded sequence (zk (θ)).
+From zk+1/2 (θ) − zk (θ) → 0 and zk+1/2 (θ) − wk (θ) → 0 it follows that z̃(θ) is also a cluster point of (wk (θ)).
+   By prox-inequality (3) applied to the definition of zk+1 ,
+
+  hzk+1 (θ) − z̄k (θ) + τ F (wk (θ)) − τ Fξk (zk+1/2 (θ)) + τ Fξk (wk (θ)), z − zk+1 (θ)i
+                                                                       + τ g(z) − τ g(zk+1 (θ)) ≥ 0,   ∀z ∈ Z. (55)
+
+By extracting the subsequence of zk (θ) if needed, taking the limit along that subsequence and using the
+lower semicontinuity of g, we deduce that z̃(θ) ∈ Sol. In doing so, we also used that (zk+1 (θ)) is bounded
+and Fξ is continuous for all ξ to deduce τ hFξk (wk (θ)) − Fξk (zk+1/2 (θ)), z − zk+1 (θ)i → 0. Moreover, since
+zk+1 (θ) − zk (θ) → 0 and zk+1 (θ) − wk (θ) → 0, it follows that zk+1 (θ) − z̄k (θ) → 0.
+    Hence, all cluster points of (zk (θ)) and (wk (θ)) belong to Sol. We have shown that at least on one
+subsequence αkzk (θ) − z̃(θ)k2 + 1−α                   2
+                                    p kwk (θ) − z̃(θ)k converges to 0. Then, by (54) we deduce αkzk (θ) −
+          1−α
+z̃(θ)k + p kwk (θ) − z̃(θ)k → 0 and consequently kzk (θ) − z̃(θ)k2 → 0. This shows (zk ) converges almost
+      2                      2
+
+surely to a point in Sol.                                                                                    
+Proof of Lemma 3.2. By optimality of z+ ,
+
+                    0 ∈ ∂g(z+ ) + u + α ∇h(z+ ) − ∇h(z1 ) + (1 − α) ∇h(z+ ) − ∇h(z2 ) .
+                                                                                    
+
+This implies by convexity of g
+
+             g(z) − g(z+ ) ≥ hu + α ∇h(z+ ) − ∇h(z1 ) + (1 − α) ∇h(z+ ) − ∇h(z2 ) , z+ − zi.
+                                                                                
+
+By applying three point identity twice, we deduce
+
+                       g(z) − g(z+ ) + hu, z − z+ i ≥ α D(z, z+ ) + D(z+ , z1 ) − D(z, z1 )
+                                                                                           
+
+                                              +(1 − α) D(z, z+ ) + D(z+ , z2 ) − D(z, z2 )
+                                                                                           
+
+and by a simple rearrangement we obtain the result.                                                              
+Proof of Lemma 2.4. First, we define the sequence xk+1 = xk + uk+1 . It is easy to see that xk is Fk -
+measurable. Next, by using the definition of (xk ), we have
+
+                            kxk+1 − xk2 = kxk − xk2 + 2huk+1 , xk − xi + kuk+1 k2 .
+
+Summing over k = 0, . . . , K − 1, we obtain
+                                K−1
+                                X                                       K−1
+                                                                        X
+                                      2huk+1 , x − xk i ≤ kx0 − xk2 +         kuk+1 k2 .
+                                k=0                                     k=0
+
+Next, we take maximum of both sides and then expectation
+              "                 #                    K−1
+                    K−1
+                    X                  1           1 X             K−1
+                                                                      X
+            E max       huk , xi ≤ max kx0 − xk2 +       E kuk+1 k2 +    E [huk+1 , xk i] .
+                x∈C                x∈C 2           2
+                      k=0                                      k=0                   k=0
+
+We use the tower property, Fk -measurability of xk , and E [uk+1 |Fk ] = 0 to finish the proof, since
+PK−1                    PK−1
+ k=0 E [huk+1 , xk i] =  k=0 E [hE [uk+1 |Fk ] , xk i] = 0.                                                      
+Proof of Lemma 3.5. Define for each s ≥ 0 and for k ∈ {0, . . . , K − 1},
+                          s
+                         xk+1             s
+                              = argmin{h−uk+1 , xi + D(x, xks )}, and let x0s+1 = xm
+                                                                                   s
+                                                                                     .
+                                  x∈dom g
+
+First, we observe xks is Fks -measurable. By the definition of xk+1
+                                                                s
+                                                                    , we have for all x ∈ dom g,
+                                       s
+                                  h∇h(xk+1 ) − ∇h(xks ) − uk+1
+                                                           s          s
+                                                               , x − xk+1 i ≥ 0.
+
+
+                                                          27
+We apply three point identity to obtain
+
+                       D(x, xks ) − D(x, xk+1
+                                          s          s
+                                              ) − D(xk+1 , xks ) − huk+1
+                                                                     s          s
+                                                                         , x − xk+1 i ≥ 0.
+
+We manipulate the inner product by using Hölder’s, Young’s inequalities, and strong convexity of h,
+                        s          s         s
+                      huk+1 , x − xk+1 i = huk+1 , x − xks i + huk+1
+                                                                 s
+                                                                     , xks − xk+1
+                                                                              s
+                                                                                  i
+                                                               1 s            1 s
+                                             s
+                                         ≥ huk+1 , x − xks i − kuk+1    k2∗ − kxk+1   − xks k2
+                                                               2              2
+                                             s                 1 s
+                                         ≥ huk+1 , x − xks i − kuk+1              s
+                                                                        k2∗ − D(xk+1 , xks ),
+                                                               2
+which, combined with the previous inequality gives
+
+                          s                                                    1 s
+                        huk+1 , xi ≤ D(x, xks ) − D(x, xk+1
+                                                        s         s
+                                                            ) + huk+1 , xks i + kuk+1 k2∗ .
+                                                                               2
+We sum this inequality over k = 0, . . . , K − 1 and s = 0, . . . , S − 1, take maximum, use x0s+1 = xK
+                                                                                                      s
+                                                                                                        and the
+                                                                         PS−1 PK−1  s           s
+                                                                                                   
+same derivations as at the end of the proof of Lemma 2.4 to show s=0 k=0 E huk+1 , xk i = 0.                 
+
+
+Acknowledgments
+Part of the work was done while A. Alacaoglu was at EPFL. The work of A. Alacaoglu has received funding
+from the NSF Award 2023239; DOE ASCR under Subcontract 8F-30039 from Argonne National Laboratory;
+the European Research Council (ERC) under the European Union’s Horizon 2020 research and innovation
+programme (grant agreement no 725594 - time-data). The work of Y. Malitsky was supported by the Wal-
+lenberg Al, Autonomous Systems and Software Program (WASP) funded by the Knut and Alice Wallenberg
+Foundation. The project number is 305286.
+
+
+References
+[AMC21]     A. Alacaoglu, Y. Malitsky, and V. Cevher. “Forward-reflected-backward method with variance reduc-
+            tion”. In: Computational Optimization and Applications 80.2 (2021), pp. 321–346.
+[All17]     Z. Allen-Zhu. “Katyusha: The first direct acceleration of stochastic gradient methods”. In: Journal of
+            Machine Learning Research 18.1 (2017), pp. 8194–8244.
+[AY16]      Z. Allen-Zhu and Y. Yuan. “Improved SVRG for non-strongly-convex or sum-of-non-convex objectives”.
+            In: International Conference on Machine Learning. PMLR. 2016, pp. 1080–1089.
+[BB16]      P. Balamurugan and F. Bach. “Stochastic variance reduction methods for saddle-point problems”. In:
+            Advances in Neural Information Processing Systems. 2016, pp. 1416–1424.
+[Böh+20]    A. Böhm, M. Sedlmayer, E. R. Csetnek, and R. I. Boţ. “Two steps at a time – taking GAN training in
+            stride with Tseng’s method”. In: arXiv:2006.09033 (2020).
+[Boţ+21]    R. I. Boţ, P. Mertikopoulos, M. Staudigl, and P. T. Vuong. “Minibatch forward-backward-forward meth-
+            ods for solving stochastic variational inequalities”. In: Stochastic Systems 11.2 (2021), pp. 112–139.
+[Car+19]    Y. Carmon, Y. Jin, A. Sidford, and K. Tian. “Variance reduction for matrix games”. In: Advances in
+            Neural Information Processing Systems. 2019, pp. 11377–11388.
+[Car+20]    Y. Carmon, Y. Jin, A. Sidford, and K. Tian. “Coordinate methods for matrix games”. In: IEEE 61st
+            Annual Symposium on Foundations of Computer Science. IEEE. 2020, pp. 283–293.
+[CP11]      A. Chambolle and T. Pock. “A first-order primal-dual algorithm for convex problems with applications
+            to imaging”. In: Journal of Mathematical Imaging and Vision 40.1 (2011), pp. 120–145.
+[Cha+19]    T. Chavdarova, G. Gidel, F. Fleuret, and S. Lacoste-Julien. “Reducing noise in GAN training with
+            variance reduced extragradient”. In: Advances in Neural Information Processing Systems. 2019, pp. 391–
+            401.
+[CHW12]     K. L. Clarkson, E. Hazan, and D. P. Woodruff. “Sublinear optimization for machine learning”. In:
+            Journal of the ACM 59.5 (2012), pp. 1–49.
+
+
+                                                        28
+[CP15]     P. L. Combettes and J.-C. Pesquet. “Stochastic quasi-Fejér block-coordinate fixed point iterations with
+           random sweeping”. In: SIAM Journal on Optimization 25.2 (2015), pp. 1221–1248.
+[Con16]    L. Condat. “Fast projection onto the simplex and the `1 ball”. In: Mathematical Programming 158.1
+           (2016), pp. 575–585.
+[CS21]     S. Cui and U. V. Shanbhag. “On the analysis of variance-reduced and randomized projection variants of
+           single projection schemes for monotone stochastic variational inequality problems”. In: Set-Valued and
+           Variational Analysis 29.2 (2021), pp. 453–499.
+[Das+18]   C. Daskalakis, A. Ilyas, V. Syrgkanis, and H. Zeng. “Training GANs with Optimism”. In: International
+           Conference on Learning Representations. 2018.
+[DBL14]    A. Defazio, F. Bach, and S. Lacoste-Julien. “SAGA: A fast incremental gradient method with support
+           for non-strongly convex composite objectives”. In: Advances in Neural Information Processing Systems.
+           2014, pp. 1646–1654.
+[EZC10]    E. Esser, X. Zhang, and T. F. Chan. “A general framework for a class of first order primal-dual algorithms
+           for convex optimization in imaging science”. In: SIAM Journal on Imaging Sciences 3.4 (2010), pp. 1015–
+           1046.
+[FP07]     F. Facchinei and J.-S. Pang. Finite-dimensional variational inequalities and complementarity problems.
+           Springer Science & Business Media, 2007.
+[GM18]     I. Gemp and S. Mahadevan. “Global convergence to the equilibrium of GANs using variational inequal-
+           ities”. In: arXiv:1808.01531 (2018).
+[Gid+19]   G. Gidel, H. Berard, G. Vignoud, P. Vincent, and S. Lacoste-Julien. “A Variational Inequality Perspec-
+           tive on Generative Adversarial Networks”. In: International Conference on Learning Representations.
+           2019.
+[Gol+20]   N. Golowich, S. Pattathil, C. Daskalakis, and A. Ozdaglar. “Last iterate is slower than averaged iterate
+           in smooth convex-concave saddle point problems”. In: Conference on Learning Theory. PMLR. 2020,
+           pp. 1758–1784.
+[Gor+22]   E. Gorbunov, H. Berard, G. Gidel, and N. Loizou. “Stochastic extragradient: General analysis and
+           improved rates”. In: International Conference on Artificial Intelligence and Statistics. PMLR. 2022,
+           pp. 7865–7901.
+[Gow+20]   R. M. Gower, M. Schmidt, F. Bach, and P. Richtarik. “Variance-reduced methods for machine learning”.
+           In: Proceedings of the IEEE 108.11 (2020), pp. 1968–1983.
+[GK95]     M. D. Grigoriadis and L. G. Khachiyan. “A sublinear-time randomized approximation algorithm for
+           matrix games”. In: Operations Research Letters 18.2 (1995), pp. 53–58.
+[HXZ21]    Y. Han, G. Xie, and Z. Zhang. “Lower complexity bounds of finite-sum optimization problems: The
+           results and construction”. In: arXiv:2103.08280 (2021).
+[Hof+15]   T. Hofmann, A. Lucchi, S. Lacoste-Julien, and B. McWilliams. “Variance reduced stochastic gradient
+           descent with neighbors”. In: Advances in Neural Information Processing Systems. 2015, pp. 2305–2313.
+[Ius+17]   A. N. Iusem, A. Jofré, R. I. Oliveira, and P. Thompson. “Extragradient method with variance reduction
+           for stochastic variational inequalities”. In: SIAM Journal on Optimization 27.2 (2017), pp. 686–724.
+[JZ13]     R. Johnson and T. Zhang. “Accelerating stochastic gradient descent using predictive variance reduction”.
+           In: Advances in Neural Information Processing Systems. 2013, pp. 315–323.
+[Kor76]    G. M. Korpelevich. “The extragradient method for finding saddle points and other problems”. In: Ekon.
+           Mat. Metody 12 (1976), pp. 747–756.
+[KHR20]    D. Kovalev, S. Horvath, and P. Richtárik. “Don’t Jump Through Hoops and Remove Those Loops:
+           SVRG and Katyusha are Better Without the Outer Loop”. In: International Conference on Algorithmic
+           Learning Theory. 2020, pp. 451–467.
+[Mal15]    Y. Malitsky. “Projected reflected gradient methods for monotone variational inequalities”. In: SIAM
+           Journal on Optimization 25.1 (2015), pp. 502–520.
+[MT20]     Y. Malitsky and M. K. Tam. “A forward-backward splitting method for monotone inclusions without
+           cocoercivity”. In: SIAM Journal on Optimization 30.2 (2020), pp. 1451–1472.
+[Mer+19]   P. Mertikopoulos, B. Lecouat, H. Zenati, C.-S. Foo, V. Chandrasekhar, and G. Piliouras. “Optimistic
+           mirror descent in saddle-point problems: Going the extra(-gradient) mile”. In: International Conference
+           on Learning Representations. 2019.
+
+
+                                                       29
+[Mis+20]   K. Mishchenko, D. Kovalev, E. Shulgin, P. Richtárik, and Y. Malitsky. “Revisiting stochastic extragra-
+           dient”. In: International Conference on Artificial Intelligence and Statistics. PMLR. 2020, pp. 4573–
+           4582.
+[Nem04]    A. Nemirovski. “Prox-method with rate of convergence O(1/t) for variational inequalities with Lipschitz
+           continuous monotone operators and smooth convex-concave saddle point problems”. In: SIAM Journal
+           on Optimization 15.1 (2004), pp. 229–251.
+[Nem13]    A. Nemirovski. Mini-Course on Convex Programming Algorithms. Lecture notes. 2013.
+[Nem+09]   A. Nemirovski, A. Juditsky, G. Lan, and A. Shapiro. “Robust stochastic approximation approach to
+           stochastic programming”. In: SIAM Journal on Optimization 19.4 (2009), pp. 1574–1609.
+[Nes05]    Y. Nesterov. “Smooth minimization of non-smooth functions”. In: Mathematical programming 103.1
+           (2005), pp. 127–152.
+[Nes07]    Y. Nesterov. “Dual extrapolation and its applications to solving variational inequalities and related
+           problems”. In: Mathematical Programming 109.2-3 (2007), pp. 319–344.
+[NN13]     Y. Nesterov and A. Nemirovski. “On first order algorithms for `1 /nuclear norm minimization”. In: Acta
+           Numerica 22 (2013), pp. 509–575.
+[Pop80]    L. D. Popov. “A modification of the Arrow-Hurwicz method for search of saddle points”. In: Mathematical
+           notes of the Academy of Sciences of the USSR 28.5 (1980), pp. 845–848.
+[RS13]     A. Rakhlin and K. Sridharan. “Online learning with predictable sequences”. In: Conference on Learning
+           Theory. PMLR. 2013, pp. 993–1019.
+[Red+16]   S. J. Reddi, A. Hefny, S. Sra, B. Poczos, and A. Smola. “Stochastic variance reduction for nonconvex
+           optimization”. In: International Conference on Machine Learning. PMLR. 2016, pp. 314–323.
+[RS71]     H. Robbins and D. Siegmund. “A convergence theorem for non negative almost supermartingales and
+           some applications”. In: Optimizing Methods in Statistics. 1971, pp. 233–257.
+[Tse00]    P. Tseng. “A modified forward-backward splitting method for maximal monotone mappings”. In: SIAM
+           Journal on Control and Optimization 38.2 (2000), pp. 431–446.
+[WS16]     B. Woodworth and N. Srebro. “Tight complexity bounds for optimizing composite objectives”. In:
+           Advances in Neural Information Processing Systems. 2016, pp. 3646–3654.
+[Zha22]    H. Zhang. “Extragradient and extrapolation methods with generalized bregman distances for saddle
+           point problems”. In: Operations Research Letters 50.3 (2022), pp. 329–334.
+
+
+
+
+                                                      30
+

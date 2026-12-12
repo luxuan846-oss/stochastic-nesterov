@@ -1,0 +1,3146 @@
+                                           Optimistic Gradient Algorithms with Randomized Coordinate and
+                                           Variance Reduction Strategies for Composite Inclusions
+
+                                           Nghia Nguyen-Trunga and Ion Necoarab and Quoc Tran-Dinha
+                                           a
+                                            Department of Statistics and Operations Research, University of North Carolina at Chapel
+                                           Hill, Chapel Hill, NC 27599-3260, USA; b Automatic Control and Systems Engineering
+
+
+
+
+arXiv:2611.00334v1 [math.OC] 30 Oct 2026
+                                           Department, Politehnica Bucharest, 060042 Bucharest, Romania
+
+                                               ARTICLE HISTORY
+                                               Compiled November 3, 2026
+
+                                               ABSTRACT
+                                               In this paper, we consider a class of possibly nonmonotone finite-sum composite inclu-
+                                               sions in which evaluating all components or updating all coordinates at every iteration
+                                               can be computationally expensive. We develop two optimistic gradient frameworks
+                                               that combine variance reduction with randomized block-coordinate updates. The first
+                                               framework applies under a blockwise average Lipschitz   continuity condition and the
+                                               existence of a weak-Minty solution. It achieves an O 1/k convergence rate for the
+                                               expected squared residual, and its iterates converge almost surely under mild addi-
+                                               tional conditions. The second framework relies on a backward-forward reformulation
+                                               under average co-coercivity and co-hypomonotonicity. It achieves faster O 1/k2 and
+                                                                                                                                 
+                                                      2                                                           2
+                                                                                                                   
+                                               o 1/k rates for the expected squared residual, as well as o 1/k almost-sure rates.
+                                               For both frameworks, we provide a generic condition on the stochastic estimator
+                                               that covers mini-batch, loopless SVRG, and a generalized JacSketch-type estimator,
+                                               and we derive the corresponding oracle complexities under importance-based block
+                                               sampling. In particular, in highly
+                                                                               heterogeneous regimes,   the L-SVRG and JacSketch
+                                               variants attain O n + n2/3 ϵ−2 and O n + n2/3 ϵ−1 oracle complexities for the nonac-
+                                                                                                  
+                                               celerated and accelerated methods, respectively. Numerical experiments illustrate
+                                               the effects of variance reduction and block-coordinate sampling, and compare the
+                                               proposed methods with existing baselines.
+
+                                               KEYWORDS
+                                               Composite inclusion; optimistic gradient; variance reduction; block coordinate;
+                                               co-hypomonotone; weak-Minty solution
+
+
+
+                                           1. Introduction
+                                           The goal of this paper is to develop two novel stochastic algorithms to approximate
+                                           solutions of the following large finite-sum composite inclusion (also called generalized
+                                           equation) in a high-dimensional space Rp :
+
+                                             Find x⋆ ∈ Rp such that: 0 ∈ Ψx⋆ := Gx⋆ + T x⋆ , where Gx := n1 ni=1 Gi x. (CI)
+                                                                                                                  P
+
+                                           Here, G : Rp → Rp and Gi : Rp → Rp are single-valued operators, i ∈ [n] := {1, · · · , n},
+                                           and T : Rp ⇒ Rp is a possibly multivalued operator.
+                                              Problem (CI) provides a unified template to cover a broad range of applications,
+                                           including the optimality conditions of constrained and unconstrained optimization, the
+
+                                               Contact: Quoc Tran-Dinh. Email: quoctd@email.unc.edu
+optimality conditions of minimax and saddle point problems, systems of equations and
+inequalities, fixed-point problems, and variational inequalities; see, e.g., [6, 24, 47, 52].
+It also finds diverse applications in optimization, game theory, mechanics, economics,
+and machine learning, see, e.g., [5, 21, 27, 28, 31, 34, 36, 46, 48, 55].
+   The setting we study in this paper has three distinctive features as follows.
+    • First, the operator Ψ = G + T may be nonmonotone, as occurs, for example, in
+      nonconvex-nonconcave minimax problems [23, 35] and statistical learning with
+      nonconvex regularizers [50], so the classical convergence theory for monotone
+      inclusions is not directly applicable.
+    • Second, the finite-sum structure may involve a large number of components
+      (n ≫ 1), making a full evaluation of G expensive.
+    • Third, when the ambient dimension is large (p ≫ 1), updating all coordinates at
+      every iteration can itself be computationally prohibitive.
+These features motivate methods that exploit both the finite-sum and block-coordinate
+structures while retaining convergence guarantees beyond the monotone setting.
+1.1. Our solution and main contributions
+Variance reduction and randomized block-coordinate methods have each been studied
+extensively in the literature, see Subsection 1.2 for more details, but combining them
+within optimistic gradient and extragradient-type methods raises several issues that do
+not appear in their full-dimensional or non-variance-reduced counterparts. To overcome
+these issues, we rely on the following two techniques. First, variance reduction is
+applied to the optimistic gradient (OG) direction (see Subsection 2.2 for its precise
+definition), which couples two consecutive iterates and allows a varying blockwise
+parameter γ k , rather than directly to a single finite-sum operator Gxk . Second, the
+backward step involving the resolvent of T must preserve the computational advantage
+of block-coordinate updates. In the accelerated framework, two further issues arise: the
+backward-forward reformulation maintains the finite-sum structure but changes the
+component operators, while the inertial term is intrinsically full-dimensional. We handle
+these issues through a common-shift estimator construction and a block-coordinate
+implementation in which only the sampled block needs to be modified at each iteration.
+(a) The non-accelerated framework. We first develop a novel variance-reduced
+randomized block-coordinate optimistic gradient method (VCOG) for possibly nonmono-
+tone (CI), using a general class of unbiased estimators of the optimistic direction that
+includes mini-batch, L-SVRG, and generalized JacSketch estimators. Under block-wise
+average Lipschitz continuity, the existence of a weak-Minty solution,
+                                                                       and a Lipschitz
+regularity condition on the resolvent of T , we establish an O 1/k rate for the averaged
+expected squared residual, together with almost-sure residual and iterate convergence
+under mild additional conditions. When using importance-based block sampling, the
+L-SVRG and generalized     JacSketch variants attain a component-oracle complexity of
+         2/3 −2
+                
+O n+n ϵ           in the heterogeneous-block regime.
+(b) The accelerated framework. Under the average co-coercivity of G and block-
+separable co-hypomonotonicity of T , which also allows nonmonotonicity, we develop
+a new variance-reduced randomized block-coordinate fast OG method         (VCFOG) for
+                                                                    2 expected squared-
+                                                                     
+(CI), using a backward-forward  reformulation. We  establish O  1/k
+residual bounds and o 1/k 2 asymptotic rates, together with almost-sure convergence of
+                             
+the residual and the iterates. When using importance-based sampling, the L-SVRG and
+generalized JacSketch variants attain a component-oracle complexity of O n + n2/3 ϵ−1
+in the heterogeneous-block regime. This complexity is no worse than that of the full-block
+update regime and matches the complexity of SVRG methods in the literature.
+
+                                             2
+1.2. Related work
+The theory and methods for (CI) and its special cases are well-developed, particularly
+under monotonicity assumptions [6, 24]. In this work, we focus on nonmonotone settings
+and exploit recent advances in variance-reduction and randomized coordinate schemes.
+(a) Variance-reduction methods. Variance-reduction techniques such as SAGA [20],
+SVRG [33], SARAH [40], and related control-variate schemes have been widely developed
+for finite-sum optimization and subsequently extended to variational inequalities, saddle-
+point problems, and nonlinear equations; see, e.g., [3, 9, 11, 12, 14, 17, 19, 32, 41, 50, 57]
+and the references therein. Of particular relevance, [54] develops variance-reduced split-
+ting schemes for possibly nonmonotone generalized equations by constructing unbiased
+estimators of an optimistic search direction. The methods there remain full-dimensional
+and use a fixed control parameter. Accelerated variance-reduced OG schemes for non-
+monotone generalized equations are further studied in [53]. Our estimator framework
+follows this direction but incorporates randomized block-coordinate updates and allows
+a varying blockwise parameter γ k to accommodate Nesterov-type acceleration.
+(b) Block-coordinate methods. Randomized block-coordinate methods have a long history
+in large-scale optimization [7, 39, 44, 56] and have been extended to fixed-point, primal-
+dual, variational-inequality, and saddle-point problems [13, 16, 18, 42, 43]. The closest
+optimistic-gradient counterpart is [51], which develops nonaccelerated and accelerated
+randomized block-coordinate OG methods for root-finding problems. Our focus in this
+paper is different: we explicitly exploit the finite-sum structure through variance-reduced
+estimators of the OG direction while preserving block-coordinate computation of the
+composite updates.
+(c) Variance reduction with coordinate updates. Methods combining variance reduction
+with coordinate strategies have also been studied for finite-sum composite optimization
+[10, 30]. More recently, [22] develops a randomized block-coordinate variance-reduced
+method for generalized variational inequalities of Minty type and demonstrates the
+benefit of nonuniform block sampling. Our work is complementary to this line: we
+study OG schemes for composite inclusions under two possibly nonmonotone regimes,
+namely a weak-Minty setting for VCOG and an average-co-coercive/co-hypomonotone
+setting for VCFOG, together with almost-sure convergence and importance-based
+component-oracle guarantees.
+Paper organization. Section 2 collects the notation, block structure, sampling rule,
+and stochastic estimator framework used throughout the paper. Sections 3 and 4 develop
+the nonaccelerated VCOG and accelerated VCFOG frameworks, respectively, together
+with their convergence and oracle-complexity guarantees. Finally, Section 5 presents
+representative numerical examples for validation and compares our results against
+existing methods.
+
+2. Preliminaries and Stochastic Optimistic Gradient Estimator
+2.1. Preliminaries and block-coordinate structure
+Notation and terminology. For an operator G, dom(G), gra(G), and JG denote the
+domain, graph, and resolvent of G, respectively (see [6]). Let {Fk }k≥0 be the filtration
+generated by the algorithmic history, where Fk contains all information available just
+before the fresh random variables of iteration k are drawn. In particular, the current and
+past iterates and the estimator state carried over from iteration k − 1 are Fk -measurable.
+In contrast, the snapshot wk in (7) and the table {Hik } in (8) are refreshed at iteration
+k, so they are not Fk -measurable in general. We denote by Ek [·] := E[ · | Fk ] the
+conditional expectation w.r.t. Fk and by E[·] the total expectation. At iteration k, all
+
+                                              3
+fresh random variables used to construct the estimator are drawn independently of Fk
+and, whenever applicable, independently of each other.
+Block-coordinate structure. Throughout this paper, we assume that x ∈ Rp can be
+decomposed intoPm blocks as x = [x1 , · · · , xm ], where xj ∈ Rpj , j ∈ [m] := {1, · · · , m},
+1 ≤ pj ≤ p, and m j=1 pj = p. For the operator G and its components Gi in (CI) and
+x ∈ dom(G), let [Gx]j and [Gi x]j denote the j-th block of Gx and Gi x, respectively,
+so that Gx = [[Gx]1 , · · · , [Gx]m ] and Gi x = [[Gi x]1 , · · · , [Gi x]m ]. We also denote
+
+     G[j] x = [0, · · · , 0, [Gx]j , 0, · · · , 0] and Gi,[j] x = [0, · · · , 0, [Gi x]j , 0, · · · , 0].
+For given α, β ∈ Rm , a scalar ν ∈ R, and block vectors u, v ∈ Rp , we use the following
+block-coordinate-wise conventions: ανP:= (α1ν , . . . , αm   ν ), αβ := (α β , · · · , α β ), α ◦
+                                                                           1 1      P m m
+u := [α1 u1 , · · · , αm um ], α ◦ ⟨u, v⟩ := j=1 αj ⟨uj , vj ⟩, and α ◦ ∥u∥2 := m
+                                              m                                                    2
+                                                                                       j=1 αj ∥uj ∥ .
+                                                                      m
+If β ∈ Rm                                                     2                   2
+                                                                   P
+        ++ , we also define the weighted norm as ∥u∥β :=              j=1 βj ∥uj ∥ .
+   A multi-valued operator T : R ⇒ R is ρ-co-hypomonotone if there exists ρ ∈ Rm
+                                        p    p
+                                                                                                   +
+such that ⟨u − v, x − y⟩ ≥ −ρ ◦ ∥u − v∥2 for all (x, u), (y, v) ∈ gra(T ). T is said to be
+maximally ρ-co-hypomonotone if it is ρ-co-hypomonotone and gra(T ) is not contained
+properly in the graph of any ρ-co-hypomonotone operator. Note that a co-hypomonotone
+operator can be nonmonotone; see, e.g., [50, 53] for concrete examples.
+Coordinate-friendly computational setting. For oracle-complexity purposes, we
+call the chosen partition block-coordinate friendly if evaluating the m block outputs
+[Gi (x(1) )]1 , · · · , [Gi (x(m) )]m at arbitrary admissible points has the same order of cost
+as one full evaluation of Gi . When the blocks have comparable computational sizes, one
+selected-block evaluation is therefore counted as 1/m of a full-component evaluation,
+on average. If T is block-separable, i.e., T (x) = (T1 x1 , · · · , Tm xm ), then so is the
+resolvent, i.e., Jλ◦T (u) = (Jλ1 T1 (u1 ), · · · , Jλm Tm (um )), thus a selected resolvent block
+can be evaluated independently. In Section 4, we additionally require that [Gi (Jλ◦T u)]j
+can be formed using selected-block operator/resolvent work without materializing the
+full resolvent vector. These conventions affect only the computational interpretation,
+not the convergence analysis.
+Randomized block sampling. Let {jk } be an i.i.d. random sequence on [m] repre-
+senting the block selected at the k-th iteration, sampled according to
+
+                            Prob (jk = j) = pj > 0 for all j ∈ [m],                                         (1)
+     Pm
+with j=1 pj = 1. Thus, p ∈ ∆m , the probability simplex in Rm . Let p := minj∈[m] pj
+and p̄ := maxj∈[m] pj . Throughout this paper, we assume jk is independent of the fresh
+randomness used to construct the estimator, conditional on Fk .
+2.2. Optimistic gradient direction and its unbiased variance-reduced estimators
+For a given sequence {xk }k≥0 generated by an underlying algorithm, we define the
+optimistic gradient direction as follows:
+
+                                      S k := Gxk − γ k ◦ Gxk−1 ,                                            (2)
+
+where γ k ∈ (0, 1)m is a given vector of coordinate parameters, determined later. Here,
+S k inherits the block-coordinate structure from Gx.
+   Next, let Sek := Sek (Bk ) be a stochastic estimator of S k in (2) constructed from a
+mini-batch Bk ⊆ [n]. We introduce the following definition, which covers a class of
+variance-reduced unbiased estimators of S k .
+
+
+                                                      4
+Definition 2.1. For a given sequence {xk } and a filtration {Fk } generated by an
+algorithm, a stochastic estimator Sek is called a variance-reduced unbiased estimator of
+S k if there exist three constants κ ∈ (0, 1], Θ > 0, and Θ̂ ≥ 0, a nonnegative random
+sequence {∆k }, a nonnegative deterministic sequence δk , and a fixed vector β ∈ Rm         ++
+such that for all k ≥ 1, the following conditions hold almost surely:
+  k         k
+                
+ Ek S − S             = 0,
+       e
+          k     k  2
+                             
+   Ek ∥Se − S ∥β ≤ Ek ∆k ,                                                                  (3)
+
+                        ≤ (1 − κ)∥ν k ∥2∞ ∆k−1 + ΘUk + Θ̂∥ν k ∥2∞ Uk−1 + ∥1 − γ k ∥2∞ δk Vk−1 ,
+  
+   Ek ∆k
+
+where Uk := n1 ni=1 ∥Gi xk − Gi xk−1 ∥2β , Vk := n1 ni=1 ∥Gi xk − Gxk ∥2β , and ν k ∈ Rm
+                  P                                   P
+                                                                                            ++
+        k     1−γjk                                −1              0
+with ν :=
+       j      1−γjk−1 . Here, we initialize with x    = x and S := S = (1 − γ ) ◦ Gx0 ,
+                                                         0       e      0            0
+
+and set ∆−1 = ∆0 := 0, U−1 = U0 := 0, and δ0 = 0.
+
+   The first condition in (3) is the unbiasedness of Sek , while the last two conditions
+express its variance-reduction property. Two special choices of γ k will be used later. If
+γjk := γj ∈ (0, 1) for all k ≥ 0, then the third line of (3) reduces to
+
+               Ek ∆k ≤ (1 − κ)∆k−1 + ΘUk + Θ̂Uk−1 + ∥1 − γ∥2∞ δk Vk−1 .
+                  
+                                                                                           (4)
+
+If instead γjk := γk ∈ (0, 1) for all j ∈ [m], then it reduces to
+                                                                                    1−γk
+  Ek ∆k ≤ (1 − κ)νk2 ∆k−1 + ΘUk + Θ̂νk2 Uk−1 + (1 − γk )2 δk Vk−1 ,
+     
+                                                                             νk := 1−γk−1
+                                                                                          . (5)
+Definition 2.1 covers a class of variance-reduced unbiased estimators. Now, we present
+three estimators that satisfy this definition; their proofs are given in Appendix B.
+(a) Mini-batch stochastic estimator. Let Bk ⊆ [n] be sampled uniformly without
+replacement,Pindependently of the history Fk , with batch size bk := |Bk |. Define
+GBk x := b1k i∈Bk Gi x and construct the mini-batch estimator of S k :
+
+                               Sek := GBk xk − γ k ◦ GBk xk−1 .                            (6)
+
+To quantify the finite-population sampling error, we define ϑk := bkn−b
+                                                                    (n−1) if n ≥ 2 and
+                                                                       k
+
+
+
+ϑk := 0 if n = 1. Notice that ϑk = 0 when bk = n, in which case Sek = S k (full-batch).
+
+Lemma 2.1. Let {xk } be updated by our algorithm and Sek be defined by (6). Then,
+there exists {∆k } ⊂ [0, +∞) such that Sek satisfies Definition 2.1 with κ = 1, Θ = 2,
+Θ̂ = 0, and δk := 2ϑk .
+
+(b) Loopless SVRG estimator. Let Bk ⊆ [n] be a mini-batch of fixed size b :=
+|Bk |, sampled uniformly without replacement, independently across iterations and
+independently of the snapshot update (7). Given {xk } and S k from (2), we define
+
+           Sek := (1 − γ k ) ◦ (Gwk − GBk wk ) + GBk xk − γ k ◦ GBk xk−1 ,          (L-SVRG)
+
+where the reference point wk is initialized at w0 := x0 and then updated as
+                              k−1
+                        k       x       with probability q,
+                       w :=       k−1                                                      (7)
+                                w        with probability 1 − q.
+
+
+                                               5
+Here, q ∈ (0, 1) is a given probability. Then, we have the following lemma.
+
+Lemma 2.2. Let {xk } be updated by our algorithm, S k be defined by (2), Sek be
+constructed by (L-SVRG), and wk be given by (7). Then, there exists {∆k } ⊂ [0, +∞)
+such that Sek satisfies Definition 2.1 with κ := q2 ∈ (0, 1), Θ = Θ̂ := bq
+                                                                         4
+                                                                           , and δk = 0.
+
+(c) A generalized    JacSketch-type estimator. Let Sik := Gi xk − γ k ◦ Gi xk−1 and
+  k    1 Pn      k
+S = n i=1 Si . Let Bk ⊆ [n] be a mini-batch of fixed size b := |Bk |, sampled uniformly
+without replacement and independently across iterations. We maintain a table {Hik }ni=1
+of component directions, initialized at Hi0 := Si0 for i ∈ [n]. All entries of the table are
+refreshed simultaneously: at each iteration, we draw a single Bernoulli random variable
+with success probability q ∈ (0, 1), independently of Bk , and set
+                      (
+                  k
+                        Sik for all i ∈ [n]         with probability q,
+               Hi :=                                                                     (8)
+                        ν k ◦ Hik−1 for all i ∈ [n] with probability 1 − q.
+
+Define H̄ k := n1 ni=1 Hik , HBkk := 1b i∈Bk Hik , SBk k := 1b i∈Bk Sik . Then, we construct
+                  P                    P                      P
+
+
+
+                                 Sek := H̄ k + SBk k − HBkk .                        (GJS)
+A cumulative scaling vector can be used between table refreshes, so the entries need
+not be rescaled individually; when γ k ≡ γ, we have ν k = 1, so no rescaling is needed.
+
+Lemma 2.3. Let {xk } be updated by our algorithm, S k be defined by (2), and Sek
+be constructed by (GJS). Then, there exists {∆k } ⊂ [0, +∞) such that Sek satisfies
+Definition 2.1 with κ := q2 ∈ (0, 1), Θ = Θ̂ := bq
+                                                 4
+                                                   , and δk = 0.
+
+
+3. Variance-Reduced Block-Coordinate OG Method for Weak-Minty (CI)
+We first develop a Variance-reduced Block-Coordinate Optimistic Gradient method
+(VCOG) to solve a class of (CI) under the following assumptions.
+
+Assumption 3.1. The composite inclusion (CI) satisfies the following conditions:
+  (i) (Weak-Minty solution) There exist ρ ∈ Rm                     ⋆
+                                                 + and a solution x ∈ zer(Ψ) such
+                         ⋆                 2
+      that ⟨Gx + ξ, x − x ⟩ ≥ −ρ ◦ ∥Gx + ξ∥ for all x ∈ dom(G) and ξ ∈ T x.
+ (ii) (Lipschitz continuity ) G in (CI) is L-block-wise average Lipschitz continuous
+      with L ∈ Rm
+                ++ , i.e., for all x, y ∈ dom(G), we have
+
+                       1 Pn Pm    1                             2
+                       n  i=1 j=1 L2j      [Gi x]j − [Gi y]j        ≤ ∥x − y∥2 .         (9)
+
+ (iii) (Lipschitz resolvent) For the parameter vector γη := (γ1 η1 , · · · , γm ηm ) used in
+       Algorithm 1, the resolvent Jγη◦T := (I + γη ◦ T )−1 is single-valued on Rp , and
+       there exists µ > 0 such that
+
+                     ∥Jγη◦T (u) − Jγη◦T (v)∥ ≤ µ∥u − v∥,              ∀u, v ∈ Rp .     (10)
+   Assumption 3.1(i) is a block-wise extension of the standard weak-Minty solution
+condition [23]; when ρ1 = · · · = ρm = ρ, it reduces to its usual scalar form. Let zerM (Ψ)
+denote the set of ρ-weak-Minty solutions of (CI). Clearly, zerM (Ψ) ⊆ zer(Ψ). If Ψ is
+ρ-co-hypomonotone, then every solution is ρ-weak-Minty; hence zerM (Ψ) = zer(Ψ).
+
+                                              6
+Thus, co-hypomonotonicity provides a sufficient condition under which the weak-Minty
+solution used in our analysis can be chosen as an arbitrary solution of (CI). The case
+ρ = 0 recovers the standard weak-Minty (star-monotone) condition and, in particular,
+includes monotone Ψ. Several concrete nonmonotone examples can be found in [49].
+   By Jensen’s inequality, Assumption 3.1(ii) implies
+               Pm 1                     2          2
+                 j=1 L2 ∥[Gx]j − [Gy]j ∥ ≤ ∥x − y∥ ,
+                          j
+                                                        ∀x, y ∈ dom(G),
+
+so G is also L-block-wise Lipschitz continuous. Such average-Lipschitz conditions are
+standard in variance-reduced block-coordinate optimization; see, e.g., [10, 30].
+   Assumption 3.1(iii) is mild. It is a regularity condition on the resolvent of T at the
+step-size vector used by the algorithm, and it does not require T or Ψ to be monotone.
+When T is block-separable as in Assumption 3.2 below, Jγη◦T acts blockwise through
+Jγj ηj Tj . Below are three concrete examples in which (10) holds.
+  (a) If each Tj is maximally monotone, then (10) holds with µ = 1 for every γη.
+  (b) If each Tj is maximally ρ̂j -co-hypomonotone and γj ηj > ρ̂j , then (10) holds with
+        µ = maxj max 1, γj ηρ̂j j−ρ̂j , and µ = 1 if γj ηj ≥ 2ρ̂j for all j ∈ [m]. The step-sizes
+                         
+
+        of Theorem 3.1 below satisfy γj ηj ≥ p3τj > 6ρj , so µ = 1 whenever ρ̂j ≤ 3ρj .
+  (c) If each Tj is maximally ρ̂j -hypomonotone (i.e., ⟨u − v, x − y⟩ ≥ −ρ̂j ∥x − y∥2 for all
+        (x, u), (y, v) ∈ gra(Tj )) and γj ηj ρ̂j < 1, then (10) holds with µ = maxj 1−γj1ηj ρ̂j .
+                                √
+        In particular, if ρ̂j ≤ 2Lj for all j ∈ [m], then Theorem 3.1 can be applied with
+                                                                               τ
+        µ := 2. Indeed, its step-size conditions with µ = 2 give γj ηj ≤ λp      j
+                                                                                   ≤ 4√12L , hence
+                                                                                               j
+
+      γj ηj ρ̂j ≤ 14 , and Jγη◦T is 43 -Lipschitz.
+Without block-separability, a maximally monotone T still satisfies (10) with µ =
+ maxj γj ηj 1/2
+ minj γj ηj      , since Jγη◦T is nonexpansive in the norm weighted by (γη)−1 .
+3.1. The proposed algorithm and its implementable version
+Throughout this section, we instantiate the variance-reduction conditions in Defini-
+tion 2.1 with βj := L12 , j ∈ [m]. For the optimistic gradient direction S k defined by (2)
+                      j
+
+and its estimator Sek satisfying Definition 2.1, we define Sek := [0, · · · , 0, [Sek ]j , 0, · · · , 0],
+                                                                    [j]
+then Algorithm 1 presents our first method for solving (CI).
+
+Algorithm 1 (The VCOG framework for solving (CI) under Assumption 3.1)
+ 1: Initialization: Choose x0 ∈ Rp , η ∈ Rm                   m                     −1 := x0 ,
+                                              ++ , γ ∈ (0, 1) , and kmax > 0. Set x
+    compute Se0 := (1 − γ) ◦ Gx0 , and y 0 := x0 + γη ◦ ξ 0 , where ξ 0 ∈ T x0 .
+ 2: For k = 0 to kmax do
+ 3:  Sample a block jk ∈ [m] following the probabilistic rule (1).
+ 4:  If k ≥ 1, construct Sek satisfying Definition 2.1, independent of jk .
+ 5:  Update the iterates
+                                             η            (1−γjk )ηjk k
+                       
+                          y k+1 := y k − pjjk Se[jk k ] −    pjk     ξ[jk ] ,
+                       
+                                                k
+
+                           xk+1 := Jγη◦T (y k+1 ),                                       (11)
+                                       k+1     k+1
+                        [ξ k+1 ] := yj −xj , j ∈ [m].
+                       
+                       
+                                 j        γj ηj
+
+
+ 6: End For
+
+
+   To motivate Scheme (11), we first consider the case T = 0. Replacing the deterministic
+
+                                                   7
+OG step by a randomized block update with the stochastic direction Sek gives
+
+                                     xk+1 := xk − ηjk p−1 ek
+                                                       jk S[jk ] .                                     (12)
+
+Then, to accommodate the case T ̸= 0, we adopt the idea of forward-backward splitting
+methods and modify (12) as (11), where the term ξ k ∈ T xk on the first line is added to
+handle the operator T , and the second line is a backward step.
+Implementable version. The latter step is full-dimensional in general. However, a
+complete block-coordinate implementation is available under the following assumption.
+
+Assumption     3.2 (Separability of T ). The operator T in (CI) is block-separable,
+i.e., T x = T1 x1 , T2 x2 , · · · , Tm xm , for any x = [x1 , · · · , xm ].
+
+Note that this assumption is required only for the block-coordinate implementation,
+not for convergence analysis. It covers standard separable regularizers and constraints,
+including ℓ1 , ℓ2,1 , and SCAD regularizers, and the indicator of box constraints. Then,
+the block-coordinate implementation of Algorithm 1 can be derived as follows.
+   Let us define the full vectors y k := xk + γη ◦ ξ k and xk = Jγη◦T (y k ). Using the first
+line of (11) and Assumption 3.2, we obtain the following scheme.
+   1. Starting from x0 ∈ Rp , we set x−1 := x0 , ξ 0 ∈ T x0 , and y 0 := x0 + γη ◦ ξ 0 .
+   2. At each iteration k ≥ 0, we sample a block jk according to (1), then update
+                           
+                                              η              (1−γjk )ηjk k
+                           
+                            yjk+1
+                                k
+                                   := yjkk − pjjk [Sek ]jk −    pjk     [ξ ]jk
+                           
+                                               k
+
+                             xk+1
+                               jk  := Jγjk ηjk Tjk (yjk+1
+                                                       k
+                                                          ),
+                           
+                           
+                            ξ k+1 := 1 (y k+1 − xk+1 ),
+                           
+                                jk        γjk ηjk   jk          jk
+
+      and keep (yjk+1 , xk+1
+                         j   , ξjk+1 ) = (yjk , xkj , ξjk ) unchanged for j ̸= jk .
+This formulation makes the block-coordinate structure explicit: at each iteration, only
+the sampled block [Sek ]jk is needed, so the full estimator Sek need not be formed. Moreover,
+under Assumption 3.2, we also need to evaluate only one block Jγjk ηjk Tjk (yjk+1   k
+                                                                                      ). This
+substantially reduces the computational cost when the problem dimension and the
+number of blocks are large.
+3.2. Convergence analysis
+For convenience of convergence analysis, we eliminate y k from (11) and obtain the
+following equivalent scheme:
+                                                        η            (1−γjk )ηjk k
+           xk+1 := xk − ηγ ◦ (ξ k+1 − ξ k ) − pjjk Se[jk k ] −          pjk     ξ[jk ] .            (VCOG)
+                                                            k
+
+
+Then, we are ready to analyze the convergence of Algorithm 1.
+(a) Lyapunov function. For a given ξ k ∈ T xk , we first introduce:
+
+          wk := Gxk + ξ k ,          ŵk := Gxk−1 + ξ k ,            and        ek := Sek − S k .      (13)
+
+Next, for κ, Θ̂, ∆k , and Uk in Definition 2.1, we define the following functions:
+
+                Lk := ∥xk − x⋆ + γη ◦ (Gxk−1 + ξ k )∥2 + µ12 ∥xk − xk−1 ∥2 ,
+                                                                                                       (14)
+                Ek := Lk + 2M1 (1−κ)
+                               κ     ∆k−1 + 2Mκ1 Θ̂ Uk−1 ,
+
+
+
+                                                    8
+                                                                                                        L2 η 2
+where γ ∈ (0, 1)m and η ∈ Rm ++ are given, determined later, and M1 := maxj∈[m] pj .
+                                                                                    j j
+
+
+The function Ek can be viewed as a Lyapunov    function for Algorithm 1.
+  For later use, we define V (x) := n1 ni=1 ∥Gi x − Gx∥2β ≥ 0 and σ⋆2 := V (x⋆ ) < +∞.
+                                       P
+
+Denoting êi (x) := Gi x − Gx, then using Minkowski’s inequality, we have
+
+                           1 Pn                    ⋆ 2 1/2 +           1 Pn          ⋆ 2 1/2 .
+           p                                                                             
+               V (x) ≤     n  i=1 ∥êi (x) − êi (x )∥β                n  i=1 ∥êi (x )∥β
+
+The second term is exactly σ⋆ . Using βj = L12 for all j ∈ [m] and Assumption 3.1(ii),
+                                                  j
+the first term can be upper bounded as
+           1 Pn                    ⋆ 2     1 Pn                ⋆                 ⋆ 2
+           n  i=1 ∥êi (x) − êi (x )∥β = n   i=1 ∥(Gi x − Gi x ) − (Gx − Gx )∥β
+                                        = n1 ni=1 ∥Gi x − Gi x⋆ ∥2β − ∥Gx − Gx⋆ ∥2β
+                                             P
+
+                                        ≤ n1 ni=1 m      1                 ⋆    2
+                                             P P
+                                                    j=1 L2 ∥[Gi x]j − [Gi x ]j ∥
+                                                                   j
+
+                                           ≤ ∥x − x⋆ ∥2 .
+                  p
+Thus, we have         V (x) ≤ ∥x − x⋆ ∥ + σ⋆ , leading to
+
+                      Vk = V (xk ) ≤ 2∥xk − x⋆ ∥2 + 2σ⋆2                for all k ≥ 0.                  (15)
+(b) Key estimates. First, we state the following key lemma, whose proof is deferred
+to Appendix B.1.
+
+Lemma 3.1. Suppose that Assumption 3.1 holds for (CI). Let {xk } be generated by
+Algorithm 1 and Lk be defined by (14) for an arbitrary x⋆ ∈ zerM (Ψ). Given τ > 0, if
+
+            (1 − γj )ηj = τ       and     2µ2 L2j ηj2 γj2 (2 − pj ) < pj     for all j ∈ [m],           (16)
+then, almost surely, we have
+                                          2ηj2
+ Lk − Ek Lk+1 ≥ 2µ1 2 ∥xk − xk−1 ∥2 − m
+                                   P          k 2  Pm            k    2
+                                      j=1 pj Ek ∥[e ]j ∥ + j=1 ψj ∥[w ]j ∥ , (17)
+
+               2(1−γj )ηj2 [γj pj −(1−γj )]            4(1−γj )2 γj2 ηj4             1     (2−pj )γj2 ηj2
+where ψj :=                 pj              − 2τ ρ j −      2
+                                                           pj ϕj         and ϕj :=   2 2 −
+                                                                                   2µ Lj       pj         .
+
+  Given this key estimate, we can next prove a quasi-descent property of the Lyapunov
+function Ek defined by (14). The proof of this lemma can be found in Appendix B.1.
+
+Lemma 3.2. Under the hypotheses of Lemma 3.1, let Ek be defined by (14) using
+an arbitrary x⋆ ∈ zerM (Ψ), and let Sek be a stochastic estimator of S k satisfying
+                                                       2        2
+Definition 2.1 with γ k ≡ γ ∈ (0, 1)m . Let δ̂k := 128µ M1κ∥1−γ∥∞ δk . Then, almost surely,
+we have
+                          h                  i                 m
+                                                                                   σ⋆2
+ Ek Ek+1 ≤ (1 + δ̂k )Ek − 2µ1 2 − 2M1 (Θ+Θ̂)     k − xk−1 ∥2 −    ψj ∥[wk ]j ∥2 + 32µ
+                                                             P
+                                       κ      ∥x                                       2 δ̂k . (18)
+                                                                           j=1
+                                                                       n                                      o
+                                                                                                      κ
+(c) Main result 1. Given κ, Θ, and Θ̂ in Definition 2.1, let ω 2 := min 1,                                     .
+                                                                                                     Θ+Θ̂
+For a given sampling distribution p defined in (1), we define Lp := ∥p−3/2 L∥∞ , and
+ρp = ∥pρ∥∞ . Then, the convergence of Algorithm 1 is given in the following theorem.
+
+Theorem 3.1. For (CI), suppose that Assumption 3.1 holds. Let {xk } be generated by
+                                         τ
+Algorithm 1 using γj = 1 − λpj and ηj = λp j
+                                             , where
+
+
+                                                     9
+                                           λω
+                 λ ∈ 0, 41 ,                                     2ρp < τ ≤ 2√λω
+                          
+                                  Lp ρp < 4√ 2µ
+                                                ,          and               2µL
+                                                                                 .           (19)
+                                                                                 p
+
+
+Then, the following statement holds.
+ (a) (Bounds in expectation) For ξ k ∈ T xk generated by Algorithm 1, we have
+                                   K
+                              1    X                    p̄R2K
+                                     E ∥Gxk + ξ k ∥2 ≤ 2
+                                                    
+                                 ·                              ,                            (20)
+                            K +1                      τ (K + 1)
+                                       k=0
+
+                           σ⋆2               σ⋆2
+      where R2K := R20 + 32µ  2   exp(SK ) − 32µ          2       0   ⋆ 2    2 2     0
+                                                  2 with R0 := 2∥x − x ∥ + 2γ η ◦ ∥Gx +
+
+
+      ξ 0 ∥2 and SK := P K
+                       P
+                         k=0 δ̂k .
+      In particular, if ∞
+                        k=0 δk < +∞, then
+
+                                   K
+                              1    X                     p̄R2∞
+                                     E ∥Gxk + ξ k ∥2 ≤ 2
+                                                   
+                                 ·                              ,                            (21)
+                            K +1                      τ (K + 1)
+                                       k=0
+
+                         σ⋆2              σ⋆2             P∞
+     where R2∞ := R20 + 32µ 2  exp(S∞ ) − 32µ  2 and S∞ :=   k=0 δ̂k .
+ (b) (Almost-sure convergence) If ∞
+                                     P
+                                            δ
+                                        k=0 k    < +∞, then almost   surely,
+
+                                  lim ∥Gxk + ξ k ∥ = 0,           ξ k ∈ T xk .               (22)
+                                  k→∞
+
+      If, in addition, gra(Ψ) is closed and zer(Ψ) = zerM (Ψ) (in particular, if Ψ is
+      ρ-co-hypomonotone), then {xk } converges almost surely to a zer(Ψ)-valued random
+      variable, a solution of (CI).
+
+Proof. We first show that the parameters are well defined, and then prove the conver-
+gence in expectation and the almost-sure convergence.
+(i) Parameter bounds. First, let us choose γn            j and ηjosuch that 1 − γj = λpj and
+                                                                                          ω2
+ηj = λpj for some λ ∈ 0, 4 . Let ω := min 1, κ , and we impose M1 ≤ 8µ
+       τ                       1            2
+                                 
+                                                                                            2.
+                                                             Θ+  Θ̂
+                            1
+                              
+Using this bound, λ ∈ 0, 4 , and γj ∈ (0, 1), we can compute that
+     
+     
+     
+      χ := 2µ1 2 − 2M1 (Θ+
+                         κ
+                             Θ̂)
+                                 ≥ 2µ1 2 − 4µ1 2 = 4µ1 2 ,
+     
+                      (2−pj )γj2 ηj2             2η 2
+     
+       ϕj = 2µ12 L2 −      pj
+                                     ≥ 2µ12 L2 − pjj ≥ 2µ12 L2 − 2M         1
+                                                                    L2j ≥ 4µ2 L2j ,
+                                                                       1
+                                                                                         (23)
+                 j                          j                 j
+                                                  2 2 2
+      ψj = 2τ 2 [1 − λ(pj + 1)] − 2τ ρj − 4τ 2γj ηj ≥ 4τ 2 − 2τ ρj − 4τ 2 M12 ≥ τ 2 .
+     
+     
+             λpj                                  p ϕj j      pj           pj ϕj L  pj
+                                                                                     j
+
+
+                                              4M1
+In the last line of (23), we have used        ϕj L2j       ≤ 2, which follows from M1 ≤ 8µ1 2 and
+                                   2                                                     2
+ϕj ≥ 4µ12 L2 . This gives ψj ≥ 2τ                                               τ
+                               pj − 2τ ρj , and the right-hand side is at least pj whenever
+          j
+                                                    L2j ηj2 τ2        L2j
+τ ≥ 2pj ρj . Moreover, since M1 = maxj∈[m]           pj = λ2 maxj∈[m] p3j , the condition M1 ≤
+                          3/2
+ω2                λω pj
+8µ2 holds if τ ≤ 2 2µ Lj
+                  √             for all j ∈ [m]. This leads to the choice 2ρp < τ ≤ 2√λω
+                                                                                      2µL
+                                                                                          .
+                                                                                               p
+                                                               λω
+To guarantee the existence of a common τ , we require Lp ρp < 4√ 2µ
+                                                                    .
+(ii) Convergence in expectation. Now, using the bounds in (23) and p̄ := maxj∈[m] pj ,
+we obtain from (18) that
+                                                          2                  σ⋆2
+         Ek Ek+1 ≤ (1 + δ̂k )Ek − 4µ1 2 ∥xk − xk−1 ∥2 − τp̄ ∥Gxk + ξ k ∥2 + 32µ
+               
+                                                                                 2 δ̂k .     (24)
+
+Taking the total expectation on both sides of this inequality, we obtain
+
+                                                10
+                                                       2                    σ⋆2
+   E Ek+1 ≤ (1 + δ̂k )E Ek − 4µ1 2 E ∥xk − xk−1 ∥2 − τp̄ E ∥Gxk + ξ k ∥2 + 32µ
+                                                                 
+                                                                                2 δ̂k .
+
+
+                                                           Qk              1     1  δ̂k
+  Let A0 := 1 and Ak+1 = Ak (1 + δ̂k ) =     l=0 (1 + δ̂l ) > 0. Since Ak − Ak+1 = Ak+1 ,
+                                                                  σ⋆2
+dividing the last inequality by Ak+1 and defining Qk := Ek + 32µ      2 , we obtain
+
+
+                                                                                         
+                   E Qk+1              E Qk         E ∥xk −xk−1 ∥2         τ 2 E ∥Gxk +ξ k ∥2
+                     Ak+1          ≤     Ak       −    4µ2 Ak+1          −        p̄Ak+1            .
+                   2
+               σ⋆
+Since QK+1 ≥ 32µ  2 and Ak+1 ≤ AK+1 for 0 ≤ k ≤ K, summing this inequality from
+
+k = 0 to k = K and multiplying the result by AK+1 gives
+              PK         k    k−1 ∥2                  σ⋆2
+                                  ≤ 4µ2 E0 AK+1 + 32µ
+                                                                    
+                 k=0 E ∥x − x                             2 (AK+1 − 1) ,
+                                                                                                        (25)
+              PK                                    σ⋆2
+                        k   k 2   ≤ τp̄2 E0 AK+1 + 32µ
+                                                                  
+               k=0 E ∥Gx + ξ ∥                          2 (AK+1 − 1) .
+
+
+
+By the initialization, x−1 = x0 and ∆−1 = U−1 = 0. Hence, by Young’s inequality,
+
+  E0 = ∥x0 − x⋆ + γη ◦ (Gx0 + ξ 0 )∥2 ≤ 2∥x0 − x⋆ ∥2 + 2γ 2 η 2 ◦ ∥Gx0 + ξ 0 ∥2 := R20 .
+
+Moreover, denoting Sk := kl=0 δ̂l , we also have
+                        P
+
+                                   QK                       QK
+                   AK+1 =              k=0 (1 + δ̂k ) ≤         k=0 exp(δ̂k ) = exp(SK )
+                                                                      σ⋆2  SK    σ⋆2
+Substituting the last two bounds into (25) and defining R2K := R20 + 32µ 2 e   − 32µ  2,
+
+we obtain
+                                                           2  2
+                         1 PK               k−1 ∥2 ≤ 4µ RK ,
+                                     k            
+                        K+1   k=0 E ∥x − x              K+1
+                                                              2                  (26)
+                         1 PK            k    k 2    ≤ τ 2p̄R
+                                                 
+                              k=0 E ∥Gx + ξ ∥             (K+1) .
+                                                              K
+                        K+1
+
+
+The second line of (26) is exactly (20). If additionally ∞
+                                                         P
+                                                            k=0 δk < +∞, then SK ≤
+S∞ < +∞, so RK is uniformly bounded, and (21) follows directly from (20).
+(iii) Almost sure convergence. If ∞
+                                     P                                     P∞
+                                        k=0 δk < +∞, then S     K ≤ S∞ =       k=0 δ̂k =
+      2         2 P                                         2 
+ 128µ M1 ∥1−γ∥∞     ∞                2      2        2    σ⋆               σ⋆2
+        κ           k=0 δk < +∞ and RK ≤ R∞ := R0 + 32µ2 exp(S∞ ) − 32µ2 < +∞.
+Hence, applying Lemma A.3 to (24), we conclude that limk→∞ Ek exists almost surely.
+Moreover, almost surely, we have
+           τ 2 P∞        k   k 2               1 P∞       k      k−1 ∥2 < +∞.
+           p̄    k=0 ∥Gx + ξ ∥ < +∞ and       4µ2   k=0 ∥x − x                       (27)
+
+This implies (22). Consequently,
+
+   limk→∞ ∥Gxk + ξ k ∥2 = 0 and                       limk→∞ ∥xk − xk−1 ∥2 = 0 almost surely.           (28)
+By Young’s inequality and (9), we have
+
+ γ 2 η 2 ◦ ∥Gxk−1 + ξ k ∥2 ≤ 2γ 2 η 2 ◦ ∥Gxk + ξ k ∥2 + 2γ 2 η 2 ◦ ∥Gxk − Gxk−1 ∥2
+                           ≤ 2γ 2 η 2 ◦ ∥Gxk + ξ k ∥2 + 2M22 m        1      k         k−1 ] ∥2
+                                                               P
+                                                                  j=1 L2 ∥[Gx ]j − [Gx j
+                                                                                            j
+
+                               ≤ 2γ 2 η 2 ◦ ∥Gxk + ξ k ∥2 + 2M22 ∥xk − xk−1 ∥2 ,
+where M2 := maxj∈[m] {γj ηj Lj }. Combining this relation and (28), we get
+
+
+
+                                                           11
+                      limk→∞ γ 2 η 2 ◦ ∥Gxk−1 + ξ k ∥2 = 0 almost surely.                            (29)
+Moreover, using (9) from Assumption 3.1(ii), we have
+           n                                      n P
+                                                    m                                  (9)
+                                                      1
+Uk := n1         ∥Gi xk − Gi xk−1 ∥2β = n1                        k           k−1 ] ∥2 ≤ ∥xk − xk−1 ∥2 .
+           P                                      P
+                                                          L ∥[Gi x ]j − [Gi x
+                                                            2
+                                                            j
+                                                                                   j
+           i=1                                i=1 j=1
+
+Combining the second bound in (27) and the last inequality, we obtain that
+             P∞
+                k=0 Uk < +∞ and     limk→∞ Uk = 0 almost surely.                                     (30)
+Next, since Ek converges almost P∞surely, we can show from (B9) that supk Vk < +∞
+almost surely, which implies       k=1 δk Vk−1 < +∞ almost surely. Then, taking the
+conditional expectation Ek [·] of (4), we obtain
+
+             Ek ∆k ≤ (1 − κ)∆k−1 + ΘUk + Θ̂Uk−1 + ∥1 − γ∥2∞ δk Vk−1 .
+                
+
+Since ∞
+      P                      P∞
+        k=0 Uk < +∞ and         k=1 δk Vk−1 < +∞ almost
+                                                      Psurely, applying Lemma A.3,
+we conclude that {∆k } converges almost surely and ∞    k=0 ∆k < +∞ almost surely,
+which implies
+
+                                limk→∞ ∆k = 0 almost surely.                                         (31)
+Thus, from the definition of Ek in (14), the almost sure convergence of Ek , (28), (30),
+and (31), we conclude that limk→∞ ∥xk − x⋆ + γη ◦ (Gxk−1 + ξ k )∥2 exists almost surely.
+  Next, by (B8) in the proof of Lemma 3.2 and the almost-sure convergence of Ek ,
+there exists a random variable M , finite almost surely, such that ∥xk − x⋆ ∥ ≤ M for all
+k ≥ 0. By (29), we have ∥γη ◦ (Gxk−1 + ξ k )∥ → 0 almost surely. Hence, almost surely,
+
+   ∥xk − x⋆ + γη ◦ (Gxk−1 + ξ k )∥2 − ∥xk − x⋆ ∥2 ≤ 2M ∥γη ◦ (Gxk−1 + ξ k )∥
+                                                                    + ∥γη ◦ (Gxk−1 + ξ k )∥2 −→ 0.
+
+Since limk→∞ ∥xk − x⋆ + γη ◦ (Gxk−1 + ξ k )∥2 exists almost surely, so does limk→∞ ∥xk −
+x⋆ ∥2 . As x⋆ ∈ zerM (Ψ) is arbitrary, for every x⋆ ∈ zerM (Ψ), the limit limk→∞ ∥xk − x⋆ ∥
+exists almost surely. Under the additional assumption zerM (Ψ) = zer(Ψ), this holds
+for every x⋆ ∈ zer(Ψ). Finally, since limk→∞ ∥Gxk + ξ k ∥ = 0 almost surely by (22)
+and gra(Ψ) is closed, Lemma A.4 implies that {xk } converges almost surely to a
+zer(Ψ)-valued random variable x̄⋆ , which is a solution of (CI).
+
+Remark 3.1 (Mini-batch schedules). For the mini-batch
+                                            l         estimator,
+                                                      m          the condition
+P∞                                               n
+ k=0 δk < ∞ can be ensured by choosing bk := 1+(n−1)ϑk . Some possibilities are
+        1                                   c                                     c
+ϑk = K+1   1{k≤K} (fixed budget), ϑk = (k+2)  1+ζ (polynomial), and ϑk = (k+2)[log(k+2)]1+ζ
+
+(nearly linear), where c, ζ > 0 and K is a prescribed iteration budget. Then, δk ≤ 2ϑk
+in all three cases. The first choice uses a constant batch size up to iteration K and a
+full batch thereafter, thus if K ≫ n, it forces the use of almost full batch at the very
+beginning. The other two options provide budget-independent increasing batch sizes,
+which can be controlled by the constant parameters c and ζ, chosen appropriately.
+
+3.3. Oracle complexity with importance-based sampling strategy
+                                      2/3              2/3
+                                    L                 L                      Lj      2/3 ∥3/2 . Therefore,
+In this subsection, let pj := Pm j                                           3/2 = ∥L
+                                                       j
+                                            2/3   = ∥L2/3 ∥1 , leading to                 1
+                                    l=1 L   l                               pj
+
+
+
+
+                                                       12
+                  2/3
+        p̄ = ∥L   ∥∞                            3/2                   1                              2/3
+             ∥L2/3 ∥1 ,        Lp = ∥L2/3 ∥1 ,            and ρp = ∥L2/3 ∥1 maxj∈[m] Lj ρj ,
+
+                                1/2               2/3
+and hence Lp ρp = ∥L2/3 ∥1 maxj∈[m] Lj ρj .
+   To output a single point, let I be drawn uniformly from {0, · · · , K}, independently
+                                              K ˆK           I I        ˆK       K
+                   randomness, and set (x̂ , ξ ) := (x , ξ ). Then ξ ∈ T x̂ , and
+of the algorithmic
+E ∥Gx̂ + ξˆ ∥ equals the left-hand side of (20). We now specify the oracle complexity
+        K    K  2
+
+of Algorithm 1 for the mini-batch, L-SVRG, and GJS estimators. For the mini-batch
+estimator, we fix c > 0 and ζ > 0 and use the batch sizes
+                          l                               m
+                                         n
+                    bk :=                                 ,    k ≥ 1,              (32)
+                            1+c(n−1)/ (k+2)[log(k+2)]1+ζ
+
+while the initial estimator is computed exactly, as in Algorithm 1.
+
+Corollary 3.1. Suppose that Assumptions 3.1 and 3.2 hold for (CI). Assume that
+          ω                                                         ω
+Lp ρp < 16√ 2µ
+               . Let {xk } be generated by Algorithm 1 using τ := 8√2µL . Let RK be
+                                                                                                 p
+
+defined in (20). Then, the following statements hold:
+(i) (Mini-batch estimator) If the estimator (6) is used, then we have
+                             K
+                          1 X                 256µ2 ∥L2/3 ∥∞ ∥L2/3 ∥21 2
+                               E ∥Gxk + ξ k ∥2 ≤                        RK .                               (33)
+                        K +1                            K +1
+                              k=0
+
+      For ϵ > 0, if we use the batch sizes (32), then the number                             of evaluations
+      of Gi and Jγη◦T that Algorithm 1 requires to achieve E ∥Gx̂K + ξˆK ∥2 ≤ ϵ2
+                                                                                                   
+
+                                      e min{ µ4 ∥L2/3 ∥2∞4∥L2/3 ∥41 , nµ2 ∥L2/3 ∥∞2 ∥L2/3 ∥21 } and TT :=
+                                                                                               
+      are at most TGi :=n + O                      mϵ                       mϵ
+            2  2/3
+                   ∥∞ ∥L2/3 ∥21
+       O µ ∥L mϵ     2          , respectively.
+(ii) (L-SVRG and Generalized JacSketch) If (L-SVRG) or (GJS) is used and
+       bq2 ≤ 1, then we have
+                             K
+                          1 X                 2048µ2 ∥L2/3 ∥∞ ∥L2/3 ∥21 R20
+                               E ∥Gxk + ξ k ∥2 ≤                              .                            (34)
+                        K +1                           bq2 (K + 1)
+                              k=0
+
+      For ϵ > 0, if we set q := n−1/3 and b := ⌊n2/3       ⌋, then Algorithm 1 requires
+      at most TGi := n +O µ2 ∥L2/3 ∥∞ ∥L2/3 ∥21 n2/3 ϵ−2 evaluations of Gi and TT :=
+           2   2/3   2/3 2
+      O µ ∥L ∥∞2∥L ∥1 evaluations of Jγη◦T to achieve E ∥Gx̂K + ξˆK ∥2 ≤ ϵ2 .
+                                                                            
+                   mϵ
+
+Proof. First, if we choose λ := 14 , then the second condition in (19) becomes Lp ρp <
+  ω                            √ω                     p̄   128µ2   2/3 ∥ ∥L2/3 ∥2 . Using
+      . Next, we choose τ  :=          , then we get   2 =  ω 2 ∥L
+  √                                                                     ∞
+16 2µ                         8 2µL         p        τ                          1
+this expression, we obtain from (20) that
+                                                                  2   2/3        2/3 2
+                     1 PK        k   k 2                   ≤ 128µ ∥L     ∥∞ ∥L     ∥
+                                                                                         R2K .
+                                                     
+                        k=0 E ∥Gx + ξ ∥                                                                    (35)
+                                                                                     1
+                    K+1                                            ω 2 (K+1)
+
+Now, we consider the three estimators.
+(i) Mini-batch estimator. For (6), we have κ = 1, Θ = 2, Θ̂ = 0, and δk = 2(n−b       k)
+                                                                                bk (n−1) ,
+leading to ω 2 = 12 . Substituting this into (35), we obtain (33).
+                              1 PK             k     k 2   ≤ ϵ2 , from (20) we can im-
+                                                        
+   Hence, to guarantee K+1          k=0 E ∥Gx + ξ ∥
+          2  2/3      2/3 2
+pose 256µ ∥L K+1 ∥∞ ∥L ∥1 2
+                            RK ≤ ϵ2 . To keep RK = O 1 , we use (32), which gives
+                                                             
+
+
+
+                                                      13
+                                        2c                   P∞
+bk = O k(log k)1+ζ . Then, δk ≤ (k+2)[log(k+2)]
+                  
+                                                1+ζ so that     k=0 δk < +∞ and hence
+                                                      j                              k
+                                                        256µ2 ∥L2/3 ∥∞ ∥L2/3 ∥21 R2∞
+supK≥0 RK < +∞. Therefore, it suffices to take K :=                  ϵ2               . Initially,
+we compute Gx0 , which requires n evaluations of Gi . At each iteration, Algorithm 1
+with (6) evaluates two mini-batches on one randomly selected block. Then, the total
+complexity is
+                          1      PK                              K 2 [log(K+2)]1+ζ nK 
+               TGi := n + m        k=1 2bk = n + O min{                   m          , m}
+                                       µ4 ∥L2/3 ∥2∞ ∥L2/3 ∥41 nµ2 ∥L2/3 ∥∞ ∥L2/3 ∥21 
+                     = n+O
+                         e        min{         mϵ4           ,         mϵ2          } .
+If additionally Assumption 3.2 holds, only one resolvent block
+                                                           2 is2/3evaluated  per iteration.
+                                                                              
+                                                  K         µ ∥L ∥∞ ∥L2/3 ∥21
+Therefore, the total evaluation of Jγη◦T is TT := m = O             mϵ2         .
+(ii) L-SVRG estimator. For (L-SVRG), we have κ := q2 , Θ = Θ̂ := bq
+                                                                  4
+                                                                    , and δk = 0,
+                       2
+leading to ω 2 = bq                                             2       2
+                       16 . In (20), since δk = 0, we have RK = R0 . Substituting this into
+(35), we obtain (34).
+                                 1 PK            k     k 2 ≤ ϵ2 , from (20), we need to impose
+                                                          
+    Hence, to guarantee K+1             k=0 E ∥Gx + ξ ∥      j                               k
+ 2048µ2 ∥L2/3 ∥∞ ∥L2/3 ∥21 R20     2 , which holds if K :=     2048µ2 ∥L2/3 ∥∞ ∥L2/3 ∥21 R20
+           2
+         bq (K+1)              ≤  ϵ                                         2
+                                                                         bq ϵ 2               . At each
+iteration k, Algorithm 1 with (L-SVRG) evaluates 3 mini-batches of size b on one block
+and refreshes the full Gwk with probability q. Since Algorithm 1 stores xk explicitly,
+these refreshes do not require any additional evaluation of Jγη◦T . Thus, the expected
+component-oracle cost per iteration is nq + 3b       m , and therefore, the total complexity is
+                                     2048µ2 ∥L2/3 ∥∞ ∥L2/3 ∥21 R20
+                    Tc := K nq + 3b                                      3b
+                                                                            
+                                 m   =             2
+                                                bq ϵ 2              nq + m .
+                                                                           2     2/3    2/3 2
+                                                                                           ∥1 R20 n2/3 
+If we choose b := ⌊n2/3 ⌋ and q := n−1/3 , then Tc = O µ ∥L ∥∞ ∥L                     ϵ2                 .
+Accounting for the initial   full evaluation       of   Gx  0 , the total evaluations of G is
+                        2 2/3                                                                    i
+                                     2/3 2
+                                        ∥1 R20 n2/3
+TGi = n + Tc = n + O µ ∥L ∥∞ ∥L    ϵ2                 . If additionally  Assumption       3.2   holds,
+                                                              2 2/3              
+                                                                     ∥∞ ∥L2/3 ∥21
+then the total evaluation of Jγη◦T is again TT := O µ ∥L mϵ            2            .
+(iii) Generalized JacSketch-type estimator. At each iteration, Algorithm 1 with
+(GJS) evaluates 2 mini-batches of size b on one block and refreshes the full table {Hik }ni=1
+with probability q. Thus, as for (L-SVRG), the total complexity is
+                                     4096µ2 ∥L2/3 ∥∞ ∥L2/3 ∥21 R20      b
+                   Tc := K 2nq + 2b
+                                                                           
+                                 m =            bq2 ϵ2              nq + m   .
+
+If we choose b := ⌊n2/3 ⌋ and q := n−1/3 , then we obtain the same asymptotic oracle
+complexities as for (L-SVRG).
+
+Remark 3.2 (Effect of block heterogeneity). The oracle complexities depend
+on the block smoothness through ∥L2/3 ∥∞ ∥L2/3 ∥21 . If the blocks are highly heteroge-
+                                  2/3 
+neous so that ∥L2/3 ∥1 = O Lmax , where Lmax := maxj Lj , then ∥L2/3 ∥∞ ∥L2/3 ∥21 =
+O L2max . Consequently, for L-SVRG and GJS, importance sampling removes any
+explicit dependence on m, yielding n + O n2/3 ϵ−2 oracle complexity up to problem-
+                                                     
+dependent constants. In contrast, if Lj = L̄ for all j ∈ [m], then pj = 1/m and
+∥L2/3 ∥∞ ∥L2/3 ∥21 = m2 L̄2 , leading to n + O m2 n2/3 ϵ−2 . Thus, importance sampling
+is most effective when the block Lipschitz constants are highly nonuniform, consis-
+tently with [22]. Moreover, in the uniform case Lj = L̄, (35) and Jensen’s inequal-
+
+
+                                                   14
+                                     √
+ity give min0≤k≤K E ∥Gxk + ξ k ∥ ≤ 8 ω2√mµ L̄RK
+                               
+                                         K+1
+                                                , so the bound grows linearly in m,
+as also observed for coordinate methods in optimization and root-finding; see, e.g.,
+[38, 39, 44, 51, 56].
+
+
+4. Variance-Reduced Block-Coordinate Fast OG Method for Solving (CI)
+Algorithm 1 attains an O (1/k) rate under relatively mild assumptions. Our next goal is
+to develop a new Variance-reduced Block-Coordinate    Fast Optimistic Gradient method
+(VCFOG) for (CI), which achieves an O 1/k 2 rate. However, this requires narrowing
+                                              
+the problem class by imposing the following co-coercive-type assumption on G.
+
+Assumption 4.1. The composite inclusion (CI) satisfies the following conditions:
+(i) (Co-coercivity ) G is L−1 -average co-coercive, i.e., there exists a vector L ∈ Rmn
+                                                                                     ++
+    such that for any x, y ∈ dom(G):
+                                                     n    m
+                                                1 XX 1
+                      ⟨Gx − Gy, x − y⟩ ≥                       ∥[Gi x]j − [Gi y]j ∥2 .   (36)
+                                                n          Lij
+                                                   i=1 j=1
+                                                                                      
+(ii) (Co-hypomonotonicity ) T is block-separable, i.e., T x = T1 x1 , · · · , Tm xm , and
+     maximally ρ-co-hypomonotone with ρ ∈ Rm              + such that ∥L̄ρ∥∞ < 1, where L̄ :=
+     (L̄1 , · · · , L̄m ) with L̄j := maxi∈[n] Lij for j ∈ [m].
+
+   Assumption 4.1(i) is stronger than the Lipschitz continuity in Assumption 3.1(ii)
+but is standard in accelerated methods [4, 8, 37, 49–51], while Assumption 4.1(ii) still
+allows nonmonotonicity. Throughout this section, we instantiate Definition 2.1 with
+βj := p−1
+        j for all j ∈ [m], where pj is defined in (1).
+
+4.1. Equivalent reformulation of (CI)
+For a given λ ∈ Rm                    ++ , define the block-wise resolvent Jλ◦T (u)         :=
+[Jλ1 T1 (u1 ), . . . , Jλm Tm (um )]. Let x := Jλ◦T (u) and Aλ◦T u := λ−1 ◦ (u − x). Then, the
+backward-forward splitting (BFS) operator associated with (CI) is defined as follows:
+                                                                 n
+           Gi,λ u := Gi x + Aλ◦T u and Gλ u := n1
+                                                                 P
+                                                                       Gi,λ u = Gx + Aλ◦T u.         (37)
+                                                                 i=1
+
+The following key properties of the BFS operator are required to develop our algorithm,
+whose proof can be found in Appendix C.1.
+
+Lemma 4.1. For (CI), suppose that Assumption 4.1 holds and that λj > ρj for all
+j ∈ [m], so that each block resolvent Jλj Tj is single-valued and has full domain. Then,
+the following statements hold.
+   (i) zer(G+T ) = Jλ◦T (zer(Gλ )). Moreover, for x := Jλ◦T u and ξ := λ−1 ◦(u−x) ∈ T x,
+       we have ∥Gλ u∥ = ∥Gx + ξ∥.
+  (ii) If λj ≥ 2ρj for  all j ∈ [m],
+                                  √ then Jλ◦T is nonexpansive.
+                √
+                2−2 1−L̄j ρj 2+2 1−L̄j ρj
+ (iii) If λj ∈       L̄
+                              ,    L̄
+                                            , then Gλ is τ̄ -average co-coercive, i.e.,
+                        j            j
+
+
+                                         n P
+                                           m
+           ⟨Gλ u − Gλ v, u − v⟩ ≥ n1               τ̄ij ∥[Gi,λ u]j − [Gi,λ v]j ∥2 ,   ∀u, v ∈ Rp ,
+                                         P
+                                                                                                     (38)
+                                         i=1 j=1
+
+                      4(λj −ρj )−λ2j Lij
+      where τ̄ij :=     4(1−ρj Lij ) . Consequently, Gλ is continuous.
+
+
+
+
+                                                    15
+   Now, let Λ0 := min pj τ̄ij . Then, (38) implies
+                      i,j
+
+                                                 n
+                ⟨Gλ u − Gλ v, u − v⟩ ≥ Λn0              ∥Gi,λ u − Gi,λ v∥2β ,    ∀u, v ∈ Rp .
+                                                 P
+                                                 i=1
+
+On the other hand, using Jensen’s inequality, we have
+                            n P
+                              m                                                  n
+    ∥Gλ u − Gλ v∥2 ≤ n1               pj · p1j ∥[Gi,λ u]j − [Gi,λ v]j ∥2 ≤ p̄n         ∥Gi,λ u − Gi,λ v∥2β .
+                            P                                                    P
+                            i=1 j=1                                              i=1
+
+Combining the last two relations and using the Cauchy–Schwarz inequality, we conclude
+                                                         n
+that Gλ is Λp̄2 -average Lipschitz continuous, i.e., n1     ∥Gi,λ u − Gi,λ v∥2β ≤ Λp̄2 ∥u − v∥2 . If
+                                                        P
+              0                                                                      0
+                                                        i=1
+                       1 Pn                 2               2            ⋆
+we define Vλ (u) := n i=1 ∥Gi,λ u − Gλ u∥β ≥ 0 and σλ,⋆ := Vλ (u ) < +∞, then, as for
+(15) in Section 3, we obtain
+                                             2p̄
+                             Vk = Vλ (uk ) ≤ Λ 2 ∥u
+                                                   k − u⋆ ∥2 + 2σ 2 .
+                                                                 λ,⋆                                           (39)
+                                                    0
+
+
+
+4.2. The proposed method and its implementable version
+We now develop the accelerated framework for the BFS equation Gλ u⋆ = 0. The main
+idea is to combine a fast optimistic-gradient step with randomized block-coordinate
+updates and variance reduction, while recovering a solution of (CI) through xk :=
+Jλ◦T uk . More precisely, we apply the accelerated OG scheme to the direction Sλk :=
+Gλ uk − γk Gλ uk−1 , but update only the randomly selected block jk and replace the
+corresponding block of Sλk by a variance-reduced stochastic estimator. The remaining
+question is how to construct such an estimator without working directly with the BFS
+components Gi,λ . For this purpose, using (37) and xk = Jλ◦T uk , we obtain
+                       k = S k + λ−1 ◦ uk − xk − γ (uk−1 − xk−1 ) ,
+                                                                  
+                     Si,λ   i                     k
+
+                     Sλk = S k + λ−1 ◦ uk − xk − γk (uk−1 − xk−1 ) ,
+                                                                  
+
+where Sik := Gi xk − γk Gi xk−1 and S k := Gxk − γk Gxk−1 . Suppose that Sek is a variance-
+reduced estimator of S k generated by a control-variate construction rule C satisfying
+the condition of Lemma B.1. Then, by Lemma B.1, we have
+
+                    Seλk := Sek + λ−1 ◦ uk − xk − γk (uk−1 − xk−1 ) ,
+                                                                   
+                                                                                       (40)
+
+is a variance-reduced estimator of Sλk satisfying Definition 2.1 (with Uk and Vk defined
+in terms of Gi,λ ). Therefore, we can construct Sek first and obtain Seλk from (40), avoiding
+a direct construction based on the BFS components.
+   Putting the above steps together, we obtain Algorithm 2. Note that when ∥L̄ρ∥∞ < 1,
+we can verify that the range of λ in Algorithm 2 is nonempty.
+   Algorithm 2 remains conceptual because the inertial step in Step 7 updates all
+blocks of uk+1 and Step 8 requires the full evaluation of Jλ◦T . On the other hand,
+only the block of the stochastic estimator is needed. In particular, by (40), [Seλk ]jk =
+[Sek ]jk + λ1j ukjk − xkjk − γk (uk−1 − xk−1 ) , so neither Sek nor Seλk needs to be formed in
+                                              
+              k
+                                  j k    j k
+
+full. It remains to eliminate the full-dimensional inertial and resolvent updates. To this
+end, we exploit the block-separability of T together with the implementation technique
+of [26], leading to the following equivalent block-coordinate scheme.
+
+
+
+                                                       16
+Algorithm 2 (The VCFOG framework for solving (CI) under Assumption 4.1)
+                                                                                h          √         
+                                                                                        2+2 1−L̄j ρj
+ 1: Initialization: Choose u−1 = u0 ∈ Rp , λ ∈ Rm       ++      where     λ j ∈   2ρj ,                .
+                                                                                            L̄j
+    Compute x−1 = x0 := Jλ◦T u0 and Se0 := (1 − γ0 )Gx0 . Choose kmax > 0.
+ 2: For k := 0, · · · , kmax do
+ 3:  Update γk , θk , and ηk according to (48).
+ 4:  Sample a block jk ∈ [m] following the rule (1).
+ 5:  If k ≥ 1, construct Sek of S k independent of jk and satisfying            Definition 2.1.
+                  k        k   −1     k      k        k−1        k−1
+                                                                        
+ 6:  Compute Sλ := S + λ ◦ u − x − γk (u
+                e        e                                 −x ) .
+ 7:  For each block j ∈ [m], update
+
+                                uj + θk (ukj − uk−1  ) − pηkj [Seλk ]j if j = jk ,
+                              ( k
+                        k+1                      j
+                      uj :=
+                                ukj + θk (ukj − uk−1
+                                                 j   )                 otherwise.
+
+ 8:  Compute xk+1 := Jλ◦T uk+1 .
+ 9: End For
+
+
+Proposition 4.1 (Block-coordinate implementation of Algorithm 2). Given
+u0 ∈ dom(Gλ ), set z 0 = z −1 := u0 and w0 = w−1 := 0, and at each iteration k ≥ 0,
+perform the following steps:
+  (1) sample a block index jk ∈ [m] (i.i.d. across k) according to the rule (1).
+  (2) construct a variance-reduced estimator Seλk of Sλk := Gλ (z k + ck wk ) − γk Gλ (z k−1 +
+      ck−1 wk−1 ), independent of jk .
+  (3) update one block of wk+1 and z k+1 accordingly
+                               
+                                wjk+1 := wjk − p ητk [Seλk ]jk ,
+                                    k         k     jk k+1
+                                                                                          (41)
+                                z k+1 := z k + ck ηk [Sek ]jk ,
+                                  jk        jk    pj τk+1 λk
+
+
+
+      and keep wjk+1 = wjk and zjk+1 = zjk for j ̸= jk . Here, c0 = c−1 := 0, τ0 := 1, and
+      τk+1 := τk θk and ck+1 := ck + τk+1 for k ≥ 0, where θk is given by (48).
+Then, the sequence {uk } defined by uk := z k + ck wk generated by (41) is identical to
+the one generated by Algorithm 2.
+
+Proof. We run both schemes with the same block samples and the same estimator
+randomness. Since θk > 0, all τk are positive, so (41) is well defined. Let uk := z k + ck wk .
+By (41) and ck+1 = ck + τk+1 , we have
+
+      uk+1 = uk + τk+1 wk − pηjk Seλ,[j
+                                   k
+                                        k]
+                                                 and       τk+1 wk+1 = τk+1 wk − pηjk Seλ,[j
+                                                                                        k
+                                                                                             k]
+                                                                                                .
+                                   k                                                    k
+
+
+Hence, uk+1 − uk = τk+1 wk+1 for all k ≥ 0 (and also for k = −1 because u−1 = u0
+and w0 = 0). Consequently, θk (uk − uk−1 ) = θk τk wk = τk+1 wk , and therefore uk+1 =
+uk + θk (uk − uk−1 ) − pηjk Seλ,[j
+                              k
+                                   k]
+                                      , which is exactly (VCFOG). Since both schemes start
+                          k
+      −1
+from u = u , induction on k shows that they generate the same sequence {uk }.
+              0
+
+
+    Since (41) only requires one block [Seλk ]jk , we do not need to form the entire estimator
+Seλk , but only its block jk . Similarly, we do not need to compute the entire Jλ◦T when
+forming Gλ , but only one block Jλjk Tjk . Therefore, when p is large (usually requiring a
+large m), our method can significantly reduce the evaluation cost of G and T .
+
+
+                                                  17
+4.3. Convergence analysis
+                                  k
+For the analysis, let us denote Seλ,[j] := [0, · · · , 0, [Seλk ]j , 0, · · · , 0], then the main update
+of Algorithm 2 (line 7) can be expressed as
+
+                           uk+1 := uk + θk (uk − uk−1 ) − pηjk Seλ,[j
+                                                                 k
+                                                                      k]
+                                                                         .                  (VCFOG)
+                                                                   k
+
+
+This scheme can be viewed as an optimistic gradient variant for solving the BFS
+equation Gλ u⋆ = 0, integrating variance reduction, block-coordinate sampling, and
+Nesterov’s momentum for acceleration.
+(a) Lyapunov function. Let τj ∈ (0, τ̄ j ) be chosen arbitrarily, where τ̄ j := mini∈[n] τ̄ij
+and τ̄ij is given in Lemma 4.1. Let ekj , ∆k , Uk , κ, Θ, and Θ̂ be given in Definition 2.1
+associated with the stochastic estimator Seλk of Sλk . We define the following functions:
+
+          Qk := ∥r(uk−1 − u⋆ ) + tk (uk − uk−1 )∥2 + r∥uk−1 − u⋆ ∥2 ,
+                               h                                                i
+          Lk := Qk + 2rtk ηk−1 ⟨Gλ uk−1 , uk−1 − u⋆ ⟩ − m               k−1 ] ∥2 ,
+                                                        P
+                                                          j=1 τj ∥[G λ u     j                     (42)
+                           2                              2
+          Pk := Lk + η (1−κ)
+                        κ    (tk−1 − 1)2 ∆k−1 + η κΘ̂ (tk−1 − 1)2 Uk−1 ,
+where r > 0, tk > 0, η > 0, and ηk > 0 are parameters specified later. At k = 0, we use
+                                            ηr
+the conventions t−1 := r + 1 and η−1 := r+2    , which are consistent with (48) and give
+t0 η−1 = rη, together with ∆−1 = U−1 = 0.
+    Under the τ̄ -average co-coercivity of Gλ from (38), it is easy to see that Qk ≥ 0,
+Lk ≥ 0, and hence, Pk ≥ 0. To analyze the convergence of Algorithm 2, we use
+the (VCFOG) scheme, which can be viewed as a variance-reduced randomized block-
+coordinate fast OG method for solving the BFS equation Gλ u⋆ = 0, and it indirectly
+solves (CI) via a backward-forward splitting scheme.
+(b) Key estimates. We first prove the following two key lemmas, which will be
+used in the proof of the main theorems. The proofs of these lemmas
+                                                                 can be found in
+Appendix C.1. The first lemma provides a lower bound for Lk − Ek Lk+1 .
+
+Lemma 4.2. Suppose that zer(Ψ) ̸= ∅ and Assumption 4.1 holds for (CI). Let {uk } be
+generated by Algorithm 2 and Lk be defined by (42). Let θk and γk be updated by
+                                                           tk+1 θk
+                         θk := tkt−r−1
+                                  k+1
+                                            and    γk := tk+1 θk +r ∈ (0, 1),
+
+where r > 0 and tk > r + 1 for all k ≥ 0. Then, for all k ≥ 0, we have
+
+  Lk − Ek Lk+1 ≥ [(tk − r)2 − t2k+1 θk2 + r]∥uk − uk−1 ∥2 − t2k+1 ηk2 Ek ∥ek ∥2β
+                                                                                
+
+                                  n m
+                       2t2 θ η P P
+                    + k+1n k k         (τ̄ij − τj )∥[Gi,λ uk ]j − [Gi,λ uk−1 ]j ∥2
+                                    i=1 j=1
+                                   m
+                                   P 2τj pj (tk+1 θk +r)−tk+1 ηk                                   (43)
+                         + tk+1 ηk                 pj            ∥[Gλ uk ]j − γk [Gλ uk−1 ]j ∥2
+                                h j=1                                                  i
+                         + 2rϕk ⟨Gλ uk−1 , uk−1 − u⋆ ⟩ − m                     k−1 ] ∥2 ,
+                                                              P
+                                                                     τ
+                                                                 j=1 j ∥[G  λ u     j
+
+where ϕk := tk ηk−1 − tk+1 ηk γk .
+
+   Using this estimate, we can prove a quasi-descent property of Pk as follows.
+
+Lemma 4.3. Suppose that zer(Ψ) ̸= ∅ and Assumption 4.1 holds for (CI). Let {uk } be
+
+
+                                                  18
+generated by Algorithm 2 using the estimator Sek of S k satisfying Definition 2.1, and
+Pk be defined by (42). Assume that θk , γk , and ηk in Algorithm 2 are updated as
+                                                                            k −1)
+                  θk := tkt−r−1
+                           k+1
+                                ,       γk := tkt−r−1
+                                                 k −1
+                                                      ,   and     ηk := η(ttk+1   ,                    (44)
+
+where r > 0, η > 0, and tk > r + 1 for all k ≥ 0. Then, for all k ≥ 0, we have
+                       2
+Ek Pk+1 ≤ 1 + 2rη        p̄                           k      k−1 ∥2
+        
+                     κΛ20 δk Pk − (2tk − r − 1)∥u − u
+                               m
+                               P 2τj pj −η
+             − η(tk − 1)2            pj    ∥[Gλ uk ]j − γk [Gλ uk−1 ]j ∥2
+                              j=1
+                           n m h
+                                                                                        k−1] ∥2 (45)
+                                                                i
+                η(tk−1)2 P P 2pj (τ̄ij −τj )(tk−r−1)     η(Θ+Θ̂) 1          k
+             −      n                     tk−1        −     κ     pj ∥[Gi,λu ]j − [Gi,λu    j
+                          i=1 j=1
+                                                                 m
+                                                                                         2σ2 r2η2
+                                     h                                               i
+             − 2rη(tk−1 − tk + r) ⟨Gλuk−1, uk−1 − u⋆⟩ −              τj ∥[Gλuk−1]j ∥2 + λ,⋆κ δk.
+                                                                P
+                                                                 j=1
+
+
+(c) Main result 2. Now, for given κ, Θ, and Θ̂ in Definition 2.1, p and p̄ in (1), Λ0
+in Subsection 4.1, τ̄ij in Lemma 4.1, 0 < τj < τ̄ij , η > 0, and r > 2, let us define the
+following constants:
+                                                                                             2
+                                                                                      η (Θ+Θ̂)
+Λ1 := min{(τ̄ij − τj )pj },     Λ2 := 2 min{τj pj },                   Λ3 := 2ηΛ
+                                                                             r+1 −
+                                                                                1
+                                                                                         κ     ,
+        i,j                              jn                      o                             (46)
+                                               2κΛ1
+Λ4 := η min{2τj pj − η},        η̄ := min                    , Λ2 ,    τ̄ := min{τ̄ij }.
+              j                                (r+1)(Θ+Θ̂)                          i,j
+                                                                                                PK
+                                                                            η
+We also denote τ := minj∈[m] τj . Next, using (46), C0 := r2               2τ + 2       , SK :=    k=0 δk ,
+              2
+ŜK := 2rη p̄
+        κΛ2 SK , we define
+              0
+
+                                   2
+                                                         rΛ20 2
+  C0,K := C0 ∥u0 − u⋆ ∥2 + rΛ         2
+                                          
+                                 p̄ σλ,⋆ exp(ŜK ) − p̄ σλ,⋆ ,
+                                   0
+
+
+                                       η 2 (1−p)
+           2 2
+                                h                    2
+                                                               i                       2
+  C1,K := rτ̄η2 ∥u0 − u⋆ ∥2 + 2 + Λ4 + η (Θ+               Θ̂)
+                                                                 C0,K + ŜK C0,K + rΛ    2
+                                                                                            
+                                                                                     p̄ σλ,⋆ , (47)
+                                                                                       0
+                                                       κΛ3
+           2       2
+                                                                            2
+  C2,K := Λη 4 + η (Θ+    Θ̂)                    8r
+                                                    C1,K + ŜK C0,K + rΛ       2
+                                                                                  
+                      κΛ3     + 8r   C0,K + r−2                            p̄ σλ,⋆ .
+                                                                             0
+
+
+
+
+Then, we are ready to prove the convergence in expectation and almost-sure convergence
+of Algorithm 2 as stated in the following theorems.
+
+Theorem 4.1 (Convergence in expectation). For (CI), suppose that zer(Ψ) ̸= ∅ and
+Assumption 4.1 holds. Let τj be such that 0 < τj < τ̄ij . For given r > 2 and 0 < η < η̄,
+where η̄ is defined in (46), let {(xk , uk )} be generated by Algorithm 2 using:
+                            k+1
+                     θk := k+r+3          k+1
+                                 , γk := k+r+1 , and ηk := η(k+r+1)
+                                                            k+r+3 .
+                                                                                                       (48)
+
+Then, for C0,K , C1,K , and C2,K defined in (47), we have
+                   K
+                     (2k + r + 3) E ∥uk − uk−1 ∥2 ≤ C0,K ,
+                   P                            
+                  k=1                                                                                  (49)
+                   K                                                 
+                     (k + r + 2) E ∥Gλ uk ∥2       ≤ η82 C0,K + Cr−2
+                  P                                             1,K
+                                                                        .
+                  k=0
+
+Moreover, let ξ k := λ−1 ◦ (uk − xk ), so that ξ k ∈ T xk . Then, for all K ≥ 0, we have
+
+
+
+                                                19
+                        C2,K                                        8(C1,K +C2,K )
+    E ∥xK+1 − xK ∥2 ≤ (K+r+3)                  E ∥GxK + ξ K ∥2 ≤ η2 (K+r+3)(K+r)
+                                                           
+                              2        and                                         .   (50)
+
+In particular, if C1,K and C2,K are bounded   uniformly in K,
+                                                           P∞then both quantities in (50)
+                                      2 . If, in addition,
+                                       
+converge to zero at the   rate O  1/K                        k=0 δk < +∞, we also have
+the following o 1/k 2 convergence results:
+                      
+
+
+    lim k 2 E ∥xk+1 − xk ∥2 = 0 and lim k 2 E ∥Gxk + ξ k ∥2 = 0, ξ k ∈ T xk . (51)
+                                                               
+   k→∞                                     k→∞
+                                
+Finally, if C1,K + C2,K = O 1 , then for a given ϵ 2> 0, Algorithm 2 requires at most
+O ϵ  −1                               K      K  2
+          iterations to achieve E ∥Gx + ξ ∥ ≤ ϵ .
+
+Proof. With tk := k + r + 2, the parameters in (48) coincide with those in (44). Since
+ k+1       1
+k+r+1 ≥ r+1 and 0 < η < η̄, the constants Λ3 and Λ4 in (46) are positive. We divide
+the proof into four steps.
+                                                              2
+Step 1. Lyapunov and variance bounds. Let δ̂k := 2rη         p̄
+                                                         κΛ20 δk . With tk = k + r + 2, we
+have tk−1 − tk + r = r − 1 > 0, and the bracket in the last line of (45) is nonnegative
+by (38), Jensen’s inequality, and τj < τ̄ij . Moreover, by the definitions of Λ1 and Λ3 in
+(46), we have
+                    2pj (τ̄ij −τj )(k+1)
+                           k+r+1         − η(Θ+
+                                              κ
+                                                Θ̂)   2Λ1
+                                                    ≥ r+1 − η(Θ+
+                                                               κ
+                                                                 Θ̂)
+                                                                     = Λη3 .
+
+Using these facts, βj = p−1
+                         j , and the definition of Λ4 , (45) implies
+
+                                                        2
+                       Ek Pk+1 ≤ (1 + δ̂k )Pk − Dk + rΛ   2
+                             
+                                                      p̄ σλ,⋆ δ̂k ,
+                                                        0
+                                                                                       (52)
+
+where Dk := (2k +r +3)∥uk −uk−1 ∥2 +(k +r +1)2 Λ3 Uk +Λ4 ∥Gλ uk −γk Gλ uk−1 ∥2β . Let
+                                                                                       
+               2
+P̂k := Pk + rΛ   2
+                                             Qk
+             p̄ σλ,⋆ , A0 := 1, and Ak+1 :=     l=0 (1 + δ̂l ). Taking the total expectation
+               0
+
+
+of (52) and dividing the result by Ak+1 , we obtain
+                                                    
+                                E P̂k+1    E P̂k      E Dk
+                                  Ak+1    ≤ Ak − Ak+1 .
+
+We sum this inequality from k = 0 to k = K and multiply the result by AK+1 . Since
+1 ≤ Ak+1 ≤ AK+1 ≤ exp(ŜK ) for 0 ≤ k ≤ K and P0 ≤ C0 ∥u0 − u⋆ ∥2 by (C7) of
+Lemma C.1, we get
+                                                  rΛ20 2    rΛ20 2
+        E PK+1 + K
+                P          
+                      k=0 E Dk ≤ exp(ŜK ) P0 + p̄ σλ,⋆ − p̄ σλ,⋆ ≤ C0,K .     (53)
+                                                
+Since C0,K is nondecreasing in K, (53) yields E Pk ≤ C0,K for 0 ≤ k ≤ K + 1, and
+                  PK                    k
+                                           k−1 ∥2
+                                                         
+                   k=0 (2k + r + 3)E ∥u − u                         ≤ C0,K ,
+                                                                    ≤ CΛ0,K
+                  PK              2
+                                     
+                   k=0 (k + r + 1) E Uk                                   3
+                                                                            ,          (54)
+                                                      k−1 ∥2 ≤ C0,K .
+                  PK                2
+                                           k
+                                                             
+                     k=0 (k + r + 1) E ∥Gλ u − γk Gλ u     β    Λ4
+
+Since u−1 = u0 , the first bound in (54) is the first inequality in (49).
+  Next, we bound the variance terms. We take the total expectation of (C11) in
+Lemma C.2 and sum it from k = 1 to k = K; the telescoping terms      PKare nonpositive
+                                                                                   
+because ∆0 = U0 = 0. By (C6) and E Pk ≤ C0,K , we also have k=1 δk E Vk−1 ≤
+2SK p̄C        2
+       0,K
+                   
+      rΛ 2 + σ λ,⋆  . Combining these two facts with the second bound in (54), we obtain
+         0
+
+
+
+
+                                              20
+                                                                          
+         PK                 2E ∆
+                                         Θ+Θ̂      ŜK            rΛ20 2
+            k=0 (k + r + 1)      k ≤ BK :=      C
+                                           κΛ3 0,K +  η 2   C 0,K +     σ
+                                                                     p̄ λ,⋆ .          (55)
+
+ Step 2. Summability of the residual. Taking the total expectation of (C14) in
+Lemma C.2 and summing it from k = 0 to k = K, we obtain
+
+       (K + r + 3)(K + r)E ∥uK+1 − uK + ηK Gλ uK ∥2
+                                                    
+                                                                            (56)
+         + (r − 2) K
+                  P                  k     k−1 + η         k−1 ∥2 ≤ C
+                                                                  
+                    k=0 (k + r + 2)E ∥u − u         k−1 Gλ u          1,K .
+
+Indeed, since u−1 = u0 , the initial term is (r + 2)(r − 1)η−1
+                                                            2 ∥G u0 ∥2 . Since (r + 2)(r −
+                                                                λ
+                                       2 2
+   2 ≤ r 2 η 2 , this term is at most r η ∥u0 − u⋆ ∥2 by (C8). Since 4 k + r + 2 − 2 ≤
+                                                                                        
+1)η−1                                  τ̄ 2                          r                r
+                                                                      (1−p)η 2
+2(2k + r + 3) for r > 2, the remaining terms are bounded by 2C0,K + Λ4 C0,K + η 2 BK ,
+owing to (54) and (55). The sum of these bounds is exactly C1,K .
+  We now shift the indices in (54) and (56). Minimizing the quadratic function QK+1
+                                                              2
+with respect to uK − u⋆ gives PK+1 ≥ QK+1 ≥ (K+r+3)     r+1     ∥uK+1 − uK ∥2 . Since (r +
+1)(K + r + 2) ≤ (K + r + 3)2 , this bound and (53) imply the first estimate below.
+Similarly, since (r − 2)(K + r + 2) ≤ (K + r + 3)(K + r), (56) implies the second one:
+                   PK                 k+1
+                                             − u k ∥2
+                                                      
+                     k=0 (k + r + 2)E ∥u                          ≤ C0,K ,
+                                             − uk + ηk Gλ uk ∥2 ≤ Cr−2
+                   PK                 k+1                      
+                     k=0 (k + r + 2)E ∥u
+                                                                     1,K
+                                                                         .
+
+Finally, since ηk ≥ η2 and ηk Gλ uk = (uk+1 − uk + ηk Gλ uk ) − (uk+1 − uk ), Young’s
+inequality gives
+                η2     k 2     k+1 − uk + η G uk ∥2 + 2∥uk+1 − uk ∥2 .
+                4 ∥Gλ u ∥ ≤ 2∥u            k λ                                         (57)
+Multiplying (57) by k + r + 2 and summing the result, we obtain the second inequality
+in (49).
+Step 3. Pointwise rates. Taking the total expectation of (C17) in Lemma C.3, summing
+it from k = 0 to k = K, and using u−1 = u0 , (54), (55), the second inequality in (49),
+and k + 1 ≤ k + r + 2, we obtain
+                                                                         
+      (K + r + 3)2 E ∥uK+1 − uK ∥2 ≤ Λη 4 C0,K + η 2 BK + 8r C0,K + Cr−2
+                                       2
+                                                                      1,K
+                                                                            = C2,K .
+
+Combining this bound with (56) and (57), we get
+                                                     
+                                 C1,K         C2,K           8(C1,K +C2,K )
+         E ∥Gλ uK ∥2 ≤ η82 (K+r+3)(K+r)
+                   
+                                          + (K+r+3) 2   ≤ η2 (K+r+3)(K+r)   .
+
+Since Jλ◦T is nonexpansive by Lemma 4.1(ii), we have
+
+               ∥xK+1 − xK ∥ = ∥Jλ◦T uK+1 − Jλ◦T uK ∥ ≤ ∥uK+1 − uK ∥.                   (58)
+
+Moreover, ∥Gλ uK ∥ = ∥GxK + ξ K ∥ by Lemma 4.1(i). These two facts prove (50). The
+iteration-complexity statement follows directly from the second bound in (50).
+Step 4. Small-o rates. If ∞
+                            P
+                               k=0 δk < +∞, then ŜK is bounded, and so are C0,K , BK ,
+C1,K , and C2,K uniformly in K. After taking the total expectation
+                                                                      of (C10) and (C16),
+                                                                                      
+all nonnegative terms on their right-hand sides, except      E  W k−1 and E Zk−1 , are
+                                                P
+summable by             (55), and the bound on 2 k δk E Vk−1 in Step 1. By 2Lemma
+             (49), (54),                                                           A.1,
+both E Wk and E Zk converge. Since (k+r+1) E ∆k → 0 and (k+r+1) E Uk → 0
+by (54) and (55), the limits of (k + r + 3)(k + r)E ∥uk+1 − uk + ηk Gλ uk ∥2 and
+                                                                                     
+
+
+                                            21
+(k + r + 3)2 E ∥uk+1 − uk ∥2 also exist. Combining this with the weighted summability
+                           
+
+bounds in Step 2 and Lemma A.2, both limits are zero. Then, (57) gives k 2 E ∥Gλ uk ∥2 →
+                                                                                     
+0. As in Step 3, (58) and Lemma 4.1(i) transfer these two limits to (51).
+
+Theorem 4.2 P (Almost-sure convergence). Under the hypotheses of Theorem 4.1, if
+additionally ∞
+             k=0 δk < +∞, then the following limits hold almost surely:
+
+     lim k 2 ∥xk+1 − xk ∥2 = 0       and     lim k 2 ∥Gxk + ξ k ∥2 = 0, ξ k ∈ T xk .   (59)
+    k→∞                                      k→∞
+
+Moreover, {xk } converges almost surely to a zer(Ψ)-valued random variable x⋆ ∈ zer(Ψ),
+a solution of (CI).
+
+Proof. Fix u⋆ ∈ zer(Gλ ). Each statement below holds almost surely, and since only
+countably many of them are involved, they hold simultaneously with probability one.
+                             P∞
+                       P∞ k=0 δ̂k < +∞, applying Lemma A.3 to (52), we conclude
+Step 1. Summability. Since
+that Pk converges and k=0 Dk < +∞, that is,
+                   P∞                    k       k−1 ∥2
+                      k=1 (2k + r + 3)∥u − u                   < +∞,
+                   P∞                 2
+                      k=1 (k + r + 1) Uk                       < +∞,               (60)
+                   P∞                 2      k          k−1  2
+                      k=1 (k + r + 1) ∥Gλ u − γk Gλ u       ∥β < +∞.
+                              2p̄        2
+                                                                   P∞
+Moreover, (C6) gives Vk−1 ≤ rΛ  2 Pk + 2σλ,⋆ , so supk Vk < +∞ and   k=0 δk Vk−1 < +∞.
+                                 0
+            k+r
+Since νk = k+r+1 and (1 − γk )2 (k + r + 1)2 = r2 , multiplying (5) by (k + r + 1)2 gives
+
+      (k + r + 1)2 Ek ∆k ≤ (k + r)2 ∆k−1 − κ(k + r)2 ∆k−1 + Θ(k + r + 1)2 Uk
+                      
+
+                                 + Θ̂(k + r)2 Uk−1 + r2 δk Vk−1 .
+
+The last three terms are summable, so Lemma A.3 yields ∞                         2
+                                                               P
+                                                                  k=0 (k + r + 1) ∆k < +∞.
+                             2                        2
+In particular, (k + r + 1) ∆k → 0 and (k + r + 1) Uk → 0.
+Step 2. Rates of the residual and the increment. By (60) and Step 1, the last three
+terms   on the right-hand side of (C10) are summable. By Lemma A.3, Wk converges and
+          r + 2)∥uk − uk−1 + ηk−1 Gλ uk−1 ∥2 < +∞. Since the variance terms in Wk tend to
+P
+   k (k +
+zero, (k+r+3)(k+r)∥uk+1 −uk +ηk Gλ uk ∥2 alsoP     converges, and Lemma A.2 shows that its
+limit is zero. Using (57) and (60), we also get k (k + 1)∥Gλ uk ∥2 < +∞. Therefore, the
+             P on the right-hand side of (C16) are summable. By the same argument, Zk
+last four terms
+converges, k (k+r)∥uk −uk−1 ∥2 < +∞, and (k+r+3)2 ∥uk+1 −uk ∥2 → 0. Together with
+(57), this gives k 2 ∥Gλ uk ∥2 → 0. Since Jλ◦T is nonexpansive and ∥Gλ uk ∥ = ∥Gxk + ξ k ∥
+by Lemma 4.1, we obtain (59).
+Step 3. Convergence of the iterates. Since r∥uk−1 − u⋆ ∥2 ≤ Pk and Pk converges, the
+sequence {uk } is bounded. With tk = k + r + 2, we can expand Pk in (42) as
+
+     Pk = r(r + 1)∥uk−1 − u⋆ ∥2 + 2rtk ⟨uk−1 − u⋆ , uk − uk−1 ⟩ + t2k ∥uk − uk−1 ∥2
+                     h                                                i
+          + 2rtk ηk−1 ⟨Gλ uk−1 , uk−1 − u⋆ ⟩ − m             k−1 ] ∥2
+                                              P
+                                                j=1 τj ∥[Gλ u     j
+              2
+          + ηκ (k + r)2 (1 − κ)∆k−1 + Θ̂Uk−1 .
+                                             
+
+By Step 2, tk (uk − uk−1 ) → 0 and tk Gλ uk−1 → 0. Since {uk } is bounded and ηk−1 ≤ η,
+the Cauchy–Schwarz inequality shows that all terms on the right-hand side except the
+first one converge to zero. Since Pk converges, so does ∥uk−1 − u⋆ ∥. As u⋆ ∈ zer(Gλ ) is
+
+
+                                            22
+arbitrary, for every u⋆ ∈ zer(Gλ ), the limit limk→∞ ∥uk − u⋆ ∥ exists almost surely. Since
+Gλ is continuous by Lemma 4.1(iii) and ∥Gλ uk ∥ → 0, Lemma A.4 implies that {uk }
+converges almost surely to a zer(Gλ )-valued random variable ū⋆ . Finally, by the continuity
+of Jλ◦T and Lemma 4.1(i), {xk } converges almost surely to x⋆ := Jλ◦T ū⋆ ∈ zer(Ψ).
+
+4.4. Oracle complexity with importance-based sampling strategy
+We now estimate the oracle complexity of Algorithm 2 using the estimators
+                                                                      √ in Section      2.
+                                                            h                    
+                                                                   2+2  1−L̄  ρ
+Recall that L̄j := maxi∈[n] Lij , then we choose λj := L̄2 ∈ 2ρj ,     L̄
+                                                                            j  j
+                                                                                   due to
+                                                                     j                          j
+                                                                τ̄
+L̄j ρj < 1. We can also show that τ̄ j = L̄1 . Let us fix τj := 3j                    = 3L̄1    for all j ∈ [m],
+                                            j                                               j
+                                                                 L̄j
+choose r := 3, and consider the importance-based sampling pj := ∥L̄∥                                    for j ∈ [m].
+                                                                     1
+
+Then, we can compute p̄, Λ0 , the constants in (46), and (47) as follows:
+  
+  
+   p̄ = ∥∥L̄∥ ∞
+            L̄∥1
+                                          1
+                  , τ̄ = mini,j τ̄ij = ∥L̄∥   , τ = minj τj = 3∥L̄∥1            1
+                                                                       , Λ0 = ∥L̄∥  ,
+                                           ∞                        ∞            1
+  
+                                                     2
+             2               2                 η
+                                                   − η (Θ+ Θ̂)            2
+                                                                                 
+    Λ1 = 3∥L̄∥    , Λ2 = 3∥L̄∥   , Λ3 = 3∥L̄∥           κ      , Λ4 = η 3∥L̄∥  −η ,                            (61)
+               1              1                 1                           1
+                      n       o
+                            , 2 , C0 = 27∥L̄∥∞ η + 18.
+  
+   η̄ = 1 min
+                        κ
+                 3∥L̄∥1    Θ+Θ̂                         2
+
+With these choices, the next lemma shows that C0,K , C1,K , and C2,K in (47) are bounded
+uniformly in K.
+
+Lemma 4.4. Let the parameters be chosen as in (61) with η := η̄2 . Then, for C0,K ,
+C1,K , and C2,K defined in (47), the following bounds hold.
+                                                            1
+  (a) If the mini-batch estimator (6) is used and ŜK ≤ 12    , then C0,K ≤ 20.8R2λ ,
+                                                                                                    σ2
+      C1,K ≤ 67.5R2λ , and C2,K ≤ 2145R2λ , where R2λ := ∥u0 − u⋆ ∥2 + ∥L̄∥ λ,⋆
+                                                                            ∥L̄∥
+                                                                                 .
+                                                                                                    1     ∞
+
+
+ (b) If the L-SVRG or GJS estimator is used with 1 ≤              ≤ 32, then C0,K ≤ bq2
+     22.5∥u0 − u⋆ ∥2 , C1,K ≤ 91∥u0 − u⋆ ∥2 , and C2,K ≤ 2769∥u0 − u⋆ ∥2 .
+
+Proof. (i) Mini-batch estimator. First, using κ = 1, Θ = 2, Θ̂ = 0, we get
+       1
+η̄ = 6∥L̄∥ . We choose η := η̄2 = 12∥1L̄∥ , leading to Λ3 = 72∥1L̄∥2 and Λ4 = 144∥7L̄∥2 . Thus,
+         1                                   1                                  1                          1
+                                                                                2
+C0 = 9∥L̄∥∞
+     8∥L̄∥
+            + 18 ≤ 98 + 18 = 19.125. Moreover, ŜK = 2rη p̄    p̄
+                                                      κΛ2 SK = 24 SK . Therefore,
+             1                                                                  0
+            1
+using ŜK ≤ 12 , we can evaluate that
+                                           3σ 2                          3σ 2
+        C0,K = C0 ∥u0 − u⋆ ∥2 + ∥L̄∥ ∥λ,⋆
+                                                   
+                                       L̄∥
+                                                 exp(ŜK ) − ∥L̄∥ ∥λ,⋆
+                                         1   ∞                       1 L̄∥∞
+
+                              1                             1
+                                                                       σ2
+             ≤ 19.125 exp( 12    )∥u0 − u⋆ ∥2 + 3 exp( 12     ) − 1 ∥L̄∥ λ,⋆           ≤ 20.8R2λ ,
+                                                                             1 ∥L̄∥∞
+                                                                                       2
+                                       h          i
+                ∥L̄∥2∞    0      ⋆ 2          1−p                                   3σλ,⋆    
+        C1,K = 16∥    2 ∥u − u ∥ +
+                   L̄∥1
+                                         3 +   7    C 0,K  +  Ŝ K   C 0,K   +   ∥L̄∥1 ∥L̄∥∞
+                                                                   2
+                1                              1                3σ
+                  ∥u0 − u⋆ ∥2 + 22
+                                                                          
+             ≤ 16                   7 C0,K + 12 C0,K + ∥L̄∥1 ∥L̄∥∞
+                                                                  λ,⋆
+
+
+               1
+                    + 22        1          1
+                                             2              2
+             ≤ 16        7 + 12 20.8 + 4 Rλ ≤ 67.5Rλ ,
+                                                                        3σ 2
+        C2,K = 17 + 1 + 24 C0,K + 24C1,K + ŜK C0,K + ∥L̄∥ ∥λ,⋆
+                                                                                 
+                                                                         1 L̄∥∞
+                                                          2
+                                                        3σλ,⋆
+             ≤ 176                      1
+                                                                 
+                 7 C0,K + 24C1,K + 12 C0,K + ∥L̄∥1 ∥L̄∥∞
+
+             ≤ 176        1                        1
+                                                    2                 2
+                   7 + 12 20.8 + 24 · 67.5 + 4 Rλ ≤ 2145Rλ .
+
+
+
+                                                   23
+(ii) L-SVRG and GJS. First, using κ := q2 , Θ = Θ̂ := bq
+                                                       4
+                                                         , Λ1 and Λ2 in (61), and
+                                                               2                                 2
+                                                   bq
+1 ≤ bq2 ≤ 32, we can compute from (46) that η̄ = 48∥L̄∥
+                                                        . We choose η := η̄2 = 96∥
+                                                                                 bq
+                                                                                  L̄∥
+                                                                                      ,
+                                                                   1                                 1
+                                            2
+                      bq2                     (64−bq2 )
+leading to Λ3 = 576∥      L̄∥21
+                                and Λ4 = bq9216∥ L̄∥21
+                                                        . Using 1 ≤ bq2 ≤ 32 and p̄ ≤ 1, we have
+           2
+C0 = 9bq     p̄            9
+          64 + 18 ≤ 2 + 18 = 22.5. Moreover, since δk = 0, we have SK = ŜK = 0.
+                                                                               2 2     2 4 2
+Thus, we have C0,K = C0 ∥u0 − u⋆ ∥2 ≤ 22.5∥u0 − u⋆ ∥2 . Then, since rτ̄η2 = b 1024      q p̄
+                                                                                             ≤ 1,
+η 2 (1−p)       2       2               2
+                                       η (Θ+Θ̂)
+     Λ4   ≤ Λη 4 = 64−bq
+                     bq
+                           2 ≤ 1, and     κΛ3     = 1, we have
+
+                        C1,K ≤ ∥u0 − u⋆ ∥2 + 4C0,K ≤ 91∥u0 − u⋆ ∥2 ,
+                        C2,K ≤ 26C0,K + 24C1,K ≤ 2769∥u0 − u⋆ ∥2 ,
+which completes the proof.
+The resolvent cost of full refreshes. In Algorithm 2, each iteration only evaluates
+the block jk of the resolvent. However, each refresh of the L-SVRG snapshot requires
+all m blocks of Gwk with wk = Jλ◦T uk−1 , and each refresh of the GJS table requires
+all blocks of Gi at Jλ◦T uk and Jλ◦T uk−1 . Under the convention in Section 2, this costs
+one or two full evaluations of Jλ◦T per refresh. Counting one full evaluation as one unit
+                                1
+and one block evaluation    as m  unit, the expected resolvent cost over K iterations is
+            1
+O 1 + K( m + q) . This additional cost does not arise in Algorithm 1, which stores xk
+                  
+explicitly.
+   For the mini-batch estimator, we fix ζ > 0, define Cζ := ∞
+                                                                  P     
+                                                                     k=0 (k + 2)[log(k +
+       −1
+2)]1+ζ      < +∞, and use
+                          l                                  m
+                                           n
+                    bk :=                                    , k ≥ 1.               (62)
+                            1+(n−1)/ p̄C (k+2)[log(k+2)]1+ζ
+                                           ζ
+
+
+
+Corollary 4.1. For (CI), suppose that zer(Ψ) ̸= ∅ and Assumption 4.1 hold. Let
+{(uk , xk )} be generated by Algorithm 2 using r := 3 and η := η̄2 .
+(i) (Mini-batch estimator) For ϵ > 0, if we use the batch sizes (62), then Al-
+       gorithm 2 with the mini-batch estimator    (6)    requires at most TGi := n +
+                 ∥L̄∥  ∥L̄∥    n∥ L̄∥            ∥L̄∥
+       Oe min{       1
+                     mϵ2
+                            ∞
+                              , mϵ } and TT := O mϵ evaluations of Gi and Jλ◦T , re-
+                                     1                 1
+
+
+
+       spectively, to achieve E ∥GxK + ξ K ∥2 ≤ ϵ2 .
+                                              
+
+(ii) (L-SVRG and Generalized JacSketch) Let n ≥ 2 and ϵ > 0. If we choose
+       q := n−1/3 and b :=      2/3
+                            ⌈n ⌉, then       Algorithm 2 with
+                                                              (L-SVRG) or (GJS)
+                                                                                    requires
+                                  ∥L̄∥1 n2/3                    1   −1/3 ∥L̄∥1
+      at most TGi := O n +            ϵ        and TT := O m + n           ϵ     evaluations
+                                                             K    K 2      2
+                                                                     
+      of Gi and
+               Jλ◦T   , respectively, to achieve E ∥Gx + ξ ∥ ≤ ϵ . In particular,
+       TT = O ∥mϵL̄∥1
+                       , whenever m ≤ n1/3 .
+
+Proof. (i) Mini-batch estimator. For the mini-batch estimator (6), we have κ := 1,
+Θ = 2, Θ̂ = 0, and δk = 2(n−b         k)                          1                       η̄     1
+                              bk (n−1) . Then, we have η̄ = 6∥L̄∥1 . Let us choose η := 2 = 12∥L̄∥1 .
+Now, from (50), for a fixed tolerance ϵ > 0, to guarantee E ∥Gxk + ξ k ∥2 ≤ ϵ2 , we can
+                                                                                     
+              L̄∥21 (C1,K +C2,K )
+impose 1152∥                            2 . To get C
+                                                                        
+            (K+6)(K+3)             ≤  ϵ              1,K + C 2,K =  O 1   , by Lemma 4.4, it suffices
+           P  K        n−bk         1
+to ensure k=0 bk (n−1) ≤ p̄ , which holds for the batch sizes (62), since they satisfy
+bk = O k(log k)1+ζ and bkn−b                             1
+                         
+                                    (n−1) ≤ p̄Cζ (k+2)[log(k+2)]1+ζ for all k ≥ 1. Then, the number
+                                         k
+
+
+
+of iterations is K = O ∥L̄∥        1
+                                     
+                                 ϵ     . Hence, the expected number of evaluations of Gi is
+
+                                                24
+                             K                    n 2       1+ζ
+                                                                      o
+                         2 P
+                               bk = n + O min p̄K [log(K+2)]       nK
+               
+             E TGi = n + m                                m      ,  m
+                           k=0
+                               n                    o
+                   = n+O e min ∥L̄∥1 ∥L̄∥ ∞
+                                            , n∥mϵ
+                                                L̄∥1
+                                                        .
+                                    mϵ2
+                                                                 
+                                                 K        ∥L̄∥1
+The expected number of evaluations of Jλ◦T is E TT = m = O mϵ .
+(ii) L-SVRG and GJS. For the loopless SVRG estimator (L-SVRG), we have κ := q2 ,
+                                                                     bq2
+           4
+Θ = Θ̂ := bq . Suppose that 1 ≤ bq2 ≤ 32. Let us choose η := η̄2 = 96∥L̄∥
+                                                                          . From
+                                                                                       1
+
+Lemma 4.4, we can upper bound the quantities in (61) as C0,K ≤ 22.5∥u0 − u⋆ ∥2 ,
+C1,K ≤ 91∥u0 − u⋆ ∥2 , and C2,K ≤ 2769∥u0 − u⋆ ∥2 . Thus, the convergence rates in (50)
+hold for (L-SVRG) with these C1,K and C2,K .
+   Now, from (50), for a fixed tolerance ϵ > 0, to guarantee E ∥Gxk + ξ k ∥2 ≤ ϵ2 ,
+                                                                              
+                                   2   0   ⋆ 2
+                                 L̄∥1 ∥u −u ∥
+we need to impose 210862080∥
+                         b2 q4 (K+6)(K+3)       ≤ ϵ2 . This relation leads to K = O ∥bq    L̄∥1
+                                                                                             2ϵ .
+                                   of evaluations of Gi is E TGi = n + K nq + 3b
+                                                                                           
+Hence,
+       the expected
+                       number
+                                                                                        m =
+        ∥L̄∥1    n    1                         2/3               −1/3
+O n+ ϵ          bq + mq2     . With b := ⌈n ⌉ and q := n               , where n ≥ 2, we have
+                                                                                     2/3
+                                                                                          
+1 ≤ bq2 < 2. Hence, Lemma 4.4(b) applies, and E TGi = O n + ∥L̄∥1ϵn
+                                                                   
+                                                                                            . By
+the discussion before this corollary,the expected
+                                                           number of evaluations of Jλ◦T is
+           1
+                              1      −1/3  ∥L̄∥1
+O 1 + K( m + q) = O m + n                     ϵ     . For (GJS), the expected component cost
+per iteration becomes 2nq + 2b
+                            m , which leads to the same orders.
+
+Remark 4.1 (Effect of block heterogeneity). In a highly heterogeneous                 regime
+                                                                   −1
+                                                                      
+where ∥L̄∥1 = O ∥L̄∥∞ , the iteration complexity becomes O ϵ , up to fixed problem-
+dependent constants, and the L-SVRG and GJS oracle complexities reduce to O n +
+n2/3 ϵ−1 . If instead L̄1= · · · = L̄m , then ∥L̄∥1 = m∥L̄∥∞ and pj = m  1
+        
+                                                                            , so the iteration
+                      −1
+complexity is O mϵ . For L-SVRG and GJS, the full-snapshot cost is not reduced
+by block sampling, leading to an oracle complexity of O mn2/3 ϵ−1 . For the mini-
+                                                                            
+                                                                                             1
+batch estimator, however, the factor m in the iteration count is canceled by the m
+cost of a selected block, yielding an oracle complexity of O min{ϵ−2 , nϵ−1 } . Thus the
+nonuniform and uniform regimes generally      do not have the same oracle complexity. Note
+that the iteration complexity O mϵ        −1  has been observed in [2, 26, 39] for Nesterov’s
+accelerated randomized coordinate first-order methods. Here, we obtain similar results,
+but for a class of possibly nonmonotone problems covered by (CI).
+
+
+5. Numerical Experiments
+We consider a class of finite-sum quadratic minimax problems, adapted from the
+synthetic construction in [54], to illustrate the performance of our variance-reduced
+randomized block-coordinate methods. In particular, we examine the effects of the
+block partition and variance-reduction strategy on both non-accelerated and accelerated
+schemes. All algorithms and baselines are implemented in Python and executed on
+UNC’s Longleaf HPC cluster with NVIDIA A100 (40 GB) and L40 (48 GB) GPUs.
+(a) Mathematical model. Consider the regularized saddle-point problem
+                                           1 Pn
+                                 
+                      minp max
+                     u∈R 1 v∈Rp2
+                                   f (u) + n  i=1 Hi (u, v) − g(v) ,               (63)
+
+where Hi (u, v) := 12 u⊤ Ai u+u⊤ Li v− 12 v ⊤ Bi v+b⊤    ⊤
+                                                    i u−ci v, with Ai ∈ R
+                                                                          p1 ×p1 , B ∈ Rp2 ×p2 ,
+                                                                                    i
+
+
+
+                                                 25
+Li ∈ Rp1 ×p2 , bi ∈ Rp1 , and ci ∈ Rp2 . The functions f and g are usually nonsmooth,
+used to characterize the set of constraints or regularizers.
+   Let x = (u, v) ∈ Rp , where p := p1 + p2 . Then, the first-order           optimality condition
+                                                                  1 Pn
+of (63) can be written as   the composite       inclusion
+                                                             0 ∈          G x
+                                                                 n i=1 i + T x, a special case
+                             Ai u + Li v + bi                    ∂f (u)
+of (CI), where Gi x :=                               , T x :=            . We can see that G has a
+                           −L⊤ i u +  B i v +   c i              ∂g(v)
+finite-sum structure, and each Gi is affine and its restriction to any coordinate block
+can be evaluated without forming the full operator.
+(b) Data generation and experimental settings. Following the construction in
+[54], we generate Ai := Qi Di Q⊤  i , where Qi is an orthogonal matrix obtained from a QR
+factorization of an independent standard Gaussian matrix, and Di is a diagonal matrix
+whose entries are independently sampled from the standard normal distribution N (0, 1)
+and then clipped as dij := max{dij , d}, with d = 0.1. The matrices Bi are sampled in
+the same way as Ai . The entries of Li , bi , and ci are independently drawn from N (0, 1).
+This ensures that each Gi is co-coercive.
+   We perform two sets of experiments:
+    • Experiment 1 : The functions f (u) and g(v) are chosen as the ℓ1 -norm regularizer,
+       i.e., f (u) = ϱ∥u∥1 and g(v) = ϱ∥v∥1 , promoting sparsity of the variables. In this
+       case, the operator T in (CI) is maximally monotone.
+    • Experiment 2 : The functions f (u) and g(v) are chosen as the nonconvex SCAD
+      (smoothly clipped absolute deviation) regularizer [25]. In this case, the operator T
+       in (CI) is nonmonotone. In fact, T is locally ρ-co-hypomonotone with ρ ≤ a − 1 =
+       2.7. Similar to [49], we can still apply our methods to solve (63).
+We choose n = 5000 and p = 200 (p1 = 133, p2 = 67). For the regularizers, we choose
+ϱ = 0.04, ρ = 0.04, and a = 3.7. For each experiment, we generate five independent
+                                                                                               k
+problem instances and report the mean relative forward-backward residual ∥F                 λx ∥
+                                                                                          ∥Fλ x0 ∥ over
+five independent runs, where x0 := 1 ∈ Rp and λ := L1 , with L being the Lipschitz
+constant of G.
+(c) Algorithms and parameters. First, we compare VCOG and VCFOG using three
+estimators: increasing mini-batching (MB), loopless SVRG (SVRG), and generalized
+JacSketch (GJS). For each estimator, we consider m ∈ {10, 30, 50} coordinate blocks,
+sampled uniformly. The same parameter settings are used across all three block choices
+within each experiment. In particular, for VCOG, we choose γ := 0.97 for all variants,
+and η := 0.045                                       0.05
+              L in Experiment 1 and η := L in Experiment 2. For VCFOG, we choose
+η := 0.004
+        L in Experiment 1 and η :=
+                                            0.0065
+                                               L      in Experiment 2, r := 50, and λ := L1 . The
+mini-batch size and refresh probability      are chosen as follows:
+    • For MB, we choose bk := min{n, 32 + 0.002(k + 1)1.1 }.
+                                                                        
+
+    • For SVRG and GJS, we choose b := 0.5n2/3 and q := 0.05n−1/3 .
+                                                           
+Next, we compare one representative (SVRG) of VCOG and VCFOG with three other methods:
+the variance-reduced forward-reflected-backward splitting (VFRBS) [3], variance-reduced
+extragradient (VEG) [1], and the randomized block-coordinate primal-dual algorithm
+(RB-PDA) [29]. The parameters are chosen as follows:
+    • For VCOG-SVRG, we choose η := 0.04                                         0.05
+                                              L in Experiment 1 and η := L in Experiment
+       2, fixed m := 50 blocks, b := ⌊0.25n2/3 ⌋, and q := 0.05n−1/3 .
+    • For VCFOG-SVRG, we choose η := 0.004                                           0.006
+                                                  L in Experiment 1 and η := L in Experi-
+       ment 2, fixed m := 50 blocks, b√ := ⌊0.25n2/3 ⌋, and q := 0.05n−1/3 .
+    • For VFRBS, we use η := 0.95(1−   2L
+                                            1−q)
+                                                    , b := ⌊0.25n2/3 ⌋, and q := 0.05n−1/3 .
+                                                                                                √
+    • For VEG, we choose b := ⌊0.25n2/3 ⌋, q := 0.05n−1/3 , α := 1 − q, and η := 0.95 L1−α .
+
+
+                                                  26
+    • For RB-PDA, we use M := 33 primal and N := 17 dual blocks (leading to m = 50
+      blocks in total), θ := 0.05, primal stepsize τ := 0.75                         0.75
+                                                        M L , and dual stepsize σ := N L .
+(d) Numerical results. Figures 1 and 2 present the results after 100 epochs for several
+variants of VCOG and VCFOG, respectively. Here, the number of epochs represents the
+number of passes over all components Gi and block-coordinates.
+                                                                 Experiment 1: ℓ1 regularizer                                                                                    Experiment 2: SCAD regularizer
+                                              102                                                                                                               102
+
+
+
+
+Relative operator norm ‖λ(x k)‖/‖λ(x 0)‖                                                                        Relative operator norm ‖λ(x k)‖/‖λ(x 0)‖
+                                              100                                                                                                               100
+
+
+                                             10−2                                                                                                              10−2
+
+
+                                             10−4                                                                                                              10−4
+
+                                                         VCOG-MB (m=10)                                                                                                    VCOG-MB (m=10)
+                                             10−6                                                                                                              10−6
+                                                         VCOG-MB (m=30)                                                                                                    VCOG-MB (m=30)
+                                                         VCOG-MB (m=50)                                                                                                    VCOG-MB (m=50)
+                                                         VCOG-SVRG (m=10)                                                                                                  VCOG-SVRG (m=10)
+                                             10−8        VCOG-SVRG (m=30)
+                                                                                                                                                               10−8        VCOG-SVRG (m=30)
+                                                         VCOG-SVRG (m=50)                                                                                                  VCOG-SVRG (m=50)
+                                                         VCOG-GJS (m=10)                                                                                                   VCOG-GJS (m=10)
+                                             10−10       VCOG-GJS (m=30)                                                                                       10−10       VCOG-GJS (m=30)
+                                                         VCOG-GJS (m=50)                                                                                                   VCOG-GJS (m=50)
+
+                                                     0         20           40          60      80        100                                                          0         20           40          60      80        100
+                                                                       Number of epochs                                                                                                  Number of epochs
+
+Figure 1. Performance of VCOG with three estimators for (63) with ℓ1 and SCAD regularizers (averaged over
+5 problem instances).
+
+                                                                 Experiment 1: ℓ1 regularizer                                                                                    Experiment 2: SCAD regularizer
+                                              104                   VCFOG-MB (m=10)          VCFOG-SVRG (m=50)                                                  104                   VCFOG-MB (m=10)          VCFOG-SVRG (m=50)
+
+
+
+
+Relative operator norm ‖λ(x k)‖/‖λ(x 0)‖                                                                        Relative operator norm ‖λ(x k)‖/‖λ(x 0)‖
+                                                                    VCFOG-MB (m=30)          VCFOG-GJS (m=10)                                                                         VCFOG-MB (m=30)          VCFOG-GJS (m=10)
+                                                                    VCFOG-MB (m=50)          VCFOG-GJS (m=30)                                                                         VCFOG-MB (m=50)          VCFOG-GJS (m=30)
+                                              101                   VCFOG-SVRG (m=10)        VCFOG-GJS (m=50)                                                   101                   VCFOG-SVRG (m=10)        VCFOG-GJS (m=50)
+                                                                    VCFOG-SVRG (m=30)                                                                                                 VCFOG-SVRG (m=30)
+
+                                             10−2                                                                                                              10−2
+
+
+                                             10−5                                                                                                              10−5
+
+
+                                             10−8                                                                                                              10−8
+
+
+                                             10−11                                                                                                             10−11
+
+
+                                             10−14                                                                                                             10−14
+
+
+
+                                                     0         20           40          60      80        100                                                          0         20           40          60      80        100
+                                                                       Number of epochs                                                                                                  Number of epochs
+
+Figure 2. Performance of VCFOG with three estimators for (63) with ℓ1 and SCAD regularizers (averaged over
+5 problem instances).
+
+   First, the variance-reduced estimators using control variates substantially outperform
+increasing mini-batching in both experiments. While the MB curves decrease rapidly at the
+beginning, they subsequently exhibit a pronounced slowdown and remain around 10−2
+within the prescribed epoch budget. In contrast, L-SVRG and GJS continue decreasing
+over several additional orders of magnitude. This behavior is observed for both the
+convex ℓ1 and nonconvex SCAD regularizers.
+   Second, increasing the number of coordinate blocks considerably improves the perfor-
+mance of the variance-reduced schemes. For both L-SVRG and GJS, the choice m = 50
+consistently yields faster convergence than m = 30 and m = 10. The effect is espe-
+cially pronounced for L-SVRG, which provides the fastest convergence among the tested
+methods. However, we do not observe a similar trend in the MB variants.
+   Third, VCFOG exhibits a substantial improvement over its non-accelerated counterpart
+under the tested settings. With m = 50, the accelerated variance-reduced methods reach
+
+                                                                                                                 27
+residuals close to machine precision within 80 epochs in both experiments, whereas VCOG
+decreases more gradually. The SCAD results also show that the accelerated schemes
+remain effective with a nonmonotone regularization operator.
+   Finally, Figure 3 presents the numerical results for five different methods for solving
+(63). The comparison results show that VCFOG-SVRG consistently achieves the fastest
+
+                                                                  Experiment 1: ℓ1 regularizer                                                                         Experiment 2: SCAD regularizer
+
+
+
+
+Relative operator norm ‖λ(x k)‖/‖λ(x 0)‖                                                               Relative operator norm ‖λ(x k)‖/‖λ(x 0)‖
+                                             10−1                                                                                                     10−1
+
+                                             10−3                                                                                                     10−3
+
+                                             10−5                                                                                                     10−5
+
+                                             10−7                                                                                                     10−7
+
+                                                  −9
+                                             10                                                                                                       10−9
+
+                                             10−11                                                                                                    10−11
+
+                                                           VCOG-SVRG                                                                                              VCOG-SVRG
+                                             10−13                                                                                                    10−13
+                                                           VCFOG-SVRG                                                                                             VCFOG-SVRG
+                                                           VFRBS                                                                                                  VFRBS
+                                             10−15         VEG                                                                                        10−15       VEG
+                                                           RB-PDA                                                                                                 RB-PDA
+
+                                                       0         20       40       60        80   100                                                         0         20       40       60      80    100
+                                                                        Number of epochs                                                                                       Number of epochs
+
+Figure 3. Performance of five different methods for (63) with ℓ1 and SCAD regularizers (averaged over 5
+problem instances).
+
+
+convergence in both experiments, reaching residuals near machine precision within
+approximately 65 epochs. VCOG-SVRG and RB-PDA also exhibit strong convergence,
+attaining residuals of order 10−12 –10−14 after 100 epochs, although both converge
+more slowly than VCFOG-SVRG. In contrast, VFRBS and VEG exhibit substantially slower
+residual decay, particularly under SCAD regularization. Overall, these experiments
+demonstrate the complementary benefits of randomized coordinate updates, variance
+reduction, and acceleration within the proposed frameworks VCOG and VCFOG.
+
+Acknowledgments
+This work was partially supported by NSF RTG grant DMS-2134107 and ONR grant
+N00014-23-1-2588.
+
+Appendix A. Technical Lemmas
+We recall here some technical lemmas necessary to prove our results in the main text.
+
+Lemma A.1 ([6]). Let {ak }, {bk }, and {dk } be sequences of real numbers. Assume
+P∞ {ak } is bounded from below, {bk } and {dk } are nonnegative sequences such that
+that
+   k=0 dk < ∞, and
+
+                                                                                    ak+1 ≤ ak − bk + dk ,                                                     ∀k ≥ 0.
+Then, the following statements hold:
+  (a) {bk } is summable, namely ∞
+                                 P
+                                   k=0 bk < ∞.
+  (b) {ak } is convergent.
+                     P∞
+Proof. Let Dk :=       l=k dl and ck := ak + Dk . Then ck+1 ≤ ck − bk , and {ck } is
+bounded from below because {ak } is bounded from below     and Dk ≥ 0. Hence, {ck }
+converges, and summing bk ≤ ck − ck+1 over k gives ∞
+                                                     P
+                                                       k=0 bk < +∞. Since Dk → 0,
+the sequence ak = ck − Dk also converges.
+
+
+                                                                                                        28
+Lemma A.2 ([49]). Let {ak }k≥0 be a sequence of nonnegative
+                                                      P∞ numbers     and α > 0
+be a constant. Assume that limk→∞ k α+1 ak exists and   k=0 k αa
+                                                                 k <  ∞. Then,
+limk→∞ k α+1 ak = 0.
+                        α+1                       α      ℓ
+                    P∞k α ak ≥ 0. If ℓ > 0, then k ak ≥ 2k for all sufficiently large
+Proof. Let ℓ := limk→∞
+k, which contradicts k=0 k ak < ∞. Therefore, ℓ = 0.
+Lemma A.3 (Supermartingale theorem [45]). Let {Xk }, {αk }, {Vk }, and {Rk } be
+sequences of nonnegative integrable random
+                                         Pvariables on some arbitrary probability space
+                                           ∞                 P∞
+and adapted to the filtration {Fk } with k=0 αk < +∞ and k=0 Rk < +∞ almost
+surely, and
+
+           E [Xk+1 | Fk ] ≤ (1 + αk )Xk − Vk + Rk , ∀k ≥ 0 almost surely.
+Then, {Xk } almost surely converges and ∞
+                                         P
+                                           k=0 Vk < +∞ almost surely.
+
+Lemma A.4 ([53]). Let Ψ : Rp ⇒ Rp have a closed graph and a nonempty zero set.
+Let {xk } be a sequence of random vectors such that, for every x⋆ ∈ zer(Ψ), the sequence
+{∥xk − x⋆ ∥} converges almost surely. Assume further that there exist random vectors
+wk such that (xk , wk ) ∈ gra(Ψ) and ∥wk ∥ → 0 almost surely. Then, {xk } converges
+almost surely to a zer(Ψ)-valued random variable.
+
+Appendix B. The Proofs of Lemmas in Section 2
+Proof of Lemma 2.1. First, since    B k is sampled uniformly without replacement and
+independently of Fk , we have Ek Sek = S k .
+  Second, let êki := Gi xk − Gxk and dki := êki − γ k ◦ êk−1 , i ∈ [n]. Then, n1 ni=1 dki = 0,
+                                                                                   P
+                                                            i
+and thus the finite-population variance identity [15, Theorem 2.2] yields
+
+    Ek ∥Sek − S k ∥2β = Ek ∥ b1k i∈Bk dki ∥2β = ϑk n1 ni=1 ∥dki ∥2β ,        ϑk := bkn−b
+                              P                      P
+                                                                                      (n−1) .
+                                                                                         k
+
+
+
+
+Third, from dki = (êki − êk−1
+                            i   ) + (1 − γ k ) ◦ êk−1
+                                                   i   , using Young’s inequality, we have
+  k  2       k     k−1 2           k  2   k−1 2
+∥di ∥β ≤ 2∥êi − êi ∥β + 2∥1 − γ ∥∞ ∥êi ∥β . Moreover,
+
+         1 Pn      k        ∥β = n1 ni=1 ∥(Gi xk − Gi xk−1 ) − (Gxk − Gxk−1 )∥2β
+                         k−1 2     P
+         n  i=1 ∥êi − êi
+                               = n1 ni=1 ∥Gi xk − Gi xk−1 ∥2β − ∥Gxk − Gxk−1 ∥2β
+                                   P
+                                        Pn
+                                 ≤ n1    i=1 ∥Gi x
+                                                     k − G xk−1 ∥2 = U .
+                                                          i      β    k
+                                                Pn
+Combining the last three relations, Vk = n1                 k 2
+                                                     i=1 ∥êi ∥β , and ϑk ≤ 1, we obtain
+
+     Ek ∥Sek − S k ∥2β ≤ 2ϑk Uk + 2∥1 − γ k ∥2∞ ϑk Vk−1 ≤ 2Uk + 2∥1 − γ k ∥2∞ ϑk Vk−1 .
+                     
+
+Therefore, if we set ∆k := 2ϑk Uk + 2ϑk ∥1 − γ k ∥2∞ Vk−1 for k ≥ 1 and ∆0 := 0 (the
+initial estimator is exact), then the mini-batch estimator (6) satisfies Definition 2.1
+with κ = 1, Θ = 2, Θ̂ = 0, and δk = 2ϑk .                                            □
+Proof of Lemma 2.2. For k ≥ 1, we define
+                                                                     1 Pn
+     aki := Gi xk − γ k ◦ Gi xk−1 − (1 − γ k ) ◦ Gi wk and ∆k := bn            k 2
+                                                                         i=1 ∥ai ∥β .
+
+Then, Sek − S k = 1b i∈Bk aki − n1 ni=1 aki . Conditioned on Fk and on the refreshed
+                     P              P
+
+snapshot wk , the mini-batch Bk is still uniform. Hence, the variance bound for sampling
+
+                                               29
+without replacement [15, Theorem 2.2] gives
+
+               Ek Sek | wk = S k and Ek ∥Sek − S k ∥2β | wk ≤ ∆k .
+                                                        
+
+Taking the conditional expectation with respect to the snapshot proves the first two
+conditions of Definition 2.1.
+   For the third condition, we consider two cases. If the snapshot is refreshed, i.e.,
+wk = xk−1 , then aki = Gi xk − Gi xk−1 . Otherwise, wk = wk−1 , and the identity
+1 − γ k = ν k ◦ (1 − γ k−1 ) gives
+
+          aki = ν k ◦ ak−1
+                       i   + (Gi xk − Gi xk−1 ) − ν k γ k−1 ◦ (Gi xk−1 − Gi xk−2 ).
+                                              q
+We apply Young’s inequality with parameter 2(1−q) to this decomposition and use
+∥ν k γ k−1 ◦ v∥β ≤ ∥ν k ∥∞ ∥v∥β . Averaging over the refresh event, we obtain
+
+        Ek ∆k ≤ 1 − q2 ∥ν k ∥2∞ ∆k−1 + qb Uk + 2(1−q)(2−q)    Uk + ∥ν k ∥2∞ Uk−1
+                                                                              
+                                                    bq
+              ≤ 1 − q2 ∥ν k ∥2∞ ∆k−1 + bq
+                                        4        4
+                                                   ∥ν k ∥2∞ Uk−1 ,
+                      
+                                          Uk + bq
+
+where the last inequality follows from q2 + 2(1 − q)(2 − q) = 4 − 6q + 3q2 ≤ 4 for
+q ∈ (0, 1). This proves the claim with κ = q2 , Θ = Θ̂ = bq
+                                                          4
+                                                            , and δk = 0.       □
+Proof of Lemma 2.3. First, conditioning on the table {Hik }ni=1 and using the uniform
+sampling of Bk , we have
+
+                  Ek Sek | {Hik }ni=1 = H̄ k + n1 ni=1 (Sik − Hik ) = S k .
+                                               P
+
+Hence, taking the conditional expectation Ek · of both sides, we obtain Ek Sek −S k = 0,
+                                                                                   
+
+proving the first condition of (3). Next, let dki := Sik − Hik , d¯k := n1 ni=1 dki . Then
+                                                                            P
+
+Sek − S k = 1b i∈Bk dki − d¯k . Using [15, Theorem 2.2], we have
+              P
+
+                                      n−b 1 Pn         ¯k 2    1 Pn
+   Ek ∥Sek − S k ∥2β | {Hik }ni=1 = b(n−1)         k                    k 2
+                                
+                                           n i=1 ∥di − d ∥β ≤ bn  i=1 ∥di ∥β := ∆k .
+
+Consequently, Ek ∥Sek − S k ∥2β ≤ Ek ∆k , proving the second condition of (3).
+                                     
+
+  Finally, with probability q, Hik = Sik for all i ∈ [n], and therefore ∆k = 0. With
+probability 1−q, Hik = ν k ◦Hik−1 and thus Sik −Hik = ν k ◦(Sik−1 −Hik−1 )+Sik −ν k ◦Sik−1 .
+Then, we obtain
+                 Pn
+Ek ∆k = 1−q               k    k−1
+                                   − Hik−1 ) + Sik − ν k ◦ Sik−1 ∥2β
+    
+             bn     i=1 ∥ν ◦ (Si
+         ○1                       n                                       n
+                                                                 2(1−q)  P
+         ≤ 1−q          q  k 2 P
+                                    ∥Sik−1 − Hik−1∥2β + 1−q                 ∥Sik − νk ◦ Sik−1∥2β
+                                                           
+             bn 1 + 2(1−q) ∥ν ∥∞                         bn 1 +      q
+                                   i=1                                   i=1
+          2
+          ○                               n
+                  q k 2             2 1 P         k        k−1   k k−1
+          ≤   1 − 2 ∥ν ∥∞∆k−1 + bq n         ∥(Gix − Gix ) − ν γ        ◦ (Gixk−1 − Gixk−2)∥2β
+                                         i=1
+          3
+          ○
+              1 − q2 ∥ν k ∥2∞ ∆k−1 + bq4        4
+                                                  ∥ν k ∥2∞ Uk−1 ,
+                    
+          ≤                              Uk + bq
+                                                                2(1−q) 
+                                                                         = (1−q)(2−q) ≤ q2
+                                                           
+where we have used Young’s inequality in 1
+                                         ○ and ○3 , (1 − q) 1 +
+                                                                   q           q
+            k
+   ○, and γ ≤ 1 in 3
+in 2                ○. Thus, the generalized JacSketch-type estimator (GJS) satisfies
+            j
+Definition 2.1 with κ = q2 , Θ = Θ
+                                 b = 4 , and δk = 0.
+                                     bq                                                □
+   We conclude this section with the following lemma, which is used in Section 4.
+
+
+
+                                              30
+Lemma B.1 (Common-shift compatibility of control-variate estimators). Consider a
+control-variate construction rule C which, for component directions {Rik }ni=1 , generates
+Rek = H̄ k + Rk − H k , where H̄ k := 1 Pn H k , Rk := 1 P               k           k
+                Bk    Bk               n    i=1 i    Bk      |Bk | i∈Bk Ri , and HBk :=
+  1   P       k
+|Bk |  i∈Bk Hi . Assume that C has the following properties.
+
+  (i) (Variance-reduction admissibility) When C is applied to an arbitrary finite-
+      sum family {Fi }ni=1 , the resulting estimator satisfies Definition 2.1 with Uk and
+      Vk defined in terms of {Fi }ni=1 .
+ (ii) (Common-shift compatibility) If another family {Rki }ni=1 satisfies Rki = Rik +dk
+      for all i ∈ [n], where dk is independent of i, then under the same realization of the
+      sampling and internal randomness, the corresponding control variates generated
+      by C satisfy Hik = Hik + ck for some ck independent of i, i ∈ [n].
+In addition, assume that the shifted directions {Rki }ni=1 are the components of a finite-
+sum family to which property (i) applies. Then, the estimator R       b k generated by C
+         k n
+from {Ri }i=1 satisfies Definition 2.1 with Uk and Vk defined from this shifted family.
+Moreover, Rb k is pathwise identical to R
+                                        e k := R
+                                               e k + dk .
+
+Proof. Since R  b k is generated by the construction rule C, property (i) ensures that R
+                                                                                       bk
+                        k
+is an estimator of R that satisfies Definition 2.1 with Uk and Vk defined from the
+shifted family.
+   Next, from Rki = Rik + dk and dk is independent of i, we have RkBk = RBk k + dk .
+Moreover, from Hik = Hik + ck and ck is independent of i, we also have H̄k = H̄ k + ck
+and HBk k = HBkk + ck . Hence,
+
+ b k := H̄k + Rk − Hk = (H̄ k + ck ) + (Rk + dk ) − (H k + ck ) = R
+ R                                                                ek + dk =: R
+                                                                             ek,
+               Bk   Bk                   Bk           Bk
+
+which completes the proof.
+Remark B.1. The mini-batch, (6), (L-SVRG), and (GJS) estimators satisfy the
+common-shift compatibility condition in Lemma B.1. For the mini-batch estimator,
+there is no control variate, so we can take ck = 0. If χk ∼ Bernoulli(q) denotes the
+refresh indicator, then c0 := d0 = (1 − γ0 )Aλ◦T u0 , and for L-SVRG, we have ck =
+χk (1 − γk )Aλ◦T uk−1 + (1 − χk )νk ck−1 , and for GJS, we have ck = χk dk + (1 − χk )νk ck−1 .
+
+B.1. The proofs of technical lemmas in Section 3
+Proof of Lemma 3.1. First, since Sek = S k + ek , the notations in (13) give S k + (1 −
+γ) ◦ ξ k = wk − γ ◦ ŵk . Hence, the first line of (11) can be written as
+                                          η
+                         y k+1 − y k = − pjjk wk − γ ◦ ŵk + ek [jk ] .
+                                                               
+                                            k
+                                                                                   (B1)
+
+Since y k = xk + γη ◦ ξ k , adding γη ◦ Gxk − x⋆ to both sides gives xk+1 − x⋆ + γη ◦ ŵk+1 =
+xk − x⋆ + γη ◦ wk + (y k+1 − y k). Since jk is independent of the estimator randomness,
+Prob (jk = j) = pj , and Ek ek = 0, taking the squared norm of this identity and then
+the conditional expectation Ek · , we get
+
+Ek ∥xk+1− x⋆ +γη ◦ ŵk+1 ∥2 = ∥xk −x⋆ +γη ◦ wk ∥2 − 2η ◦ ⟨wk −γ ◦ ŵk , xk −x⋆ +γη ◦ wk ⟩
+                              
+                                      Pm ηj2       k           k    2
+                                                                          k 2 
+                                   +     j=1 pj ∥[w ]j − γj [ŵ ]j ∥ + Ek ∥[e ]j ∥  .
+
+We expand the first two terms on the right-hand side and subtract the result from
+∥xk − x⋆ + γη ◦ ŵk ∥2 = ∥xk − x⋆ ∥2 + 2γη ◦ ⟨ŵk , xk − x⋆ ⟩ + γ 2 η 2 ◦ ∥ŵk ∥2 . The terms
+
+                                             31
+∥xk − x⋆ ∥2 and 2γη ◦ ⟨ŵk , xk − x⋆ ⟩ cancel, and we obtain
+
+    ∥xk − x⋆ + γη ◦ ŵk ∥2 − Ek ∥xk+1 − x⋆ + γη ◦ ŵk+1 ∥2
+                                                           
+
+          = 2(1 − γ)η ◦ ⟨wk , xk − x⋆ ⟩ + γ(2 − γ)η 2 ◦ ∥wk ∥2 + γ 2 η 2 ◦ ∥ŵk ∥2                     (B2)
+                                           ηj2
+            − 2γ 2 η 2 ◦ ⟨wk , ŵk ⟩ − m         k           k    2
+                                      P                                   k 2 
+                                       j=1 pj ∥[w ]j − γj [ŵ ]j ∥ + Ek ∥[e ]j ∥   .
+
+Second, by (10), we have ∥xk+1 − xk ∥ = ∥Jγη◦T (y k+1 ) − Jγη◦T (y k )∥ ≤ µ∥y k+1 − y k ∥.
+Taking the conditional expectation of the square of (B1) as above, we get
+
+          1       k+1 − xk ∥2
+                                          Pm    ηj2
+                                                      ∥[wk ]j − γj [ŵk ]j ∥2 + Ek ∥[ek ]j ∥2 .
+                                                                                          
+          µ2 Ek ∥x                    ≤     j=1 pj
+
+Adding µ12 ∥xk − xk−1 ∥2 to both sides of (B2), subtracting this inequality, and using Lk
+in (14), we obtain
+
+    Lk − Ek Lk+1 ≥ µ12 ∥xk − xk−1 ∥2 + 2(1 − γ)η ◦ ⟨wk , xk − x⋆ ⟩
+                 
+
+                           + (2 − γ)γη 2 ◦ ∥wk ∥2 + γ 2 η 2 ◦ ∥ŵk ∥2 − 2γ 2 η 2 ◦ ⟨wk , ŵk ⟩         (B3)
+                             Pm 2ηj2       k          k     2
+                                                                Pm 2ηj2  k 2 
+                           −    j=1 pj ∥[w ]j − γj [ŵ ]j ∥ −       j=1 pj Ek ∥[e ]j ∥ .
+
+Third, since [ŵk ]j = [wk ]j − [Gxk − Gxk−1 ]j , a direct expansion gives
+
+           (2 − γj )γj ∥[wk ]j ∥2 + γj2 ∥[ŵk ]j ∥2 − 2γj2 ⟨[wk ]j , [ŵk ]j ⟩
+                                      = 2γj (1 − γj )∥[wk ]j ∥2 + γj2 ∥[Gxk − Gxk−1 ]j ∥2 ,
+           ∥[wk ]j − γj [ŵk ]j ∥2 = ∥(1 − γj )[wk ]j + γj [Gxk − Gxk−1 ]j ∥2 .
+Substituting these identities into (B3) and using (1 − γj )ηj = τ (i ∈ [m]), we obtain
+                                                                     2ηj2
+  Lk − Ek Lk+1 ≥ µ12 ∥xk − xk−1 ∥2 + 2τ ⟨wk , xk − x⋆ ⟩ − m
+                                                              P           k 2
+                                                                 j=1 pj Ek ∥[e ]j ∥
+                      Pm 2(1−γj )ηj2 [γj pj −(1−γj )]
+                    +    j=1           pj             ∥[wk ]j ∥2
+                      Pm 4(1−γj )γj ηj2                                                  (B4)
+                    −                   ⟨[w  k ] , [Gxk − Gxk−1 ] ⟩
+                         j=1    pj              j                  j
+                      Pm (2−pj )γj2 ηj2
+                    −    j=1    pj      ∥[Gxk − Gxk−1 ]j ∥2 .
+                                                                       Pm
+Finally, (9) and Jensen’s inequality give 2µ1 2 ∥xk − xk−1 ∥2 ≥                 1         k
+                                                                          j=1 2µ2 L2 ∥[Gx −     j
+
+Gxk−1 ]j ∥2 . Hence, half of the first term in (B4) and its last two lines are bounded
+                                                             2
+from below by m                k      k−1 ] ∥2 − 4(1−γj )γj ηj ⟨[w k ] , [Gxk − Gxk−1 ] ⟩ . Since
+                P                                                                        
+                  j=1 ϕj ∥[Gx − Gx         j         pj               j                j
+ϕj > 0 by (16), Young’s inequality gives
+                               4(1−γj )γj ηj2                                 4(1−γj )2 γj2 ηj4
+ ϕj ∥[Gxk − Gxk−1 ]j ∥2 −          pj         ⟨[wk ]j , [Gxk − Gxk−1 ]j ⟩ ≥ −     p2j ϕj        ∥[wk ]j ∥2 .
+
+Substituting this bound and ⟨wk , xk − x⋆ ⟩ ≥ −ρ ◦ ∥wk ∥2 from Assumption 3.1(i) into
+(B4), we obtain exactly (17).                                                      □
+
+Proof of Lemma 3.2. Since βj = L−2
+                                j , the second condition in (3) gives
+
+                    Pm     ηj2   k 2
+                                          ≤ M1 Ek ∥ek ∥2β ≤ M1 Ek ∆k .
+                                                                
+                       j=1 pj Ek ∥[e ]j ∥                                                              (B5)
+
+
+
+                                                      32
+Moreover, rearranging (4), we can show that
+                                                    ∥1−γ∥2∞ δk
+    Ek ∆k ≤ 1−κ             + κ Uk−1 − Uk + Θ+ Θ̂
+                        Θ̂          
+             κ ∆k−1 − Ek ∆k                  κ Uk +    κ       Vk−1 .
+
+We substitute these two bounds into (17), use Uk ≤ ∥xk − xk−1 ∥2 from (9), and recall
+the definition of Ek in (14). This leads to
+                            h                   i
+         Ek − Ek Ek+1 ≥ 2µ1 2 − 2M1 (Θ+     Θ̂)
+                                                  ∥xk − xk−1 ∥2 + m         k    2
+                                                               P
+                                         κ                        j=1 ψj ∥[w ]j ∥
+                                                                                   (B6)
+                               2M1 ∥1−γ∥2∞
+                            −       κ      δk Vk−1 .
+
+It remains to bound Vk−1 . Let M2 := maxj∈[m] γj ηj Lj . Since ξ k = ŵk − Gxk−1 ∈ T xk
+and −Gx⋆ ∈ T x⋆ , we have xk = Jγη◦T xk + γη ◦ (ŵk − Gxk−1 ) and x⋆ = Jγη◦T (x⋆ −
+                                                                 
+γη ◦ Gx⋆ ). Therefore, (10) and (9) yield
+
+             ∥xk − x⋆ ∥ ≤ µ∥xk − x⋆ + γη ◦ ŵk ∥ + µ∥γη ◦ (Gxk−1 − Gx⋆ )∥
+                                                                                              (B7)
+                         ≤ µ∥xk − x⋆ + γη ◦ ŵk ∥ + µM2 ∥xk−1 − x⋆ ∥.
+
+Combining this inequality with ∥xk−1 − x⋆ ∥ ≤ ∥xk − xk−1 ∥ + ∥xk − x⋆ ∥, we get
+
+            (1 − µM2 )∥xk−1 − x⋆ ∥ ≤ µ∥xk − x⋆ + γη ◦ ŵk ∥ + ∥xk − xk−1 ∥.
+                             pj
+By (16), µ2 L2j γj2 ηj2 < 2(2−p j)
+                                   ≤ 21 , so µM2 < √12 and (1 − µM2 )−2 < 16. Hence,
+                              h                                           i
+                     2µ2           k − x⋆ + γη ◦ ŵ k ∥2 + 1 ∥xk − xk−1 ∥2 ≤ 32µ2 L . (B8)
+  ∥xk−1 − x⋆ ∥2 ≤ (1−µM  2)
+                            2   ∥x                         µ 2                     k
+
+Since Lk ≤ Ek , (15) and (B8) imply
+
+                     Vk−1 ≤ 2∥xk−1 − x⋆ ∥2 + 2σ⋆2 ≤ 64µ2 Ek + 2σ⋆2 .                          (B9)
+
+Substituting (B9) into (B6) and rearranging the result, we obtain (18) with δ̂k =
+128µ2 M1 ∥1−γ∥2∞
+       κ         δk .                                                           □
+
+Appendix C. The Proofs of Technical Results in Section 4
+C.1. The proofs of technical lemmas in Section 4
+Proof of Lemma 4.1. (i) For any u ∈ Rp , let x := Jλ◦T u and ξ := λ−1 ◦ (u − x) ∈ T x.
+Then, Gλ u = Gx + ξ, which proves the identity ∥Gλ u∥ = ∥Gx + ξ∥ and the inclusion
+Jλ◦T (zer(Gλ )) ⊆ zer(G + T ). Conversely, if 0 ∈ Gx + T x, let u := x − λ ◦ Gx. Since
+−Gx ∈ T x, we have Jλ◦T u = x and Gλ u = Gx + λ−1 ◦ (u − x) = 0, which proves the
+reverse inclusion.
+(ii) Let x := Jλ◦T u, y := Jλ◦T v, a := Aλ◦T u, and b := Aλ◦T v, so that a ∈ T x and
+b ∈ T y. By the ρ-co-hypomonotonicity of T , for each block j, we have
+
+     ⟨aj − bj , uj − vj ⟩ = ⟨aj − bj , xj − yj ⟩ + λj ∥aj − bj ∥2 ≥ (λj − ρj )∥aj − bj ∥2 .
+Hence, Aλj Tj is (λj − ρj )-co-coercive. Moreover, since uj − vj = xj − yj + λj (aj − bj ),
+we get ∥uj − vj ∥2 ≥ ∥xj − yj ∥2 + λj (λj − 2ρj )∥aj − bj ∥2 . If λj ≥ 2ρj for all j ∈ [m],
+summing this inequality over the blocks shows that Jλ◦T is nonexpansive.
+(iii) Let x := Jλ◦T u and y := Jλ◦T v, and denote Dij := [Gi x − Gi y]j and Fij :=
+[Gi,λ u−Gi,λ v]j . Then, Fij −Dij = [Aλ◦T u−Aλ◦T v]j and uj −vj = xj −yj +λj (Fij −Dij ).
+Using the co-coercivity of Aλj Tj from part (ii), we obtain
+
+
+                                              33
+ ⟨Fij , uj − vj ⟩ ≥ (λj − ρj )∥Fij ∥2 − (λj − 2ρj )⟨Fij , Dij ⟩ + ⟨Dij , xj − yj ⟩ − ρj ∥Dij ∥2 .
+We sum this inequality over j ∈ [m], average it over i ∈ [n], and apply (36). With
+cij := L−1
+        ij − ρj > 0, each resulting quadratic form satisfies
+
+                                                                                        −2ρj
+(λj − ρj )∥Fij ∥2 − (λj − 2ρj )⟨Fij , Dij ⟩ + cij ∥Dij ∥2 = τ̄ij ∥Fij ∥2 + cij ∥Dij − λj2cij
+                                                                                             Fij ∥2
+                                                              ≥ τ̄ij ∥Fij ∥2 ,
+which proves (38). The interval prescribed for λj is exactly the set on which 4(λj −
+ρj ) − λ2j L̄j > 0, so τ̄ij > 0 for all i and j. Finally, (38) and Jensen’s inequality give
+τ̄ ∥Gλ u − Gλ v∥2 ≤ ⟨Gλ u − Gλ v, u − v⟩, where τ̄ := mini,j τ̄ij , and the Cauchy-Schwarz
+inequality shows that Gλ is τ̄ −1 -Lipschitz continuous.                                 □
+Proof of Lemma 4.2. We split the proof of this lemma into the following steps.
+Step 1. Expanding Qk − Qk+1 . By (VCFOG), we have r(uk − u⋆ ) + tk+1 (uk+1 − uk ) =
+r(uk−1 − u⋆ ) + (r + tk+1 θk )(uk − uk−1 ) − tk+1 ηk p−1 ek
+                                                      jk Sλ,[jk ] . Expanding the squares in
+Qk and Qk+1 defined by (42) as in [51], we get
+
+Qk − Qk+1 = [(tk − r)2 − t2k+1 θk2 + r]∥uk − uk−1 ∥2 − t2k+1 ηk2 ∥p−1 ek
+                                                                   jk Sλ,[jk ] ∥
+                                                                                2
+
+
+                + 2rtk+1 ηk ⟨p−1 ek          k   ⋆      2           −1 ek          k
+                              jk Sλ,[jk ] , u − u ⟩ + 2tk+1 θk ηk ⟨pjk Sλ,[jk ] , u − u
+                                                                                        k−1 ⟩ (C1)
+
+
+                + 2r(tk − r − 1 − tk+1 θk )⟨uk − uk−1 , uk − u⋆ ⟩.
+
+Step 2. Taking conditional expectations. Let ek := Seλk − Sλk . Since jk is independent of
+the estimator randomness, Ek ek = 0, and (1) holds, for every Fk -measurable random
+                                   
+vector v, we have
+
+   Ek ∥p−1  ek        2 = ∥S k ∥2 + E ∥ek ∥2   and Ek ⟨p−1     ek              k
+                                                                     
+         jk Sλ,[jk ] ∥      λ β       k    β              jk Sλ,[jk ] , v⟩ = ⟨Sλ , v⟩. (C2)
+
+By the update rules of θk and γk , we have tk −r−1−tk+1 θk = 0 and tk+1 θk (1−γk )−rγk =
+0. We take the conditional expectation of (C1), use (C2) with Sλk = Gλ uk − γk Gλ uk−1 ,
+and write uk − u⋆ = (uk−1 − u⋆ ) + (uk − uk−1 ) and Sλk = (Gλ uk − Gλ uk−1 ) + (1 −
+γk )Gλ uk−1 in the two inner products. Then, the coefficient of ⟨Gλ uk−1 , uk − uk−1 ⟩ is
+2tk+1 ηk [tk+1 θk (1 − γk ) − rγk ] = 0, and the last line of (C1) vanishes, which leads to
+
+ Qk − Ek Qk+1 = [(tk − r)2 − t2k+1 θk2 + r]∥uk − uk−1 ∥2 − t2k+1 ηk2 Ek ∥ek ∥2β
+                                                                              
+
+                      + 2t2k+1 θk ηk ⟨Gλ uk − Gλ uk−1 , uk − uk−1 ⟩
+                                                                                                   (C3)
+                      − t2k+1 ηk2 m      1       k             k−1 ] ∥2
+                                 P
+                                    j=1 pj ∥[Gλ u ]j − γk [Gλ u     j
+
+                   + 2rtk+1 ηk ⟨Gλ uk , uk − u⋆ ⟩ − 2rtk+1 ηk γk ⟨Gλ uk−1 , uk−1 − u⋆ ⟩.
+                                        
+Step 3. Lower bounding Qk − Ek Qk+1 . By (38) and Jensen’s inequality, we have
+                                            n P
+                                              m
+    ⟨Gλ uk − Gλ uk−1 , uk − uk−1 ⟩ ≥ n1              (τ̄ij − τj )∥[Gi,λ uk ]j − [Gi,λ uk−1 ]j ∥2
+                                            P
+                                            i=1 j=1
+                                              m                                                    (C4)
+                                                   τj ∥[Gλ uk ]j − [Gλ uk−1 ]j ∥2 .
+                                             P
+                                        +
+                                             j=1
+
+We substitute (C4) into (C3), and add and subtract 2rtk+1 ηk m                         k    2
+                                                                        P
+                                                                          j=1 τj ∥[Gλ u ]j ∥ and
+            Pm                                     tk+1 θk
+2rtk+1 ηk γk j=1 τj ∥[Gλ uk−1 ]j ∥2 . Since γk = tk+1 θk +r , a direct expansion shows that
+
+
+
+                                                   34
+              tk+1 θk ∥[Gλ uk ]j − [Gλ uk−1 ]j ∥2 + r∥[Gλ uk ]j ∥2 − rγk ∥[Gλ uk−1 ]j ∥2
+                      = (tk+1 θk + r)∥[Gλ uk ]j − γk [Gλ uk−1 ]j ∥2 .
+Hence, the terms with τj combine with the third line of (C3), and the total coefficient of
+∥[Gλ uk ]j − γk [Gλ uk−1 ]j ∥2 becomes tk+1 ηk 2τj pj (tk+1 θpkj+r)−tk+1 ηk . Finally, by the definition
+of Lk in (42), the bracket 2rtk+1 ηk ⟨Gλ uk , uk −u⋆ ⟩− m                       k   2
+                                                              P                      
+                                                                  j=1 τj ∥[Gλ u ]j ∥ cancels with the
+correction term in Lk+1 . The bracket at uk−1 is multiplied by 2r(tk ηk−1 − tk+1 ηk γk ) =
+2rϕk , and we obtain (43).                                                                             □
+                                                                                           −1
+Proof of Lemma 4.3. By (44), we have 1 − γk = tkr−1 and νk = tk−1                      tk −1 . Hence,
+(tk − 1)2 νk2 = (tk−1 − 1)2 , (tk − 1)2 (1 − γk )2 = r2 , and t2k+1 ηk2 = η 2 (tk − 1)2 . Multiplying
+(5) by (tk − 1)2 and rearranging, we can write it as
+                                           h                                       i
+               (tk − 1)2 Ek ∆k ≤ 1−κ                     2∆                 2E ∆
+                            
+                                        κ    (t k−1 − 1)    k−1 − (t k − 1)     k   k
+                                            h                                     i
+                                      + Θ̂ (tk−1 − 1)2 Uk−1 − (tk − 1)2 Uk
+                                               κ
+                                                                                                 (C5)
+                                                                      2
+                                                            r
+                                    + Θ+   Θ̂        2
+                                          κ (tk − 1) Uk + κ δk Vk−1 .
+
+We multiply (C5) by η 2 and use Ek ∥ek ∥2β ≤ Ek ∆k in (43). The first two differences
+                                                      
+
+on the right-hand side of (C5) are the correction terms in Pk . Moreover, (44) gives
+(tk −r)2 −t2k+1 θk2 +r = 2tk −r−1, t2k+1 θk ηk = η(tk −1)(tk −r−1), and ϕk = η(tk−1 −tk +r).
+Together with the definition of Uk (with βj = p−1      j ), these identities yield all descent
+                                                   2   2
+terms in (45), up to the remainder r κη δk Vk−1 . Finally, since Pk ≥ r∥uk−1 − u⋆ ∥2 , we
+can derive from (39) that
+                              2p̄
+                       Vk−1 ≤ Λ     k−1 − u⋆ ∥2 + 2σ 2 ≤ 2p̄ P + 2σ 2 .
+                                2 ∥u                                                              (C6)
+                                      0             λ,⋆  rΛ2 k     λ,⋆    0
+
+
+Substituting (C6) into the remainder, we obtain (45).                                                □
+C.2. Supporting lemmas used in Theorems 4.1 and 4.2
+Lemma C.1. Under the hypotheses of Theorem 4.1, Pk defined by (42) satisfies
+                    h 2          i
+               P0 ≤ r2τη + r2 + r ∥u0 − u⋆ ∥2 ≤ C0 ∥u0 − u⋆ ∥2 ,             (C7)
+                              
+                       η
+where C0 := r2        2τ + 2       as defined in (47).
+
+Proof. By (38), Jensen’s inequality, and Gλ u⋆ = 0, we have τ̄ ∥Gλ u0 ∥2 ≤ ⟨Gλ u0 , u0 −u⋆ ⟩.
+The Cauchy–Schwarz inequality then gives
+
+                                          ∥Gλ u0 ∥2 ≤ τ̄12 ∥u0 − u⋆ ∥2 .                          (C8)
+
+Next, since u−1 = u0 , ∆−1 = U−1 = 0, and t0 η−1 = rη, the definition (42) gives
+                                     Pm h                                      i
+              2        0   ⋆ 2    2               0    0    ⋆            0   2
+      P0 = (r + r)∥u − u ∥ + 2r η j=1 ⟨[Gλ u ]j , uj − uj ⟩ − τj ∥[Gλ u ]j ∥ .
+                                                                      1
+By Young’s inequality, ⟨[Gλ u0 ]j , u0j − u⋆j ⟩ ≤ τj ∥[Gλ u0 ]j ∥2 + 4τ ∥u0j − u⋆j ∥2 . Therefore,
+              2 
+P0 ≤ r +r + r2τη ∥u0 −u⋆ ∥2 ≤ C0 ∥u0 −u⋆ ∥2 , where the last inequality uses r ≤ r2 .
+     2
+
+Lemma C.2. Under the hypotheses of Theorem 4.1, let
+
+
+                                                           35
+                                                        2       2
+ Wk := (k + r + 3)(k + r)∥uk+1 − uk + ηk Gλ uk ∥2 + η (k+r+1)
+                                                         κ    [(1 − κ)∆k + Θ̂Uk ], (C9)
+where ∆k and Uk are defined in (3). Then, we have
+
+Ek Wk ≤ Wk−1 − (r − 2)(k + r + 2)∥uk − uk−1 + ηk−1Gλuk−1∥2 + 4(2k+r+3)      ∥uk − uk−1∥2
+   
+                                                                    r
+           2              2
+                                                                                      (C10)
+        + η (Θ+Θ̂)(k+r+1)   U   + (1 − p)η 2 (k + r + 1)2 ∥S k ∥2 + r2 η 2 δ V    .
+                  κ           k                             λ β       κ k k−1
+                                                                   k+r
+Proof. First, multiplying (5) by (k + r + 1)2 and using νk = k+r+1     and (1 − γk )2 (k +
+r + 1)2 = r2 , we obtain
+                                                                         2
+ (k + r + 1)2 Ek ∆k ≤ 1−κ      (k + r)2 ∆k−1 − (k + r + 1)2 Ek ∆k + r κδk Vk−1
+                                                               
+                          κ
+                                                                  (Θ+Θ̂)(k+r+1)2 (C11)
+                         + Θ̂           2U                   2U
+                               
+                            κ    (k + r)   k−1 − (k + r + 1)    k +       κ      Uk .
+
+Next, let us define ūk+1 := uk + θk (uk − uk−1 ) − ηk (Gλ uk − γk Gλ uk−1 ). Denoting
+ωk := ηηk−1
+        k γk
+             , then we can derive that
+
+                                                                       k −θk
+  ūk+1 − uk + ηk Gλ uk = ωk (uk − uk−1 + ηk−1 Gλ uk−1 ) + (1 − ωk ) ω1−ω k
+                                                                             (uk−1 − uk ).
+Using (48) and r > 2, we obtain
+
+              ωk = (k+1)(k+r+2)
+                   (k+r+3)(k+r) ∈ (0, 1) and
+                                                   ωk −θk   2(k+1)      2
+                                                   1−ωk = rk+r2 +2r−2 ≤ r .           (C12)
+
+Hence, by the convexity of ∥ · ∥2 , we have
+
+∥ūk+1− uk + ηk Gλ uk ∥2 ≤ ωk ∥uk − uk−1+ ηk−1 Gλ uk−1 ∥2 + 4(1−ω
+                                                               r2
+                                                                  k)
+                                                                     ∥uk − uk−1 ∥2 . (C13)
+
+From (VCFOG), we have uk+1 = uk + θk (uk − uk−1 ) − pηjk Seλ,[j     k
+                                                                      k]
+                                                                         . Using the condi-
+                                                                k
+tional expectation identity (C2), the second condition of (3) in Definition 2.1, and
+Pm 1−pj k          2
+                      Pm 1−pj       k    2            k 2                                k
+   j=1 pj ∥Sλ,[j] ∥ =    j=1 pj ∥[Sλ ]j ∥ ≤ (1 − p)∥Sλ ∥β , for every Fk -measurable v ,
+we obtain
+
+          Ek ∥uk+1 − v k ∥2 ≤ ∥ūk+1 − v k ∥2 + (1 − p)ηk2 ∥Sλk ∥2β + ηk2 Ek ∆k .
+                                                                           
+
+Taking v k := uk − ηk Gλ uk , then using (C13), (48), and (C12), we obtain
+
+    T̆[1] := Ek ∥uk+1 − uk + ηk Gλ uk ∥2
+                                        
+
+          ≤ ∥ūk+1 − uk + ηk Gλ uk ∥2 + (1 − p)ηk2 ∥Sλk ∥2β + ηk2 Ek ∆k
+                                                                     
+
+         ≤ ωk ∥uk − uk−1 + ηk−1 Gλ uk−1 ∥2 + 4(1−ω
+                                                r2
+                                                   k)
+                                                      ∥uk − uk−1 ∥2
+           + (1 − p)ηk2 ∥Sλk ∥2β + ηk2 Ek ∆k
+                                            
+                                                                 2
+         ≤ (k+1)(k+r+2)    k
+           (k+r+3)(k+r) ∥u − u
+                               k−1 + η
+                                       k−1 Gλ u
+                                               k−1 ∥2 + 4(rk+r +2r−2) ∥uk − uk−1 ∥2
+                                                        r2 (k+r+3)(k+r)
+                                           2        2
+                2
+               η (k+r+1) 2          (1−p)η (k+r+1)
+                           Ek ∆k + (k+r+3)(k+r) ∥Sλk ∥2β ,
+                               
+           + (k+r+3)(k+r)
+
+where we have used the fact that k + r + 3 ≥ k + r in the last inequality. Multiplying
+both sides of the last inequality by (k + r + 3)(k + r), we obtain
+
+
+
+
+                                              36
+     T̆[2] := (k + r + 3)(k + r)Ek ∥uk+1 − uk + ηk Gλ uk ∥2
+                                                           
+
+          ≤ (k + r + 2)(k + r − 1)∥uk − uk−1 + ηk−1 Gλ uk−1 ∥2
+              − (r − 2)(k + r + 2)∥uk − uk−1 + ηk−1 Gλ uk−1 ∥2                                (C14)
+              + 4r k + r + 2 − 2r ∥uk − uk−1 ∥2 + (1 − p)η 2 (k + r + 1)2 ∥Sλk ∥2β
+                                  
+
+              + η 2 (k + r + 1)2 Ek ∆k .
+                                    
+
+Substituting (C11) into (C14), and then rearranging the result, we obtain (C10).
+Lemma C.3. Under the hypotheses of Theorem 4.1, let
+                                                     2      2
+         Zk := (k + r + 3)2 ∥uk+1 − uk ∥2 + η (k+r+1)
+                                                 κ    [(1 − κ)∆k + Θ̂Uk ],                    (C15)
+
+where ∆k and Uk are defined in (3). Then, we have
+
+Ek Zk ≤ Zk−1 − (r + 2)(k + r)∥uk − uk−1 ∥2
+   
+
+                    2 n m                                         2              2
+          − 2η(k+1)       τ̄ij ∥[Gi,λ uk ]j − [Gi,λ uk−1 ]j ∥2 + η (Θ+Θ̂)(k+r+1)
+                     P P
+                n                                                        κ         Uk         (C16)
+                        i=1 j=1
+                                                                                      2   2
+            + rη 2 (k + 1)∥Gλ uk ∥2 + η 2 (k + r + 1)2 ∥Gλ uk − γk Gλ uk−1 ∥2β + r κη δk Vk−1 .
+
+Proof. From (VCFOG), uk+1 − uk = θk (uk − uk−1 ) − ηk p−1 ek
+                                                       jk Sλ,[jk ] , we have
+
+
+  ∥uk+1 − uk ∥2 = θk2 ∥uk − uk−1 ∥2 − 2θk ηk ⟨p−1 ek          k    k−1 ⟩ + η 2 ∥p−1 S
+                                                                                    ek       2
+                                               jk Sλ,[jk ] , u − u          k    jk λ,[jk ] ∥ .
+                                          
+Taking the conditional expectation Ek · of this expression, then using (C2) and
+Ek ∥ek ∥2β ≤ Ek ∆k from the second condition of (3), we obtain
+              
+
+
+ Ek ∥uk+1 − uk ∥2 ≤ θk2 ∥uk − uk−1 ∥2 + ηk2 ∥Gλ uk − γk Gλ uk−1 ∥2β + ηk2 Ek ∆k
+                                                                           
+
+                         − 2θkηkγk⟨Gλuk − Gλuk−1,uk − uk−1⟩ − 2θkηk(1 − γk)⟨Gλuk,uk − uk−1⟩.
+Using (38) and Young’s inequality in the last expression, we can show that
+                                     
+Ek ∥uk+1 − uk ∥2 ≤ θk2 + θk ηk (1−γk)
+                                        ∥uk − uk−1 ∥2 + ηk2 ∥Gλ uk − γk Gλ uk−1 ∥2β + ηk2 Ek ∆k
+                                                                                                
+                                 η
+                                 n P
+                                   m
+                    − 2θk nηk γk      τ̄ij ∥[Gi,λ uk ]j − [Gi,λ uk−1 ]j ∥2 + ηθk ηk (1 − γk )∥Gλ uk ∥2 .
+                                 P
+                                    i=1 j=1
+                                                                           2
+By (48), we have θk2 + θk ηk (1−γ
+                              η
+                                 k)
+                                    = (k+1)(k+r+1)             η(k+1)
+                                        (k+r+3)2 , θk ηk γk = (k+r+3)2 , and θk ηk (1 − γk ) =
+ ηr(k+1)
+(k+r+3)2 . Substituting these expressions into the last estimate and multiplying both
+sides of the result by (k + r + 3)2 , we can derive that
+
+  T̆[3] := (k + r + 3)2 Ek ∥uk+1 − uk ∥2
+                                        
+
+       ≤ (k + r + 2)2 ∥uk − uk−1 ∥2 − (r + 2)(k + r)∥uk − uk−1 ∥2
+                                                                                                (C17)
+           + η 2 (k + r + 1)2 ∥Gλ uk − γk Gλ uk−1 ∥2β + η 2 (k + r + 1)2 Ek ∆k
+                                                                                 
+                                                 Pn Pm
+           + rη 2 (k + 1)∥Gλ uk ∥2 − 2η
+                                      n (k + 1)
+                                               2
+                                                     i=1
+                                                                              k
+                                                             j=1 τ̄ij ∥[Gi,λ u ]j − [Gi,λ u
+                                                                                           k−1 ] ∥2 .
+                                                                                                j
+
+Here, we have used the fact that (k +1)(k +r+1)−(k +r+2)2 = −(r+2)(k +r)−r−3 ≤
+−(r + 2)(k + r) for any r ≥ 1. Substituting (C11) into (C17) and rearranging the result,
+we obtain (C16).
+
+                                                37
+References
+
+ [1] A. Alacaoglu and Y. Malitsky. Stochastic variance reduction for variational inequality
+     methods. In Conference on Learning Theory, pages 778–816. PMLR, 2022.
+ [2] A. Alacaoglu, Q. Tran-Dinh, O. Fercoq, and V. Cevher. Smooth Primal-Dual Coordinate
+     Descent Algorithms for Nonsmooth Convex Optimization. Advances in Neural Information
+     Processing Systems (NIPS), pages 1–9, 2017.
+ [3] A. Alacaoglu, A. Böhm, and Y. Malitsky. Beyond the golden ratio for variational inequality
+     algorithms. J. Mach. Learn. Res, 24(172):1–33, 2023.
+ [4] H. Attouch and A. Cabot. Convergence of a relaxed inertial proximal algorithm for
+     maximally monotone operators. Math. Program., 184(1):243–287, 2020.
+ [5] S. Banach. Sur les opérations dans les ensembles abstraits et leur application aux équations
+     intégrales. Fundamenta Mathematicae, 3(1):133–181, 1922.
+ [6] H. H. Bauschke and P. Combettes. Convex analysis and monotone operators theory in
+     Hilbert spaces. Springer-Verlag, 2nd edition, 2017.
+ [7] A. Beck and L. Tetruashvili. On the convergence of block coordinate descent type methods.
+     SIAM J. Optim., 23(4):2037–2060, 2013.
+ [8] R. I. Bot and D. K. Nguyen. Fast Krasnoselśkii-Mann algorithm with a convergence rate
+     of the fixed point iteration of o(1/k). SIAM J. Numer. Anal., 61(6):2813–2843, 2023.
+ [9] R. I. Bot, P. Mertikopoulos, M. Staudigl, and P. T. Vuong. Forward-backward-forward
+     methods with variance reduction for stochastic variational inequalities. arXiv preprint
+     arXiv:1902.03355, 2019.
+[10] X. Cai, C. Song, S. Wright, and J. Diakonikolas. Cyclic block coordinate descent with
+     variance reduction for composite nonconvex optimization. In International Conference on
+     Machine Learning, pages 3469–3494. PMLR, 2023.
+[11] X. Cai, A. Alacaoglu, and J. Diakonikolas. Variance reduced halpern iteration for finite-sum
+     monotone inclusions. In The 12th International Conference on Learning Representations
+     (ICLR), pages 1–33, 2024.
+[12] Y. Carmon, Y. Jin, A. Sidford, and K. Tian. Variance reduction for matrix games.
+     Advances in Neural Information Processing Systems, 32, 2019.
+[13] D. Chakrabarti, J. Diakonikolas, and C. Kroer. Block-coordinate methods and restarting
+     for solving extensive-form games. Advances in Neural Information Processing Systems, 36,
+     2024.
+[14] T. Chavdarova, G. Gidel, F. Fleuret, and S. Lacoste-Julien. Reducing noise in gan training
+     with variance reduced extragradient. Advances in Neural Information Processing Systems,
+     32:393–403, 2019.
+[15] William G. Cochran. Sampling Techniques. John Wiley & Sons, New York, 3 edition,
+     1977.
+[16] P. L. Combettes and J.-C. Pesquet. Stochastic quasi-Fejér block-coordinate fixed point
+     iterations with random sweeping. SIAM J. Optim., 25(2):1221–1248, 2015.
+[17] S. Cui and U.V. Shanbhag. On the analysis of variance-reduced and randomized projec-
+     tion variants of single projection schemes for monotone stochastic variational inequality
+     problems. Set-Valued and Variational Analysis, 29(2):453–499, 2021.
+[18] C. D. Dang and G. Lan. Stochastic block mirror descent methods for nonsmooth and
+     stochastic optimization. SIAM J. Optim., 25(2):856–881, 2015.
+[19] D. Davis. Variance reduction for root-finding problems. Math. Program., pages 1–36, 2022.
+[20] A. Defazio, F. Bach, and S. Lacoste-Julien. SAGA: A fast incremental gradient method with
+     support for non-strongly convex composite objectives. In Advances in Neural Information
+     Processing Systems (NIPS), pages 1646–1654, 2014.
+[21] Y. Deng, M. M. Kamani, and M. Mahdavi. Distributionally robust federated averaging.
+     In Advances in Neural Information Processing Systems (NeurIPS), volume 33, pages
+     15111–15122, 2020.
+[22] J. Diakonikolas. A block coordinate and variance-reduced method for generalized variational
+     inequalities of minty type. ACM/IMS Journal of Data Science, 2:271–310, 2025.
+
+
+                                              38
+[23] J. Diakonikolas, C. Daskalakis, and M. Jordan. Efficient methods for structured nonconvex-
+     nonconcave min-max optimization. In International Conference on Artificial Intelligence
+     and Statistics, pages 2746–2754. PMLR, 2021.
+[24] F. Facchinei and J.-S. Pang. Finite-dimensional variational inequalities and complemen-
+     tarity problems, volume 1-2. Springer-Verlag, 2003.
+[25] J. Fan and R. Li. Variable selection via nonconcave penalized likelihood and its oracle
+     properties. Journal of the American statistical Association, 96(456):1348–1360, 2001.
+[26] Olivier Fercoq and Peter Richtárik. Accelerated, parallel, and proximal coordinate descent.
+     SIAM J. Optim., 25(4):1997–2023, 2015.
+[27] G. Gidel, H. Berard, G. Vignoud, P. Vincent, and S. Lacoste-Julien. A variational inequality
+     perspective on generative adversarial networks. In International Conference on Learning
+     Representations (ICLR), pages 1–9, 2019.
+[28] I. Goodfellow, J. Pouget-Abadie, M. Mirza, B. Xu, D. Warde-Farley, S. Ozair, A. Courville,
+     and Y. Bengio. Generative adversarial nets. In Advances in neural information processing
+     systems, pages 2672–2680, 2014.
+[29] E. Yazdandoost Hamedani, A. Jalilzadeh, and N. S. Aybat. A randomized block-coordinate
+     primal-dual method for large-scale stochastic saddle point problems. INFORMS J. Optim.,
+     pages 1–33, 2026.
+[30] F. Hanzely, D. Kovalev, and P. Richtarik. Variance reduced coordinate descent with
+     acceleration: New method with a surprising application to finite-sum problems. In
+     International Conference on Machine Learning, pages 4039–4048. PMLR, 2020.
+[31] P. Hartman and G. Stampacchia. On some non-linear elliptic differential-functional
+     equations. Acta Mathematica, 115:271–310, 1966.
+[32] K. Huang, N. Wang, and S. Zhang. An Accelerated Variance Reduced Extra-Point
+     Approach to Finite-Sum VI and Optimization. SIAM J. Optim., 36(2):1154–1181, 2026.
+[33] R. Johnson and T. Zhang. Accelerating stochastic gradient descent using predictive
+     variance reduction. In NIPS, pages 315–323, 2013.
+[34] S. Li, Y. Wu, X. Cui, H. Dong, F. Fei, and S. Russell. Robust multi-agent reinforcement
+     learning via minimax deep deterministic policy gradient. In Proceedings of the AAAI
+     Conference on Artificial Intelligence, volume 33, pages 4213–4220, 2019.
+[35] T. Lin, C. Jin, and M. Jordan. On gradient descent ascent for nonconvex-concave minimax
+     problems. In International Conference on Machine Learning (ICML), pages 6083–6093,
+     2020.
+[36] A. Madry, A. Makelov, L. Schmidt, D. Tsipras, and A. Vladu. Towards deep learning models
+     resistant to adversarial attacks. In International Conference on Learning Representations,
+     2018.
+[37] P.-E. Maingé. Accelerated proximal algorithms with a correction term for monotone
+     inclusions. Applied Mathematics & Optimization, 84(2):2027–2061, 2021.
+[38] Ion Necoara and Doru Clipici. Parallel coordinate descent methods for composite mini-
+     mization: convergence analysis and error bounds. SIAM Journal on Optimization, 26(1):
+     197–226, 2016. doi: 10.1137/140983021.
+[39] Y. Nesterov. Efficiency of coordinate descent methods on huge-scale optimization problems.
+     SIAM J. Optim., 22(2):341–362, 2012.
+[40] L. M. Nguyen, J. Liu, K. Scheinberg, and M. Takáč. SARAH: A novel method for
+     machine learning problems using stochastic recursive gradient. In Proceedings of the 34th
+     International Conference on Machine Learning, pages 2613–2621, 2017.
+[41] B. Palaniappan and F. Bach. Stochastic variance reduction methods for saddle-point
+     problems. In Advances in Neural Information Processing Systems, pages 1416–1424, 2016.
+[42] Z. Peng, Y. Xu, M. Yan, and W. Yin. ARock: an algorithmic framework for asynchronous
+     parallel coordinate updates. SIAM J. Scientific Comput., 38(5):2851–2879, 2016.
+[43] J.-C. Pesquet and A. Repetti. A class of randomized primal–dual algorithms for distributed
+     optimization. Journal of Nonlinear and Convex Analysis, 16(12):2453–2490, 2015. ISSN
+     1345-4773.
+[44] P. Richtárik and M. Takáč. Parallel coordinate descent methods for big data optimization.
+
+
+                                              39
+     Math. Program., 156(1-2):433–484, 2016.
+[45] H. Robbins and D. Siegmund. A convergence theorem for non negative almost super-
+     martingales and some applications. In Optimizing methods in statistics, pages 233–257.
+     Elsevier, 1971.
+[46] R. Tyrrell Rockafellar. Monotone operators and the proximal point algorithm. SIAM J.
+     Control Optim., 14(5):877–898, 1976.
+[47] E. K. Ryu and S. Boyd. Primer on monotone operator methods. Appl. Comput. Math, 15
+     (1):3–43, 2016.
+[48] A. Sinha, H. Namkoong, R. Volpi, and J. C. Duchi. Certifying some distributional
+     robustness with principled adversarial training. In International Conference on Learning
+     Representations (ICLR), pages 1–9, 2018.
+[49] Q. Tran-Dinh. VFOSA: Variance-Reduced Fast Operator Splitting Methods for Stochastic
+     Generalized Equations. J. Mach. Learn. Res. (JMLR), 16:1–68, 2025.
+[50] Q. Tran-Dinh. Variance-Reduced Fast Krasnoselkii-Mann Methods for Finite-Sum Root-
+     Finding Problems. Math. Oper. Research (in press), pages 1–39, 2026.
+[51] Q. Tran-Dinh and Y. Luo. Randomized Block-Coordinate Optimistic Gradient Algorithms
+     for Root-Finding Problems. Math. Oper. Res., 51(1):746–782, 2026.
+[52] Q. Tran-Dinh and N. Nguyen-Trung. Revisiting Extragradient-type methods–Part 1:
+     Generalizations and sublinear convergence rates. Comput. Optim. Appl. (in press), pages
+     1–70, 2025.
+[53] Q. Tran-Dinh and N. Nguyen-Trung. VFOG: Variance-reduced fast optimistic gradient
+     methods for a class of nonmonotone generalized equations. arXiv preprint arXiv:2508.16791,
+     2025.
+[54] Quoc Tran-Dinh. Variance-Reduced Forward-Reflected-Backward Splitting Methods for
+     Nonmonotone Generalized Equations. Forty-Second International Conference on Machine
+     Learning (ICML), pages 1–10, 2025.
+[55] J. von Neumann. Zur Theorie der Gesellschaftsspiele. Mathematische Annalen, 100(1):
+     295–320, 1928.
+[56] S. J. Wright. Coordinate descent algorithms. Math. Program., 151(1):3–34, 2015.
+[57] Y. Yu, T. Lin, E. V. Mazumdar, and M. Jordan. Fast distributionally robust learning
+     with variance-reduced min-max optimization. In International Conference on Artificial
+     Intelligence and Statistics, pages 1219–1250. PMLR, 2022.
+
+
+
+
+                                              40
+

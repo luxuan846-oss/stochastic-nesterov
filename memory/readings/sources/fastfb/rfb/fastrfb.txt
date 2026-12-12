@@ -1,0 +1,2518 @@
+                                                Fast Reflected Forward-Backward algorithm: achieving fast
+                                           convergence rates for convex optimization with linear cone constraints
+                                                             Radu Ioan Boţ∗           Dang-Khoa Nguyen †‡                Chunxiang Zong§
+
+                                                                                          October 20, 2025
+
+
+
+                                                                                                Abstract
+
+
+
+
+arXiv:2412.11505v2 [math.OC] 16 Oct 2025
+                                                       In this paper, we derive a Fast Reflected Forward-Backward (Fast RFB) algorithm to solve
+                                                   the problem of finding a zero of the sum of a maximally monotone operator and a monotone and
+                                                   Lipschitz continuous operator in a real Hilbert space. Our approach extends the class of reflected
+                                                   forward-backward methods by introducing a Nesterov momentum term and a correction term,
+                                                   resulting in enhanced convergence performance. The iterative sequence of the proposed algorithm
+                                                   is proven to converge
+                                                                     ` ˘ weakly, and the Fast RFB algorithm demonstrates impressive convergence
+                                                   rates, achieving o k1 as k Ñ `8 for both the discrete velocity and the tangent residual at the last-
+                                                   iterate. When applied to minimax problems with a smooth coupling term and nonsmooth convex
+                                                   regularizers, the resulting algorithm demonstrates significantly improved convergence properties
+                                                   compared to the current state of the art in the literature. For convex optimization problems with
+                                                   linear cone constraints, our approach yields a fully splitting primal-dual algorithm that ensures
+                                                   not only `the
+                                                               ˘ convergence of iterates to a primal-dual solution, but also a last-iterate convergence
+                                                   rate of o k1 as k Ñ `8 for the objective function value, feasibility measure, and complementarity
+                                                   condition. This represents the most competitive theoretical result currently known for algorithms
+                                                   addressing this class of optimization problems. Numerical experiments are performed to illustrate
+                                                   the convergence behavior of Fast RFB.
+
+                                           Key Words. monotone inclusion, reflected forward-backward splitting algorithm, Nesterov momen-
+                                           tum, Lyapunov analysis, fast convergence rates, convergence of the iterates, saddle point problem, fast
+                                           primal-dual algorithm
+                                           AMS subject classification. 49M29, 65K05, 68Q25, 90C25, 90C47
+
+
+                                           1       Introduction
+                                           1.1     Problem formulation
+                                           In recent years, there has been a significant surge in research on minimax problems, primarily driven
+                                           by their emerging applications in machine learning and robust optimization. Notable instances in-
+                                           clude generative adversarial networks (GANs) [2, 27], which use minimax frameworks to improve data
+                                           generation and adversarial training methods, and distributionally robust optimization [36, 37], which
+                                           employs minimax principles to ensure model performance under varying distributional shifts. Beyond
+                                           these areas, minimax problems have also found applications in online learning [7], where they help
+                                           develop algorithms that adapt to dynamic environments, and in reinforcement learning [4, 20], con-
+                                           tributing to more efficient decision-making processes. This highlights the versatility and fundamental
+                                           significance of minimax approaches across a wide range of domains.
+                                               ∗
+                                                Faculty of Mathematics, University of Vienna, Oskar-Morgenstern-Platz 1, 1090 Vienna, Austria, e-mail: radu.bot@
+                                           univie.ac.at. Research partially supported by Austrian Science Fund (FWF), projects W 1260-N35 and P 34922-N.
+                                              †
+                                                Faculty of Mathematics and Computer Science, University of Science, Ho Chi Minh City 700000, Vietnam, e-mail:
+                                           ndkhoa@hcmus.edu.vn.
+                                              ‡
+                                                Vietnam National University, Ho Chi Minh City 700000, Vietnam
+                                              §
+                                                Department of Mathematics, Northwest Normal University, Lanzhou 730070, People’s Republic of China, e-mail:
+                                           zongchx@nwnu.edu.cn. Research supported by Outstanding Youth Science Fund of Gansu Province (No. 25JRRA001).
+
+
+                                                                                                    1
+   Consider a minimax problem of the form
+
+                               min max Ψ px, λq :“ f pxq ` Φ px, λq ´ gpλq,                           (1.1)
+                               xPX λPY
+
+where X and Y are two real Hilbert spaces, f : X Ñ R Y t`8u and g : Y Ñ R Y t`8u are proper,
+convex, and lower semicontinuous functions, and Φ : X ˆ Y Ñ R is a convex-concave and differentiable
+coupling function with Lipschitz continuous gradient. We are interested in finding saddle points of Ψ,
+which are pairs px˚ , λ˚ q P X ˆ Y fulfilling
+
+                      Ψpx˚ , λq ď Ψ px˚ , λ˚ q ď Ψpx, λ˚ q for every px, λq P X ˆ Y.
+
+The minimax setting (1.1) is highly versatile, providing a general framework for studying a wide range
+of problems, including unconstrained composite convex minimization, mixed variational inequalities,
+and constrained convex minimization problems, see [19, 38, 17, 45, 12, 51, 24, 59].
+    An element px˚ , λ˚ q P X ˆ Y is a saddle point of (1.1) if and only if it is a solution of the system
+of optimality conditions         ˆ ˙ ˆ           ˙ ˆ                ˙
+                                    0     Bf pxq        ∇x Φ px, λq
+                                       P           `                  ,                               (1.2)
+                                    0      Bgpλq       ´∇λ Φ px, λq
+where Bf : X Ñ 2X and Bg : Y Ñ 2Y denote the convex subdifferentials of f and g, respectively.
+   This motivates us to develop solution methods for solving the following monotone inclusion problem
+
+                                            0 P M pzq ` F pzq,                                        (1.3)
+
+where H is a real Hilbert space, M : H Ñ 2H is a (possibly set-valued) maximally monotone operator
+and F : H Ñ H is a single-valued monotone and L-Lipschitz continuous operator. We assume ZerpM `
+F q :“ tz P H : 0 P M pzq ` F pzqu ‰ H.
+    The graph of a set-valued operator M : H Ñ 2H is defined as GraphpM q :“ tpz, uq P H ˆ H : u P
+M pzqu. The operator M is said to be monotone if xv ´ u, y ´ zy ě 0 for all pz, uq, py, vq P GraphpM q.
+A monotone operator M : H Ñ 2H is said to be maximal monotone if there exists no other monotone
+operator M 1 : H Ñ 2H such that GraphpM q Ĺ GraphpM 1 q. The convex subdifferential of a proper,
+convex and lower semicontinuous function defined on a real Hilbert space is a maximally monotone
+operator [8, 5]. For H :“ X ˆ Y, and
+
+                           M : H Ñ 2H , px, λq ÞÑ Bf pxq , Bg pλq ,
+                                                 `               ˘
+                                                                                                  (1.4)
+                           F : H Ñ H, px, λq ÞÑ p∇x Φ px, λq , ´∇λ Φ px, λqq,                         (1.5)
+
+both maximally monotone operators, the system of optimality conditions (1.2) reduces to the monotone
+inclusion problem (1.3).
+    If M :“ NC with C Ď H being a nonempty convex and closed set, (1.3) becomes
+
+                                           0 P NC pzq ` F pzq.                                        (1.6)
+
+This nothing else than the variational inequality problem
+
+                         find z P C such that xF pzq, u ´ zy ě 0 for all u P C,
+
+that has been extensively studied in the literature – see, for instance, [22, 58, 25, 26, 28, 48].
+   In the following, we will review several methods for solving monotone inclusions of the form (1.3),
+as well as saddle point problems of the form (1.1).
+
+1.2   Numerical methods for monotone inclusions with monotone and Lipschitz
+      continuous operators
+In this subsection, we will survey the most prominent numerical methods for solving (1.3), excluding
+algorithms that rely on F being cocoercive and thus belong to the framework of the classical Forward-
+Backward (FB) method.
+
+                                                    2
+    The Extragradient (EG) method was introduced by Korpelevich [29] and Antipin [1] and is one of
+the first and most famous algorithms for solving (1.2). Based on the EG method, Tran-Dinh [52] has
+recently developed the following algorithm to solve (1.3)
+                                        $              ˆ               ˙
+                                        ’
+                                        & w “ Jγ              γ
+                                             k        M zk ´ F pzk q ,
+                              p@k ě 0q              η         η                              (1.7)
+                                        ’
+                                        %z
+                                           k`1 “  JγM  pzk ´ γF pwk qq ,
+
+where JγM – pId ` γM q´1 : H Ñ H denotes the resolvent of M with parameter γ ą 0, which plays
+the role of a step size, and η is a scaling factor. The scaling factor η allows to provide a unified
+framework for different methods. For example, the classical EG method is obtained from (1.7) for
+η “ 1, M given by (1.4), with f and g the indicator functions of two nonempty, convex and closed
+subsets of X and Y, respectively, F given by (1.5), and the step size required to satisfy 0 ă γ ă L1
+(see, also, [23]). Assuming that M is maximally 3-cyclically monotone, the author demonstrated
+convergence for the iterates generated ´by (1.7),
+                                             ¯     and that the tangent residual achieves best-iterate
+                                          1
+and last-iterate convergence rates of O  ?
+                                           k
+                                               as k Ñ `8.
+    By tangent residual we mean the quantity
+                         rtan pzq – distp0, M pzq ` F pzqq “ inf ∥ξ ` F pzq∥ .
+                                                               ξPM pzq
+
+Since (1.3) can be rewritten as the following fixed point problem
+                                         z “ JγM pz ´ γF pzqq ,
+another widely used measure of optimality is the so-called fixed-point residual
+                                   rf ix pzq – ∥z ´ JγM pz ´ γF pzqq∥ .
+However, the derivation of convergence rates in terms of the tangent residual is more desirable. This
+is not only because it gives an upper bound on the fixed point residual, i.e. (see, for instance, [14])
+                                    0 ď rf ix pzq ď rtan pzq   @z P H,                               (1.8)
+but also because it allows the convergence rates to be transferred to function values when applied to
+convex optimization problems and minimax problems such as (1.1).
+    In order to reduce the computational cost of the EG method caused by evaluating the operator F at
+two different points in each iteration, Popov introduced in [47] the Optimistic Gradient Descent Ascent
+(OGDA) method, which requires only one evaluation of the operator per iteration. Its extension to
+solving (1.3) provided in [52] is as follows
+                                          $            ˆ                 ˙
+                                          ’
+                                          & w “ Jγ             γ
+                                               k      M zk ´ F pwk´1 q ,
+                               p@k ě 1q             η          η                                  (1.9)
+                                          ’
+                                          %z
+                                             k`1 “ JγM pzk ´ γF pwk qq ,
+
+and differs from (1.7) in that in the first block F pwk´1 q replaces F pzk q, see also [10]. The classical
+OGDA method is obtained from (1.9) in the same way as described above, as is the EG method
+                                                                   1
+from (1.7), but with the step size required to satisfy 0 ă γ ă 2L    . Assuming that M is maximally
+3-cyclically monotone, in [52], convergence for the iterates generated´ by ¯(1.9), and that the tangent
+residual achieves best-iterate and last-iterate convergence rates of O ?1k as k Ñ `8 are shown.
+    Both the EG and OGDA methods require two evaluations of the resolvent JγM per iteration.
+To address this computational demand, Tseng [56] proposed the Forward-Backward-Forward (FBF)
+method, inspired by the EG framework. The FBF method reduces the per-iteration complexity by
+requiring only a single evaluation of JγM per iteration, making it particularly advantageous when JγM
+is expensive to compute. Its iterative scheme is as follows
+                                         #
+                                             wk “ JγM pzk ´ γF pzk qq ,
+                               p@k ě 0q                                                            (1.10)
+                                           zk`1 “ wk ´ γF pwk q ` γF pzk q,
+
+                                                     3
+and generates a sequence pzk qkě0 that converges to a solution of (1.3) for 0 ă γ ă L1 . If M “ 0,
+the FBF method reduces to the classical EG method [29]. For cases where M represents the convex
+subdifferential
+     `1˘        of a proper, convex and lower semicontinuous function, an ergodic convergence rate
+of O k for the restricted gap´function
+                                   ¯    as k Ñ `8 was established in [11]. Furthermore, the best-
+iterate convergence rate of O ?1k for the tangent residual as k Ñ `8 has been shown in two
+distinct contexts: using a potential function approach for the star-co-monotone case in [39], and
+through an alternative method in [52] that leverages results from [23] combined with the concept of
+star co-hypomonotonicity.
+    By replacing F pzk q with F pwk´1 q in (1.10), the following Past Forward-Backward-Forward (PFBF)
+method is obtained                       #
+                                             wk “ JγM pzk ´ γF pwk´1 qq ,
+                              p@k ě 1q                                                           (1.11)
+                                           zk`1 “ wk ´ γF pwk q ` γF pwk´1 q,
+which requires
+         ´ ¯only one forward estimation per iteration. For this method, the best-iterate convergence
+rate of O ?1k for the tangent residual as k Ñ `8 was established in [39] under the assumption that
+M is star-co-monotone. By interchanging the roles of wk of zk in (1.11) and simplifying to a single
+sequence, one arrives at the Forward-Reflected-Backward (FRB) method proposed by Malitsky and
+Tam in [41], described as
+
+                           p@k ě 1q zk`1 “ JγM pzk ´ 2γF pzk q ` γF pzk´1 qq ,                      (1.12)
+                                                           1
+which converges to a solution of (1.3) provided 0 ă γ ă 2L    . This iterative scheme can also be derived
+from (1.10) by reusing F pwk´1 q instead of F pzk q in the first line, similar to how the OGDA method
+is derived from the EG method. For variational
+                                             ´ inequalities,
+                                                   ¯            [14] demonstrated that the FRB method
+                                                1
+achieves a last-iterate convergence rate of O ?k for the tangent residual as k Ñ `8.
+    In [15], Cevher and Vũ proposed the following Reflected Forward-Backward (RFB) method
+
+                             p@k ě 1q zk`1 “ JγM pzk ´ γF p2zk ´ zk´1 qq ,                          (1.13)
+                                                           ?
+which converges to a solution of (1.3) provided 0 ă γ ă 2´1    L . In (1.13), the evaluation of F through
+a second forward step is circumvented by using a suitable linear combination of the iterates. If´ F is    ¯
+linear, (1.13) is equivalent to (1.12). In [52], best-iterate and last-iterate convergence rates of O ?1k
+as k Ñ `8 for the tangent residual were established. For the variational inequality problem (1.6),
+(1.13) reduces to the Projected Reflected Gradient (PRG) method introduced in [40]. Last-iterate
+convergence rates for the PRG were provided in [14].
+    In recent years, there has been significant interest in the development of numerical methods with
+fast convergence properties for solving monotone inclusions. Using the performance estimation prob-
+lem framework, Kim introduced in [30] an Accelerated Proximal Point (APP) method      ` ˘ for solving (1.3)
+in the special case where F ” 0. This method achieves a convergence rate of O k1 as k ` 8 for the
+fixed-point residual, thereby outperforming the classical Proximal Point method [5]. For problems
+without a set-valued operator (M ” 0 in (1.3)), a Fast Optimistic Gradient Descent Ascent (Fast
+OGDA) method was proposed in [9]. This method, derived as a discretization of a fast-converging
+continuous time model, ` not
+                          ˘ only ensures the convergence of the iterates but also achieves a last-iterate
+convergence rate of o k1 as k Ñ `8 for the operator norm of F .
+    The Extra-Anchored Gradient (EAG) method, inspired by Halpern iteration [31],`has         ˘ been devel-
+                                                                                            1
+oped to address (1.3). This algorithm achieves a last-iterate convergence rate of O k as k Ñ `8
+for the tangent residual when M is maximally 3-cyclically monotone [52]. The method extends an
+earlier algorithm proposed by Yoon and Ryu in [60]. Building on these ideas, the Past Extra-Anchored
+Gradient (PEAG) method was introduced in [49], leveraging concepts from [54] and the Optimistic
+Gradient Descent Ascent (OGDA) method [47]. The PEAG method is designed to solve (1.3) under
+the` assumption
+      ˘           that M ` F is co-hypomonotone. It also guarantees a last-iterate convergence rate of
+O k1 for the tangent residual as k Ñ `8.
+    Also building on Halpern iteration [31], Cai and Zheng proposed in [14] an Accelerated Reflected
+Gradient (ARG) method. This method, which can be viewed as an acceleration of the RFB method,
+
+                                                    4
+addresses the monotone inclusion (1.3) under the assumptions that M is maximally monotone, F is
+Lipschitz `continuous,
+             ˘         and M ` F is negatively comonotone. The ARG method achieves a convergence
+rate of O k1 as k Ñ `8 for the tangent residual.
+    Additional fast methods that exploit either Nesterov momentum [46] or Halpern iteration can be
+found in [13, 49, 42, 43]. A more detailed discussion of these approaches, along with comparisons to
+our proposed method, will be presented in the next section.
+
+1.3   Numerical methods for saddle point problems with convex regularizes
+In the literature, several attempts have been made to solve the saddle point problem (1.1) directly,
+without relying on the more general formulation (1.3).
+    A particularly well-studied instance of this problem involves a bilinear coupling term, namely,
+Φpx, λq :“ xAx, λy, where A : X Ñ Y is a linear continuous operator. In this case, the problem (1.1)
+reduces to
+                                    min max f pxq ` xAx, λy ´ gpλq.                           (1.14)
+                                    xPX λPY
+
+To address (1.14), a primal-dual approach was first proposed in [3] and further developed in [61], with
+convergence properties guaranteed under the assumption that f is strongly convex. Later, Chambolle
+and Pock [16] introduced a fully splitting primal-dual algorithm to solve (1.14) in the finite-dimensional
+setting. They demonstrated that the sequence of iterates pxk , λk`qkě0  ˘ converges to a saddle point of
+                                                                      1
+(1.14), and they established an ergodic convergence rate of O k as k Ñ `8 for the so-called
+restricted primal-dual gap. When f is strongly convex, an accelerated
+                                                                    ` ˘       version of this primal-dual
+algorithm achieves an improved ergodic convergence rate of O k12 as k Ñ `8 again with respect
+to the restricted primal-dual gap [17]. The Chambolle-Pock algorithm has since inspired a variety
+of primal-dual methods for solving (1.14), including those proposed in [21, 17, 34, 50, 55, 57, 53], to
+name just a few.
+    Compared to the bilinear case, the study of (1.1) in its general form has been less extensive.
+Nemirovski and Juditsky [44, 35] introduced the Mirror-Prox method to address  ` 1 ˘ (1.1) in the absence
+of regularizers (f “ g “ 0) achieving an ergodic convergence rate of O k as k Ñ `8 for the
+restricted gap function. This method was later extended in [33] to handle convex regularizers using
+Bregman distances, while maintaining the same ergodic convergence rate. Hamedani and Aybat [32]
+proposed an Accelerated Primal-Dual (APD) algorithm incorporating a Nesterov momentum term,
+which generalizes the Chambolle-Pock approach [16] to the saddle point problem (1.1). The APD
+algorithm is defined as
+                              $
+                              & sk “ p1 ` θk q∇λ Φpxk , λk q ´ θk ∇λ Φpxk´1 , λk´1 q,
+                              ’
+                    p@k ě 1q λk`1 “ proxσk g pλk ` σk sk q ,
+                              ’
+                                 xk`1 “ proxτk f pxk ´ τk ∇x Φpxk , λk`1 qq .
+                              %
+
+Under suitable conditions on the parameter sequence pτk , σk qkě0 , the
+                                                                    ` authors
+                                                                         ˘    proved that the iter-
+ates converge to a saddle point. Moreover, the ergodic sequence x̄k , λ̄k kě0 satisfied Ψ px̄k , λ˚ q ´
+  `       ˘                                    ` ˘                                           ` ˘
+Ψ x˚ , λ̄k Ñ 0 with a convergence rate of O k1 in the general convex setting and of O k12 as
+k Ñ `8 when Φpx, ¨q is linear for each fixed x and f is strongly convex.
+    Recently, Chang, Yang, and Zhang [18] introduced an enhancement of the APD algorithm by
+employing adaptive linesearch techniques, which only assume local Lipschitz continuity for ∇x Φ and
+∇λ Φ. This enhanced method retains similar convergence and convergence rate properties as the
+original APD algorithm.
+
+1.4   Our contribution
+This paper introduces an accelerated first-order method for solving the monotone inclusion problem
+(1.3). The proposed approach ensures the `weak ˘ convergence of iterates to a solution of (1.3) and
+achieves last-iterate convergence rates of o k1 as k Ñ `8 for both the discrete velocity and the
+tangent residual. We demonstrate the versatility of the algorithm by applying it to the minimax
+
+
+                                                    5
+problem (1.1) and convex optimization problems with linear cone constraints. Finally, we validate the
+theoretical results and explore the impact of algorithm parameters through comprehensive numerical
+experiments.
+   The contributions of the paper are as follows:
+   • We propose a Fast Reflected Forward-Backward (Fast RFB) algorithm, which incorporates a
+     Nesterov momentum term and a correction term, for solving the monotone inclusion problem
+     (1.3). This method requires only a single operator evaluation and one resolvent computation
+     JγM per iteration. The iterative sequence pzk qkě0 generated by the algorithm weakly converges
+     to a solution
+                ` 1 ˘ of (1.3). Furthermore, the Fast RFB algorithm achieves a last-iterate convergence
+     rate of o k as k Ñ `8 for both the discrete velocity ∥zk ´ zk´1 ∥ and the tangent residual
+     rtan pzk q “ distp0, M pzk q ` F pzk qq “ inf ξPM pzk q ∥ξ ` F pzk q∥.
+   • Building on the Fast RFB method, we develop a primal-dual full-splitting algorithm for solving
+     the saddle point problem (1.1). The proposed algorithm ensures the weak convergence of the
+     sequence of primal-dual iterates
+                                   ` 1 ˘pxk , λk qkě0 to a saddle point. Additionally, it achieves last-
+     iterate convergence rates of o k as k Ñ `8 or the discrete primal and dual velocities, the
+     tangent residual, and the primal-dual gap.
+   • As a particular instance of the saddle problem (1.1), we apply the proposed primal-dual full
+     splitting algorithm to solve optimization problems of the form
+                                                min f pxq ` h pxq ,
+                                                                                                 (1.15)
+                                          subject to Ax ´ b P ´K,
+     where X and Y are real Hilbert spaces, K is a nonempty, convex and closed cone in Y, f : X Ñ
+     R Y t`8u is a proper, convex, and lower semicontinuous function, h : X Ñ R is a convex and
+     differentiable function such that ∇h is L∇h -Lipschitz continuous, and A : X Ñ Y is a linear
+     continuous operator.
+     We generate a sequence pxk , λk qkě0 of primal-dual iterates which converges weakly to a primal-
+     dual solution of (1.15). In addition, we achieve as k Ñ `8 convergence rates for the velocities
+                                         ˆ ˙                                  ˆ ˙
+                                           1                                   1
+                       ∥xk ´ xk´1 ∥ “ o            and       ∥λk ´ λk´1 ∥ “ o      ,
+                                           k                                   k
+     the tangent residual
+                                           ˆ ˙                                        ˆ ˙
+                                   ˚        1                                          1
+                ∥uk ` ∇hpxk q ` A λk ∥ “ o              and        ∥vk ´ Axk ` b∥ “ o     ,
+                                            k                                          k
+     where uk P Bf pxk q and vk P NK˚ pλk q, for all k ě 0, the primal-dual gap
+                                                                    ˆ ˙
+                                                                     1
+                                    L pxk , λ˚ q ´ L px˚ , λk q “ o     ,
+                                                                     k
+     the complementarity condition
+                                                                ˆ ˙
+                                                                 1
+                                         |xλk , Axk ´ by| “ o       ,
+                                                                 k
+     and the objective function values
+                                                                      ˆ ˙
+                                                                       1
+                                  |pf ` hq pxk q ´ pf ` hq px˚ q| “ o     .
+                                                                       k
+     Here, L denotes the Lagrangian attached to (1.15), and px˚ , λ˚ q a primal-dual optimal solution.
+   • The approach we consider involves the minimization of the sum of a nonsmooth convex and a
+     smooth convex function subject to linear equality constraints. While there is an extensive body
+     of work on full splitting primal-dual methods for solving this class of problems, few results exist
+     regarding fast-converging methods in terms of objective function values and feasibility measures,
+     while also ensuring the convergence of the iterates. Our approach contributes to filling this gap.
+
+                                                   6
+2     A Fast Reflected Forward-Backward algorithm for monotone in-
+      clusions
+2.1    The Fast RFB algorithm
+In this section, we formulate the algorithm and conduct a thorough analysis of its convergence.
+
+    Algorithm 1. Let
+                                           α                                 1
+                             α ą 2,          ă c ă α ´ 1, and 0 ă γ ă          .
+                                           2                               2L
+    For initial points z0 , y0 , w0 P H, and z1 “ JγM py0 ´ γF pw0 qq, we set
+                      $                ˆ           ˙             ˆ             ˙
+                                               α                           c
+                      & yk “ zk ` 1 ´ k ` α pzk ´ zk´1 q ` 1 ´ k ` α pyk´1 ´ zk q ,
+                      ’
+                      ’
+                      ’
+           p@k ě 1q                                                                               (2.1)
+                      ’
+                      ’    wk “ zk ` pyk ´ yk´1 q ,
+                      ’
+                        zk`1 “ JγM pyk ´ γF pwk qq .
+                      %
+
+
+    In the following we give an equivalent formulation for Algorithm 1, which will play a central role
+in the convergence analysis.
+Proposition 2.1. Let z0 , y0 , w0 P H, z1 “ JγM py0 ´ γF pw0 qq, and ξ1 “ γ1 py0 ´ z1 q´F pw0 q P M pz1 q.
+Then the sequence pzk qkě0 generated in Algorithm 1 can also be generated equivalently by the following
+iterative scheme
+                      $               ˆ          ˙
+                                              α                     c     `               ˘
+                          wk “ zk ` 1 ´             pzk ´ zk´1 q ´      γ ξk ` F pwk´1 q ,
+                      ’
+                      ’
+                      ’
+                      ’
+                      ’
+                      &                     k`α                    k`α
+                                     `                                   ˘
+             p@k ě 1q zk`1 “ JγM wk ´ γF pwk q ` γ pF pwk´1 q ` ξk q ,                              (2.2)
+                      ’
+                                  1
+                      ’
+                      ’
+                      ’
+                      %ξk`1 “ pwk ´ zk`1 q ´ F pwk q ` F pwk´1 q ` ξk .
+                      ’
+                                  γ
+In addition, it holds
+                                          ξk P M pzk q        @k ě 1.
+Proof. Given z0 , w0 , y0 P H and z1 “ JγM py0 ´ γF pw0 qq, it holds
+                                          1
+                                   ξ1 “     py0 ´ z1 q ´ F pw0 q P M pz1 q .
+                                          γ
+In the same way, by invoking also the third update block of Algorithm 1, we obtain
+                                   1
+                         ξk`1 :“     pyk ´ zk`1 q ´ F pwk q P M pzk`1 q        @k ě 0.
+                                   γ
+Therefore, the iterative scheme in Algorithm 1 can be equivalently written as
+                 $             ˆ           ˙               ˆ         ˙
+                                       α                          c
+                 ’
+                 ’   yk “ zk ` 1 ´           pzk ´ zk´1 q ` 1 ´         γ pξk ` F pwk´1 qq ,
+                 ’
+                 ’
+                 ’
+                 ’                   k`α                        k`α
+                 ’
+                 & w “ y ´ γ pξ ` F pw qq ,
+                      k     k      k       k´1
+      p@k ě 1q                                                                                       (2.3)
+                 ’
+                 ’
+                 ’ zk`1 “ JγM pyk ´ γF pwk qq ,
+                 ’
+                 ’
+                 ’         1
+                 %ξk`1 “ pyk ´ zk`1 q ´ F pwk q ,
+                 ’
+                           γ
+which, after some simplifications, it transforms into (2.2).
+    Conversely, starting from (2.2), we can define a sequence pyk qkě1 following the first update block
+in (2.3). Consequently, for every k ě 1 it holds
+                                      γ pξk`1 ` F pwk qq “ yk ´ zk`1 ,
+leading to the transformation of (2.2) into (2.1).
+
+                                                         7
+Remark 2.2. If the momentum term zk ´ zk´1 and the correction term yk´1 ´ zk are removed from
+the first update block of (2.1), the resulting algorithm reduces to the Reflected Forward-Backward
+(RFB) method                              #
+                                              wk “ 2zk ´ zk´1 ,
+                                p@k ě 1q                                                      (2.4)
+                                            zk`1 “ JγM pzk ´ γF pwk qq ,
+as introduced in [15]. This method extends the PRG method proposed by Malitsky       ´ in¯[40] for vari-
+ational inequalities. For (2.4), best-iterate and last-iterate convergence rates of O ?1k as k Ñ `8
+for the tangent residual were established in [52].
+    When F is linear, (2.4) simplifies to the Forward-Reflected-Backward (FRB) method (1.12) by
+Malitsky and Tam [41]
+                           p@k ě 1q zk`1 :“ JγM pzk ´ 2γF pzk q ` γF pzk´1 qq .
+While convergence results´ for¯ the iterates were established in [41] in the general setting, a last-iterate
+                           1
+convergence rate of O ?k as k Ñ `8 for the tangent residual was demonstrated in [14] in the
+specific case of variational inequalities.
+Remark 2.3. The Accelerated Reflected Gradient (ARG) method, introduced by Cai and Zheng in
+[14], is defined as follows for initial points z0 “ z1 P H and z2 “ JγM pz1 ´ γF pz1 qq,
+                               $
+                                                          1              1
+                               & xk “ 2zk ´ zk´1 ` k ` 1 pz0 ´ zk q ´ k pz0 ´ zk´1 q ,
+                               ’
+                               ’
+                     p@k ě 1q                  ˆ                               ˙
+                                                                  1
+                               %zk`1 “ JγM zk ´ γF pxk q `           pz0 ´ zk q ,
+                               ’
+                               ’
+                                                               k`1
+where 0 ă γ ď 2?16L . The ARG method builds on the anchoring technique employed in (2.4), a concept
+                                                                                           ` ˘
+originating in [31]. It was shown to achieve a last-iterate convergence rate of O k1 as k Ñ `8 for
+the tangent residual.
+    The Accelerated Extragradient (AEG) method was introduced by Tran-Dinh in [49] accelerates
+                                                             k`1
+the FBF method by employing the momentum term k`3                 pxk ´ xk´1 q alongside additional correction
+terms. It is defined as follows for initial points x0 , x1 , w0 , z1 P H
+                            $              ˆ                                ˙
+                            ’                                   k`1
+                            ’
+                            ’  x k “  JγM    zk ´ γF  pz k q `         γwk´1 ,
+                            ’
+                            ’
+                            ’
+                            ’                                   k  ` 2
+                                        ˆ                             ˙
+                                      1              k`1
+                            &
+                 p@k ě 1q      wk “       zk ´ xk `           γwk´1 ` F pxk q ´ F pzk q,
+                            ’
+                            ’
+                            ’         γ              k`2
+                                            k`1                       k`2
+                            ’
+                            ’
+                            ’
+                            %zk`1 “ xk `
+                            ’                     pxk ´ xk´1 q ´          γ pF pxk q ´ F pzk qq ,
+                                            k`3                       k`3
+where 0 ă γ ă L1 .
+   To further reduce the number of evaluations of F , Tran-Dinh proposed the Accelerated Past
+Extragradient (APEG) method in [49], defined as follows for initial points x0 , x1 , w0 , z1 P H
+                     $            ˆ                             ˙
+                                                    k`1
+                        xk “ JγM zk ´ γF pzk q `         γwk´1 ,
+                     ’
+                     ’
+                                                    k`2
+                     ’
+                     ’
+                     ’
+                     ’
+                     ’         ˆ                        ˙
+                     &       1              k`1
+            p@k ě 1q    wk “     zk ´ xk `       γwk´1 ,
+                     ’
+                     ’       γ              k`2
+                     ’
+                                   k`1                  5pk ` 2q         5pk ` 1q
+                     ’
+                     ’
+                     ’
+                     %zk`1 “ xk `
+                     ’                   pxk ´ xk´1 q `           γwk ´              γwk´1 ,
+                                   k`3                  6pk ` 3q         6pk ` 3q
+where 0 ă γ ď 2?329L .
+  ` Both
+     ˘    the AEG and APEG methods have been shown to achieve last-iterate convergence rates of
+O k1 as k Ñ `8 for the tangent residual.
+    In contrast, the Fast RFB algorithm introduces both momentum and correction terms to the
+Reflected Forward-Backward framework (2.4). This design not only` ensures
+                                                                       ˘     weak convergence to a
+solution of (1.3) but also achieves a superior convergence rate of O k1 as k Ñ `8 for the discrete
+velocity and the tangent residual.
+
+                                                      8
+2.2   Convergence analysis
+In the following, we will use the notation
+                                       vk :“ F pwk´1 q ` ξk   @k ě 1.
+With this notation, from Algorithm 1 we obtain
+                  k ´           ¯     c                                ´          ¯
+    wk “ zk `          zk ´ zk´1 ´       γvk and          zk`1 “ wk ´ γ vk`1 ´ vk           @k ě 1.    (2.5)
+                k`α                 k`α
+               1
+Since 0 ă γ ă 2L , the definition of vk together with the Lipschitz continuity of F give for all k ě 1
+          ∥ξk`1 ` F pzk`1 q ´ vk`1 ∥ “ ∥F pzk`1 q ´ F pwk q∥ ď L ∥zk`1 ´ wk ∥
+                                                          1
+                                     “ γL ∥vk`1 ´ vk ∥ ď ∥vk`1 ´ vk ∥ ď ∥vk`1 ´ vk ∥ .                 (2.6)
+                                                          2
+By summing up the two equations in (2.5), we obtain that for all k ě 1 it holds
+               pk ` αq pzk`1 ´ zk q ´ k pzk ´ zk´1 q “ ´cγvk`1 ´ γpk ` α ´ cq pvk`1 ´ vk q .           (2.7)
+   Let z˚ P ZerpM ` F q, 0 ď λ ď α ´ 1 and 1 ă s ă 2. In the lines of [9], we denote for all k ě 1
+       uλ,s,k :“2λ pzk ´ z˚ q ` 2k pzk ´ zk´1 q ` sγkvk ,                                            (2.8)
+                1
+       Eλ,s,k :“ ∥uλ,s,k ∥2 ` 2λ pα ´ 1 ´ λq ∥zk ´ z˚ ∥2 ` 2λγ pp2 ´ sqk ` 2pα ´ cqq xzk ´ z˚ , vk y
+                2
+                    1
+                ` γ 2 pp2 ´ sqk ` 2pα ´ cqq psk ` 2cq ∥vk ∥2 ,
+                    2
+and for all k ě 2
+                           `                    ˘
+     Gλ,s,k :“ Eλ,s,k ´ 2γ p2 ´ sqk ` 2pα ´ cq k xzk ´ zk´1 , F pzk q ´ F pwk´1 qy
+                                           ˘´                 a                    ¯
+               ` γ 3 L p2 ´ sqk ` 2pα ´ cq k ` α ´ c ` cγL p2 ´ sqk ` 2pα ´ cq ∥vk ´ vk´1 ∥2 . (2.9)
+                      `
+
+The proof of the following lemma is given in Appendix B.
+Lemma 2.4. Let z˚ P ZerpM ` F q and pzk qkě0 be the sequence generated by Algorithm 1. For
+0 ď λ ď α ´ 1 and 1 ă s ă 2, the following identity holds for all k ě 1
+  Eλ,s,k`1 ´ Eλ,s,k “ ´4 pc ´ 1q λγ xzk`1 ´ z˚ , vk`1 y ` 2 pλ ` 1 ´ αq p2k ` α ` 1q ∥zk`1 ´ zk ∥2
+                            ´`                                   ˘                   ¯
+                      ` 2γ p2 ´ sqλ ` s pλ ` 1 ´ αq ` s ´ 2c k ` 2λα ` s ´ 2αc xzk`1 ´ zk , vk`1 y
+                                   ´                       ¯
+                      ´ 2γ pk ` αq p2 ´ sqk ` 2 pα ´ cq xzk`1 ´ zk , vk`1 ´ vk y
+                                   ´                       ¯
+                      ´ γ 2 pk ` αq p2 ´ sqk ` 2 pα ´ cq ∥vk`1 ´ vk ∥2
+                           ´                                   ¯
+                      ` γ 2 p1 ´ cqp2sk ` 2c ` sq ` spα ´ cq ∥vk`1 ∥2 .
+                                                                                                      (2.10)
+   In the next result we prove a quasi-Féjer monotone property together with a lower bound for the
+sequence pGλ,s,k qkě1 . For the proof we also refer the reader to Appendix B.
+Lemma 2.5. Let z˚ P ZerpM ` F q and pzk qkě0 be the sequence generated by Algorithm 1. For
+0 ď λ ď α ´ 1 and 1 ă s ă 2, the following statements are true:
+  (i) for all k ě 2, it holds
+             Gλ,s,k`1 ´ Gλ,s,k
+                4 pc ´ 1q2
+         ď           ?     λ2 ∥zk`1 ´ z˚ ∥2 ´ 4 pc ´ 1q λγ xzk`1 ´ z˚ , ξk`1 ` F pzk`1 qy
+             pk ` 1q k ` 1
+             ` 2γ pω1 k ` ω2 q xzk`1 ´ zk , vk`1 y ´ µk γ 2 ∥vk`1 ´ vk ∥2
+                ´        a                   ¯                     ´      a          ¯
+             ` 2 ω3 k ` ω5 pk ` 1q ` ω7 ∥zk`1 ´ zk ∥2 ` γ 2 ω4 k ` c ω0 k ` 2ω6 ` sω6 ∥vk`1 ∥2 ,
+
+                                                     9
+      where
+       ω0 “ 2 ´ s ą 0,       ω1 “ ω0 λ ` s pλ ` 1 ´ αq ` s ´ 2c,              ω2 “ 2λα ` s ´ 2αc,
+       ω3 “ 2 pλ ` 1 ´ αq ď 0,          ω4 “ 2sp1 ´ cq ă 0,          ω5 “ pα ´ 2qω0 ą 0,
+       ω6 “ α ´ c ą 0,        ω7 “ pα ´ 1qp2ω6 ´ ω0 q ą 0,
+                                                                                                              (2.11)
+       µk “ ω0 p1 ´ 2γLq k 2 ` p2ω6 ` ω0 αq k ` 2ω6 α
+                                                                                    ?
+                 ´ 2γL pp2pω0 ` 2ω6 q ´ sω6 q k ` pω0 ` 2ω6 q pα ` 1 ´ cqq ´ pk ` 1q k ` 1
+                                     a                                            ˘a
+                 ´ pω5 pk ` 1q ` ω7 q ω5 pk ` 1q ` ω7 ´ γ 2 L2 c ω0 pk ` 1q ` 2ω6
+                                                                `
+                                                                                     ω0 pk ` 1q ` 2ω6 .
+
+ (ii) there exists k1 ě 2 such that for all k ě k1 it holds
+                                  1
+                      Gλ,s,k ě      ω0 ∥4λ pzk ´ z˚ q ` 2k pzk ´ zk´1 q ` 2sγkvk ∥2
+                                 4s                            ˆ                     ˙                        (2.12)
+                                    1 2 2               2                 4 pα ´ 1q
+                                 ` ω0 k ∥zk ´ zk´1 ∥ ` 2λ α ´ 1 ´                   λ ∥zk ´ z˚ ∥2 .
+                                    4s                                       sα
+
+    The following lemma will play an essential role in the proof of the main convergence result of this
+section. Its proof is also given in Appendix B.
+Lemma 2.6. Let z˚ P ZerpM ` F q and pzk qkě0 be the sequence generated by Algorithm 1. The
+following statements are true:
+  (i) if s and δ are such that
+                                                            α
+                                                    1`          ăsă2                                          (2.13)
+                                                         4c ´ α
+      and                   #d                               d                                 +
+                                  s pα ´ 2q ` 2 p2c ´ sq          ´ p2 ´ sq pα ´ 1q ´ s ` 2c
+                      max                                ,                                         ă δ ă 1,   (2.14)
+                                        4s pc ´ 1q                         s pc ´ 1q
+      then there exist
+                                                                                 sα
+                                             0 ď λ pα, c, sq ă λ pα, c, sq ď        ,
+                                                                                  4
+      such that for every λ satisfying λ pα, c, sq ă λ ă λ pα, c, sq one can find an integer kλ ě 1 with
+      the property that for all k ě kλ the following inequality holds
+                                                          ´        a                 ¯
+          Rk :“ 2γ pω1 k ` ω2 q xzk`1 ´ zk , vk`1 y ` δγ 2 ω4 k ` c ω0 k ` 2ω6 ` sω6 ∥vk`1 ∥2
+                       ´        a                  ¯
+                  ` 2δ ω3 k ` ω5 pk ` 1q ` ω7 ∥zk`1 ´ zk ∥2                                       (2.15)
+
+                  ď 0;
+
+ (ii) there exists k2 ě 2 such that for all k ě k2 it holds
+
+                                                             µk ě 0.                                          (2.16)
+
+   We are now in a position to prove a proposition that allows us to make initial statements about
+convergence rates.
+Proposition 2.7. Let z˚ P ZerpM ` F q and pzk qkě0 be the sequence generated by Algorithm 1. The
+following statements are true:
+  (i) it holds
+                            ÿ                                           ÿ
+                                  xzk ´ z˚ , F pzk q ` ξk y ă `8,            k 2 ∥vk`1 ´ vk ∥2 ă `8,
+                            kě1                                        kě1
+                            ÿ                        2
+                                                                        ÿ
+                                  k ∥F pwk q ` ξk`1 ∥ ă `8,                  k ∥zk`1 ´ zk ∥2 ă `8;
+                            kě1                                        kě1
+
+
+                                                             10
+ (ii) the sequence pzk qkě0 is bounded and it holds as k Ñ `8
+                                          ˆ ˙                                ˆ ˙
+                                            1                                  1
+                         ∥zk ´ zk´1 ∥ “ O       ,    ∥ξk ` F pwk´1 q∥ “ O         ,
+                                            k                                  k
+                                            ˆ ˙                                  ˆ ˙
+                                              1                                     1
+                         ∥ξk ` F pzk q∥ “ O       , xzk ´ z˚ , ξk ` F pzk qy “ O      ;
+                                              k                                    k
+                 ´            ¯
+(iii) for all s P 1 ` 4c´α , 2 , there exist 0 ď λ pα, c, sq ă λ pα, c, sq ď sα
+                        α
+                                                                              4 such that, for all λ pα, c, sq ă
+       λ ă λ pα, c, sq, the sequences pEλ,s,k qkě1 and pGλ,s,k qkě2 are convergent.
+                 ´              ¯
+                          α
+Proof. Let s P 1 ` 4c´α      , 2 , and δ P p0, 1q such that (2.14) is satisfied. According to Lemma 2.6(i)
+                                                                          `                      ˘
+there exist 0 ď λ pα, c, sq ă λ pα, c, sq ď sα  4 such that for all λ P λ pα, c, sq , λ pα, c, sq there exists
+an integer kλ ě 1 with the property that (2.15) holds for all k ě kλ . In addition, according to
+Lemma 2.6(ii), we get a positive integer k2 ě 2 such that (2.16) holds for all k ě k2 .
+    This means that for all k ě k0 :“ max tkλ , k1 , k2 u, where k1 is the positive integer given by Lemma
+2.5(ii), according to Lemma 2.5(i) it holds
+
+                   Gλ,s,k`1 ´ Gλ,s,k
+                      4 pc ´ 1q2
+               ď           ?       λ2 ∥zk`1 ´ z˚ ∥2 ´ 4 pc ´ 1q λγ xzk`1 ´ z˚ , ξk`1 ` F pzk`1 qy
+                   pk ` 1q k ` 1
+                                                       ´        a                    ¯
+                   ´ µk γ 2 ∥vk`1 ´ vk ∥2 ` p1 ´ δq γ 2 ω4 k ` c ω0 k ` 2ω6 ` sω6 ∥vk`1 ∥2
+                               ´        a                 ¯
+                   ` 2 p1 ´ δq ω3 k ` ω5 pk ` 1q ` ω7 ∥zk`1 ´ zk ∥2 .
+
+Since ω3 , ω4 ă 0, there exists k3 ě k0 such that for all k ě k3
+
+                         4 pc ´ 1q2
+  Gλ,s,k`1 ď Gλ,s,k `         ?      λ2 ∥zk`1 ´ z˚ ∥2 ´ 4 pc ´ 1q λγ xzk`1 ´ z˚ , ξk`1 ` F pzk`1 qy
+                      pk ` 1q k ` 1                                                                 (2.17)
+                    2              2 1          2            2                            2
+             ´ µk γ ∥vk`1 ´ vk ∥ ` p1 ´ δq γ ω4 k ∥vk`1 ∥ ` p1 ´ δq ω3 k ∥zk`1 ´ zk ∥ .
+                                     2
+In view of (2.12), we get that Gλ,s,k ě 0 for every k ě 2. By setting
+
+                                                        4 pα ´ 1q ´1
+                                               ˆ                   ˙
+                                             2
+                            C0 :“ 2λ pc ´ 1q α ´ 1 ´             λ    ą 0,
+                                                           sα
+it holds for all k ě 1
+          4 pc ´ 1q2
+                                                        ˆ                   ˙
+                                   2        C0                   4 pα ´ 1q
+               ?      2
+                     λ ∥zk`1 ´ z˚ ∥ “        ?      ¨ 2λ α ´ 1 ´           λ ∥zk`1 ´ z˚ ∥2
+       pk ` 1q k ` 1                  pk ` 1q k ` 1                 sα
+              C0
+     ď         ?     Gλ,s,k`1 .
+       pk ` 1q k ` 1
+Under these premises, we deduce from (2.17) that for all k ě k3
+   ˆ                   ˙
+               C0
+    1´          ?        Gλ,s,k`1 ď Gλ,s,k ´ 4 pc ´ 1q λγ xzk`1 ´ z˚ , ξk`1 ` F pzk`1 qy
+         pk ` 1q k ` 1
+                                          ´ µk γ 2 ∥vk`1 ´ vk ∥2                                         (2.18)
+                                            1
+                                          ` p1 ´ δq γ 2 ω4 k ∥vk`1 ∥2 ` p1 ´ δq ω3 k ∥zk`1 ´ zk ∥2 .
+                                            2
+                  " R 2       V*
+                         3
+Choosing k4 :“ max k3 , C0 ´ 1 , we have that for all k ě k4
+
+           ˆ                       ˙´1               ?
+                        C0                    pk ` 1q k ` 1               C
+               1´        ?               “        ?           “1`        ? 0         ą 1.
+                  pk ` 1q k ` 1            pk ` 1q k ` 1 ´ C0     pk ` 1q k ` 1 ´ C0
+
+                                                       11
+Hence, using the monotonicity of M ` F and that ω3 , ω4 ă 0, (2.18) leads for all k ě k4 to
+                 ˆ                          ˙
+                                 C0
+       Gλ,s,k`1 ď 1 `           ?             Gλ,s,k ´ 4 pc ´ 1q λγ xzk`1 ´ z˚ , ξk`1 ` F pzk`1 qy
+                        pk ` 1q k ` 1 ´ C0
+                                          1
+                  ´ µk γ 2 ∥vk`1 ´ vk ∥2 ` p1 ´ δq γ 2 ω4 k ∥vk`1 ∥2 ` p1 ´ δq ω3 k ∥zk`1 ´ zk ∥2 .
+                                          2
+Denoting
+
+                   bλ,s,k :“ 4 pc ´ 1q λγ xzk`1 ´ z˚ , ξk`1 ` F pzk`1 qy ` µk γ 2 ∥vk`1 ´ vk ∥2
+                                 1
+                              ´ p1 ´ δq γ 2 ω4 k ∥vk`1 ∥2 ´ p1 ´ δq ω3 k ∥zk`1 ´ zk ∥2
+                                 2
+                           ě 0,
+                                           C
+                      dλ,s,k :“          ? 0             ą 0,
+                                  pk ` 1q k ` 1 ´ C0
+
+we see that we are in the context of Lemma A.2. From here we get the summability statements in (i)
+as well as the convergence of the sequence pGλ,s,k qkě2 .
+   Since pGλ,s,k qkě2 converges, it is also bounded from above, thus, for all k ě 2
+
+                         1
+                           ω0 ∥4λ pzk ´ z˚ q ` 2k pzk ´ zk´1 q ` 2sγkvk ∥2
+                        4s
+                           ω02 2
+                                                     ˆ                     ˙
+                                              2                 4 pα ´ 1q
+                        `      k ∥zk ´ zk´1 ∥ ` 2λ α ´ 1 ´                λ ∥zk ´ z˚ ∥2
+                           4s                                      sα
+                      ď Gλ,s,k ď sup Gλ,s,k ă `8.
+                                  kě1
+
+From here we obtain that the sequences
+
+            p4λ pzk ´ z˚ q ` 2k pzk ´ zk´1 q ` 2sγkvk qkě1 ,    pk pzk ´ zk´1 qqkě1      and   pzk qkě0
+
+are bounded. In particular, for all k ě 2
+                                                                   d
+                                                                       4s
+            ∥4λ pzk ´ z˚ q ` 2k pzk ´ zk´1 q ` 2sγkvk ∥ ď C1 :“           sup Gλ,k ,
+                                                                       ω0 kě1
+                                                                   d
+                                                                       4s
+                                          k ∥zk ´ zk´1 ∥ ď C2 :“           sup Gλ,k ,
+                                                                       ω02 kě1
+                                                                 g
+                                                                 f                 1
+                                              ∥zk ´ z˚ ∥ ď C3 :“ e                        ¯ sup Gλ,k ,    (2.19)
+                                                                 f        ´
+                                                                       2λ α ´ 1 ´ 4pα´1q
+                                                                                    sα   λ  kě1
+
+
+therefore
+                                       1
+                           ∥vk ∥ ď         ∥4λ pzk ´ z˚ q ` 2k pzk ´ zk´1 q ` 2sγkvk ∥
+                                     2sγk
+                                         1                  2λ               C4
+                                     `     ∥zk ´ zk´1 ∥ `       ∥zk ´ z˚ ∥ ď    ,                         (2.20)
+                                        sγ                 sγk                k
+where
+                                          1 `                           ˘
+                                 C4 :“        C1 ` 2C2 ` 4λ pα, c, sq C3 ą 0.
+                                         2sγ
+From (i) we have
+
+                      lim k ∥vk`1 ´ vk ∥ “ 0       ñ    C5 :“ sup tk ∥vk`1 ´ vk ∥u ă `8,                  (2.21)
+                     kÑ`8                                      kě1
+
+
+
+
+                                                        12
+which, together with (2.6), implies that for all k ě 1
+
+                           ∥ξk`1 ` F pzk`1 q∥ ď ∥ξk`1 ` F pzk`1 q ´ vk`1 ∥ ` ∥vk`1 ∥
+                                                                          C6                               (2.22)
+                                              ď ∥vk`1 ´ vk ∥ ` ∥vk`1 ∥ ď     ,
+                                                                          k
+where
+                                                 C6 :“ C4 ` C5 ą 0.
+The Cauchy-Schwarz inequality and the boundedness of pzk qkě0 allow us to provide a similar estimate
+for xzk ´ z˚ , ξk ` F pzk qy. This proves (ii). To complete the proof, we are going to show that
+
+                                            lim Eλ,s,k “ lim Gλ,s,k P R.
+                                          kÑ`8            kÑ`8
+
+Indeed, we have already seen that
+
+                                               lim k ∥vk ´ vk´1 ∥ “ 0,
+                                              kÑ`8
+
+which, by the Cauchy-Schwarz inequality and (2.6), yields
+
+                0 ď lim k 2 |xzk ´ zk´1 , F pzk q ´ F pwk´1 qy| ď C2 lim k ∥F pzk q ´ F pwk´1 q∥
+                    kÑ`8                                               kÑ`8
+                                                                  ď C2 lim k ∥vk ´ vk´1 ∥ “ 0.
+                                                                       kÑ`8
+
+It is from here that we get the statement we want.
+
+   Next we will prove the convergence of the sequence of iterates generated by Algorithm 1.
+
+Theorem 2.8. Let ZerpM ` F q ‰ H. The sequence pzk qkě0 generated by Algorithm 1 converges
+weakly to a solution of (1.3).
+                                            ´            ¯
+                                                   α
+Proof. Let z˚ P ZerpM `F q. Further, let s P 1 ` 4c´α , 2 , and 0 ď λ pα, c, sq ă λ pα, c, sq ď sα
+                                                                                                 4 be the
+parameters provided by Proposition 2.7(iii) with the property that, for all λ pα, c, sq ă λ ă λ pα, c, sq,
+the sequence pEλ,s,k qkě1 is convergent.
+                                `                     ˘
+   For all k ě 1 and any λ P λ pα, c, sq , λ pα, c, sq we have
+
+          1
+ Eλ,s,k “   ∥2λ pzk ´ z˚ q ` 2k pzk ´ zk´1 q ` sγkvk ∥2 ` 2λ pα ´ 1 ´ λq ∥zk ´ z˚ ∥2
+          2
+                                                         1
+          ` 2λγ pp2 ´ sq k ` 2 pα ´ cqq xzk ´ z˚ , vk y ` γ 2 pp2 ´ sq k ` 2 pα ´ cqq psk ` 2cq ∥vk ∥2
+                                                         2
+        “ 2λ pα ´ 1q ∥zk ´ z˚ ∥2 ` 4λk xzk ´ z˚ , zk ´ zk´1 ` γvk y                                    (2.23)
+             k2
+            `   ∥2 pzk ´ zk´1 q ` sγvk ∥2 ` 4 pα ´ cq λγxzk ´ z˚ , vk y
+              2
+             1 `
+            ` γ 2 p2 ´ sq k ` 2 pα ´ cq psk ` 2cq ∥vk ∥2 .
+                                        ˘
+             2
+We choose λ pα, c, sq ă λ1 ă λ2 ă λ pα, c, sq, and get
+
+       Eλ2 ,s,k ´ Eλ1 ,s,k
+                    ˆ                                                                                       ˙
+                        1
+     “ 4 pλ2 ´ λ1 q        pα ´ 1q ∥zk ´ z˚ ∥2 ` k xzk ´ z˚ , zk ´ zk´1 ` γvk y ` γ pα ´ cq xzk ´ z˚ , vk y
+                        2
+                    `                               ˘
+     “ 4 pλ2 ´ λ1 q pk ` γ pα ´ cq xzk ´ z˚ , vk y ,
+
+where for all k ě 1
+                                   1
+                           pk :“     pα ´ 1q ∥zk ´ z˚ ∥2 ` k xzk ´ z˚ , zk ´ zk´1 ` γvk y .
+                                   2
+
+                                                          13
+According to (2.19) and (2.20), we have
+                                 0 ď lim |xzk ´ z˚ , vk y| ď C3 lim ∥vk ∥ “ 0,
+                                        kÑ`8                                kÑ`8
+
+which, together with the fact that the limit limkÑ`8 pEλ2 ,s,k ´ Eλ1 ,s,k q P R exists, leads to
+                                                     lim pk P R exists.                                                   (2.24)
+                                                    kÑ`8
+
+   We define for all k ě 1
+                                                                   k
+                                                1                 ÿ
+                                        qk :“     ∥zk ´ z˚ ∥2 ` γ     xzi ´ z˚ , vi y ,
+                                                2                 i“1
+and notice that for all k ě 2 it holds
+                                                                      1
+                     qk ´ qk´1 “ xzk ´ z˚ , zk ´ zk´1 y ´               ∥zk ´ zk´1 ∥2 ` γ xzk ´ z˚ , vk y ,
+                                                                      2
+thus
+                                                                         k
+                                                                         ÿ                         k
+                pα ´ 1q qk ` k pqk ´ qk´1 q “ pk ` pα ´ 1q γ                   xzi ´ z˚ , vi y ´     ∥zk ´ zk´1 ∥2 .
+                                                                         i“1
+                                                                                                   2
+                                                               2
+Thanks to´ Proposition 2.7(i),
+          řk                   ¯ we have limkÑ`8 k ∥zk`1 ´ zk ∥ “ 0. So if we can show that the
+sequence    i“1 xzi ´ z˚ , vi y   also converges, then we know that
+                                  kě1
+
+                                    lim pα ´ 1q qk ` k pqk ´ qk´1 q P R exists.                                           (2.25)
+                                   kÑ`8
+
+To show that the series above converges, we first observe that for every k ě 2
+          k
+          ÿ                                              k
+                                                         ÿ
+                |xzi ´ z˚ , F pwi´1 q ´ F pzi qy| ď            ∥zi ´ z˚ ∥ ∥F pwi´1 q ´ F pzi q∥
+          i“2                                            i“2
+                                                          k                       k
+                                                       1ÿ 1                    1ÿ 2
+                                                     ď          ∥zi ´ z ˚ ∥2
+                                                                             `       i ∥F pwi´1 q ´ F pzi q∥2
+                                                       2 i“2 i2                2 i“2
+                                                       1ÿ 1                    1ÿ 2
+                                                     ď        2
+                                                                ∥zi ´ z˚ ∥2 `        i ∥F pwi´1 q ´ F pzi q∥2
+                                                       2 iě2 i                 2 iě2
+                                                     ă `8,                                                                (2.26)
+where the first series in (2.26) converges due to (2.19),
+                                                       ř and the second series converges due to (2.6)
+and Proposition 2.7(i). This proves that the series kě2 xzk ´ z˚ , F pwk´1 q ´ F pzk qy is absolutely
+convergent, so convergent. Again using Proposition 2.7(i), we see that the limit
+          k
+          ÿ                              k
+                                         ÿ                                            k
+                                                                                      ÿ
+    lim         xzi ´ z˚ , vi y “ lim          xzi ´ z˚ , ξi ` F pzi qy ` lim               xzi ´ z˚ , F pwi´1 q ´ F pzi qy P R
+  kÑ`8                          kÑ`8                                           kÑ`8
+          i“1                            i“1                                          i“1
+
+exists. Consequently, (2.25) holds. Therefore, we can apply Lemma A.1 to guarantee that the limit
+limkÑ`8 qk P R also exists. The required boundedness of pzk qkě0 follows from Proposition 2.7(ii)
+and the fact that limkÑ`8 ki“1 xzi ´ z˚ , vi y P R exists. Given the definition of pqk qkě1 , the latter
+                             ř
+property also guarantees that limkÑ`8 ∥zk ´ z˚ ∥ P R exists. The hypothesis (i) in the Opial Lemma
+(see Lemma A.3) is therefore fulfilled.
+     Let z be a weak sequential cluster point of pzk qkě0 , which means that there exists a subsequence
+pzkl qlě0 which converges weakly to z as l Ñ `8. It follows from Proposition 2.7(ii) that ξkl ` F pzkl q
+strongly converges to 0 as l Ñ `8. Since F : H Ñ H is a single-valued monotone and L-Lipschitz
+continuous operator, it is a maximally monotone operator (see [5, Corollary 20.28]) with full domain.
+Therfore, the sum M ` F is also a maximally monotone operator, (see [5, Corollary 25.5]), given that
+M is maximally monotone. The fact that ξkl P M pzkl q for all l ě 0, and the maximal monotonicity
+of M ` F implies that 0 P pM ` F q pzq, see [5, Proposition 20.33], meaning that hypothesis (ii) of
+Lemma A.3 is also verified. The weak convergence of the iterates to an element in ZerpM ` F q is
+therefore a consequence of the Opial Lemma.
+
+                                                                 14
+   We will conclude the convergence analysis by proving that the Fast RFB algorithm does indeed
+have convergence rates of op k1 q as k Ñ `8.
+Theorem 2.9. Let z˚ P ZerpM ` F q and pzk qkě0 be the sequence generated by Algorithm 1. The
+following holds as k Ñ `8
+                                     ˆ ˙                         ˆ ˙                               ˆ ˙
+                                       1                           1                                1
+                   ∥zk ´ zk´1 ∥ “ o         , }ξk ` F pzk q} “ o     , xξk ` F pzk q, zk ´ z˚ y “o     ,
+                                       k                           k                                k
+                                                ˆ ˙                                                ˆ ˙
+                                                 1                          `               ˘       1
+    rtan pzk q “ distp0, M pzk q ` F pzk qq “ o     , rf ix pzk q “ zk ´ JγM zk ´ γF pzk q “o          .
+                                                 k                                                  k
+                  ´              ¯
+Proof. Let s P 1 ` 4c´α   α
+                             , 2 , and 0 ď λ pα, c, sq ă λ pα, c, sq ď sα
+                                                                        4 be the parameters provided by
+Proposition 2.7(iii) with the property that, for all λ pα, c, sq ă λ ă λ pα, c, sq the sequence pEλ,s,k qkě1 ,
+is convergent.      `                      ˘
+    We choose λ P λ pα, c, sq , λ pα, c, sq and set for all k ě 1
+                                k2 ´                                              ¯
+                       hs,k :“      ∥2 pzk ´ zk´1 q ` sγvk ∥2 ` p2 ´ sqsγ 2 ∥vk ∥2 .
+                                2
+We are going to show that
+                                               lim hs,k “ 0.                                          (2.27)
+                                                 kÑ`8
+This assertion will immediately imply
+                             lim k ∥2 pzk ´ zk´1 q ` sγvk ∥ “ lim k ∥vk ∥ “ 0,
+                           kÑ`8                                  kÑ`8
+
+and further limkÑ`8 k ∥zk ´ zk´1 ∥ “ 0. The fact that
+                                          lim k ∥ξk ` F pzk q∥ “ 0
+                                         kÑ`8
+
+will follow from (2.6), (2.21) and (2.22), since
+                  0 ď lim k ∥ξk ` F pzk q∥ ď lim k ∥vk ´ vk´1 ∥ ` lim k ∥vk ∥ “ 0.
+                      kÑ`8                        kÑ`8                      kÑ`8
+
+The convergence statement above will imply that
+                                    lim k dist p0, M pzk q ` F pzk qq “ 0,
+                                   kÑ`8
+
+and, by using the boundedness of pzk qkě0 ,
+                                      lim k xξk ` F pzk q, zk ´ z˚ y “ 0.
+                                    kÑ`8
+
+The convergence rate
+                                                                    ˆ ˙
+                                             `               ˘       1
+                      rf ix pzk q “ zk ´ JγM zk ´ γF pzk q       “o     as k Ñ `8
+                                                                     k
+is a consequence of (1.8).
+    What remains to be shown is that (2.27) does in fact hold. In view of (2.23), we have for all k ě 1
+   hs,k “ Eλ,s,k ´ 4λpk ´ γ 2 p2 ´ sq c ` pα ´ cq s k ` 2 pα ´ cq c ∥vk ∥2 ´ 4 pα ´ cq λγxzk ´ z˚ , vk y.
+                             ``                    ˘               ˘
+
+From Proposition 2.7(iii) and (2.24), we have limkÑ`8 Eλ,s,k P R and limkÑ`8 pk P R, respectively.
+From (2.20) it yields
+                              lim k ∥vk ∥2 “ 0 and    lim ∥vk ∥2 “ 0,
+                               kÑ`8                          kÑ`8
+which implies the existence of
+                                                 lim hs,k P R.
+                                                 kÑ`8
+To get the precise value, we recall that the summability results in Proposition 2.7(i) guarantee that
+                    ÿ 1           ÿ                  1            ÿ
+                         hs,k ď 4     ∥zk ´ zk´1 ∥2 ` p2 ` sqsγ 2     k ∥vk ∥2 ă `8.
+                   kě1
+                       k          kě1
+                                                     2            kě1
+
+We must have limkÑ`8 hk “ 0, and the proof is finished.
+
+                                                        15
+3      A fast primal-dual full splitting algorithm
+In this section we will apply the Fast RFB algorithm to the solution of the saddle point problem and
+further to a convex optimization problem with linear cone constraints. For the resulting primal-dual
+full splitting methods, we will formulate the convergence and convergence rates statements that follow
+from those proved in the general setting.
+
+3.1     Convex-concave saddle point problems with smooth coupling term
+First, we consider the application the proposed fast algorithm to the saddle point problem (1.1)
+
+                                  min max Ψ px, λq :“ f pxq ` Φ px, λq ´ gpλq,
+                                  xPX λPY
+
+where X and Y are two real Hilbert spaces, f : X Ñ R Y t`8u and g : Y Ñ R Y t`8u are proper,
+convex, and lower semicontinuous functions, and Φ : X ˆ Y Ñ R is a differentiable function with
+Lipschitz continuous gradient, convex in x and concave in λ.
+    Finding a solution to (1.1) reduces to the solving of the monotone inclusion (1.3), for H :“ X ˆ Y,
+M : H Ñ 2H , M px, λq “ pBf pxq, Bgpλqq, and F : H Ñ H, F px, λq “ p∇x Φpx, λq, ´∇λ Φpx, λqq. Let
+L ą 0 be the Lipschitz constant of F . Applying the Fast RFB algorithm to this particular setting
+leads to the following full splitting algorithms, which have the feature that each function is evaluated
+separately: the non-smooth tones f and g via their proximal operators, and the smooth one via a
+gradient step.
+
+
+    Algorithm 2. Let
+                                             α                                    1
+                                α ą 2,         ă c ă α ´ 1, and 0 ă γ ă             .
+                                             2                                   2L
+    For initial points x0 , w1,0 , y1,0 P X , λ0 , w2,0 , y2,0 P Y, x1 “ proxγf py1,0 ´ γ∇x Φ pw1,0 , w2,0 qq and
+    λ1 “ proxγg py2,0 ` γ∇λ Φ pw1,0 , w2,0 qq, we set
+                       $                   ˆ               ˙                ˆ          ˙
+                                                     α                              c
+                             y1,k “ xk ` 1 ´                  pxk ´ xk´1 q ` 1 ´          py1,k´1 ´ xk q ,
+                       ’
+                       ’
+                       ’
+                       ’
+                       ’
+                       ’                           k`α                            k`α
+                       ’                   ˆ               ˙                ˆ           ˙
+                                                     α                              c
+                       ’
+                       ’
+                             y2,k “ λk ` 1 ´                  pλk ´ λk´1 q ` 1 ´          py2,k´1 ´ λk q ,
+                       ’
+                       ’
+                       ’
+                       ’
+                       &                           k`α                            k`α
+          p@k ě 1q           w1,k “ y1,k ´ py1,k´1 ´ xk q ,
+                       ’
+                       ’
+                       ’
+                       ’
+                       ’
+                       ’
+                       ’     w2,k “ y2,k ´ py2,k´1 ´ λk q ,
+                       ’
+                       ’
+                       ’
+                       ’
+                       ’     xk`1 “ proxγf py1,k ´ γ∇x Φ pw1,k , w2,k qq ,
+                       ’
+                             λk`1 “ proxγg py2,k ` γ∇λ Φ pw1,k , w2,k qq .
+                       %
+
+
+The following result is based on the theorems 2.8 and 2.9.
+
+Theorem 3.1. Let px˚ , λ˚ q P X ˆ Y be a saddle point of (1.1), and pxk , λk qkě0 the sequence generated
+by Algorithm 2. The following statements are true:
+
+    (i) the sequence pxk , λk qkě0 converges weakly to a saddle point of (1.1);
+
+ (ii) the following holds as k Ñ `8
+                                                           ˆ ˙                              ˆ ˙
+                                                             1                               1
+                                       ∥xk ´ xk´1 ∥ “ o            and ∥λk ´ λk´1 ∥ “ o
+                                                             k                               k
+                                                   ˆ ˙                                      ˆ ˙
+                                                      1                                      1
+                        ∥uk ` ∇x Φpxk , λk q∥ “ o         and ∥vk ´ ∇λ Φpxk , λk q∥ “ o
+                                                      k                                      k
+                                                                                            ˆ ˙
+                                                                                             1
+                      xxk ´ x˚ , uk ` ∇x Φpxk , λk qy ` xλk ´ λ˚ , vk ´ ∇λ Φpxk , λk qy “ o
+                                                                                             k
+
+
+                                                         16
+                                                                                             ˆ ˙
+                                                                                              1
+                                                             Ψ pxk , λ˚ q ´ Ψ px˚ , λk q “ o     ,
+                                                                                              k
+      where, for all k ě 0
+                                     1                             1
+                             uk`1 : “  y1,k ´ ∇x Φ pw1,k , w2,k q ´ xk`1 P Bf pxk`1 q
+                                     γ                             γ
+                                     1                             1
+                             vk`1 : “ y2,k ` ∇λ Φ pw1,k , w2,k q ´ λk`1 P Bg pλk`1 q .
+                                     γ                             γ
+
+Proof. Algorithm 2 is a special instance of Algorithm 1 when applied to the monotone inclusion (1.2),
+for zk :“ pxk , λk q, yk :“ py1,k , y2,k q and wk :“ pw1,k , w2,k q for all k ě 0. The third block Algorithm 1
+is obviously equivalent for all k ě 1 to
+                                 #
+                                     xk`1 “ proxγf py1,k ´ γ∇x Φ pw1,k , w2,k qq ,
+                                 λk`1 “ proxγg py2,k ` γ∇λ Φ pw1,k , w2,k qq .
+
+The sequence pξk qkě1 introduced in Proposition 2.1, and defined for all k ě 1 as
+                                               1
+                                        ξk “     pyk´1 ´ zk q ´ F pwk´1 q
+                                               γ
+plays a crucial role in the formulation of the convergence rates. In the context Algorithm 2, we have
+for ξk :“ puk , vk q and all k ě 1
+                               $
+                                     1                                  1
+                               &uk “ y1,k´1 ´ ∇x Φ pw1,k´1 , w2,k´1 q ´ xk ,
+                               ’
+                               ’
+                                     γ                                  γ
+                                                                                                 (3.1)
+                                     1                                  1
+                               % vk “ y2,k´1 ` ∇λ Φ pw1,k´1 , w2,k´1 q ´ λk .
+                               ’
+                               ’
+                                     γ                                  γ
+Furthermore, ξk P M pzk q becomes for all k ě 1
+                                            #
+                                              uk P Bf pxk q,
+                                                   vk P Bgpλk q.
+
+    The weak convergence of the sequence pxk , λk qkě0 to a saddle point of (1.1) is a direct consequence
+of Theorem 2.8. In addition, Theorem 2.9 yields
+                   ˆ ˙                      ˆ ˙                                   ˆ ˙
+                    1                         1                                     1
+  ∥zk ´ zk´1 ∥ “ o     , ∥ξk ` F pzk q∥ “ o        , xzk ´ z˚ , ξk ` F pzk qy “ o         as k Ñ `8,
+                    k                         k                                     k
+
+where z˚ :“ px˚ , λ˚ q. From the first statement, we obtain
+                                    ˆ ˙                          ˆ ˙
+                                       1                          1
+                   ∥xk ´ xk´1 ∥ “ o         and ∥λk ´ λk´1 ∥ “ o     as k Ñ `8.
+                                       k                          k
+
+For zk “ pxk , λk q and ξk “ puk , vk q, given by (3.1), the other two statements become
+                                                                     ˆ ˙
+                      `                                         ˘      1
+                        uk ` ∇x Φpxk , λk q, vk ´ ∇λ Φpxk , λk q “ o        as k Ñ `8,
+                                                                       k
+and
+                                                                                 ˆ ˙
+         @`                 ˘ `                                        ˘D         1
+           xk ´ x˚ , λk ´ λ˚ , uk ` ∇x Φpxk , λk q, vk ´ ∇λ Φpxk , λk q “ o          as k Ñ `8,
+                                                                                  k
+respectively. Obviously,
+                                     ˆ ˙                                         ˆ ˙
+                                      1                                           1
+           ∥uk ` ∇x Φpxk , λk q∥ “ o            and    ∥vk ´ ∇λ Φpxk , λk q∥ “ o     as k Ñ `8.
+                                      k                                           k
+
+                                                       17
+Using the convexity of f and g, and the convexity and concavity of Φ in its first and second variables
+respectively, it follows for all k ě 1 that
+            @`                   ˘ `                                       ˘D
+               xk ´ x˚ , λk ´ λ˚ , uk ` ∇x Φpxk , λk q, vk ´ ∇λ Φpxk , λk q
+         “ xuk ` ∇x Φpxk , λk q, xk ´ x˚ y ` xvk ´ ∇λ Φpxk , λk q, λk ´ λ˚ y
+         “ xuk , xk ´ x˚ y ` x∇x Φpxk , λk q, xk ´ x˚ y ` xvk , λk ´ λ˚ y ` x´∇λ Φpxk , λk q, λk ´ λ˚ y
+         ě f pxk q ´ f px˚ q ` Φ pxk , λ˚ q ´ Φ px˚ , λ˚ q ` gpλk q ´ g pλ˚ q ´ Φ px˚ , λk q ` Φ px˚ , λ˚ q
+         “ Ψ pxk , λ˚ q ´ Ψ px˚ , λk q ě 0.
+
+This yields
+                                                             ˆ ˙
+                                                              1
+                             Ψ pxk , λ˚ q ´ Ψ px˚ , λk q “ o          as   k Ñ `8.
+                                                              k
+
+
+
+3.2   Composite convex optimization problems
+The aim of this subsection is to show that the algorithm proposed in this paper leads to a fast
+primal-dual full splitting algorithm which solves the composite convex optimization problem
+
+                                             min f pxq ` gpAxq ` hpxq,                                        (3.2)
+                                             xPX
+
+where X and Y are two real Hilbert spaces, f, g : X Ñ R Y t`8u are proper, convex, and lower
+semicontinuous functions, h : X Ñ R is a convex and differentiable function such that ∇h is L∇h -
+Lipschitz continuous, and A : X Ñ Y is a linear continuous operator. The corresponding Fenchel dual
+problem is                              `      ˘˚ `       ˘
+                                 max ´ f ` h        ´ A˚ λ ´ g ˚ pλq.                         (3.3)
+                                       λPY
+
+If px˚ , λ˚ q P X ˆ Y is a primal-dual solution of (3.2)-(3.3), in other words, a solution of the KKT
+system                              #
+                                      0 P Bf pxq ` ∇h pxq ` A˚ λ
+                                                                                                  (3.4)
+                                      Ax P Bg ˚ pλq,
+then x˚ P X is an optimal solution of the primal problem, λ˚ P Y is an optimal solution of the dual
+problem, and strong duality holds. Viceversa, under suitable constraint qualification (see [8, 5]), if
+x˚ P X is a solution of (3.2), then there exists an optimal solution λ˚ P Y of (3.3) such that px˚ , λ˚ q
+solves (3.4). It is easy to see that the solutions of (3.4) are nothing else than the saddle points of the
+Lagrangian
+                                L px, λq :“ f pxq ` h pxq ` xλ, Axy ´ g ˚ pλq,                       (3.5)
+which provides a compelling motivation for treating this problem as a specific instance of the framework
+developed in the previous subsection. Thus, the algorithm and the convergence theorem of the previous
+subsection lead to the following statements, respectively.
+
+
+  Algorithm 3. Let
+                             α                                         1
+                  α ą 2,       ă c ă α ´ 1,        and   0ăγă b                    .
+                             2
+                                                             2 pL∇h ` ∥A∥q2 ` ∥A∥2
+
+  For initial points x0 , w1,0 , y1,0 P X , λ0 , w2,0 , y2,0 P Y, x1 “ proxγf py1,0 ´ γ∇h pw1,0 q ´ γA˚ w2,0 q
+
+
+
+
+                                                         18
+  and λ1 “ proxγg˚ py2,0 ` γAw1,0 q, we set
+                   $                 ˆ          ˙                ˆ           ˙
+                                             α                            c
+                        y1,k “ xk ` 1 ´            pxk ´ xk´1 q ` 1 ´          py1,k´1 ´ xk q ,
+                   ’
+                   ’
+                   ’
+                   ’
+                   ’
+                   ’                       k`α                           k`α
+                   ’                 ˆ          ˙                ˆ           ˙
+                                             α                            c
+                   ’
+                   ’
+                        y2,k “ λk ` 1 ´            pλk ´ λk´1 q ` 1 ´          py2,k´1 ´ λk q ,
+                   ’
+                   ’
+                   ’
+                   ’
+                   &                       k`α                           k`α
+        p@k ě 1q        w1,k “ y1,k ´ py1,k´1 ´ xk q ,
+                   ’
+                   ’
+                   ’
+                   ’
+                   ’
+                   ’
+                   ’    w2,k “ y2,k ´ py2,k´1 ´ λk q ,
+                        xk`1 “ proxγf py1,k ´ γ∇h pw1,k q ´ γA˚ w2,k q ,
+                   ’
+                   ’
+                   ’
+                   ’
+                   ’
+                   ’
+                        λk`1 “ proxγg˚ py2,k ` γAw1,k q .
+                   %
+
+Theorem 3.2. Let px˚ , λ˚ q P X ˆ Y be a primal-dual optimal solution of (3.2)-(3.3), and pxk , λk qkě0
+the sequence generated by Algorithm 3. The following statements are true:
+
+  (i) the sequence pxk , λk qkě0 converges weakly to a primal-dual optimal solution of (3.2)-(3.3);
+
+ (ii) the following holds as k Ñ `8
+                                                  ˆ ˙                                  ˆ ˙
+                                                    1                                   1
+                               ∥xk ´ xk´1 ∥ “ o           and ∥λk ´ λk´1 ∥ “ o
+                                                    k                                   k
+                                                   ˆ ˙                                 ˆ ˙
+                                                     1                                  1
+                      ∥uk ` ∇h pxk q ` A˚ λk ∥ “ o         and ∥vk ´ Axk ∥ “ o
+                                                     k                                  k
+                                                                                       ˆ ˙
+                                                                                        1
+                                                       L pxk , λ˚ q ´ L px˚ , λk q “ o     ,
+                                                                                        k
+      where, for every k ě 0
+                                 1                              1
+                          uk`1 :“  y1,k ´ ∇h pw1,k q ´ A˚ w2,k ´ xk`1 P Bf pxk`1 q,
+                                 γ                              γ
+                                 1                 1
+                          vk`1 :“ y2,k ` Aw1,k ´ λk`1 P Bg ˚ pλk`1 q.
+                                 γ                 γ
+
+Remark 3.3. To the best of our knowledge, these are the strongest convergence rate results among pri-
+mal–dual full-splitting algorithms for composite convex optimization problems. In the merely convex` ˘
+case, the algorithms proposed in the literature typically achieve an ergodic convergence rate ofO k1
+as k Ñ `8 for the primal–dual gap (see, e.g., [17]). In contrast, Algorithm 3 establishes two advances:
+(i) global convergence of the entire primal–dual
+                                     ` ˘         sequence to a primal–dual optimal solution, and (ii)
+a nonergodic convergence rate of o k1 as k Ñ `8 for the primal and dual discrete velocities, the
+tangent residual and the primal-dual gap.
+
+3.3   Convex optimization problems with linear cone constraints
+In this subsection, we will study the optimization problem (1.15)
+
+                                               min f pxq ` h pxq ,
+                                        subject to Ax ´ b P ´K
+
+where X and Y are real Hilbert spaces, K is a nonempty, convex and closed cone in Y, f : X Ñ RYt`8u
+is a proper, convex, and lower semicontinuous function, h : X Ñ R is a convex and differentiable
+function such that ∇h is L∇h -Lipschitz continuous, and A : X Ñ Y is a linear continuous operator.
+    We aim to design efficient algorithms for detecting primal-dual optimal solutions px˚ , λ˚ q of (1.15),
+which correspond to solutions of the associated system of optimality conditions
+                                     #
+                                       0 P Bf pxq ` ∇h pxq ` A˚ λ
+                                                                                                      (3.6)
+                                       Ax ´ b P NK˚ pλq,
+
+                                                    19
+where K˚ :“ tλ P Y : xλ, ζy ě 0 @ζ P Ku denotes the dual cone of K. Given a primal-dual optimal
+solution px˚ , λ˚ q of (1.15), x˚ is an optimal solution of (1.15) and λ˚ is an optimal solution of the
+Lagrange dual problem of (1.15).
+    Solving (3.6) is equivalent to finding the saddle points of the associated Lagrangian
+
+                             L px, λq :“ f pxq ` h pxq ` xλ, Ax ´ by ´ δK˚ pλq ,
+
+which is a specific case of (3.5). Therefore, it follows from Algorithm 3 and Theorem 3.2 that obtain
+the following statements.
+
+
+  Algorithm 4. Let
+                            α                                        1
+                  α ą 2,      ă c ă α ´ 1,      and    0ăγă b                    .
+                            2
+                                                           2 pL∇h ` ∥A∥q2 ` ∥A∥2
+
+  For initial points x0 , w1,0 , y1,0 P X , λ0 , w2,0 , y2,0 P Y, x1 “ proxγf py1,0 ´ γ∇h pw1,0 q ´ γA˚ w2,0 q
+  and λ1 “ PK˚ py2,0 ` γ pAw1,0 ´ bqq. We set
+                     $                   ˆ               ˙                ˆ          ˙
+                                                   α                              c
+                           y1,k “ xk ` 1 ´                  pxk ´ xk´1 q ` 1 ´          py1,k´1 ´ xk q ,
+                     ’
+                     ’
+                     ’
+                     ’
+                     ’
+                     ’                           k`α                           k`α
+                     ’                   ˆ               ˙                ˆ           ˙
+                                                   α                              c
+                     ’
+                     ’
+                           y2,k “ λk ` 1 ´                  pλk ´ λk´1 q ` 1 ´          py2,k´1 ´ λk q ,
+                     ’
+                     ’
+                     ’
+                     ’
+                     &                           k`α                           k`α
+        p@k ě 1q           w1,k “ y1,k ´ py1,k´1 ´ xk q ,
+                     ’
+                     ’
+                     ’
+                     ’
+                     ’
+                     ’
+                     ’     w2,k “ y2,k ´ py2,k´1 ´ λk q ,
+                           xk`1 “ proxγf py1,k ´ γ∇h pw1,k q ´ γA˚ w2,k q ,
+                     ’
+                     ’
+                     ’
+                     ’
+                     ’
+                     ’
+                           λk`1 “ PK˚ py2,k ` γ pAw1,k ´ bqq .
+                     %
+
+
+Theorem 3.4. Let px˚ , λ˚ q P X ˆ Y be a primal-dual optimal solution of (1.15), and pxk , λk qkě0 the
+sequence generated by Algorithm 4. The following statements are true:
+  (i) the sequence pxk , λk qkě0 converges weakly to a primal-dual optimal solution of (1.15);
+
+ (ii) the following holds as k Ñ `8
+                                                         ˆ ˙                                 ˆ ˙
+                                                           1                                  1
+                                       ∥xk ´ xk´1 ∥ “ o         and ∥λk ´ λk´1 ∥ “ o
+                                                           k                                  k
+                                                      ˆ ˙                                    ˆ ˙
+                                                        1                                     1
+                       ∥uk ` ∇h pxk q ` A˚ λk ∥ “ o          and ∥vk ´ Axk ` b∥ “ o
+                                                        k                                     k
+                                                                                             ˆ ˙
+                                                                                              1
+                                                             L pxk , λ˚ q ´ L px˚ , λk q “ o     ,
+                                                                                              k
+                                                       ˆ ˙                                   ˆ ˙
+                                                         1                                    1
+                   |pf ` hq pxk q ´ pf ` hq px˚ q| “ o        and |xλk , Axk ´ by| “ o           ,
+                                                         k                                    k
+     where, for every k ě 0
+                                  1                              1
+                           uk`1 :“  y1,k ´ ∇h pw1,k q ´ A˚ w2,k ´ xk`1 P Bf pxk`1 q,
+                                  γ                              γ
+                                  1                 1
+                           vk`1 :“ y2,k ` Aw1,k ´ λk`1 ´ b P NK˚ pλk`1 q.
+                                  γ                 γ
+
+Proof. Given a primal-dual optimal solution px˚ , λ˚ q P X ˆ Y of (1.15), it holds (see, for instance,
+[5, Proposition 27.17]) λ˚ P K˚ , Ax˚ ´ b P ´K and xλ˚ , Ax˚ ´ by “ 0. The weak convergence of the
+sequence of primal-dual iterates to a primal-dual solution of (1.15), and the statements in the first
+three blocks of (ii) follow directly from Theorem 3.1.
+
+                                                      20
+    In addition, we have for all k ě 1 that vk P NK˚ pλk q, which implies that λk P K˚ , vk P ´K and
+xλk , vk y “ 0. Therefore,
+                     |xλk , Axk ´ by| “ |xλk , Axk ´ b ´ vk y| ď }λk }}Axk ´ b ´ vk }.
+                                                       ` ˘                                 ` ˘
+Since pλk qkě0 is bounded and ∥vk ´ Axk ` b∥ “ o k1 , we conclude that |xλk , Axk ´ by| “ o k1 as
+k Ñ `8.
+   Since uk P Bf pxk q, we have for all k ě 1
+           pf ` hqpxk q ´ pf ` hqpx˚ q ď xuk ` ∇hpxk q, xk ´ x˚ y
+                                       “ xuk ` ∇hpxk q ` A˚ λk , xk ´ x˚ y ` xλk , b ´ Axk y
+                                       ď }uk ` ∇hpxk q ` A˚ λk }}xk ´ x˚ } ` |xλk , b ´ Axk y|.
+On the other hand, since ´A˚ λ˚ P Bpf ` hq px˚ q, xλ˚ , Ax˚ ´ by “ 0 and xλ˚ , vk y ď 0, we for all k ě 1
+             pf ` hq pxk q ě pf ` hq px˚ q ´ xA˚ λ˚ , xk ´ x˚ y “ pf ` hqpx˚ q ´ xλ˚ , Axk ´ by
+                          “ pf ` hqpx˚ q ´ xλ˚ , ´vk ` Axk ´ by ´ xλ˚ , vk y
+                          ě pf ` hqpx˚ q ´ }λ˚ }}vk ´ Axk ` b}.
+Therefore, we obtain for every k ě 1
+             |pf ` hq pxk q ´ pf ` hqpx˚ q|
+           ď maxt}uk ` ∇hpxk q ` A˚ λk }}xk ´ x˚ } ` |xλk , b ´ Axk y|, }λ˚ }}vk ´ Axk ` b}u.
+                                                                                                  `1˘
+Since pxk qkě0 is bounded, the right-hand side converges to zero with a convergence rate of o      k    as
+k Ñ `8.
+
+
+4     Numerical experiments
+In this section, we present numerical experiments to illustrate the convergence rates established for
+the proposed fast method and compare our algorithm with those in the existing literature.
+
+4.1   The role of the algorithm parameters
+In this subsection, we investigated the influence of the parameters α and c on the algorithm’s conver-
+gence behavior. Consider the convex optimization problem
+                                                   1
+                                        min ∥x∥1 ` xx, Hxy ´ xx, hy,
+                                                   2
+                                  such that Ax ´ b P ´Rn` ,
+where Rn` denotes the nonnegative orthant of in Rn ,
+         ¨                     ˛                                ¨ ˛                    ¨ ˛
+                         ´1 1                                     1                     0
+                       .   .                                      1                     0‹
+                     .. ..
+         ˚                     ‹                                ˚    ‹                 ˚
+       1˚                      ‹                               1˚    ‹
+                                                                ˚ .. ‹    n          1˚     ‹
+                                                                                       ˚ .. ‹
+  A :“ ˚                             nˆn
+                                         , H :“ 2A   T
+                                                       A, b :“              and h :“        ‹ P Rn .
+         ˚                     ‹
+                ´1 1             P R                                   P R
+                                                               4˚ . ‹                4 ˚.‹
+                               ‹                                ˚    ‹                 ˚
+       4˚                      ‹
+         ˝´1 1                 ‚                                ˝1‚                    ˝0‚
+            1                                                    ´4                     1
+The associated Lagrangian is
+                                      1
+                     L px, λq “ ∥x∥1 ` xx, Hxy ´ xx, hy ` xλ, Ax ´ by ´ δRn` pλq .
+                                      2
+The numerical experiments were conducted with n “ 1000 and a maximum of 104 iterations. Guided
+by theoretical insights, various choices for α and c were explored, with the stepsize selected as
+                                               0.99
+                                     γ“ b                    .
+                                                    2      2
+                                       2 p∥H∥ ` ∥A∥q ` ∥A∥
+
+                                                    21
+Figure 4.1: The impact of the parameter c on the convergence behavior of the discrete velocity, the
+tangent residual, the primal-dual gap, and the function values when α “ 3.
+
+
+    Figures 4.1-4.4 depict the convergence performance in terms of the discrete velocity, tangent
+                                                                                               `      resid-
+                                                                                                          ˘
+ual, primal-dual gap, and function values, for α “ 3, 5, 10 and 20, and different values of c P α2 , α ´ 1 .
+All the results are plotted on a semilog scale, namely, by taking the logarithm of the measured quan-
+tities. The results demonstrate that increasing c within the allowable range enhances the convergence
+behavior of the proposed algorithm. Furthermore, larger values of α significantly improve the algo-
+rithm’s convergence, with the impact of c lead to improved convergence of the algorithm and that for
+higher values of α the impact on c `on˘ performance becoming more pronounced as α increases. We
+also adopt a convergence rate of O k1 as a predefined reference standard. When compared against
+
+                                                    22
+this baseline, our methods exhibit substantially superior performance.
+
+
+
+
+Figure 4.2: The impact of the parameter c on the convergence behavior of the discrete velocity, the
+tangent residual, the primal-dual gap, and the function values when α “ 5.
+
+
+4.2   Comparisons with other algorithms
+In this subsection, we will compare the performance of the Fast RFB algorithm with that of other
+algorithms from the literature when it comes to finding saddle points of
+                                          1
+                         L px, λq “ ∥x∥1 ` xx, Hxy ´ xx, hy ` xλ, Ax ´ by ,
+                                          2
+
+
+                                                 23
+Figure 4.3: The impact of the parameter c on the convergence behavior of the discrete velocity, the
+tangent residual, the primal-dual gap, and the function values when α “ 10.
+
+
+which is the Lagrangian associated with the optimization problem with linear equality constraints
+                                                 1
+                                      min ∥x∥1 ` xx, Hxy ´ xx, hy.
+                                                 2
+                                such that Ax “ b
+
+The matrices A, H P Rnˆn and the vectors h, b P Rn are chosen as in the previous subsection. This
+problem amounts to solving the monotone inclusion problem (1.3) for M px, λq “ pB} ¨ }1 pxq, 0q and
+
+
+
+                                                24
+Figure 4.4: The impact of the parameter c on the convergence behavior of the discrete velocity, the
+tangent residual, the primal-dual gap, and the function values when α “ 20.
+
+
+F px, λq “ pHx ´ h ` A˚ λ, b ´ Axq. The Lipschitz constant L of the operator F is taken as
+                                        b
+                                    L “ p∥H∥ ` ∥A∥q2 ` ∥A∥2 .
+
+ In the following, we present the algorithms used in the numerical experiments together with their
+corresponding parameters:
+
+ (1) EG: Extragradient method (1.7) (see [29, 1, 52]) with γ “ 0.99
+                                                                L and η “ 1;
+
+ (2) OGDA: Optimistic Gradient Descent Ascent method (1.9) (see [47, 52]) with γ “ 0.99
+                                                                                    2L and η “ 1;
+
+
+                                                25
+Figure 4.5: A comparison of various methods in terms of discrete velocity, tangent residual, primal-
+dual gap, and function values for n “ 1000.
+
+
+ (3) FRB: Forward-Reflected-Backward method (1.12) (see [40, 14]) with γ “ 0.99
+                                                                            2L ;
+                                                                               ?
+ (4) RFB: Reflected Forward-Backward method (1.13) (see [15]) with γ “ 0.99p L 2´1q ;
+                                                                        b
+                                                                            2 0.99
+ (5) PEAG: Past Extra-Anchored Gradient method (see [49, 52]) with γ “ 17       L ;
+
+
+
+                                                26
+ (6) ARG: Accelerated Reflected Gradient method (see [14]) with γ “ ?0.99
+                                                                      24L
+                                                                          ;
+
+                                                                  α`0.1pα´2q
+ (7) Fast RFB: our Algorithm 3 (for K “ t0u) with γ “ 0.99
+                                                       2L and c “     2      , for α “ 5 and
+     α “ 10.
+
+Figure 4.5 presents, on a semi-logarithmic scale, the convergence behavior of the discrete velocity,
+tangent residual, primal-dual gap, and function values generated by each of the above-mentioned
+algorithms for the case n “ 1000 after 5 ˆ 105 iterations per algorithm. We also included in our
+experiments Tseng’s Forward-Backward-Forward (FBF) method (1.10) (see [56, 39, 52]) with γ “ 0.99   L ,
+                                                                             0.99
+and the Past Forward-Backward-Forward method (1.11) (see [39]) with γ “ 2L . However, since their
+performance was quite similar to that of EG and OGDA, respectively, we decided not to include them
+in the plots. From the plots, it can be seen that, for the considered instance, Fast RFB achieves the
+best convergence performance in most cases among all evaluated methods.
+    We also analyze the asymptotic behaviour of the residual
+                    ˆ                     ˙ ˆ                         ˙
+                     uk ` ∇hpxk q ` A˚ λk      uk ` Hxk ´ h ` A˚ λk
+     V pxk , λk q “                        “                            , where uk P B} ¨ }1 pxk q.
+                           b ´ Axk                     b ´ Axk
+
+Figure 4.6 presents, on a semi-logarithmic scale, the convergence behaviour of the norm of the residual
+for n “ 200, 500, 800 and 1000 after 5 ˆ 105 iterations per algorithm. Fast RFB achieves the best
+convergence performance in all four instances.
+
+
+
+
+Figure 4.6: A comparison of various methods in terms of the norm of the residual ∥V pxk , λk q∥ for
+n “ 200, 500, 800 and 1000.
+
+
+
+                                                  27
+         Method          Success    Avg. # iter.    Std. dev. # iter.   Avg. time    Std. dev. time
+           EG               1.0        19501.2           956.464          15.191          4.188
+         OGDA               1.0        42866.6          1970.930          36.133          6.013
+          FRB               1.0        42878.3          1969.767          20.095          3.252
+          RFB               1.0        52768.7          2408.202          23.718          4.128
+         PEAG               1.0       215600.1           14.130           90.937          20.876
+          ARG               1.0       365924.6           24.359           158.859         37.623
+    Fast RFB: α “ 5         1.0        32172.8            8.066           14.735          2.606
+   Fast RFB: α “ 10         1.0        21439.8            5.007            9.683          1.555
+
+Table 4.1: Success rate of the methods in satisfying the stopping criterion ∥V pxk , λk q∥ ď 10´1 , along
+with the corresponding runtimes and iteration counts.
+
+         Method          Success    Avg. # iter.    Std. dev. # iter.   Avg. time    Std. dev. time
+           EG               1.0       434690.7          1034.704          261.149         13.192
+         OGDA               0.0         NaN               NaN              NaN             NaN
+          FRB               0.0         NaN               NaN              NaN             NaN
+          RFB               0.0         NaN               NaN              NaN             NaN
+         PEAG               0.0         NaN               NaN              NaN             NaN
+          ARG               0.0         NaN               NaN              NaN             NaN
+    Fast RFB: α “ 5         1.0        76644.4            7.382           29.266          4.250
+   Fast RFB: α “ 10         1.0        34052.0            6.976           13.393          1.418
+
+Table 4.2: Success rate of the methods in satisfying the stopping criterion ∥V pxk , λk q∥ ď 10´2 , along
+with the corresponding runtimes and iteration counts.
+
+         Method          Success    Avg. # iter.    Std. dev. # iter.   Avg. time    Std. dev. time
+           EG               1.0       881605.3          1719.348          579.387         10.389
+         OGDA               0.0         NaN               NaN              NaN             NaN
+          FRB               0.0         NaN               NaN              NaN             NaN
+          RFB               0.0         NaN               NaN              NaN             NaN
+         PEAG               0.0         NaN               NaN              NaN             NaN
+          ARG               0.0         NaN               NaN              NaN             NaN
+    Fast RFB: α “ 5         1.0       179003.7            6.993           67.637          1.640
+   Fast RFB: α “ 10         1.0        51009.8            3.490           22.242          0.296
+
+Table 4.3: Success rate of the methods in satisfying the stopping criterion ∥V pxk , λk q∥ ď 10´3 , along
+with the corresponding runtimes and iteration counts.
+
+
+    Furthermore, we compare the performance of all algorithms with termination criterion ∥V pxk , λk q∥
+ď ε under varying precision thresholds ε P t10´1 , 10´2 , 10´3 u for n “ 200. Each algorithm is termi-
+nated after 106 iterations, even if the stopping criterion is not satisfied. We run the experiment with
+10 different initializations and record the average number of iterations, the standard deviation of the
+number of iterations, the average runtime, and the standard deviation of the runtime (in seconds).
+The results are summarized in Tables 4.1–4.3.
+    For low-accuracy settings, such as ε “ 10´1 , EG requires the fewest iterations, whereas our method
+reaches the solution in less computational time. As the accuracy requirement increases, our method
+
+                                                   28
+not only attains the stopping criterion faster than the others but also consistently requires less com-
+putational time. Moreover, our method appears to be more stable, in the sense that its performance
+does not vary significantly across different initializations, as indicated by the standard deviation of
+both the number of iterations and the runtime.
+Data availability Not applicable.
+
+
+Declarations
+Competing interests The authors have no competing interests to declare.
+Acknowledgements The authors would like to thank the two anonymous reviewers for their com-
+ments and suggestions, which have helped to improve the quality of the presentation.
+
+
+References
+ [1] A. S. Antipin. On a method for convex programs using a symmetrical modification of the lagrange
+     function. Ekonomika i Matematicheskie Metody, 12(6):1164–1173, 1976.
+
+ [2] M. Arjovsky, S. Chintala, L. Bottou. Wasserstein generative adversarial networks. Proceed-
+     ings of the 34th International Conference on Machine Learning (ICML), 70:214–223, 2017.
+
+ [3] K. Arrow, L. Hurwicz, H. Uzawa. Studies in linear and nonlinear programming. Stanford
+     Mathematical Studies in the Social Sciences, Vol. II. Stanford University Press, Stanford, 1958.
+
+ [4] M. G. Azar, I. Osband, R. Munos. Minimax regret bounds for reinforcement learning. Pro-
+     ceedings of the 34th International Conference on Machine Learning (ICML), 70:263–272, 2017.
+
+ [5] H. H. Bauschke, P. L. Combettes. Convex analysis and motonone operator theory in Hilbert
+     spaces. Springer, London, 2017.
+
+ [6] L. M. Briceño-Arias, P. L. Combettes. A monotone+skew splitting model for composite
+     monotone inclusions in duality. SIAM Journal on Optimization, 21(4):1230-1250, 2011.
+
+ [7] K. Bhatia, K. Sridharan. Online learning with dynamics: A minimax perspective. Advances
+     in Neural Information Processing Systems, 33:15020–15030, 2020.
+
+ [8] R. I. Boţ. Conjugate Duality in Convex Optimization. Lecture Notes in Economics and Mathe-
+     matical Systems, Vol. 637, Springer, Berlin Heidelberg, 2010.
+
+ [9] R. I. Boţ, E. R. Csetnek, D.-K. Nguyen. Fast Optimistic Gradient Descent Ascent (OGDA)
+     method in continuous and discrete time. Foundations of Computational Mathematics, 25(1): 162–
+     222, 2025.
+
+[10] A. Böhm. Solving nonconvex-nonconcave min-max problems exhibiting weak Minty solutions.
+     Transactions on Machine Learning Research, 2023.
+
+[11] A. Böhm, M. Sedlmayer, E. R. Csetnek, R. I. Boţ. Two steps at a time-taking GAN
+     training in stride with Tseng’s method. SIAM Journal on Mathematics of Data Science, 4(2):750–
+     771, 2022.
+
+[12] J. F. Cai, S. Osher, Z. Shen. Linearized Bregman iterations for compressed sensing. Mathe-
+     matics of Computation, 78(267):1515–1536, 2009.
+
+[13] Y. Cai, A. Oikonomou, W. Zheng. Accelerated algorithms for constrained nonconvex-
+     nonconcave min-max optimization and comonotone inclusion. Proceedings of the 41th Interna-
+     tional Conference on Machine Learning (ICML), PMLR 235, 2024.
+
+
+
+                                                  29
+[14] Y. Cai, W. Zheng. Accelerated single-call methods for constrained min-max optimization. OPT
+     2022: Optimization for Machine Learning (NeurIPS 2022 Workshop), 2022.
+
+[15] V. Cevher, B. C. Vũ. A reflected forward-backward splitting method for monotone inclusions
+     involving Lipschitzian operators. Set-Valued and Variational Analysis, 29(1):163–174, 2021.
+
+[16] A. Chambolle, T. Pock. A first-order primal-dual algorithm for convex problems with applica-
+     tions to imaging. Journal of Mathematical Imaging and Vision, 40:120–145, 2011.
+
+[17] A. Chambolle, T. Pock. On the ergodic convergence rates of a first-order primal-dual algorithm.
+     Mathematical Programming, 159(1–2):253–287, 2016.
+
+[18] X. Chang, J. Yang, H. Zhang. A convex combination based primal-dual algorithm with line-
+     search for general convex-concave saddle point problems. arXiv:2401.08211, 2024.
+
+[19] L. Condat. A primal-dual splitting method for convex optimization involving Lipschitzian, Prox-
+     imable and linear composite terms. Journal of Optimization Theory and Applications, 158:460–
+     479, 2013.
+
+[20] B. Dai, A. Shaw, L. Li, L. Xiao, N. He, Z. Liu, J. Chen, L. Song. Sbeed: Convergent rein-
+     forcement learning with nonlinear function approximation. Proceedings of the 35th International
+     Conference on Machine Learning (ICML), 80:1125–1134, 2018.
+
+[21] D. Davis. Convergence rate analysis of primal-dual splitting schemes. SIAM Journal on Opti-
+     mization, 25(3):1912–1943, 2015.
+
+[22] J. Diakonikolas. Halpern iteration for near-optimal and parameter-free monotone inclusion and
+     strong solutions to variational inequalities. Proceedings of Machine Learning Research, 125:1–24,
+     2020.
+
+[23] F. Facchinei, J.-S. Pang. Finite-dimensional Variational Inequalities and Complementarity
+     Problems. Springer, New York, 2003.
+
+[24] T. Goldstein, B. O’Donoghue, S. Setzer, R. Baraniuk. Fast alternating direction optimiza-
+     tion methods. SIAM Journal on Imaging Sciences, 7(3):1588–1623, 2014.
+
+[25] N. Golowich, S. Pattathil, C. Daskalakis, A. Ozdaglar. last-iterate is slower than aver-
+     aged iterate in smooth convex-concave saddle point problems. Proceedings of 33rd Conference on
+     Learning Theory, PMLR 125:1758–1784, 2020.
+
+[26] N. Golowich, S. Pattathil, C. Daskalakis. Tight last-iterate convergence rates for no-regret
+     learning in multi-player games. Proceedings of the 34th International Conference on Neural In-
+     formation Processing Systems, 33(1744):20766–20778, 2020
+
+[27] I. Goodfellow, J. Pouget-Abadie, M. Mirza, B. Xu, D. Warde-Farley, S. Ozair, A.
+     Courville, Y. Bengio. Generative adversarial nets. Proceedings of the 27th International Con-
+     ference on Neural Information Processing Systems, 2:2672–2680, 2014.
+
+[28] E. Gorbunov, N. Loizou, G. Gidel. Extragradient method: Op1{Kq last-iterate convergence
+     for monotone variational inequalities and connections with cocoercivity. Proceedings of the 25th
+     International Conference on Artificial Intelligence and Statistics, 151:366-402, 2022.
+
+[29] G. M. Korpelevich. The extragradient method for finding saddle points and other problems.
+     Èkonomika i Matematicheskie Metody, 12(4):747–756, 1976.
+
+[30] D. Kim Accelerated proximal point method for maximally monotone operators. Mathematical
+     Programming, 190: 57–87, (2021)
+
+[31] B. Halpern. Fixed points of nonexpanding maps. Bulletin of the American Mathematical Society,
+     73(6):957–961, 1967.
+
+                                                 30
+[32] E. Y. Hamedani, N. S. Aybat. A primal-dual algorithm with line search for general convex-
+     concave saddle point problems. SIAM Journal on Optimization, 31(2):1299–1329, 2021.
+
+[33] N. He, A. Juditsky. A, Nemirovski. Mirror Prox algorithm for multi-term composite min-
+     imization and semi-separable problems. Computational Optimization and Applications, 61:275–
+     319, 2015.
+
+[34] F. Jiang, X. Cai, Z. Wu, D. Han. Approximate first-order primal-dual algorithms for saddle
+     point problems. Mathematics of Computation, 90(329):1227–1262, 2021.
+
+[35] A. Juditsky, A. Nemirovski. First order methods for nonsmooth convex large-scale optimzation
+     II: Utilizing problem’s structure. Optimization for Machine Learning, 30:149–183, 2011.
+
+[36] D. Levy, Y. Carmon, J. C. Duchi, A. Sidford. Large-scale methods for distributionally robust
+     optimization. Proceedings of the 34th International Conference on Neural Information Processing
+     Systems, 33(742):8847-8860, 2020.
+
+[37] F. Lin, X. Fang, Z. Gao. Distributionally robust optimization: A review on theory and appli-
+     cations. Numerical Algebra, Control and Optimization, 12(1):159–212, 2022.
+
+[38] Q. Lin, S. Nadarajah, N. Soheili. A level-set method for convex optimization with a feasible
+     solution path. SIAM Journal on Optimization, 28(4):3290–3311, 2018.
+
+[39] Y. Luo, Q. Tran-Dinh. Extragradient-type methods for co-monotone root-finding prob-
+     lems. 2022. https://www.researchgate.net/publication/363281222_Extragradient-Type_
+     Methods_for_Co-Monotone_Root-Finding_Problems
+
+[40] Y. Malitsky. Projected reflected gradient methods for monotone variational inequalities. SIAM
+     Journal on Optimization, 25(1):502–520, 2015.
+
+[41] Y. Malitsky, M. K. Tam. A forward-backward splitting method for monotone inclusions without
+     cocoercivity. SIAM Journal on Optimization, 30(2):1451–1472, 2020.
+
+[42] P. E. Maingé. Accelerated proximal algorithms with a correction term for monotone inclusions.
+     Applied Mathematics and Optimization, 84:2027–2061, 2021.
+
+[43] P. E. Maingé, A. Weng-Law. Fast continuous dynamics inside the graph of maximally mono-
+     tone operators. Set-Valued and Variational Analysis, 31:5, 2023.
+
+[44] A. Nemirovski. Prox-method with rate of convergence Op1{tq for variational inequalities with
+     Lipschitz continuous monotone operators and smooth convex-concave saddle point problems. SIAM
+     Journal on Optimization, 15(1):229–251, 2004.
+
+[45] Y. Nesterov. Gradient methods for minimizing composite functions. Mathematical Program-
+     ming, 140(1):125–161, 2013.
+
+[46] Y. Nesterov. Introductory Lectures on Convex Optimization: A Basic Course. Applied Opti-
+     mization, Vol. 87, Kluwer Academic Publishers, Amsterdam, 2004.
+
+[47] L. D. Popov. A modification of the Arrow-Hurwicz method for search of saddle points. Mathe-
+     matical notes of the Academy of Sciences of the USSR, 28(5):845-848, 1980.
+
+[48] M. Sedlmayer, D.-K. Nguyen, R. I. Boţ. A fast optimistic method for monotone variational
+     inequalities. Proceedings of the 40th International Conference on Machine Learning (ICML),
+     202:30406–30438, 2023.
+
+[49] Q. Tran-Dinh. Extragradient-type methods with Op1{kq last-iterate convergence rates for co-
+     hypomonotone inclusions. Journal of Global Optimization, 89(1):197–221, 2024.
+
+
+
+                                                31
+[50] Q. Tran-Dinh. A unified convergence rate analysis of the accelerated smoothed gap reduction
+     algorithm. Optimization Letters, 16:1235–1257, 2022.
+[51] Q. Tran-Dinh. Proximal alternating penalty algorithmsfor nonsmooth constrained convex opti-
+     mization. Computational Optimization and Applications, 72(1):1–43, 2019.
+[52] Q. Tran-Dinh. Sublinear convergence rates of extragradient-type methods: a survey on classical
+     and recent developments. arXiv:2303.17192, 2023.
+[53] Q. Tran-Dinh, O. Fercoq, V. Cevher. A smooth primal-dual optimization framework for
+     nonsmooth composite convex minimization. SIAM Journal on Optimization, 28(1):96–134, 2018.
+[54] Q. Tran-Dinh, Y. Luo. Halpern-type accelerated and splitting algorithms for monotone inclu-
+     sions. arXiv:2110.08150, 2021.
+[55] Q. Tran-Dinh, Y. Zhu. Non-stationary first-order primal-dual algorithms with faster conver-
+     gence rates. SIAM Journal on Optimization, 30(4):2866–2896, 2020.
+[56] P. Tseng. A modified forward-backward splitting method for maximal monotone mappings. SIAM
+     Journal on Control and Optimization, 38(2):431–446, 2000.
+[57] T. Valkonen. Inertial, corrected, primal-dual proximal splitting. SIAM Journal on Optimization,
+     30(2):1391–1420, 2020.
+[58] C. Y. Wrei, C. W. Lee, M. X. Zhang, H. P. Luo. Linear last-iterate convergence in con-
+     strained saddle-point optimization. The 9th International Conference on Learning Representations
+     (ICLR), 2021.
+[59] Y. Xu. Accelerated first-order primal-dual proximal methods for linearly constrained composite
+     convex programming. SIAM Journal on Optimization, 27(3):1459–1484, 2017.
+[60] T. Yoon, E. K. Ryu. Accelerated algorithms for smooth convex-concave minimax problems with
+     Op1{k 2 q rate on squared gradient norm. Proceedings of the 38th International Conference on
+     Machine Learning (ICML), 139:12098–12109, 2021.
+[61] M. Zhu, T. Chan. An efficient primal-dual hybrid gradient algorithm for total variation image
+     restoration. CAM Report 08-34, UCLA, Los Angeles, CA, USA, 2008. https://ww3.math.ucla.
+     edu/camreport/cam08-34.pdf
+
+
+A     Auxiliary results
+In the first part of the appendix, we provide some basic auxiliary results for the analysis carried out
+in the paper.
+    The following result was introduced as Lemma A.5 in [9].
+Lemma A.1. Let a ě 1 and pqk qkě0 be a bounded sequence in H such that
+                                 ˆ                    ˙
+                                          k
+                            lim qk`1 ` pqk`1 ´ qk q “ p P H.
+                          kÑ`8            a
+Then limkÑ`8 qk “ p.
+   The following result concerns quasi-Féjer monotone sequences and is a particular instance of
+Lemma 5.31 in [5].
+Lemma A.2. Let pak qkě0 , pbk qkě0 , and pdk qkě0 be sequences of real numbers. Assume
+                                                                                    ř that pak qkě0
+is bounded from below, and pbk qkě0 and pdk qkě0 are nonnegative sequences such that kě0 dk ă `8.
+If
+                                  ak`1 ď p1 ` dk q ak ´ bk @k ě 0,
+then the following statements are true:
+
+                                                  32
+                                                     ř
+  (i) the sequence pbk qkě0 is summable, i.e.,           kě0 bk ă `8;
+
+ (ii) the sequence pak qkě0 is convergent.
+   To show the convergence of the sequence of generated iterates we will use the following so-called
+Opial Lemma [5].
+Lemma A.3. Let S Ď H be a nonempty set and pzk qkě0 Ď H a sequence that satisfies the following
+assumptions:
+  (i) for every z˚ P S, limkÑ`8 ∥zk ´ z˚ ∥ exists;
+ (ii) every weak sequential cluster point of pzk qkě0 belongs to S.
+Then pzk qkě0 converges weakly to an element in S.
+    The convergence analysis also uses the following result.
+Lemma A.4. Let a, b, c P R such that a ‰ 0 and b2 ´ ac ď 0. The following statements are true:
+  (i) if a ą 0, then
+                                        a ∥x∥2 ` 2b xx, yy ` c ∥y∥2 ě 0   @x, y P H;
+ (ii) if a ă 0, then
+                                        a ∥x∥2 ` 2b xx, yy ` c ∥y∥2 ď 0   @x, y P H.
+
+
+B     Missing proofs
+Proof of Lemma 2.4. Recall that by (2.8), we have for all k ě 1
+                                uλ,s,k “ 2λ pzk ´ z˚ q ` 2k pzk ´ zk´1 q ` sγkvk .
+Similarly,
+                    uλ,s,k`1 “ 2λ pzk`1 ´ z˚ q ` 2 pk ` 1q pzk`1 ´ zk q ` sγ pk ` 1q vk`1 .         (B.1)
+After subtraction and by using (2.7), we find that
+         uλ,s,k`1 ´ uλ,s,k
+       “ 2 pλ ` 1 ´ αq pzk`1 ´ zk q ` 2 pk ` αq pzk`1 ´ zk q ´ 2k pzk ´ zk´1 q
+         ` sγvk`1 ` sγk pvk`1 ´ vk q                                                                (B.2)
+                                                        ´                    ¯
+       “ 2 pλ ` 1 ´ αq pzk`1 ´ zk q ´ p2c ´ sq γvk`1 ´ γ p2 ´ sqk ` 2 pα ´ cq pvk`1 ´ vk q .
+
+For all k ě 1 we have
+         1´                          ¯                                   1
+            ∥uλ,s,k`1 ∥2 ´ ∥uλ,s,k ∥2 “ xuλ,s,k`1 , uλ,s,k`1 ´ uλ,s,k y ´ ∥uλ,s,k`1 ´ uλ,s,k ∥2 ,   (B.3)
+         2                                                               2
+and for all k ě 0
+                                    ´                            ¯
+                   2λ pα ´ 1 ´ λq ∥zk`1 ´ z˚ ∥2 ´ ∥zk ´ z˚ ∥2
+                                                                                                    (B.4)
+                  “ 4λ pα ´ 1 ´ λq xzk`1 ´ z˚ , zk`1 ´ zk y ´ 2λ pα ´ 1 ´ λq ∥zk`1 ´ zk ∥2 .
+We use (B.1) and (B.2) to derive for all k ě 1
+      xuλ,s,k`1 , uλ,s,k`1 ´ uλ,s,k y
+    “ 4λ pλ ` 1 ´ αq xzk`1 ´ z˚ , zk`1 ´ zk y ´ 2λγ p2c ´ sq xzk`1 ´ z˚ , vk`1 y
+            ´                       ¯
+      ´ 2λγ p2 ´ sqk ` 2 pα ´ cq xzk`1 ´ z˚ , vk`1 ´ vk y ` 4 pλ ` 1 ´ αq pk ` 1q ∥zk`1 ´ zk ∥2
+         ´                         ¯
+      ` 2 s pλ ` 1 ´ αq ` s ´ 2c γ pk ` 1q xzk`1 ´ zk , vk`1 y                                      (B.5)
+           ´                       ¯
+      ´ 2γ p2 ´ sqk ` 2 pα ´ cq pk ` 1q xzk`1 ´ zk , vk`1 ´ vk y
+                                              ´                    ¯
+      ´ s p2c ´ sq γ 2 pk ` 1q ∥vk`1 ∥2 ´ sγ 2 p2 ´ sqk ` 2 pα ´ cq pk ` 1q xvk`1 , vk`1 ´ vk y ,
+
+                                                          33
+and
+                   1
+                  ´ ∥uλ,s,k`1 ´ uλ,s,k ∥2
+                   2
+                 “´2 pλ ` 1 ´ αq2 ∥zk`1 ´ zk ∥2 ` 2 p2c ´ sq pλ ` 1 ´ αq γ xzk`1 ´ zk , vk`1 y
+                     1                        1 ´                        ¯2
+                  ´ p2c ´ sq2 γ 2 ∥vk`1 ∥2 ´ γ 2 p2 ´ sqk ` 2 pα ´ cq ∥vk`1 ´ vk ∥2                (B.6)
+                     2              ´         2           ¯
+                   ` 2 pλ ` 1 ´ αq γ p2 ´ sqk ` 2 pα ´ cq xzk`1 ´ zk , vk`1 ´ vk y
+                        ´                    ¯
+                   ´ γ 2 p2 ´ sqk ` 2 pα ´ cq p2c ´ sq xvk`1 , vk`1 ´ vk y .
+
+By plugging (B.5) and (B.6) into (B.3), we get for all k ě 1
+   1´                            ¯
+       ∥uλ,s,k`1 ∥2 ´ ∥uλ,s,k ∥2
+   2
+  “ 4λ pλ ` 1 ´ αq xzk`1 ´ z˚ , zk`1 ´ zk y
+                                           ´                    ¯
+    ´ 2 p2c ´ sq λγ xzk`1 ´ z˚ , vk`1 y ´ 2 p2 ´ sqk ` 2 pα ´ cq λγ xzk`1 ´ z˚ , vk`1 ´ vk y
+                                                       1 ´                       ¯2
+    ` 2 pλ ` 1 ´ αq p2k ` α ` 1 ´ λq ∥zk`1 ´ zk ∥2 ´ γ 2 p2 ´ sqk ` 2 pα ´ cq ∥vk`1 ´ vk ∥2
+                                                       2
+         ´´                         ¯                             ¯                                (B.7)
+    ` 2γ s pλ ` 1 ´ αq ` s ´ 2c pk ` 1q ` pλ ` 1 ´ αq p2c ´ sq xzk`1 ´ zk , vk`1 y
+         ´                        ¯
+    ´ 2γ p2 ´ sqk ` 2 pα ´ cq pk ` α ´ λq xzk`1 ´ zk , vk`1 ´ vk y
+         1
+       ´ γ 2 p2c ´ sq p2sk ` s ` 2cq ∥vk`1 ∥2
+         2´                      ¯`
+       ´ γ 2 p2 ´ sqk ` 2 pα ´ cq sk ` 2c xvk`1 , vk`1 ´ vk y .
+                                            ˘
+
+
+Furthermore, for all k ě 1 we have
+       ´                         ¯                         ´                    ¯
+   2λγ p2 ´ sqpk ` 1q ` 2 pα ´ cq xzk`1 ´ z˚ , vk`1 y ´ 2λγ p2 ´ sqk ` 2 pα ´ cq xzk ´ z˚ , vk y
+        ´                    ¯`                                   ˘
+ “ 2λγ p2 ´ sqk ` 2 pα ´ cq xzk`1 ´ z˚ , vk`1 y ´ xzk ´ z˚ , vk y
+      ` 2λγp2 ´ sq xzk`1 ´ z˚ , vk`1 y
+                                       ´                    ¯                                      (B.8)
+ “ 2λγp2 ´ sq xzk`1 ´ z˚ , vk`1 y ` 2λγ p2 ´ sqk ` 2 pα ´ cq xzk`1 ´ z˚ , vk`1 ´ vk y
+        ´                       ¯
+   ´ 2λγ p2 ´ sqk ` 2 pα ´ cq xzk`1 ´ zk , vk`1 ´ vk y
+        ´                       ¯
+   ` 2λγ p2 ´ sqk ` 2 pα ´ cq xzk`1 ´ zk , vk`1 y ,
+
+and
+                 1 2´                          ¯´              ¯
+                   γ p2 ´ sqpk ` 1q ` 2 pα ´ cq s pk ` 1q ` 2c ∥vk`1 ∥2
+                 2
+                     1 ´                    ¯´       ¯
+                  ´ γ 2 p2 ´ sqk ` 2 pα ´ cq sk ` 2c ∥vk ∥2
+                     2                                                                             (B.9)
+                     ´                   ¯        ´                     1              ¯
+                “ γ p2 ´ sqk ` 2 pα ´ cq psk ` 2cq xvk`1 , vk`1 ´ vk y ´ ∥vk`1 ´ vk ∥2
+                   2
+                                                                        2
+                     1 2`
+                  ` γ p2 ´ sqp2ks ` 2c ` sq ` 2pα ´ cqs ∥vk`1 ∥2 .
+                                                        ˘
+                     2
+Summing (B.4), (B.7), (B.8) and (B.9), yields (2.10) for every k ě 1.
+
+
+
+
+                                                      34
+Proof of Lemma 2.5. (i) By the definition of Gλ,s,k in (2.9), we have for every k ě 2
+    Gλ,s,k`1 ´ Gλ,s,k
+                             “`                          ˘
+ “ Eλ,s,k`1 ´ Eλ,s,k ´ 2γ    p2 ´ sq pk ` 1q ` 2 pα ´ cq pk ` 1q xzk`1 ´ zk , F pzk`1 q ´ F pwk qy
+                              `                       ˘                                  ‰
+                            ´ p2 ´ sq k ` 2 pα ´ cq k xzk ´ zk´1 , F pzk q ´ F pwk´1 qy
+                ”`                            ˘a
+      ` γ 4 L2 c p2 ´ sq pk ` 1q ` 2 pα ´ cq      p2 ´ sq pk ` 1q ` 2 pα ´ cq ∥vk`1 ´ vk ∥2
+                                           ˘a                                       ı              (B.10)
+                     `                                                            2
+                   ´ p2 ´ sq k ` 2 pα ´ cq     p2 ´ sq k ` 2 pα ´ cq ∥vk ´ vk´1 ∥
+             ”`
+      ` γ 3 L p2 ´ sq pk ` 1q ` 2 pα ´ cq pk ` α ` 1 ´ cq ∥vk`1 ´ vk ∥2
+                                           ˘
+                                                                     ı
+                   `                     ˘                         2
+                 ´ p2 ´ sq k ` 2 pα ´ cq pk ` α ´ cq ∥vk ´ vk´1 ∥ .
+
+From (2.10), using the notations in (2.11), we have that for all k ě 2
+            Eλ,s,k`1 ´ Eλ,s,k
+                                                 ´                            ¯
+         “ ´4 pc ´ 1q λγ xzk`1 ´ z˚ , vk`1 y ` 2 ω3 k ` pλ ` 1 ´ αq pα ` 1q ∥zk`1 ´ zk ∥2
+           ` 2γ pω1 k ` ω2 q xzk`1 ´ zk , vk`1 y ´ γ 2 pk ` αq ω0 k ` 2ω6 ∥vk`1 ´ vk ∥2
+                                                              `           ˘
+                         `            ˘
+           ´ 2γ pk ` αq ω0 k ` 2ω6 xzk`1 ´ zk , vk`1 ´ vk y
+                                                                                                     (B.11)
+           ` γ 2 ω4 k ` p1 ´ cq p2c ` sq ` sω6 ∥vk`1 ∥2
+                 `                               ˘
+
+         ď ´4 pc ´ 1q λγ xzk`1 ´ z˚ , vk`1 y ` 2ω3 k ∥zk`1 ´ zk ∥2 ` γ 2 ω4 k ` sω6 ∥vk`1 ∥2
+                                                                        `          ˘
+
+           ` 2γ pω1 k ` ω2 q xzk`1 ´ zk , vk`1 y ´ γ 2 pk ` αq ω0 k ` 2ω6 ∥vk`1 ´ vk ∥2
+                                                              `           ˘
+                         `            ˘
+           ´ 2γ pk ` αq ω0 k ` 2ω6 xzk`1 ´ zk , vk`1 ´ vk y ,
+where the inequality follows from 0 ď λ ď α ´ 1 and 1 ă c. Plugging (B.11) into (B.10) and using
+again (2.11), yields for all k ě 2
+         Gλ,s,k`1 ´ Gλ,s,k
+                                                      `           ˘
+    ď ´4 pc ´ 1q λγ xzk`1 ´ z˚ , vk`1 y ´ 2γ pk ` αq ω0 k ` 2ω6 xzk`1 ´ zk , vk`1 ´ vk y
+            “`                  ˘
+      ´ 2γ ω0 pk ` 1q ` 2ω6 pk ` 1q xzk`1 ´ zk , F pzk`1 q ´ F pwk qy
+                `          ˘                                    ‰
+             ´ ω0 k ` 2ω6 k xzk ´ zk´1 , F pzk q ´ F pwk´1 qy
+                ”`                   ˘a
+      ` γ 4 L2 c ω0 pk ` 1q ` 2ω6        ω0 pk ` 1q ` 2ω6 ∥vk`1 ´ vk ∥2
+                                 ˘a                           ı
+                                     ω0 k ` 2ω6 ∥vk ´ vk´1 ∥2
+                    `
+                   ´ ω0 k ` 2ω6                                                                      (B.12)
+              ”`
+      ` γ 3 L ω0 pk ` 1q ` 2ω6 pk ` α ` 1 ´ cq ∥vk`1 ´ vk ∥2
+                                   ˘
+                                                          ı
+                ´ ω0 k ` 2ω6 pk ` α ´ cq ∥vk ´ vk´1 ∥2
+                  `          ˘
+         ´                                                                                   ¯
+      ` 2 pω1 k ` ω2 q γ xzk`1 ´ zk , vk`1 y ` 2ω3 k ∥zk`1 ´ zk ∥2 ` γ 2 ω4 k ` sω6 ∥vk`1 ∥2
+                                                                        `          ˘
+
+      ´ γ 2 pk ` αq ω0 k ` 2ω6 ∥vk`1 ´ vk ∥2 .
+                    `            ˘
+
+Our next aim is to derive upper estimates for the first two terms on the right-hand side of (B.12),
+which will eventually simplify the following three terms.
+   On the one hand, from the Cauchy-Schwarz inequality and (2.6), we have for all k ě 1
+     ´4 pc ´ 1q λγ xzk`1 ´ z˚ , vk`1 y “ ´4 pc ´ 1q λγ xzk`1 ´ z˚ , ξk`1 ` F pwk qy
+  “ ´4 pc ´ 1q λγ xzk`1 ´ z˚ , ξk`1 ` F pzk`1 qy ` 4 pc ´ 1q λγ xzk`1 ´ z˚ , F pzk`1 q ´ F pwk qy
+  ď ´4 pc ´ 1q λγ xzk`1 ´ z˚ , ξk`1 ` F pzk`1 qy ` 4 pc ´ 1q λγ ∥zk`1 ´ z˚ ∥ ∥F pzk`1 q ´ F pwk q∥
+  ď ´4 pc ´ 1q λγ xzk`1 ´ z˚ , ξk`1 ` F pzk`1 qy ` 4 pc ´ 1q λγ ∥zk`1 ´ z˚ ∥ ∥vk`1 ´ vk ∥            (B.13)
+  ď ´4 pc ´ 1q λγ xzk`1 ´ z˚ , ξk`1 ` F pzk`1 qy
+            4 pc ´ 1q2                               ?
+     `           ?     λ2 ∥zk`1 ´ z˚ ∥2 ` γ 2 pk ` 1q k ` 1 ∥vk`1 ´ vk ∥2 .
+         pk ` 1q k ` 1
+
+                                                     35
+On the other hand, the monotonicity of M ` F , that ξk P M pzk q and ξk`1 P M pzk`1 q, and (2.7),
+yield for every k ě 2
+                       `          ˘
+         ´2γ pk ` αq ω0 k ` 2ω6 xzk`1 ´ zk , vk`1 ´ vk y
+                     `          ˘
+       ď 2γ pk ` αq ω0 k ` 2ω6 xzk`1 ´ zk , pξk`1 ` F pzk`1 q ´ vk`1 q ´ pξk ` F pzk q ´ vk qy
+                     `          ˘
+       “ 2γ pk ` αq ω0 k ` 2ω6 xzk`1 ´ zk , pF pzk`1 q ´ F pwk qq ´ pF pzk q ´ F pwk´1 qqy
+                     `          ˘
+       “ 2γ pk ` αq ω0 k ` 2ω6 xzk`1 ´ zk , F pzk`1 q ´ F pwk qy
+                        `          ˘
+         ´ 2γ pk ` αq ω0 k ` 2ω6 xzk`1 ´ zk , F pzk q ´ F pwk´1 qy
+                     `          ˘
+       “ 2γ pk ` αq ω0 k ` 2ω6 xzk`1 ´ zk , F pzk`1 q ´ F pwk qy
+               `           ˘
+          ´ 2γ ω0 k ` 2ω6 k xzk ´ zk´1 , F pzk q ´ F pwk´1 qy
+                                                                                               (B.14)
+          ` 2γ 2 c ω0 k ` 2ω6 xvk`1 , F pzk q ´ F pwk´1 qy
+                  `          ˘
+
+          ` 2γ 2 pk ` α ´ cq ω0 k ` 2ω6 xvk`1 ´ vk , F pzk q ´ F pwk´1 qy
+                             `           ˘
+            “`                 ˘
+       “ 2γ ω0 pk ` 1q ` 2ω6 pk ` 1q xzk`1 ´ zk , F pzk`1 q ´ F pwk qy
+                 `          ˘                                 ‰
+              ´ ω0 k ` 2ω6 k xzk ´ zk´1 , F pzk q ´ F pwk´1 qy
+         ` 2γ pω5 pk ` 1q ` ω7 q xzk`1 ´ zk , F pzk`1 q ´ F pwk qy
+         ` 2γ 2 c ω0 k ` 2ω6 xvk`1 , F pzk q ´ F pwk´1 qy
+                 `          ˘
+
+         ` 2γ 2 pk ` α ´ cq ω0 k ` 2ω6 xvk`1 ´ vk , F pzk q ´ F pwk´1 qy ,
+                            `           ˘
+
+
+where we use that ω7 “ p2ω6 ´ ω0 qpα ´ 1q.
+   By Young’s inequality and (2.6), using that ω5 , ω7 ą 0, we obtain for all k ě 2
+            ´               ¯
+         2γ ω5 pk ` 1q ` ω7 xzk`1 ´ zk , F pzk`1 q ´ F pwk qy
+         a                ´                                                            ¯
+       ď ω5 pk ` 1q ` ω7 ∥zk`1 ´ zk ∥2 ` γ 2 pω5 pk ` 1q ` ω7 q ∥F pzk`1 q ´ F pwk q∥2               (B.15)
+         a                ´                                                   ¯
+       ď ω5 pk ` 1q ` ω7 ∥zk`1 ´ zk ∥2 ` γ 2 pω5 pk ` 1q ` ω7 q ∥vk`1 ´ vk ∥2 .
+
+In addition, by using (2.6), for all k ě 2 we derive
+
+         2γ 2 c ω0 k ` 2ω6 xvk`1 , F pzk q ´ F pwk´1 qy
+               `           ˘
+              ´`            ˘a                                      a                    ¯
+      ď γ 2 c ω0 k ` 2ω6        ω0 k ` 2ω6 ∥F pzk q ´ F pwk´1 q∥2 ` ω0 k ` 2ω6 ∥vk`1 ∥2
+              ´                  ˘a                              a                    ¯
+      ď γ 2 c γ 2 L2 ω0 k ` 2ω6      ω0 k ` 2ω6 ∥vk ´ vk´1 ∥2 ` ω0 k ` 2ω6 ∥vk`1 ∥2
+                      `
+                    ”`                  ˘a
+      “ ´ γ 4 L2 c ω0 pk ` 1q ` 2ω6          ω0 pk ` 1q ` 2ω6 ∥vk`1 ´ vk ∥2
+                                     ˘a                           ı
+                                         ω0 k ` 2ω6 ∥vk ´ vk´1 ∥2
+                         `
+                        ´ ω0 k ` 2ω6
+                                       ˘a                                       a
+          ` γ 4 L2 c ω0 pk ` 1q ` 2ω6     ω0 pk ` 1q ` 2ω6 ∥vk`1 ´ vk ∥2 ` γ 2 c ω0 k ` 2ω6 ∥vk`1 ∥2 ,
+                    `
+
+and
+                       2γ 2 ω0 k ` 2ω6 pk ` α ´ cq xvk`1 ´ vk , F pzk q ´ F pwk´1 qy
+                            `            ˘
+
+                     ď 2γ 3 L ω0 k ` 2ω6 pk ` α ´ cq ∥vk`1 ´ vk ∥ ∥vk ´ vk´1 ∥
+                              `             ˘
+                                                      ´                             ¯
+                     ď γ 3 L ω0 k ` 2ω6 pk ` α ´ cq ∥vk`1 ´ vk ∥2 ` ∥vk ´ vk´1 ∥2
+                            `             ˘
+                               ”`                                                                    (B.16)
+                     ď ´γ 3 L ω0 pk ` 1q ` 2ω6 pk ` 1 ` α ´ cq ∥vk`1 ´ vk ∥2
+                                                  ˘
+                                                                            ı
+                                     `          ˘                         2
+                                    ´ ω0 k ` 2ω6 pk ` α ´ cq ∥vk ´ vk´1 ∥
+                       ` 2γ 3 L ω0 pk ` 1q ` 2ω6 pk ` 1 ` α ´ cq ∥vk`1 ´ vk ∥2 .
+                                  `                 ˘
+
+
+By plugging (B.15) and (B.16) into (B.14), and then combining the resulting estimate with (B.13),
+
+
+                                                     36
+we obtain for all k ě 2
+                                                         `         ˘
+          ´4 pc ´ 1q λγ xzk`1 ´ z˚ , vk`1 y ´ 2γ pk ` αq ω0 k ` 2ω6 xzk`1 ´ zk , vk`1 ´ vk y
+             “`                 ˘
+        ď 2γ ω0 pk ` 1q ` 2ω6 pk ` 1q xzk`1 ´ zk , F pzk`1 q ´ F pwk qy
+                 `           ˘                                  ‰
+               ´ ω0 k ` 2ω6 k xzk ´ zk´1 , F pzk q ´ F pwk´1 qy
+                    ”`                  ˘a
+          ´ γ 4 L2 c ω0 pk ` 1q ` 2ω6       ω0 pk ` 1q ` 2ω6 ∥vk`1 ´ vk ∥2
+                                     ˘a                          ı
+                                        ω0 k ` 2ω6 ∥vk ´ vk´1 ∥2
+                        `
+                       ´ ω0 k ` 2ω6
+                  ”`
+          ´ γ 3 L ω0 pk ` 1q ` 2ω6 pk ` α ` 1 ´ cq ∥vk`1 ´ vk ∥2
+                                      ˘
+                                                                                                     (B.17)
+                                                             ı
+                    ´ ω0 k ` 2ω6 pk ` α ´ cq ∥vk ´ vk´1 ∥2
+                      `          ˘
+
+                                                              4 pc ´ 1q2
+           ´ 4 pc ´ 1q λγ xzk`1 ´ z˚ , ξk`1 ` F pzk`1 qy `         ?     λ2 ∥zk`1 ´ z˚ ∥2
+                                                           pk ` 1q k ` 1
+             ´                             ¯                   a
+           ` pk ` αq ω0 k ` 2ω6 ´ µk γ 2 ∥vk`1 ´ vk ∥2 ` ω5 pk ` 1q ` ω7 ∥zk`1 ´ zk ∥2
+                        `          ˘
+                  a
+           ` γ 2 c ω0 k ` 2ω6 ∥vk`1 ∥2 ,
+
+where
+                      `           ˘       `                  ˘
+        µk “ pk ` αq ω0 k ` 2ω6 ´ 2γL ω0 pk ` 1q ` 2ω6 pk ` 1 ` α ´ cq
+                         ?                           a
+             ´ pk ` 1q k ` 1 ´ pω5 pk ` 1q ` ω7 q ω5 pk ` 1q ` ω7
+                                         ˘a
+             ´ γ 2 L2 c ω0 pk ` 1q ` 2ω6
+                       `
+                                             ω0 pk ` 1q ` 2ω6
+                            2
+                                `           ˘
+           “ ω0 p1 ´ 2γLqk ` 2ω6 ` ω0 α k ` 2ω6 α
+                    ´`                     ˘      `        ˘          ¯          ?
+             ´ 2γL 2 pω0 ` 2ω6 q ´ sω6 k ` ω0 ` 2ω6 pα ` 1 ´ cq ´ pk ` 1q k ` 1
+                                  a                                           ˘a
+             ´ pω5 pk ` 1q ` ω7 q ω5 pk ` 1q ` ω7 ´ γ 2 L2 c ω0 pk ` 1q ` 2ω6
+                                                              `
+                                                                                ω0 pk ` 1q ` 2ω6 .
+
+Finally, by summing (B.12) and (B.17), we get the estimate we want.
+   (ii) We observe that for all k ě 1
+                                                      1
+                             2ω0 λγk xzk ´ z˚ , vk y ` ω0 sγ 2 k 2 ∥vk ∥2
+                                  ˆ                   2                     ˙
+                             1                             1 2 2 2        2
+                            “ ω0 2sλγk xzk ´ z˚ , vk y ` s γ k ∥vk ∥
+                             s                             2
+                                  ˆ                                             ˙
+                             1      1                          2        2     2
+                            “ ω0      ∥2λ pzk ´ z˚ q ` sγkvk ∥ ´ 2λ ∥zk ´ z˚ ∥
+                             s      2
+and
+                                     sαγ 2 ω62
+            4λγω6 xzk ´ z˚ , vk y `            ∥vk ∥2
+                  ˆ                   α ´   2                ˙
+                                            sαγω6          2
+          “ 2λγω6 2 xzk ´ z˚ , vk y `                 ∥vk ∥
+                                         2 pα ´ 2q λ
+                                                                     2
+                  ¨ d                                                                           ˛
+                                                     c
+                        2 pα  ´   2q λ                    sαγω 6        2 pα ´ 2q λ
+          “ 2λγω6 ˝                    pzk ´ z˚ q `                vk ´             ∥zk ´ z˚ ∥2 ‚.
+                           sαγω6                       2 pα ´ 2q λ         sαγω6
+
+By using the identity
+                                             1´                     ¯
+                             ∥x∥2 ` ∥y∥2 “      ∥x ` y∥2 ` ∥x ´ y∥2         @x, y P H,
+                                             2
+we obtain for all k ě 1
+                   1
+        Eλ,s,k “     ∥uλ,s,k ∥2 ` 2λ pα ´ 1 ´ λq ∥zk ´ z˚ ∥2 ` 2λγ pω0 k ` 2ω6 q xzk ´ z˚ , vk y
+                   2
+
+                                                        37
+                   1
+                ` γ 2 pω0 k ` 2ω6 q psk ` 2cq ∥vk ∥2
+                   2
+                1
+              “ ∥2λ pzk ´ z˚ q ` 2k pzk ´ zk´1 q ` sγkvk ∥2
+                2     ˆ                               ˙
+                                 αpω0 ` s ` 2q ´ 4                      1
+                ` 2λ α ´ 1 ´                         λ ∥zk ´ z˚ ∥2 ` ω0 ∥2λ pzk ´ z˚ q ` sγkvk ∥2
+                                         sα                            2s
+                           d                           c                  2
+                              2 pα ´ 2q λ                    sαγω6
+                ` 2λγω6                   pzk ´ z˚ q `                vk
+                                 sαγω6                    2 pα ´ 2q λ
+                                                    2sαω62
+                       ˆ                                    ˙
+                   1 2 `
+                                                              ∥vk ∥2
+                                       ˘
+                ` γ 2 ω0 c ` sω6 k ` 4ω6 c ´
+                   2                                 α´2
+                s ´ ω0
+              “         ∥2λ pzk ´ z˚ q ` 2k pzk ´ zk´1 q ` sγkvk ∥2
+                  2s ˆ                                ˙
+                                 αpω0 ` s ` 2q ´ 4                     1
+                ` 2λ α ´ 1 ´                         λ ∥zk ´ z˚ ∥2 ` ω0 k 2 ∥zk ´ zk´1 ∥2
+                                         sα                            s
+                   1
+                ` ω0 ∥4λ pzk ´ z˚ q ` 2k pzk ´ zk´1 q ` 2sγkvk ∥2
+                   4s
+                           d                           c                  2
+                              2 pα ´ 2q λ                    sαγω6
+                ` 2λγω6                   pzk ´ z˚ q `                vk
+                                 sαγω6                    2 pα ´ 2q λ
+                                                 sαω62
+                      ˆ                                ˙
+                ` γ 2 ω0 c ` sω6 k ` 2cω6 ´               ∥vk ∥2 .
+                       `           ˘
+                                                 α´2
+Consequently, for all k ě 2
+                       `            ˘
+ Gλ,s,k “ Eλ,s,k ´ 2γ ω0 k ` 2ω6 k xzk ´ zk´1 , F pzk q ´ F pwk´1 qy
+                                   ˘a
+          ` γ 4 L2 c ω0 k ` 2ω6       ω0 k ` 2ω6 ∥vk ´ vk´1 ∥2 ` γ 3 L ω0 k ` 2ω6 pk ` α ´ cq ∥vk ´ vk´1 ∥2
+                     `                                                `          ˘
+
+          s ´ ω0
+        “          ∥2λ pzk ´ z˚ q ` 2k pzk ´ zk´1 q ` sγkvk ∥2
+            2s ˆ                                   ˙
+                              αpω0 ` s ` 2q ´ 4                    1
+          ` 2λ α ´ 1 ´                            λ ∥zk ´ z˚ ∥2 ` ω0 k 2 ∥zk ´ zk´1 ∥2
+                                      sα                           s
+              1
+          ` ω0 ∥4λ pzk ´ z˚ q ` 2k pzk ´ zk´1 q ` 2sγkvk ∥2
+             4s
+                        d                           c                 2
+                           2 pα ´ 2q λ                   sαγω6
+          ` 2λγω6                      pzk ´ z˚ q `               vk
+                              sαγω6                   2 pα ´ 2q λ
+                                              sαω62
+                 ˆ                                  ˙
+               2
+                                                      ∥vk ∥2
+                   `             ˘
+          `γ         ω0 c ` sω6 k ` 2cω6 ´
+                                              α´2
+                 `             ˘
+          ´ 2γ ω0 k ` 2ω6 k xzk ´ zk´1 , F pzk q ´ F pwk´1 qy
+                                   ˘a
+          ` γ 4 L2 c ω0 k ` 2ω6       ω0 k ` 2ω6 ∥vk ´ vk´1 ∥2 ` γ 3 L ω0 k ` 2ω6 pk ` α ´ cq ∥vk ´ vk´1 ∥2 .
+                     `                                                `          ˘
+
+                                   1
+We use relation (2.6) and 0 ă γ ă 2L to verify that for all k ě 2
+         1
+           ω0 k 2 ∥zk ´ zk´1 ∥2 ´ 2ω0 γk 2 xzk ´ zk´1 , F pzk q ´ F pwk´1 qy ` ω0 γ 3 Lk 2 ∥vk ´ vk´1 ∥2
+         2     ˆ                                                                                          ˙
+              2 1               2                                              2                        2
+       ě ω0 k       ∥zk ´ zk´1 ∥ ´ 2γ xzk ´ zk´1 , F pzk q ´ F pwk´1 qy ` 2γ ∥F pzk q ´ F pwk´1 q∥
+                  2
+       ě0
+and
+       1 2 2                                                              16ω62 s 4 2
+          ω0 k ∥zk ´ zk´1 ∥2 ´ 4ω6 γk xzk ´ zk´1 , F pzk q ´ F pwk´1 qy `    2   γ L ∥vk ´ vk´1 ∥2
+       4s                                                                  ω0
+       1 2 2                                                              16ω62 s 2
+   ě      ω0 k ∥zk ´ zk´1 ∥2 ´ 4ω6 γk xzk ´ zk´1 , F pzk q ´ F pwk´1 qy `        γ ∥F pzk q ´ F pwk´1 q∥2
+       4s                                                                  ω02
+
+                                                       38
+   ě 0.
+
+Since ω0 “ 2 ´ s,
+                             s ´ ω0   s´1            αpω0 ` s ` 2q ´ 4   4pα ´ 1q
+                                    “     ą 0,                         “          ,
+                               2s      s                    sα              sα
+and
+                                          1      1      1
+                                            ω0 “ ω0 ` ω02 .
+                                          s      2      2s
+Therefore there exists a positive integer k1 ě 2 such that for all k ě k1 it holds
+                             1
+                 Gλ,s,k ě       ω0 ∥4λ pzk ´ z˚ q ` 2k pzk ´ zk´1 q ` 2sγkvk ∥2
+                             4s                             ˆ                    ˙
+                                 1 2 2               2                 4pα ´ 1q
+                             ` ω0 k ∥zk ´ zk´1 ∥ ` 2λ α ´ 1 ´                   λ ∥zk ´ z˚ ∥2 ,
+                                4s                                        sα
+
+which is the desired inequality.
+
+Proof of Lemma 2.6. (i) For k ě 1 and the quadratic expression in Rk we calculate
+
+           ∆1k                 2      2
+                                        ´        a                  ¯´         a                   ¯
+                “ pω1 k ` ω2 q   ´ 2δ     ω3 k `  ω 5 pk ` 1q ` ω 7   ω4 k  ` c  ω0 k ` 2ω6 ` sω 6
+           4γ 2
+                                               ´    a                           a                 ¯
+                “ ω12 ´ 2δ 2 ω3 ω4 k 2 ´ 2δ 2 ω3 c ω0 k ` 2ω6 ` sω6 ` ω4 ω5 pk ` 1q ` ω7 k
+                  `                ˘              `                       ˘
+                                            ´ a                   ¯a
+                  ` 2ω1 ω2 k ` ω22 ´ 2δ 2 c ω0 k ` 2ω6 ` sω6          ω5 pk ` 1q ` ω7 .
+     `                ˘
+Since ω12 ´ 2δ 2 ω3 ω4 k 2 is the dominant term in the above polynomial, it suffices to guarantee that
+
+                                               ω12 ´ 2δ 2 ω3 ω4 ă 0,                                   (B.18)
+                                                                               ?
+to ensure the existence of some integer kλ ě 1 such that ∆1k ď 0 and ω4 k ` c ω0 k ` 2ω6 ` sω6 ă 0
+for all k ě kλ . By Lemma A.4 (ii), from here it would follow that Rk ď 0 for all k ě kλ .
+    It remains to show that there exists a choice of 0 ď λ ď α ´ 1 for which (B.18) is true. We set
+ξ :“ λ ` 1 ´ α ď 0 and get
+
+                   ω1 “ p2 ´ sqλ ` s pλ ` 1 ´ αq ` s ´ 2c “ 2ξ ` pα ´ 1q p2 ´ sq ` s ´ 2c,
+                ω3 ω4 “ 4s p1 ´ cq pλ ` 1 ´ αq “ ´4s pc ´ 1q ξ.
+
+This means that we have in fact to guarantee that there exists a choice for ξ ď 0 such that
+
+            ω12 ´ 2δ 2 ω3 ω4
+                                          ˘2
+          “ 2ξ ` pα ´ 1q p2 ´ sq ` s ´ 2c ` 8s pc ´ 1q ξδ 2
+            `
+                                                                                           ˘2
+          “ 4ξ 2 ` 4 pα ´ 1q p2 ´ sq ` s ´ 2c ` 2s pc ´ 1q δ 2 ξ ` pα ´ 1q p2 ´ sq ` s ´ 2c ă 0. (B.19)
+                    `                                         ˘   `
+
+
+A direct computation shows that according to (2.14)
+                                                             ˘2                            ˘2
+            ∆ξ “ 16 p2 ´ sq pα ´ 1q ` s ´ 2c ` 2s pc ´ 1q δ 2 ´ 16 pα ´ 1q p2 ´ sq ` s ´ 2c
+                   `                                                 `
+
+               “ 64s pc ´ 1q δ 2 p2 ´ sq pα ´ 1q ` s ´ 2c ` s pc ´ 1q δ 2 ą 0.
+                                `                                        ˘
+
+
+Hence, in order to get (B.19), we have to choose ξ between the two roots of the quadratic function
+arising in this formula, in other words
+                          1` `                                           ˘ a ˘
+           ξ1 pα, c, sq :“   ´4 p2 ´ sq pα ´ 1q ` s ´ 2c ` 2s pc ´ 1q δ 2 ´ ∆ξ
+                          8
+                       ăξ “λ`1´α
+                                         1` `                                          ˘ a ˘
+                       ă ξ2 pα, c, sq :“   ´4 p2 ´ sq pα ´ 1q ` s ´ 2c ` 2s pc ´ 1q δ 2 ` ∆ξ .
+                                         8
+
+                                                        39
+                                                                                       `                 ˘2
+                                                                                        pα´1qp2´sq`s´2c
+Obviously ξ1 pα, c, sq ă 0 and from Vieta’s formula ξ1 pα, c, sq ¨ ξ2 pα, c, sq “               ą 0, it
+                                                                                                4
+follows that ξ2 pα, c, sq ă 0.
+    Therefore, going back to λ, in order to be sure that ω12 ´ 2δ 2 ω3 ω4 ă 0 this must be chosen such
+that
+                               α ´ 1 ` ξ1 pα, c, sq ă λ ă α ´ 1 ` ξ2 pα, c, sq .
+Next, we will show that
+                                   1`                                          ˘ αs
+                     0ăα´1´           p2 ´ sq pα ´ 1q ` s ´ 2c ` 2s pc ´ 1q δ 2 ă   .                         (B.20)
+                                   2                                              4
+Indeed, the inequality on the left-hand side follows immediately, since
+
+                        1`                                                    s pα ´ 2q ` 2c
+                           p2 ´ sq pα ´ 1q ` s ´ 2c ` 2s pc ´ 1q δ 2 ðñ δ 2 ă
+                                                                    ˘
+          0ăα´1´                                                                             ,
+                        2                                                        2s pc ´ 1q
+
+which is true according to (2.13) and (2.14). On the other hand, for the inequality on the right-hand
+side of (B.20) we have
+
+              1`                                          ˘ αs          s pα ´ 2q ` 2 p2c ´ sq
+     α´1´        p2 ´ sq pα ´ 1q ` s ´ 2c ` 2s pc ´ 1q δ 2 ă   ðñ δ 2 ą                        ,
+              2                                              4                4s pc ´ 1q
+
+which is true according to (2.14). From (B.20) we immediately deduce that
+                                                                                       αs
+                       0 ă α ´ 1 ` ξ2 pα, c, sq    and     α ´ 1 ` ξ1 pα, c, sq ă         ,
+                                                                                       4
+which allows us to choose
+                                                                            ! αs                         )
+        λ pα, c, sq :“ max t0, α ´ 1 ` ξ1 pα, c, squ ă λ pα, c, sq :“ min          , α ´ 1 ` ξ2 pα, c, sq .
+                                                                              4
+In conclusion, for λ chosen to satisfy λ pα, c, sq ă λ ă λ pα, c, sq, we have
+
+                                            ω12 ´ 2δ 2 ω2 ω4 ă 0,
+
+and therefore there exists some integer kλ ě 1 such that Rk ď 0 for all k ě kλ .
+   (ii) For every k ě 2 we have
+
+       µk “ ω0 p1 ´ 2γLq k 2 ` p2ω6 ` ω0 αq k ` 2ω6 α
+                                                                                 ?
+              ´ 2γL pp2pω0 ` 2ω6 q ´ sω6 q k ` pω0 ` 2ω6 q pα ` 1 ´ cqq ´ pk ` 1q k ` 1
+                                  a                                            ˘a
+              ´ pω5 pk ` 1q ` ω7 q ω5 pk ` 1q ` ω7 ´ γ 2 L2 c ω0 pk ` 1q ` 2ω6
+                                                             `
+                                                                                 ω0 pk ` 1q ` 2ω6 ,
+                                                 1
+and the conclusion follows since ω0 ą 0 and γ ă 2L .
+
+
+
+
+                                                     40
+

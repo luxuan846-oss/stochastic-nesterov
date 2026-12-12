@@ -1,0 +1,2058 @@
+% --------------------------------------------------------------
+% This is all preamble stuff that you don't have to worry about.
+% Head down to where it says "Start here"
+% --------------------------------------------------------------
+
+\documentclass[10pt]{article}
+
+% ---------------------------
+% Encoding + fonts
+% ---------------------------
+\usepackage[T1]{fontenc}    % Output font encoding
+\usepackage[utf8]{inputenc} % Input encoding (legacy but harmless)
+\usepackage{lmodern}        % Latin Modern fonts
+\usepackage{microtype}      % Improved justification, kerning, and line breaking
+\setlength{\emergencystretch}{1em} % Allow mild extra line stretch to reduce overfull boxes
+\usepackage{bm}             % Bold math symbols
+\usepackage{xspace}
+
+% ---------------------------
+% Page layout
+% ---------------------------
+\usepackage[margin=1in]{geometry} % Set page margins and layout
+
+% ---------------------------
+% Math + theorem/proof machinery
+% ---------------------------
+\usepackage{amsmath,amsthm,amssymb,mathtools, mathrsfs} % Math environments/symbols
+
+% ---------------------------
+% Graphics
+% ---------------------------
+\usepackage{graphicx} % Include graphics
+\graphicspath{{images/}}
+
+% ---------------------------
+% Lists
+% ---------------------------
+\usepackage[shortlabels]{enumitem} % Control list formatting
+
+% ---------------------------
+% Algorithms / pseudocode
+% ---------------------------
+\usepackage[ruled,vlined]{algorithm2e}   
+\SetAlgoSkip{bigskip}
+
+% Remove algorithm counter
+\makeatletter
+\renewcommand{\fnum@algocf}{\AlCapSty{\AlCapFnt\algorithmcfname}}
+\makeatother
+
+% ---------------------------
+% Float control
+% ---------------------------
+\usepackage[section]{placeins} % Provides \FloatBarrier to prevent floats entering sensitive regions 
+
+% ---------------------------
+% Boxed environments (tcolorbox)
+% ---------------------------
+\usepackage{xcolor}
+\usepackage{tabularray}
+\UseTblrLibrary{booktabs}
+\usepackage{tcolorbox} % Colored/shaded boxes
+\tcbuselibrary{skins,breakable} % Enhanced drawing + page breaks
+
+% A white box for tables inside theorem environments
+\newtcolorbox{whitetablebox}{
+    enhanced,
+    sharp corners,
+    colback=white,
+    colframe=white,
+    boxrule=0pt,
+    boxsep=0pt,
+    left=0pt,
+    right=0pt,
+    top=0pt,
+    bottom=0pt,
+    before skip=8pt,
+    after skip=8pt,
+}
+
+% ---------------------------
+% Bibliography
+% ---------------------------
+\usepackage[
+    backend=biber,
+    style=numeric,
+    maxbibnames=99,        % Show all authors, never truncate to et al.
+    sorting=nyt,           % Sort by name, year, title
+    giveninits=true,
+    sortcites=true,
+    doi=false
+]{biblatex}
+
+% Volume(number) format
+\renewbibmacro*{volume+number+eid}{%
+    \printfield{volume}%
+    \iffieldundef{number}
+        {}
+        {\printtext[parens]{\printfield{number}}}%
+    \setunit{\addcomma\space}%
+    \printfield{eid}%
+}
+
+% Bibliography font
+\renewcommand{\bibfont}{\small}
+
+\addbibresource{references-final.bib}
+
+% ---------------------------
+% Hyperlinks (load late)
+% ---------------------------
+\usepackage{hyperref} % Clickable links and cross-references
+\hypersetup{
+    colorlinks,
+    citecolor = blue,
+    linkcolor = blue,
+    urlcolor  = blue
+}
+
+% ---------------------------
+% Theorem-like environments 
+% ---------------------------
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem*{theorem*}{Theorem}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{notation}[theorem]{Notation}
+\newtheorem{ass}{Assumption}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{problem}{Problem}
+
+% ---------------------------
+% Convenience macros
+% ---------------------------
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\cH}{\mathcal{H}}
+\newcommand{\cG}{\mathcal{G}}
+\newcommand{\cE}{\mathcal{E}}
+\newcommand{\sE}{\mathscr{E}}
+\newcommand{\cD}{\mathcal{D}}
+\newcommand{\cL}{\mathcal{L}}
+\newcommand{\infconv}{\mathbin{\square}} % Infimal convolution symbol
+
+% Custom sans serif tags for the algorithm 
+\newcommand{\BiFastRFBIntro}{\hyperref[alg:reg-fast-rfb-intro]{\textsf{\upshape Bi-F-RFB}}\xspace} 
+\newcommand{\BiFastRFB}{\hyperref[alg:reg-fast-rfb]{\textsf{\upshape Bi-F-RFB}}\xspace}
+
+\DeclareRobustCommand{\tcr}[1]{{\color{red}#1}}        % Red color wrapper
+\DeclareRobustCommand{\rph}[1]{\mathrel{\phantom{#1}}} % For proper alignment w.r.t. relation symbols
+
+\DeclareMathOperator{\zer}{zer}
+\DeclareMathOperator{\prox}{prox}
+\DeclareMathOperator{\id}{Id}
+\DeclareMathOperator{\dom}{dom}
+\DeclareMathOperator{\cl}{cl}
+\DeclareMathOperator{\interior}{int}
+\DeclareMathOperator{\argmin}{argmin}
+\DeclareMathOperator{\dist}{dist}
+\DeclareMathOperator{\graph}{gra}
+
+% ---------------------------
+% Revision
+% ---------------------------
+\usepackage{todonotes}
+\newcommand{\EC}[1]{%
+	\todo[
+	color=blue!15,
+	size=\scriptsize
+	]{\textbf{\color{blue!70!black}EC:}~#1}%
+}
+\newcommand{\DAH}[1]{%
+	\todo[
+	color=orange!15,
+	size=\footnotesize
+	]{\textbf{\color{blue!70!black}DH:}~#1}%
+}
+\newcommand{\RF}{\textcolor{blue}{{\bf R }}}
+\newcommand{\RFeq}{\textcolor{black}{{\bf Rf }}}
+
+
+\allowdisplaybreaks
+
+\title{Fast Diagonal Methods for Convex Optimization over Monotone Inclusions}
+\author{
+    Radu Ioan Bo\c{t}\thanks{Faculty of Mathematics, University of Vienna,
+    Oskar-Morgenstern-Platz 1, 1090 Vienna, Austria.
+    \texttt{emails:}
+    \{radu.bot, david.alexander.hulett\}@univie.ac.at}
+    \and
+    Enis Chenchene\thanks{Independent,
+    \texttt{email:}
+    enis.chenchene@gmail.com}
+    \and
+    David A. Hulett\footnotemark[1]
+}
+\date{}
+
+\begin{document}
+
+% --------------------------------------------------------------
+%                         Start here
+% --------------------------------------------------------------
+\maketitle
+
+\begin{abstract}
+We propose the Bilevel Fast Reflected Forward–Backward algorithm, an accelerated diagonal method for minimizing a convex objective over the solution set of a monotone inclusion. By combining vanishing regularization with fast reflected forward–backward splitting, we establish improved convergence rates for inner-level optimality measures, together with guarantees for the regularized residual and outer-level objective gap. The algorithm is supplemented by a second-order dynamical system, whose convergence properties are not only in and of themselves interesting, but also inform the convergence analysis of the algorithm; moreover, the algorithm can be recovered through an Euler discretization of the system. Numerical experiments illustrate the theoretical findings and compare the proposed method with existing diagonal schemes.
+\end{abstract}
+
+\noindent \textbf{Key Words.} bilevel optimization, monotone inclusion, Tikhonov regularization, acceleration, convergence rates, weak convergence, Lyapunov analysis, diagonal scheme\par\medskip
+
+\noindent \textbf{AMS subject classification.} 90C25, 91A65, 37L05, 65K10, 46N10 
+
+\tableofcontents
+
+\section{Introduction}
+Hierarchical optimization aims to select, among the solutions of an inner problem, one that minimizes a prescribed outer objective. In this work, in a real Hilbert space $\cH$, we will be addressing the hierarchical (also called simple bilevel) problem
+\begin{equation}\label{eq:bilevel-intro}
+    \begin{aligned}
+        &\text{minimize} & & H(x) := h(x) + \hat{h}(x)\\
+        &\text{subject to } & & x \in \zer (F + \hat{F}), 
+    \end{aligned}
+\end{equation}
+where $F : \cH \to \cH$ is a continuous and monotone operator, $h : \cH \to \R$ is a convex and Fréchet differentiable function, $\hat{F} : \cH \to 2^{\cH}$ is a maximally monotone operator, and $\hat{h} : \cH \to \overline{\R}$ is a proper, convex and lower semicontinuous function. 
+
+A particularly successful approach to this task is based on viscosity methods: rather than enforcing the inner-level constraint explicitly, the two levels are combined into a regularized problem, whose parameter is progressively driven to zero \cite{Attouch1996, AnzellottiBaldo1993}; the origin of this method can be traced back to the work of Tikhonov \cite{Tikhonov1963}, in the context of ill-posed linear problems. The remarkable observation is that one need not solve each regularized problem to optimality. Instead, a single iteration of a suitable first-order algorithm can be performed at each regularization level, provided that the parameter vanishes sufficiently slowly. Over the past three decades, these so-called \emph{diagonal methods} have been developed for a broad range of hierarchical problems, including the calculus of variations \cite{EkelandTemam1974}, numerical linear algebra \cite{CominettiSanMartin1994}, optimal transport \cite{Cuturi2013}, control theory and partial differential equations \cite{CrandallLions1983}, among others.
+
+Diagonal methods were pioneered in the algorithmic setting by Cabot \cite{Cabot2005} and Solodov \cite{Solodov2007-2}, and then extensively investigated through continuous-time dynamics and discrete algorithms by Attouch and Czarnecki \cite{AttouchCzarnecki2010}, Peypouquet \cite{Peypouquet2012}, and in \cite{AttouchCabotCzarnecki2018, AttouchCzarneckiPeypouquet2011, BotCsetnek2014}, among other works. The literature on diagonal methods applied to pure optimization hierarchical problems, that is, where both levels minimize a convex function, is rich: of particular note is the work by Merchav and Sabach \cite{MerchavSabach2023}, who were among the first to establish convergence rates simultaneously for the inner and outer objectives, highlighting an inherent trade-off between the two levels. More recently, Merchav, Sabach and Teboulle \cite{MerchavSabachTeboulle2024} were the first to observe that applying \textsf{FISTA} \cite{BeckTeboulle2009} to the regularized objective can accelerate convergence, while producing sequences which weakly converge---under suitable geometric assumptions---to solutions to the bilevel problem, thus extending the scope of Nesterov acceleration to hierarchical problems. Other related works include---without claiming to be exhaustive---\cite{LatafatThemelisVillaPatrinos2025, ShternTaiwo2025, DoronShtern2023, BotChencheneCsetnekHulett2025}.
+
+The variational inequality literature is also closely related. Extragradient and mirror-prox methods are the standard first-order tools for variational inequalities governed by Lipschitz continuous and monotone operators, beginning with Korpelevich \cite{Korpelevich1976} and Nemirovski \cite{Nemirovski2004}, with further developments such as \cite{Malitsky2020, HsiehIutzelerMalickMertikopoulos2019}. In the hierarchical setting, one seeks a solution to an outer variational inequality over the solution set of an inner one. The diagonal principle has successfully been applied in this context, with algorithms for such nested problems having been studied, for instance, in \cite{LamparielloPrioriSagratella2022,SamadiYousefian2025,AlvesChenFukuda2025,MarschnerStaudigl2025,DvurechenskyMarschnerShternStaudigl2026}. 
+
+Closely connected to our current paper are two works; first, the paper by Dvurechensky, Marschner, Shtern and Staudigl \cite{DvurechenskyMarschnerShternStaudigl2026}; second, our previous paper \cite{BotChencheneHulett2026}. These works address two different, but overlapping, classes of hierarchical problems. Both works have $\zer (F + \partial \hat{f})$ as their inner level, where $\hat{f} : \cH \to \overline{\R}$ is a proper, convex and lower semicontinuous function, but they differ in their outer level: while \cite{DvurechenskyMarschnerShternStaudigl2026} considers a so-called hemi-variational inequality, \cite{BotChencheneHulett2026} has a convex outer objective, just like \eqref{eq:bilevel-intro}. The additional structure in \cite{BotChencheneHulett2026} provides access to a natural outer residual, which enables us to establish last-iterate convergence rates, in contrast to the convergence guarantees in terms of restricted gap functions obtained in \cite{DvurechenskyMarschnerShternStaudigl2026}. 
+
+A natural, substantially broader setting arises when the inner-level problem is governed by a general monotone equation or inclusion, that is, when $\hat{F}$ may not originate from a subgradient. This naturally raises the question of whether the acceleration mechanisms developed for convex minimization can be transferred to this more general operator framework, leading to our central research question:
+
+\begin{center}
+    \emph{Can one design an explicit diagonal splitting method for hierarchical optimization over monotone inclusions that achieves faster worst-case convergence rates?}
+\end{center}
+
+\noindent In this paper, we give a positive answer to this question by introducing the \emph{Bilevel Fast Reflected Forward-Backward} algorithm (\textsf{Bi-F-RFB}). Given the structure of the inner level in \eqref{eq:bilevel-intro}, we first needed an algorithm that could handle general monotone inclusions of the form $0 \in F(x) + \hat{F}(x)$. An inherent limitation of the \textsf{EG} method \cite{Korpelevich1976} is that it fails to converge when $\hat{F}$ is not a subdifferential; cf. \cite{GiselssonLatafatUpadhyaya2026}. Therefore, and also striving for a method which would incorporate acceleration, we opted to use the Fast Reflected Forward-Backward algorithm recently developed in \cite{BotNguyenZong2025}, which we combine with a vanishing regularization attached to the outer objective, typical of diagonal schemes. Under suitable assumptions, we establish faster convergence guarantees for lower-level optimality measures, together with rates for the regularized residual and the outer-level objective gap, thereby extending the scope of accelerated diagonal methods beyond the optimization setting. We complement the analysis with numerical comparisons against the non-accelerated \textsf{Bi-EG} \cite{BotChencheneHulett2026} and \textsf{OEG-H} \cite{DvurechenskyMarschnerShternStaudigl2026} methods. 
+
+A central ingredient of our approach is the continuous-time perspective. We investigate an accelerated dynamical system in the purely smooth setting, which is an adaptation to the bilevel setting of the Fast OGDA dynamics first studied in \cite{BotCsetnekNguyen2025} and generalized in \cite{BotChencheneFadili2024}, and obtain convergence results that are of independent interest. Beyond their theoretical significance, these dynamics provide us with a guideline for the construction and analysis of our \textsf{Bi-F-RFB} algorithm. In particular, the discrete Lyapunov estimates closely mirror their continuous-time counterparts, revealing a common dissipative mechanism underlying both systems. Not only can the discrete method be interpreted as a discretization of the continuous-time system, but its convergence analysis is also closely guided by the continuous-time counterpart, highlighting the central role of continuous-time models in the design and understanding of accelerated algorithms.
+
+We close this introductory section by mentioning a particular motivating example to study the bilevel problem \eqref{eq:bilevel-intro}. Namely, the problem of minimizing a convex objective over the set of minimizers of a structured convex function: 
+\begin{equation}\label{eq:structured-bilevel}
+    \begin{aligned}
+        &\text{minimize} & & H(x) := h(x) + \hat{h}(x)\\
+        &\text{subject to } & & x \in \argmin_{y\in \cH}\bigl\{ f(y) + \hat{f}_{1}(Ay) + \hat{f}_{2}(y)\bigr\}, 
+    \end{aligned}
+\end{equation}
+where $\mathcal{K}$ is another real Hilbert space, $A : \cH \to \mathcal{K}$ is a linear and bounded operator, $f : \cH \to \R$ is convex and Fréchet differentiable, and $\hat{f}_{1}: \mathcal{K} \to \bar{\R}$, $\hat{f}_{2} : \cH \to \bar{\R}$ are proper, convex and lower semicontinuous. This problem can be equivalently rewritten---under mild conditions---in the form \eqref{eq:bilevel-intro} in the product space $\cH \times \mathcal{K}$; in fact, this is exactly what we did in our previous work \cite{BotChencheneHulett2026}, where we applied the \textsf{Bi-EG} algorithm to the lifted version of \eqref{eq:structured-bilevel}. Without going into detail, we remark that the same can be achieved in the present work: applying the \textsf{Bi-F-RFB} algorithm to the lifted reformulation of \eqref{eq:structured-bilevel} yields faster convergence guarantees compared to those attained in \cite{BotChencheneHulett2026}.
+
+\subsection{Summary of results} 
+As previously anticipated, we will study two schemes: a continuous-time system attached to the smooth formulation of \eqref{eq:bilevel-intro}, and a discrete-time algorithm attached to the full smooth+nonsmooth formulation of \eqref{eq:bilevel-intro}.
+
+\subsubsection{Dynamical system} We first consider a continuous-time approach on a purely smooth setting, i.e., with $\hat{F} = 0$ and $\hat{h} \equiv 0$. To approach a solution to \eqref{eq:bilevel-intro}, we consider the regularized operator $\Phi_{t} : \cH \to \cH$ defined by
+\[
+    \Phi_{t}(x) := F(x) + \varepsilon(t) \nabla h(x),
+\]
+and we take the regularization parameter $\varepsilon(t)$ as $\varepsilon(t) := \frac{a}{t^{\delta}}$, with $a > 0$ and $\delta > 0$, and aim at finding a solution to \eqref{eq:bilevel-intro} by studying the asymptotic behavior of trajectories generated by the following adaptation of the Fast OGDA (which we call \textsf{Bi-F-OGDA}, Bilevel Fast OGDA) dynamical system studied in \cite{BotCsetnekNguyen2025, BotChencheneFadili2024}: 
+\begin{equation}\label{eq:system-intro} 
+    \ddot{x}(t) + \frac{\alpha}{t} \dot{x}(t) + \frac{d}{dt} \Phi_{t}(x(t)) + \frac{c}{t}\Phi_{t}(x(t)) = 0,  \quad \text{for all} \ t \geq t_0 >0, \tag{\sf Bi-F-OGDA}
+\end{equation}
+where $\alpha > 2$, $c$ is taken such that $1 < c < \alpha - 1$, and $\delta \in (0, \alpha - 1)$, for some starting point $x(t_0)=x_0$ and $\dot x(t_0) = \dot{x}_0$. We assume that maximal solutions to \ref{eq:system-intro} exist\footnote{In fact, our asymptotic analysis can be leveraged to obtain existence by a classical energy-type argument.}. Our convergence results fall into two standard categories in hierarchical optimization: ergodic convergence under mild assumptions, and full convergence under a geometric condition on the inner-level operator $F$. These results can be summarized in the following simplified statement:
+\begin{theorem*}
+    Assume $\hat F =0$ and $\hat h=0$, and let $x : [t_{0}, +\infty) \to \cH$ be a solution to \ref{eq:system-intro}, let $\delta \in (0, 1)$, and let $x^{*}$ be an optimal solution to \eqref{eq:bilevel-intro}. Then, as $t\to +\infty$:
+    \begin{itemize}
+        \item For a certain ergodic trajectory $t\mapsto x_t^{\textnormal{best}}$, we have
+        \begin{equation*}
+            \|\Phi_t(x(t))\|=\mathcal{O}\big(t^{-\frac{1+\delta}{2}}\big), \quad \langle x(t) -x^*, F(x(t))\rangle = \mathcal{O}(t^{-\delta}), \quad h(x_t^{\mathrm{best}})-h(x^*) \leq \mathcal{O} \big(t^{-(1-\delta)}\big),
+        \end{equation*}
+        and every weak sequential cluster point of $t\mapsto x_t^{\textnormal{best}}$ solves \eqref{eq:bilevel-intro};
+        \item If, further, our geometric condition holds for $F$, then 
+        \begin{equation*}
+            \|F(x(t))\|=\mathcal{O}\big(t^{-\delta} \big), \quad \langle x(t) -x^*, F(x(t))\rangle = \mathcal{O}(t^{-1}), \quad |h(x(t))-h(x^*)| = \mathcal{O} \big(t^{-(1-\delta)}\big),
+        \end{equation*}
+        and $x(t)$ converges weakly to an optimal solution to \eqref{eq:bilevel-intro}.
+    \end{itemize}
+\end{theorem*}
+\noindent Here, $x_{t}^{\text{best}}$ is essentially an $\varepsilon(t)$-weighted average of $x(t)$, hence the ergodic nature of the statement, and the geometric condition on $F$ is related to a condition first stated by Attouch and Czarnecki in \cite{AttouchCzarnecki2010}. For full details, we refer the reader to Theorem \ref{thm:ergodic-cont} for the ergodic results, where we also cover the case $\delta \geq 1$; see Assumption \ref{ass:Attouch-Czarnecki} for the geometric condition on $F$, and Theorem \ref{thm:full-rates-cont} for the full convergence results under the geometric condition on $F$. 
+
+To reveal the asymptotic properties of trajectories generated by \ref{eq:system-intro}, we study the dissipation of a tailored \emph{energy function}: 
+\begin{equation}\label{eq:definition-energies-cont-intro}
+    \begin{aligned}
+        \cE(t) &:= \frac{1}{2} \Big\| 2\lambda (x(t) - x^{*}) + t \bigl( 2\dot{x}(t) + \beta\Phi_{t}(x(t))\bigr) \Big\|^{2} + 2\lambda (\alpha - 1 - \lambda) \| x(t) - x^{*}\|^{2} \\
+        &\rph{:=} + 2\lambda (2 - \beta) t \langle x(t) - x^{*}, \Phi_{t}(x(t))\rangle + \frac{\beta(2 - \beta)}{2} t^{2} \| \Phi_{t}(x(t))\|^{2}  + 2(2 - \beta)t^{2} \dot{\varepsilon}(t) \big(h(x(t)) - h(x^{*})\big),
+    \end{aligned}
+\end{equation}
+where the positive constants $\lambda, \beta$ will be specified later. The reader might recognize in \eqref{eq:definition-energies-cont-intro} several ingredients familiar from the analysis of accelerated dynamical systems, especially those in \cite{BotCsetnekNguyen2025, BotChencheneFadili2024}, suggesting in particular the fast decay rate $\mathcal{O}(t^{-1})$ for the regularized residual $\|\Phi_t(x(t))\|$. However, in the present hierarchical setting the energy functional $\cE(t)$ is no longer necessarily nonnegative, requiring suitable adaptations of the arguments developed in previous works.
+
+Note that compared to the first order system studied in \cite{BotChencheneHulett2026} under mild geometric conditions, \ref{eq:system-intro} exhibits a rate of $\mathcal{O}(t^{-\frac{1+\delta}{2}})$ on the inner regularized residual, which improves upon the $\mathcal{O}(t^{-\frac{\delta}{2}})$ of \cite[Theorem 2.2]{BotChencheneHulett2026}. Under stronger geometric conditions, our results allow to choose $\delta \in (0, 1)$, whereas for the first-order system we are limited to $\delta \in (0, \frac{1}{2})$. The inner gap improves from $\mathcal{O}(t^{-\frac{1}{2}})$ to $\mathcal{O}(t^{-1})$; finally, the outer residual decay exhibits $\mathcal{O}(t^{-(1-\delta)})$ improving upon $\mathcal{O}(t^{-(\frac{1}{2}-\delta)})$ of \cite{BotChencheneHulett2026}.
+
+\subsubsection{Numerical algorithm} We now consider the hierarchical problem \eqref{eq:bilevel-intro} in its full generality, but further assume that $F$ and $\nabla h$ are $L_{F}$- and $L_{\nabla h}$-Lipschitz continuous, respectively. Inspired by the continuous-time approach, we introduce the smooth and non-smooth regularized operators:
+\begin{equation}\label{eq:def_Phi_Psi_intro}
+    \Phi_{k}(x) := F(x) + \varepsilon_{k} \nabla h(x), \quad \Psi_{k}(x) := \hat{F}(x) + \varepsilon_{k} \partial \hat{h}(x),    
+\end{equation}
+where the regularization sequence is now given by $\varepsilon_{k} := a / (k + b)^{\delta}$, for $k\geq 0$, where $a > 0, b \in \N$ and $\delta > 0$. The diagonal approach idea is to simply apply the Fast-RFB method developed in \cite{BotNguyenZong2025} to the regularized operators, obtaining the \BiFastRFBIntro algorithm.
+
+\begin{algorithm}[H]
+    \caption{{\sf Bi-F-RFB:} Bilevel Fast Reflected Forward-Backward}
+    \label{alg:reg-fast-rfb-intro}
+    \textbf{Pick:} $\alpha > 2$, $1 < c < \alpha - 1$, stepsize $0 < \gamma < \frac{1}{2 L_{F}}$, regularization $\varepsilon_{k} = \frac{a}{(k + b)^{\delta}}$, $a > 0$, $b\in \N$\\
+    \textbf{Input:} $x_{0}, y_{0}, w_{0} \in \cH$, $x_{1} = J_{\gamma \Psi_{1}}(y_{0} - \gamma\Phi_{1}(w_{0}))$ \hfill \textcolor{gray}{$\rhd$ $L_F$ Lipschitz constant of $F$}\vspace{0.1cm}\\
+    \For {$k = 1, 2, \ldots$}{
+        $ \displaystyle y_k \gets x_{k} + \Big( 1 - \frac{\alpha}{k + \alpha}\Big) (x_{k} - x_{k - 1}) + \Big(1 - \frac{c}{k + \alpha}\Big)(y_{k - 1} - x_{k})$\\
+        $\displaystyle w_{k} \gets x_{k} + (y_{k} - y_{k - 1})$ \\
+        $ \displaystyle  x_{k + 1} \gets J_{\gamma \Psi_{k + 1}} \big(y_{k} - \gamma \Phi_{k + 1}(w_{k})\big)$ \hfill \textcolor{gray}{$\rhd$ $\Psi_k, \Phi_k$ defined in \eqref{eq:def_Phi_Psi_intro}}
+    }
+\end{algorithm}
+
+\noindent
+The \BiFastRFBIntro algorithm can be interpreted as a discretization
+of \ref{eq:system-intro}. Indeed, by the resolvent identity, for every
+\(k \geq 1\), we have
+\[
+    \xi_k := \frac{1}{\gamma}(y_{k-1}-x_k)
+    - \Phi_k(w_{k-1}) \in \Psi_k(x_k).
+\]
+Defining \(v_k := \Phi_k(w_{k-1})+\xi_k\), we obtain
+\(y_{k-1}-x_k = \gamma v_k\). Substituting this identity and
+\(y_k-x_{k+1} = \gamma v_{k+1}\) into the first update rule of the 
+\BiFastRFBIntro algorithm yields
+\begin{equation}\label{eq:discretization-intro}
+    \frac{x_{k+1}-2x_k+x_{k-1}}{\gamma^2}
+    + \frac{\alpha}{t_k}\frac{x_k-x_{k-1}}{\gamma}
+    + \frac{v_{k+1}-v_k}{\gamma}
+    + \frac{c}{t_k}v_k = 0,
+\end{equation}
+where \(t_k := \gamma(k+\alpha)\).
+Thus, \eqref{eq:discretization-intro} has precisely the finite-difference
+structure of \ref{eq:system-intro}, with time step \(\gamma\)
+and \(v_k\) playing the role of the regularized operator evaluation.
+In particular, in the purely smooth setting, \(v_k=\Phi_k(w_{k-1})\),
+which is a reflected approximation of \(\Phi_k(x_k)\). 
+
+Just as in the continuous-time analysis, we have ergodic statements under mild assumptions, and full last-iterate convergence under a geometric condition on the inner-level operator $F + \hat{F}$. The simplified results read as follows: 
+\begin{theorem*}
+    Let $(x_{k})_{k\geq 0}$ be generated by \BiFastRFBIntro, let $\delta \in (0, 1)$, and let $x^{*}$ be an optimal solution to \eqref{eq:bilevel-intro}. Then, as $k\to +\infty$:
+    \begin{itemize}
+        \item For a certain ergodic sequence $(x_k^{\textnormal{best}})_{k\geq 1}$, we have
+        \begin{equation*}
+            \|\Phi_k(x_k) +\xi_k\|=\mathcal{O}\big(k^{-\frac{1+\delta}{2}}\big), \quad \langle x_k -x^*, f_k\rangle = \mathcal{O}(k^{-\delta}), \quad H(x_k^{\textnormal{best}})-H(x^*) \leq \mathcal{O} \big(k^{-(1-\delta)}\big),
+        \end{equation*}
+        where $f_{k} \in F(x_{k}) + \hat{F}(x_{k})$, and every weak sequential cluster point of $(x_k^{\textnormal{best}})_{k\geq 1}$ solves \eqref{eq:bilevel-intro};
+        \item If, further, our geometric condition holds for $F + \hat F$, then
+    	\begin{equation*}
+    			\| f_k \| = \mathcal{O}\big(k^{-\delta}\big), \quad \langle x_{k} - x^{*}, f_k \rangle = \mathcal{O}\big(k^{-1}\big), \quad | H(x_{k}) - H(x^{*})| = \mathcal{O}\big(k^{-(1 - \delta)}\big),
+    	\end{equation*}
+    	 where $f_{k} \in F(x_{k}) + \hat{F}(x_{k})$, and $(x_{k})_{k \geq 1}$ converges weakly to an optimal solution to \eqref{eq:bilevel-intro}.
+    \end{itemize}
+\end{theorem*}
+\noindent Just as in the continuous-time setting, $(x_{k}^{\textnormal{best}})_{k \geq 1}$ is essentially an $\varepsilon_{k}$-weighted average of $(x_{k})_{k \geq 1}$; as mentioned before, $\xi_{k}$ is a point in $\Psi_{k}(x_{k})$, constructed from the resolvent step in Algorithm \ref{alg:reg-fast-rfb-intro}, and the geometric condition is a discrete-time counterpart of the one used for the dynamical system. For full details, we refer the reader to Theorem \ref{thm:ergodic-disc} for the ergodic results, where we also cover the case $\delta \geq 1$; see Assumption \ref{ass:Attouch-Czarnecki-disc} for the geometric condition on $F + \hat{F}$, and Theorem \ref{thm:full-rates-disc} for the full convergence results under the geometric condition on $F + \hat{F}$.
+
+Our convergence analysis uses a suite of different energy functions to show different statements. To illustrate one of the parallels between the continuous- and discrete-time analyses, we mention here the counterpart to \eqref{eq:definition-energies-cont-intro}: it combines the energy function in \cite{BotNguyenZong2025} with the corrections inspired by the continuous-time energy \eqref{eq:definition-energies-cont-intro}, resulting in 
+\begin{equation}
+    \begin{aligned}
+    \cE_{k} &:= \frac{1}{2} \Big\| 2\lambda (x_{k} - x^{*}) + k \big(2(x_{k} - x_{k - 1}) + s\gamma v_{k}\big) \Big\|^{2} + 2\lambda (\alpha - 1 - \lambda) \| x_{k} - x^{*}\|^{2} \\
+    &\rph{:=} + 2\lambda \gamma\Omega_{k} \langle x_{k} - x^{*}, v_{k}\rangle + \frac{\gamma^{2}}{2} \Omega_{k}(sk + 2c) \| v_{k}\|^{2} + 2\gamma (k + \alpha) \Omega_{k} ( \varepsilon_{k+1} - \varepsilon_{k}) \big(H(x_{k}) - H(x^{*})\big) + R_k,     
+    \end{aligned}
+\end{equation}
+where $\Omega_k \asymp k$ {%
+    \renewcommand{\thefootnote}{\ensuremath{\dagger}}%
+    \footnote{Here, $\asymp$ denotes asymptotic equivalence in the sense defined in \eqref{eq:def-asymp-cont} and \eqref{eq:def-asymp-disc}.}%
+} 
+and $R_k$ collects residual terms which do not appear in its continuous-time counterpart \eqref{eq:definition-energies-cont-intro}; these residual terms are an expected artifact in finite-difference analyses. Just as it was the case for \eqref{eq:definition-energies-cont-intro}, the discrete-time energy suggests a decay rate of $\mathcal{O}(k^{-1})$ for $\| v_{k}\|$. Notice that $v_{k} = \Phi_{k}(w_{k - 1}) + \xi_{k}$ is not the actual regularized residual $\Phi_{k}(x_{k}) + \xi_{k}$; however, by providing a meaningful bound for $\|\Phi_{k}(x_{k}) - \Phi_{k}(w_{k - 1})\|$ we will be able to state a decay rate for $\|\Phi_{k}(x_{k}) + \xi_{k}\|$. For full details, we refer the reader to \eqref{eq:def-cD-cE-cG}. 
+
+\BiFastRFBIntro exhibits improved worst-case convergence rates with respect to existing methods such as \cite{DvurechenskyMarschnerShternStaudigl2026, BotChencheneHulett2026}, which exactly mirror the continuous-time ones. 
+
+\section{Continuous-time analysis}
+In this section, we will provide a continuous-time analysis for problem \eqref{eq:bilevel-intro}, where we will restrict our focus to the purely smooth setting, that is, when $\hat{F} = 0$ and $\hat{h} \equiv 0$. Namely, the problem in this case reads
+\begin{equation}\label{eq:bilevel-smooth}
+    \begin{aligned}
+        &\text{minimize} & & h(x) \\
+        &\text{subject to} & & F(x) = 0. 
+    \end{aligned}
+\end{equation}
+To study \eqref{eq:bilevel-smooth}, for $t\geq t_{0} > 0$ we analyze the asymptotic properties of \ref{eq:system-intro}, which we re-state below for convenience:
+\begin{equation}\label{eq:system}
+    \ddot{x}(t) + \frac{\alpha}{t} \dot{x}(t) + \frac{d}{dt} \Phi_{t}(x(t)) + \frac{c}{t}\Phi_{t}(x(t)) = 0, \tag{\sf Bi-F-OGDA}
+\end{equation}
+where $\alpha > 2$, $c$ is chosen such that $1 < c < \alpha - 1$, and $\Phi_{t} : \cH \to \cH$ denotes the regularized operator $\Phi_{t}(x) := F(x) + \varepsilon(t) \nabla h(x)$, and the regularization parameter $\varepsilon(t)$ is taken as $\varepsilon(t) := \frac{a}{t^{\delta}}$, with $a > 0$ and $\delta \in (0, \alpha - 1)$. Throughout this section, we make the following standing assumption on $F$ and $h$:
+\begin{ass}
+    The solution set of \eqref{eq:bilevel-smooth} is nonempty, $h : \cH \to \R$ is convex, continuously Fréchet differentiable, and $F : \cH \to \cH$ is continuous and monotone. 
+\end{ass}
+
+\subsection{Preliminary convergence results}
+In this subsection, we lay out the energy functions used for analyzing the asymptotic behavior of \ref{eq:system}, and we present some partial convergence statements which hold under mild assumptions. For $x : [t_{0}, +\infty) \to \cH$ a solution to \ref{eq:system}, $x^{*}$ an optimal solution to \eqref{eq:bilevel-smooth}, $\alpha > 2$ and $\lambda \in (\delta, \alpha - 1)$, set 
+\begin{equation}\label{eq:definition-energies-cont}
+    \left\{
+    \begin{aligned}
+        \beta &:= \frac{2(\alpha - c - 1)}{\alpha - 2}, \quad \varsigma := 2\beta (c - 1), \\
+        \cD(t) &:= \frac{1}{2(\alpha - c)} \Bigl\| t \bigl( \dot{x}(t) + \Phi_{t}(x(t))\bigr) + (\alpha - c) (x(t) - x^{*})\Bigr\|^{2} + \frac{c - 1}{2} \| x(t) - x^{*}\|^{2},  \\
+        V(t) &:= 2\lambda (x(t) - x^{*}) + t \bigl( 2\dot{x}(t) + \beta\Phi_{t}(x(t))\bigr), \\
+        \cE(t) &:= \frac{1}{2} \| V(t)\|^{2} + 2\lambda (\alpha - 1 - \lambda) \| x(t) - x^{*}\|^{2} + 2\lambda (2 - \beta) t \langle x(t) - x^{*}, \Phi_{t}(x(t))\rangle \\
+        &\rph{:=} + \frac{\beta(2 - \beta)}{2} t^{2} \| \Phi_{t}(x(t))\|^{2} + 2(2 - \beta) t^{2} \dot{\varepsilon}(t) (h(x(t)) - h(x^{*})).
+    \end{aligned}
+    \right.
+\end{equation}
+Further, we will sometimes use the symbol $\asymp$ to denote \emph{asymptotic equivalence}: given functions $a, b : [t_{0}, +\infty) \to \R$, we say they are \emph{asymptotically equivalent}, and denote this by $a(t) \asymp b(t)$ as $t\to +\infty$, if there exist constants $C_{1}, C_{2} > 0$ such that 
+\begin{equation}\label{eq:def-asymp-cont}
+    C_{1} a(t) \leq b(t) \leq C_{2} a(t)
+\end{equation}
+for all $t$ sufficiently large. 
+
+The following two lemmas establish some important properties about $t\mapsto \cD(t)$ and $t\mapsto \cE(t)$.
+\begin{lemma}\label{lem:descent-cD-cont}
+    Let $x : [t_{0}, +\infty) \to \cH$ be a solution to \ref{eq:system}, let $x^{*}$ be an optimal solution to \eqref{eq:bilevel-smooth}. Then, for every $t\geq t_{0}$, it holds 
+    \begin{equation*}
+        \dot{\cD}(t) = - \left(\frac{c - 1}{\alpha - c}\right) t \bigl\| \dot{x}(t) + \Phi_{t}(x(t))\bigr\|^{2} - (c - 1) \langle x(t) - x^{*}, \Phi_{t}(x(t))\rangle. 
+    \end{equation*}
+\end{lemma}
+\begin{proof}
+    According to \eqref{eq:system}, we have
+    \begin{align*}
+        &\rph{=}\frac{d}{dt} \left( \frac{1}{2(\alpha - c)} \Bigr\| t \bigl( \dot{x}(t) + \Phi_{t}(x(t))\bigr) + (\alpha - c)(x(t) - x^{*})\Bigr\|^{2} \right) \\
+        &= \frac{1}{\alpha - c} \left\langle t \bigl( \dot{x}(t) + \Phi_{t}(x(t))\bigr) + (\alpha - c) (x(t) - x^{*}), (1 + \alpha - c)\dot{x}(t) + \Phi_{t}(x(t)) + t \left( \ddot{x}(t) + \frac{d}{dt} \Phi_{t}(x(t))\right)\right\rangle \\
+        &= \frac{1}{\alpha - c} \Bigl\langle t \bigl( \dot{x}(t) + \Phi_{t}(x(t))\bigr) + (\alpha - c) (x(t) - x^{*}), (1 - c) \bigl( \dot{x}(t) + \Phi_{t}(x(t))\bigr)\Bigr\rangle \\
+        &= \frac{1}{\alpha - c} \Biggr[ (1 - c) t \bigl\| \dot{x}(t) + \Phi_{t}(x(t))\bigr\|^{2} + (\alpha - c)(1 - c) \bigl\langle x(t) - x^{*}, \dot{x}(t)\bigr\rangle + (\alpha - c)(1 - c) \langle x(t) - x^{*}, \Phi_{t}(x(t))\rangle \Biggr] \\
+        &= - \left( \frac{c - 1}{\alpha - c}\right) t \bigl\| \dot{x}(t) + \Phi_{t}(x(t))\bigr\|^{2} + (1 - c) \bigl\langle x(t) - x^{*}, \dot{x}(t)\bigr\rangle - (c - 1) \langle x(t) - x^{*}, \Phi_{t}(x(t))\rangle, 
+    \end{align*} 
+    so the statement follows after differentiating the other summand of $\cD (t)$ and canceling the term corresponding to $\bigl\langle x(t) - x^{*}, \dot{x}(t)\bigr\rangle$.
+\end{proof}
+\begin{lemma}\label{lem:descent-and-lower-bound-cE}
+	Let $x : [t_{0}, +\infty) \to \cH$ be a solution to \ref{eq:system}, let $x^{*}$ be an optimal solution to \eqref{eq:bilevel-smooth}, and fix $\lambda \in (\max\{\delta, \alpha - 1 - \varsigma\}, \alpha - 1)$. Then, the following hold: 
+	\begin{enumerate}[\rm (i)]
+		\item We have, for every $t \geq t_0$, 
+		\begin{align*}
+			\cE (t) &\geq \frac{\beta(2 - \beta)}{2} t^{2} \| \Phi_{t}(x(t))\|^{2} + 2\lambda (\alpha - 1 - \lambda) \| x(t) - x^{*}\|^{2} \\
+            &\rph{\geq} + t \Bigl[ 2\lambda (2 - \beta) \langle x(t) - x^{*}, F(x(t))\rangle + \zeta_{1}(t) (h(x(t)) - h(x^{*}))\Bigr],
+		\end{align*}
+		where $\zeta_{1}(t):= 2(2 - \beta)(\lambda - \delta)\varepsilon(t) > 0$;
+		\item We have, for every $t \geq t_0$,  
+		\begin{align*}
+			&\rph{\leq}\dot{\cE} (t) + \bigl[ \lambda - (\alpha - 1 - \varsigma)\bigr] t \| \Phi_{t}(x(t))\|^{2} + (\alpha - 1 - \lambda) t \bigl\| 2 \dot{x}(t) + \Phi_{t}(x(t))\bigr\|^{2} \\
+            &\leq -4\lambda (c - 1) \langle x(t) - x^{*}, F(x(t))\rangle - \zeta_{2}(t) (h(x(t)) - h(x^{*})),
+		\end{align*}
+		where $\zeta_{2}(t) := 4(c - 1) \left( \lambda + \frac{\delta(1 - \delta)}{\alpha - 2}\right) \varepsilon(t) > 0$.
+	\end{enumerate}
+\end{lemma}
+\begin{proof}
+    (i) Recalling the definition of $\Phi_{t}$ and applying the gradient inequality to $h$ yields
+	\begin{align*}
+		&\rph{=} 2\lambda t \langle x(t) - x^{*}, \Phi_{t}(x(t))\rangle + 2 t^{2} \dot{\varepsilon}(t) (h(x(t)) - h(x^{*})) \\
+		&= 2\lambda t \langle x(t) - x^{*}, F(x(t))\rangle + 2\lambda t \varepsilon(t) \langle x(t) - x^{*}, \nabla h(x(t))\rangle + 2t^{2} \dot{\varepsilon}(t) (h(x(t)) - h(x^{*})), \\
+		&\geq 2\lambda t \langle x(t) - x^{*}, F(x(t))\rangle + t\Bigl( 2\lambda \varepsilon(t) + 2t \dot{\varepsilon}(t)\Bigr) (h(x(t)) - h(x^{*})), 
+	\end{align*}
+	so the desired lower bound follows after multiplying the previous inequality by $2 - \beta > 0$ and defining 
+	\[
+		\zeta_{1}(t) := 2\lambda (2 - \beta) \varepsilon(t) + 2 (2 - \beta) t \dot{\varepsilon}(t) = 2 (2 - \beta) (\lambda - \delta) \varepsilon(t)
+	\]
+	and taking into account that $\lambda > \delta$, by assumption. 
+
+    
+    (ii) First, since $\frac{d}{dt} \frac{1}{2} \| V(t)\|^{2} = \bigl\langle V(t), \dot{V}(t)\bigr\rangle$, we use \eqref{eq:system} and compute
+    \begin{align*}
+        \dot{V}(t) &= 2 (\lambda + 1) \dot{x}(t) + 2t \ddot{x}(t) + \beta \Phi_{t}(x(t)) + \beta t \frac{d}{dt} \Phi_{t}(x(t)) \\
+        &= 2(\lambda + 1 - \alpha) \dot{x}(t) + (\beta - 2c) \Phi_{t}(x(t)) - (2 - \beta)t \frac{d}{dt} \Phi_{t}(x(t)),
+    \end{align*}
+    which implies
+    \begin{align}
+        \bigl\langle V(t), \dot{V}(t)\bigr\rangle &= \Biggl\langle 2\lambda (x(t) - x^{*}) + 2 t \dot{x}(t) + \beta t\Phi_{t}(x(t)), \nonumber\\
+        &\qquad\qquad 2(\lambda + 1 - \alpha) \dot{x}(t) + (\beta - 2c) \Phi_{t}(x(t)) - (2 - \beta)t \frac{d}{dt} \Phi_{t}(x(t))\Biggr\rangle \nonumber\\
+        &= 4\lambda (\lambda + 1 - \alpha) \bigl\langle x(t) - x^{*}, \dot{x}(t)\bigr\rangle + 2\lambda (\beta - 2c) \langle x(t) - x^{*}, \Phi_{t}(x(t))\rangle \nonumber\\
+        &\rph{=} - 2\lambda (2 - \beta)t \left\langle x(t) - x^{*}, \frac{d}{dt} \Phi_{t}(x(t))\right\rangle + 4 (\lambda + 1 - \alpha) t \bigl\| \dot{x}(t)\bigr\|^{2} \nonumber\\
+        &\rph{=} + \bigl[2\beta(\lambda + 2 - \alpha) - 4c\bigr] t \bigl\langle \dot{x}(t), \Phi_{t}(x(t))\bigr\rangle + \beta(\beta - 2c)t \| \Phi_{t}(x(t))\|^{2} \nonumber\\
+        &\rph{=} - 2(2 - \beta)t^{2} \left\langle \dot{x}(t), \frac{d}{dt} \Phi_{t}(x(t))\right\rangle - \beta(2 - \beta)t^{2} \left\langle \Phi_{t}(x(t)), \frac{d}{dt} \Phi_{t}(x(t))\right\rangle. \label{eq:descent-cont-E-1}
+    \end{align}
+    Furthermore, differentiating the other terms of the energy function gives
+    \begin{align}
+        \frac{d}{dt} \left(\frac{\beta(2 - \beta)t^{2}}{2} \| \Phi_{t}(x(t))\|^{2}\right) &= \beta(2 - \beta)t \| \Phi_{t}(x(t))\|^{2} + \beta(2 - \beta)t^{2} \left\langle \Phi_{t}(x(t)), \frac{d}{dt} \Phi_{t}(x(t))\right\rangle, \label{eq:descent-cont-E-2} \\
+        \frac{d}{dt} \Bigl(2\lambda(2 - \beta)t \langle x(t) - x^{*}, \Phi_{t}(x(t))\rangle\Bigr) &= 2\lambda(2 - \beta) \langle x(t) - x^{*}, \Phi_{t}(x(t))\rangle + 2\lambda(2 - \beta)t \bigl\langle \dot{x}(t), \Phi_{t}(x(t))\bigr\rangle \nonumber\\
+        &\rph{=}+ 2\lambda(2 - \beta)t \left\langle x(t) - x^{*}, \frac{d}{dt} \Phi_{t}(x(t))\right\rangle, \label{eq:descent-cont-E-3} \\
+        \frac{d}{dt} \Bigl( 2\lambda(\alpha - 1 - \lambda) \| x(t) - x^{*}\|^{2}\Bigr) &= 4\lambda(\alpha - 1 - \lambda) \bigl\langle x(t) - x^{*}, \dot{x}(t)\bigr\rangle, \label{eq:descent-cont-E-4} \\
+        \frac{d}{dt} \Bigl( 2(2 - \beta)t^{2} \dot{\varepsilon}(t) (h(x(t)) - h(x^{*}))\Bigr) &= (2 - \beta)\bigl( 4 t \dot{\varepsilon}(t) + 2t^{2} \ddot{\varepsilon}(t)\bigr) (h(x(t)) - h(x^{*})) \nonumber\\
+        &\rph{=}+ 2(2 - \beta)t^{2} \dot{\varepsilon}(t) \bigl\langle \nabla h(x(t)), \dot{x}(t)\bigr\rangle. \label{eq:descent-cont-E-5}
+    \end{align}
+    Putting \eqref{eq:descent-cont-E-1}-\eqref{eq:descent-cont-E-5} together gives
+    \begin{align}
+        \dot{\cE}(t) &= - 4\lambda(c - 1) \langle x(t) - x^{*}, \Phi_{t}(x(t))\rangle + 4 (\lambda + 1 - \alpha) t \bigl\| \dot{x}(t)\bigr\|^{2} + 4(\lambda + 1 - \alpha) t \bigl\langle \dot{x}(t), \Phi_{t}(x(t))\bigr\rangle \nonumber\\
+        &\rph{=} - \varsigma t \| \Phi_{t}(x(t))\|^{2} - 2(2 - \beta)t^{2} \left\langle \dot{x}(t), \frac{d}{dt} \Phi_{t}(x(t))\right\rangle \nonumber\\
+        &\rph{=} + (2 - \beta)\bigl( 4 t \dot{\varepsilon}(t) + 2t^{2} \ddot{\varepsilon}(t)\bigr) (h(x(t)) - h(x^{*})) + 2(2 - \beta)t^{2} \dot{\varepsilon}(t) \bigl\langle \nabla h(x(t)), \dot{x}(t)\bigr\rangle. \label{eq:descent-cont-E-6}
+    \end{align}
+    Now, taking into account that
+    \begin{align*}
+        &\rph{=} - \varsigma t \| \Phi_{t}(x(t))\|^{2} + 4(\lambda + 1 - \alpha) t \bigl\| \dot{x}(t)\bigr\|^{2} + 4(\lambda + 1 - \alpha) t \bigl\langle \dot{x}(t), \Phi_{t}(x(t))\bigr\rangle \\
+        &= t \Bigl[ (\alpha - 1 - \lambda) - \varsigma\Bigr] \| \Phi_{t}(x(t))\|^{2} - (\alpha - 1 - \lambda) t \bigl\| 2\dot{x}(t) + \Phi_{t}(x(t))\bigr\|^{2} \\
+        &= - \bigl[\lambda - (\alpha - 1 - \varsigma)\bigr] t \| \Phi_{t}(x(t))\|^{2} - (\alpha - 1 - \lambda) t \bigl\| 2\dot{x}(t) + \Phi_{t}(x(t))\bigr\|^{2}
+    \end{align*}
+    and, due to the monotonicity of $F$ and $\nabla h$,
+    \begin{align*}
+        \left\langle \dot{x}(t), \frac{d}{dt} \Phi_{t}(x(t))\right\rangle &= \left\langle \dot{x}(t), \frac{d}{dt} F(x(t))\right\rangle + \varepsilon(t) \left\langle \dot{x}(t), \frac{d}{dt} \nabla h(x(t))\right\rangle + \dot{\varepsilon}(t) \bigl\langle \dot{x}(t), \nabla h(x(t))\bigr\rangle \\
+        &\geq \dot{\varepsilon}(t) \bigl\langle \dot{x}(t), \nabla h(x(t))\bigr\rangle,
+    \end{align*}
+    we go back to \eqref{eq:descent-cont-E-6} and obtain
+    \begin{align*}
+        \dot{\cE}(t) &\leq - 4\lambda(c - 1) \langle x(t) - x^{*}, \Phi_{t}(x(t))\rangle - \bigl[\lambda - (\alpha - 1 - \varsigma)\bigr] t \| \Phi_{t}(x(t))\|^{2} \\
+        &\rph{\leq} - (\alpha - 1 - \lambda) t \bigl\| 2\dot{x}(t) + \Phi_{t}(x(t))\bigr\|^{2} \\
+        &\rph{\leq} + (2 - \beta)\bigl( 4 t \dot{\varepsilon}(t) + 2t^{2} \ddot{\varepsilon}(t)\bigr) (h(x(t)) - h(x^{*})).
+    \end{align*}
+    To arrive at the desired descent property, we use the gradient inequality on $h$ and write
+    \begin{align*}
+        &\rph{=} -4\lambda(c - 1) \langle x(t) - x^{*}, \Phi_{t}(x(t))\rangle + (2 - \beta)\bigl( 4 t \dot{\varepsilon}(t) + 2t^{2} \ddot{\varepsilon}(t)\bigr) (h(x(t)) - h(x^{*})) \\
+        &= -4\lambda(c - 1) \langle x(t) - x^{*}, F(x(t))\rangle - 4\lambda(c - 1) \varepsilon(t) \langle x(t) - x^{*}, \nabla h(x(t))\rangle \\
+        &\rph{=} + (2 - \beta)\bigl( 4 t \dot{\varepsilon}(t) + 2t^{2} \ddot{\varepsilon}(t)\bigr) (h(x(t)) - h(x^{*})) \\
+        &\leq - 4\lambda(c - 1) \langle x(t) - x^{*}, F(x(t))\rangle - \zeta_{2}(t) (h(x(t)) - h(x^{*})),
+    \end{align*}
+    where
+    \begin{align*}
+        \zeta_{2}(t) &:= 4\lambda(c - 1) \varepsilon(t) - (2 - \beta)\bigl( 4 t \dot{\varepsilon}(t) + 2t^{2} \ddot{\varepsilon}(t)\bigr) = \bigl[4\lambda(c - 1) + 2(2 - \beta)\delta(1 - \delta)\bigr] \varepsilon(t) \\
+        &= 4(c - 1)\left(\lambda + \frac{\delta(1 - \delta)}{\alpha - 2}\right)\varepsilon(t).
+    \end{align*}
+    We now remark that whenever $0 < \delta < \lambda < \alpha - 1$, we have $\zeta_{2}(t) > 0$. Indeed, $\zeta_{2}(t) > 0$ trivially when $0 < \delta \leq 1$. If $\delta > 1$, we have $\alpha - 1 > \delta$, thus $\alpha - 2 > \delta - 1 > 0$. Combining this with $\lambda > \delta$ yields $\lambda(\alpha - 2) > \delta(\delta - 1)$, and therefore $\zeta_{2}(t) > 0$.
+\end{proof}
+
+We are ready to establish our first convergence result:
+
+\begin{theorem}\label{thm:ergodic-cont}
+	Let $x : [t_{0}, +\infty) \to \cH$ be a solution to \ref{eq:system} and let $x^{*}$ be an optimal solution to \eqref{eq:bilevel-smooth}. Define, for $t > t_{0} >0$, 
+	\begin{equation}\label{eq:def-ergodic-cont}
+	    x_{t}^{\textnormal{best}} \in \argmin_{x\in \{ x(t), \bar{x}_{t}\}} h(x), \quad \text{where} \quad \bar{x}_{t} := \frac{1}{\int_{t_{0}}^{t} \zeta_{2}(s) ds} \int_{t_{0}}^{t} \zeta_{2}(s) x(s) ds, 
+	\end{equation}
+	where $\zeta_{2}(t) \asymp \varepsilon(t)$ is defined in Lemma \ref{lem:descent-and-lower-bound-cE}. Assume that $\inf h := \inf_{x\in \cH} h(x) > -\infty$. Then, as $t\to +\infty$, we have the convergence rates as shown by the following table: 
+	\begin{whitetablebox}
+        \begin{tblr}{
+            width = \linewidth,
+            colspec = {
+                Q[c,m,wd=0.18\linewidth]
+                X[0.90,c,m]
+                X[1.35,c,m]
+                X[0.95,c,m]
+            },
+            cells = {
+                mode = math,
+            },
+            cell{1}{2-Z} = {
+                cmd = \textstyle,
+            },
+            cell{2-Z}{2-Z} = {
+                %bg = gray!10,
+                cmd = \displaystyle,
+            },
+            rows = {
+                rowsep = 8pt,
+            },
+            columns = {
+                colsep = 8pt,
+            },
+            % cell{2-Z}{2-Z} = {
+            %     bg = gray!10,
+            % },
+            hline{3,4} = {2-Z}{1.2pt,white},
+            vline{3,4} = {2-Z}{1.2pt,white},
+        }
+            \toprule
+            &
+            \| \Phi_{t}(x(t))\|
+            &
+            \langle x(t) - x^{*}, F(x(t))\rangle
+            &
+            h(x_{t}^{\text{\textnormal{best}}}) - h(x^{*})
+            \\
+            \midrule
+            \alpha - 1 > \delta >1
+            &
+            \mathcal{O} \left(\frac{1}{t}\right)
+            &
+            \mathcal{O} \left(\frac{1}{t}\right)
+            &
+            \text{--}
+            \\
+            \delta=1
+            &
+            \mathcal{O} \left(\frac{\sqrt{\ln t}}{t}\right)
+            &
+            \mathcal{O} \left(\frac{\ln t}{t}\right)
+            &
+            \leq
+            \mathcal{O} \left(\frac{1}{\ln t}\right)
+            \\
+            0 < \delta < 1 
+            &
+            \mathcal{O}\left(\frac{1}{t^{\frac{1 + \delta}{2}}}\right)
+            &
+            \mathcal{O}\left(\frac{1}{t^{\delta}}\right)
+            &
+            \leq \mathcal{O}\left(\frac{1}{t^{1 - \delta}}\right)
+            \\
+            \bottomrule
+        \end{tblr}
+    \end{whitetablebox}
+	\noindent where we write $\leq$ to emphasize that we only obtain an upper bound for the sign-less quantity $h(x_{t}^{\textnormal{best}}) - h(x^{*})$. Additionally, when $\delta \leq 1$, every weak sequential cluster point of $t\mapsto x_t^{\textnormal{best}}$ is an optimal solution to \eqref{eq:bilevel-smooth}.
+\end{theorem}
+\begin{proof}
+    From Lemma \ref{lem:descent-and-lower-bound-cE}, we integrate the inequality in part (ii) from $t_{0}$ to $t$, plug the inequality in part (i), use the definition of $x_{t}^{\text{best}}$ and apply Jensen's inequality to $h$ to obtain, for every $t \geq t_0$, 
+	\begin{align*}
+		&\rph{\leq}\frac{\beta(2 - \beta)}{2} t^{2} \| \Phi_{t}(x(t))\|^{2} + 2\lambda (2 - \beta) t \langle x(t) - x^{*}, F(x(t))\rangle + \left( t \zeta_{1}(t) + \int_{t_{0}}^{t} \zeta_{2}(s) ds\right)( \inf h - h(x^{*})) \\ 
+		&\leq \frac{\beta(2 - \beta)}{2} t^{2} \| \Phi_{t}(x(t))\|^{2} + 2\lambda (2 - \beta) t \langle x(t) - x^{*}, F(x(t))\rangle + \left( t \zeta_{1}(t) + \int_{t_{0}}^{t} \zeta_{2}(s) ds\right) ( h(x_{t}^{\text{best}}) - h(x^{*})) \\
+		&\leq \frac{\beta(2 - \beta)}{2} t^{2} \| \Phi_{t}(x(t))\|^{2} + 2\lambda (2 - \beta) t \langle x(t) - x^{*}, F(x(t))\rangle \\
+        &\qquad\qquad + t \zeta_{1}(t) (h(x(t)) - h(x^{*})) + \left(\int_{t_{0}}^{t} \zeta_{2}(s) ds \right) (h(\bar{x}_{t}) - h(x^{*})) \\
+		&\leq \frac{\beta(2 - \beta)}{2} t^{2} \| \Phi_{t}(x(t))\|^{2} + 2\lambda (2 - \beta) t \langle x(t) - x^{*}, F(x(t))\rangle \\
+        &\qquad\qquad + t \zeta_{1}(t) (h(x(t)) - h(x^{*})) + \int_{t_{0}}^{t} \zeta_{2}(s) (h(x(s)) - h(x^{*})) ds \\
+		&\leq \cE (t) + \int_{t_{0}}^{t} \zeta_{2}(s) (h(x(s)) - h(x^{*})) ds \leq \cE(t_{0}),
+	\end{align*}  	
+	which produces two inequalities. On the one hand, we obtain, for every $t \geq t_0$, 
+	\begin{equation*}
+		\frac{\beta(2 - \beta)}{2} t^{2} \| \Phi_{t}(x(t))\|^{2} + 2\lambda (2 - \beta) t \langle x(t) - x^{*}, F(x(t))\rangle \leq \cE (t_{0}) + \left( t \zeta_{1}(t) + \int_{t_{0}}^{t} \zeta_{2}(s) ds\right) (h(x^{*}) - \inf h).
+	\end{equation*}
+	On the other hand, after dropping the necessary nonnegative terms, we also get, for every $t \geq t_0$, 
+	\[
+		\left( t \zeta_{1}(t) + \int_{t_{0}}^{t} \zeta_{2}(s) ds\right) (h(x_{t}^{\text{best}}) - h(x^{*})) \leq \cE (t_{0}). 
+	\]
+	The stated rates follow after recalling that $\zeta_{1}(t) \asymp \zeta_{2}(t) \asymp \varepsilon(t) \asymp \frac{1}{t^{\delta}}$ as $t\to +\infty$, and thus 
+	\begin{equation}\label{eq:ergodic-cont-1}
+		t \zeta_{1}(t) + \int_{t_{0}}^{t} \zeta_{2}(s) ds \asymp
+		\begin{dcases}
+			\frac{1}{t^{\delta - 1}} + \frac{1}{\delta - 1} \left( \frac{1}{t_{0}^{\delta - 1}} - \frac{1}{t^{\delta - 1}}\right) & \text{if } \delta > 1, \\
+			1 + \ln(t) - \ln(t_{0}) & \text{if } \delta = 1, \\
+			t^{1 - \delta} + \frac{1}{1 - \delta} \left( t^{1 - \delta} - t_{0}^{1 - \delta}\right) & \text{if } 0 < \delta < 1
+		\end{dcases}
+	\end{equation}
+	as $t\to +\infty$. Now, suppose that $\delta \leq 1$ and that $x^{\diamond}$ is a weak sequential cluster point of $t\mapsto x_{t}^{\text{best}}$. We must show that $x^{\diamond}$ is feasible (i.e., $F(x^{\diamond}) = 0$) and optimal (i.e., $h(x^{\diamond}) \leq h(x^{*})$) for problem \eqref{eq:bilevel-smooth}. First, we focus on feasibility. Arguing similarly as we did at the beginning of this proof, if we keep the $\| x(t) - x^{*}\|^{2}$ term from part (i) of Lemma \ref{lem:descent-and-lower-bound-cE}, we arrive at 
+    \[
+        \kappa t^{2} \| \Phi_{t}(x(t))\|^{2} + \kappa \| x(t) - x^{*}\|^{2} \leq \cE(t_{0}) + Z(t) (h(x^{*}) - \inf h) \quad \forall t \geq t_0,
+    \]
+    where $\kappa > 0$ is small enough (for example, $\kappa = \min \left\{ \frac{\beta(2 - \beta)}{2}, 2\lambda (\alpha - 1 - \lambda)\right\}$) and $Z(t) := t\zeta_{1}(t) + \int_{t_{0}}^{t} \zeta_{2}(s) ds$. Taking into account that $Z(t) \to +\infty$ when $\delta \leq 1$ (recall \eqref{eq:ergodic-cont-1}) this means that
+    \begin{equation}\label{eq:ergodic-cont-2}
+        \|\Phi_{t}(x(t))\| = \mathcal{O} \left( \frac{\sqrt{Z(t)}}{t}\right) \quad \text{and} \quad \| x(t) - x^{*}\| = \mathcal{O}(\sqrt{Z(t)})
+    \end{equation}
+    as $t\to +\infty$ (in fact, we already knew the rate for $\| \Phi_{t}(x(t))\|$). Now, take an arbitrary $y\in \cH$. Using the monotonicity of $F$ yields 
+    \begin{align}
+        \langle x(t) - y, F(y)\rangle &\leq \langle x(t) - y, F(x(t))\rangle = \langle x(t) - y, \Phi_{t}(x(t))\rangle - \varepsilon(t) \langle x(t) - y, \nabla h(x(t))\rangle \nonumber\\
+        &\leq \bigl(\| x(t) - x^{*}\| + \| x^{*} - y\|\bigr) \| \Phi_{t}(x(t))\| + \varepsilon(t) (h(y) - h(x(t))) \nonumber\\
+        &\leq C_{1} \frac{Z(t)}{t} + \varepsilon(t) (h(y) - \inf h) \label{eq:feasibility-cluster-xt} 
+    \end{align}
+    for some constant $C_{1} \geq 0$ and $t$ large enough (on account of \eqref{eq:ergodic-cont-2} and $\lim_{t\to +\infty} Z(t) = +\infty$), and $\lim_{t\to +\infty} \frac{Z(t)}{t} = 0$ (on account of \eqref{eq:ergodic-cont-1}). It follows that 
+    \begin{equation}\label{eq:ergodic-cont-3}
+        \limsup_{t\to +\infty} \langle x(t) - y, F(y)\rangle \leq 0.
+    \end{equation}
+    Set $\chi(t) := \int_{t_{0}}^{t} \zeta_{2}(s) ds$. Linearity of integration yields, for every $t \geq t_0$, 
+    \[
+        \langle \bar{x}_{t} - y, F(y)\rangle = \frac{1}{\chi(t)} \int_{t_{0}}^{t} \zeta_{2}(s) \langle x(s) - y, F(y)\rangle ds.
+    \]
+    Using \eqref{eq:ergodic-cont-3}, we take any $\epsilon > 0$ and $t_{1} \geq t_{0}$ such that for $t\geq t_{1}$ we have $\langle x(t) - y, F(y)\rangle \leq \epsilon$; thus, by using the previous inequality we arrive at 
+    \[
+        \langle \bar{x}_{t} - y, F(y)\rangle \leq \frac{1}{\chi(t)} \int_{t_{0}}^{t_{1}} \zeta_{2}(s) \langle x(s) - y, F(y)\rangle ds + \frac{\epsilon(\chi(t) - \chi(t_{1}))}{\chi(t)}, 
+    \]
+    which entails $\limsup_{t\to +\infty} \langle \bar{x}_{t} - y, F(y)\rangle \leq \epsilon$, and since $\epsilon > 0$ was arbitrary, we obtain
+    \begin{equation}\label{eq:ergodic-cont-4}
+        \limsup_{t\to +\infty} \langle \bar{x}_{t} - y, F(y)\rangle \leq 0. 
+    \end{equation}
+    Now, for each $t\geq t_{0}$, we have $x_{t}^{\text{best}} = x(t)$ or $x_{t}^{\text{best}} = \bar{x}_{t}$. This means that $x^{\diamond}$ is a weak cluster point of either $t\mapsto x(t)$ or $t\mapsto \bar{x}_{t}$. Thus, according to \eqref{eq:ergodic-cont-3} and \eqref{eq:ergodic-cont-4}, the definition of weak convergence gives 
+    \[
+        \langle x^{\diamond} - y, F(y)\rangle \leq 0. 
+    \]
+    Since $y\in \cH$ was arbitrary and $F$ is maximally monotone, this shows that $F(x^{\diamond}) = 0$. Optimality of $x^{\diamond}$ is a direct consequence of the (weak) lower semicontinuity of $h$ and the fact that $\limsup_{t\to +\infty} h(x_{t}^{\text{best}}) \leq h(x^{*})$ when $\delta \leq 1$. 
+\end{proof}
+
+\subsection{Convergence analysis under a geometric assumption on \texorpdfstring{$F$}{}}
+
+In this section, we study the asymptotic behavior of trajectories generated by \ref{eq:system} under an additional geometric condition on the inner-level problem; to the best of our knowledge, the earliest version of this assumption was formulated by Attouch and Czarnecki in \cite{AttouchCzarnecki2010}. In the optimization setting, this assumption governs the growth of the inner level function around its minimizers. Its extension to the monotone operator setting was introduced by Bo\c t and Csetnek in \cite{BotCsetnek2016JMAA} and is formulated in terms of the \emph{Fitzpatrick function} associated with $F$ and the \emph{support function} of its zero set, which for $x, u \in \cH$ are respectively defined by
+\[
+    \mathcal{F}_{F}(x, u) := \sup_{y \in \cH} \bigl\{ \langle y, u\rangle + \langle x, F(y)\rangle - \langle y, F(y)\rangle\bigr\} \quad \text{and} \quad \sigma_{\zer F}(u) := \sup_{y\in \zer F} \langle y, u\rangle.
+\]
+The condition reads as follows:
+\begin{ass}\label{ass:Attouch-Czarnecki}
+    We say the operator $F$ satisfies a Fitzpatrick-gap integrability condition if for every optimal solution $x^{*}$ to \eqref{eq:bilevel-smooth} and every $p \in N_{\zer F}(x^{*})$, it holds
+    \[
+        \int_{t_{0}}^{+\infty} \Bigl[ \mathcal{F}_{F}(x^{*}, \varepsilon(t) p) - \sigma_{\zer F}(\varepsilon(t) p)\Bigr] dt < +\infty. 
+    \]
+\end{ass}
+\noindent Although somewhat abstract, this integrability condition appears naturally in the analysis of hierarchical methods; see, e.g., \cite{BotChencheneCsetnekHulett2025,BotChencheneHulett2026}, or the analysis below. In the optimization setting, it holds for instance if the inner function grows polynomially as in \cite{SabachStern2017}. In the more general operator setting, it is closely related to the notion of \emph{sharpness}. One possible notion of sharpness for operators reads as follows: we say $F$ is $\rho$-sharp if for every optimal solution $x^{*}$ to \eqref{eq:bilevel-smooth}, there exists a positive constant $\tau > 0$ such that 
+\[
+    \dist(x, \zer F)^{\rho} \leq \langle x - x^{*}, F(x)\rangle
+\]
+for every $x\in \cH$. Using similar arguments as those in, for example, \cite{BotChencheneCsetnekHulett2025}, it is straightforward to check that if $F$ is $\rho$-sharp, and $\rho \in (1, 2)$, then $F$ also satisfies Assumption \ref{ass:Attouch-Czarnecki} whenever $\frac{1}{\rho^{*}} < \delta$, where $\frac{1}{\rho} + \frac{1}{\rho^{*}} = 1$. On the other hand, the continuous and monotone operator $V : \R \to \R$ given by $V(x) = x^3$ satisfies Assumption \ref{ass:Attouch-Czarnecki} for every $\delta > \frac{3}{4}$, but fails to be $\rho$-sharp for any $\rho \in (1,2)$, see \cite{BotChencheneHulett2026}.
+ 
+In particular, Assumption \ref{ass:Attouch-Czarnecki} allows us to control the decay near zero of the functional $\varphi_{x^{*}, p} : [0, +\infty) \to \bar{\R}$ defined, for each optimal solution $x^{*}$ to \eqref{eq:bilevel-smooth} and $p \in N_{\zer F}(x^{*})$, by
+\begin{equation}\label{eq:def-phi-function}
+    \varphi_{x^{*}, p}(s) := \mathcal{F}_{F}(x^{*}, s p) - \sigma_{\zer F}(s p).
+\end{equation}    
+Ideally, to perform the usual Lyapunov analysis, we would like the estimate 
+\[
+    \langle x - x^{*}, \Phi_{t}(x)\rangle \geq 0, 
+\]
+but this is not necessarily true, since an optimal solution $x^{*}$ to the bilevel problem \eqref{eq:bilevel-smooth} need not be a zero of the regularized operator $\Phi_{t}(x) = F(x) + \varepsilon(t) \nabla h(x)$. Without the outer level perturbation, we have the favorable estimate
+\[
+    \langle x - x^{*}, F(x)\rangle \geq 0.
+\]
+This is lost after introducing the outer level information. However, as we will see in part (iv) of the following lemma, this property is lost only up to an error measured by $\varphi_{x^{*}, p^{*}}$, since 
+\[
+    \langle x - x^{*}, \Phi_{t}(x)\rangle \geq - \varphi_{x^{*}, p^{*}}(\varepsilon(t)) \quad \forall t \geq t_0.
+\]
+We collect this, together with other useful properties, in the lemma below.
+\begin{lemma}\label{lem:assumptions}
+    Let $\varphi_{x^{*}, p}$ be defined as in \eqref{eq:def-phi-function} for a fixed optimal solution $x^{*}$ to \eqref{eq:bilevel-smooth} and $p \in N_{\zer F}(x^{*})$.  Then, the following hold: 
+    \begin{enumerate}[\rm (i)]
+        \item $\varphi_{x^{*}, p}(s) \geq 0$ for every $s \geq 0$ and $\varphi_{x^{*}, p}(0) = 0$; 
+        \item $\varphi_{x^{*}, p}$ is convex;
+        \item $\varphi_{x^{*}, p}$ is monotonically increasing on $[0, +\infty)$; 
+        \item If $p^{*} = - \nabla h(x^{*})$, then for every $x \in \cH$ and every $s \geq 0$ we have 
+        \[
+            - \langle x - x^{*}, F(x)\rangle - s \langle x - x^{*}, \nabla h(x)\rangle \leq - \langle x - x^{*}, F(x)\rangle - s (h(x) - h(x^{*})) \leq \varphi_{x^{*}, p^{*}} (s) \text{;}
+        \]
+        \item If $F$ satisfies Assumption \ref{ass:Attouch-Czarnecki}, then $\varphi_{x^{*}, p}(\varepsilon(t)) = o\left(\frac{1}{t}\right)$ as $t\to +\infty$. 
+    \end{enumerate}
+\end{lemma}
+\begin{proof}
+    (i) Since for $x, u \in \cH$ we have
+    \[
+        \mathcal{F}_{F}(x, u) \geq \sup_{y\in \zer F} \bigl\{ \langle y, u\rangle + \langle x, 0\rangle - \langle y, 0\rangle\bigr\} = \sup_{y\in \zer F} \langle y, u\rangle = \sigma_{\zer F}(u),
+    \]
+    it holds $\varphi_{x^{*}, p}(s) \geq 0$ for every $s\geq 0$. Furthermore, noting that $\sigma_{\zer F}(sp) = \langle x^{*}, s p\rangle$ (on account of $p \in N_{\zer F}(x^{*})$), we have 
+    \[
+        \varphi_{x^{*}, p}(0) = \sup_{y\in \cH} \{ \langle x^{*}, F(y)\rangle - \langle y, F(y)\rangle\} = \sup_{y\in \cH} - \langle y - x^{*}, F(y)\rangle = 0, 
+    \]
+    since $\langle y - x^{*}, F(y)\rangle \geq 0$ for every $y\in \cH$ and the inequality is saturated when $y = x^{*}$. 
+
+    (ii) We write 
+    \[
+        \varphi_{x^{*}, p}(s) = \sup_{y\in \cH} \bigl\{ \langle y, sp\rangle + \langle x^{*}, F(y)\rangle - \langle y, F(y)\rangle\bigr\} - \langle x^{*}, sp\rangle = \sup_{y\in \cH} \bigl\{ s \langle y - x^{*}, p\rangle + \langle x^{*} - y, F(y)\rangle\bigr\}, 
+    \]
+    i.e., $\varphi_{x^{*}, p}$ is a pointwise supremum of affine functions in $s$, thus convex. 
+
+    (iii) Take $0 \leq s_{1} < s_{2}$. Then, using the convexity of $\varphi_{x^{*}, p}$ together with $\varphi_{x^{*}, p}(0) = 0$ gives
+    \begin{equation*}
+        \varphi_{x^{*}, p}(s_{1}) = \varphi_{x^{*}, p}\left( \left(1 - \frac{s_{1}}{s_{2}}\right)\cdot 0 + \frac{s_{1}}{s_{2}} \cdot s_{2}\right) \leq \left(1 - \frac{s_{1}}{s_{2}}\right) \varphi_{x^{*}, p}(0) + \frac{s_{1}}{s_{2}} \varphi_{x^{*}, p}(s_{2}) = \frac{s_{1}}{s_{2}} \varphi_{x^{*}, p}(s_{2}) \leq \varphi_{x^{*}, p}(s_{2}). 
+    \end{equation*}
+
+    (iv) We use the fact that $\sigma_{\zer F}(s p^{*}) = \langle x^{*}, sp^{*}\rangle$, together with the monotonicity of $\nabla h$, the gradient inequality applied to $h$ and the definition of the Fitzpatrick function of $F$ to obtain, for every $x \in \cH$, 
+    \begin{align*}
+        -\langle x - x^{*}, F(x)\rangle - s \langle x - x^{*}, \nabla h(x)\rangle &\leq - \langle x - x^{*}, F(x)\rangle - s (h(x) - h(x^{*}))\\
+        &\leq - \langle x - x^{*}, F(x)\rangle - s \langle x - x^{*}, \nabla h (x^{*})\rangle \\
+        &= \langle x, s p^{*}\rangle + \langle x^{*}, F(x)\rangle - \langle x, F(x)\rangle - \langle x^{*}, s p^{*}\rangle \\
+        &= \langle x, s p^{*}\rangle + \langle x^{*}, F(x)\rangle - \langle x, F(x)\rangle - \sigma_{\zer F}(s p^{*}) \\
+        &\leq \sup_{y\in \cH} \Bigl\{ \langle y, s p^{*}\rangle + \langle x^{*}, F(y)\rangle - \langle y, F(y)\rangle\Bigr\} - \sigma_{\zer F}(s p^{*}) \nonumber \\
+        &= \mathcal{F}_{F}(x^{*}, s p^{*}) - \sigma_{\zer F}(s p^{*}). 
+    \end{align*}
+
+    (v) Assumption \ref{ass:Attouch-Czarnecki} means that $\int_{t_{0}}^{+\infty} \varphi_{x^{*}, p}(\varepsilon(t)) dt < +\infty$. For $t \geq 2t_{0}$, we focus on the interval $[t/2, t]$. Since $\varepsilon$ is decreasing, we have $\varepsilon(t) \leq \varepsilon(s)$ for all $s \in [t/2, t]$. Since $\varphi_{x^{*}, p}$ is monotonically increasing, this gives $\varphi_{x^{*}, p} (\varepsilon(t)) \leq \varphi_{x^{*}, p}(\varepsilon(s))$ for every $s \in [t/2, t]$, which entails
+    \[
+        \frac{t}{2} \cdot \varphi_{x^{*}, p}(\varepsilon(t)) \leq \int_{t/2}^{t} \varphi_{x^{*}, p}(\varepsilon(s)) ds = \int_{t_{0}}^{t} \varphi_{x^{*}, p}(\varepsilon(s)) ds - \int_{t_{0}}^{t/2} \varphi_{x^{*}, p}(\varepsilon(s)) ds \to 0
+    \]
+    as $t\to +\infty$. 
+\end{proof}
+
+We start by establishing the existence of two important limits. 
+\begin{proposition}\label{prop:limit-cD-cont}
+    Let $x : [t_{0}, +\infty) \to \cH$ be a solution to \ref{eq:system} and let $x^{*}$ be an optimal solution to \eqref{eq:bilevel-smooth}. Assume that $F$ satisfies Assumption \ref{ass:Attouch-Czarnecki}. Then, the following hold: 
+    \begin{enumerate}[\rm (i)]
+        \item $\lim_{t\to +\infty} \cD (t)$ exists;
+        \item $\lim_{t\to +\infty} \| x(t) - x^{*}\|$ exists. 
+    \end{enumerate}
+\end{proposition}
+\begin{proof}
+    (i) According to Lemma \ref{lem:descent-cD-cont} and Lemma \ref{lem:assumptions}, we have, for every $t \geq t_0$, 
+    \begin{align*}
+        \dot{\cD} (t) &= - \left( \frac{c - 1}{\alpha - c}\right) t \bigl\| \dot{x}(t) + \Phi_{t}(x(t))\bigr\|^{2} - (c - 1) \Bigl[ \langle x(t) - x^{*}, F(x(t))\rangle + \varepsilon(t) \langle x(t) - x^{*}, \nabla h(x(t))\rangle\Bigr] \\
+        &\leq - \left( \frac{c - 1}{\alpha - c}\right) t \bigl\| \dot{x}(t) + \Phi_{t}(x(t))\bigr\|^{2} + (c - 1) \varphi_{x^{*}, p^{*}}(\varepsilon(t)). 
+    \end{align*}
+    Therefore, since the term corresponding to $\varphi_{x^{*}, p^{*}}$ is integrable and $\cD$ is nonnegative, we immediately obtain the existence of $\lim_{t\to +\infty} \cD (t)$ and 
+    \begin{equation}\label{eq:limit-Ex*-cont-1}
+        \int_{t_{0}}^{+\infty} t \bigl\| \dot{x}(t) + \Phi_{t}(x(t))\bigr\|^{2} dt < +\infty. 
+    \end{equation}
+
+    (ii) Set 
+    \[
+        q(t) := \frac{1}{2} \| x(t) - x^{*}\|^{2} + \int_{t_{0}}^{t} \langle x(s) - x^{*}, \Phi_{s}(x(s))\rangle ds.
+    \]
+    Developing the norm square in $\cD (t)$ gives 
+    \begin{align*}
+& \cD (t) = \frac{t^{2}}{2(\alpha - c)} \bigl\| \dot{x}(t) + \Phi_{t}(x(t))\bigr\|^{2} + t \bigl\langle x(t) - x^{*}, \dot{x}(t) + \Phi_{t}(x(t))\bigr\rangle + \frac{\alpha - 1}{2} \| x(t) - x^{*}\|^{2} \\
+            \iff & t\bigl\langle x(t) - x^{*}, \dot{x}(t) + \Phi_{t}(x(t))\bigr\rangle + \frac{\alpha - 1}{2} \| x(t) - x^{*}\|^{2} = \cD (t) - \frac{t^{2}}{2(\alpha - c)} \bigl\| \dot{x}(t) + \Phi_{t}(x(t))\bigr\|^{2}
+    \end{align*}
+    It follows that  
+    \begin{align}
+        t \dot{q}(t) + (\alpha - 1) q(t) &= t \bigl\langle x(t) - x^{*}, \dot{x}(t) + \Phi_{t}(x(t))\bigr\rangle + \frac{\alpha - 1}{2} \| x(t) - x^{*}\|^{2} + (\alpha - 1)\int_{t_{0}}^{t} \langle x(s) - x^{*}, \Phi_{s}(x(s))\rangle ds \nonumber \\
+        &= \cD (t) - \frac{t^{2}}{2(\alpha - c)} \bigl\| \dot{x}(t) + \Phi_{t}(x(t))\Bigr\|^{2} + (\alpha - 1) \int_{t_{0}}^{t} \langle x(s) - x^{*}, \Phi_{s}(x(s))\rangle ds. \label{eq:limit-Ex*-cont-2}
+    \end{align}
+    Notice that, according to Lemma \ref{lem:descent-cD-cont}, we get 
+    \begin{align*}
+        (c - 1) \int_{t_{0}}^{t} \langle x(s) - x^{*}, \Phi_{s}(x(s))\rangle ds &= - \int_{t_{0}}^{t} \dot{\cD} (s) ds - \left(\frac{c - 1}{\alpha - c}\right) \int_{t_{0}}^{t} s \bigl\| \dot{x}(s) + \Phi_{s}(x(s))\bigr\|^{2} ds \\
+        &= \cD (t_{0}) - \cD (t) - \left(\frac{c - 1}{\alpha - c}\right) \int_{t_{0}}^{t} s \bigl\| \dot{x}(s) + \Phi_{s}(x(s))\bigr\|^{2} ds.
+    \end{align*}
+    According to part (i) of this Proposition and \eqref{eq:limit-Ex*-cont-1}, the right-hand side of the previous expression has a limit as $t\to +\infty$, which yields the existence of $\lim_{t\to +\infty} \int_{t_{0}}^{t} \langle x(s) - x^{*}, \Phi_{s}(x(s))\rangle ds$. Plugging this back into \eqref{eq:limit-Ex*-cont-2} and using \eqref{eq:limit-Ex*-cont-1} once again, means we can apply Lemma \ref{lem:lim-q-cont}, with 
+    \[
+        \ell(t) := \cD(t) + (\alpha - 1) \int_{t_{0}}^{t} \langle x(s) - x^{*}, \Phi_{s}(x(s))\rangle ds \quad \text{and} \quad r(t) := -\frac{t^{2}}{2(\alpha - c)} \bigl\| \dot{x}(t) + \Phi_{t}(x(t))\bigr\|^{2}, 
+    \]
+    and obtain the existence of $\lim_{t\to +\infty} q(t)$. Again using the existence of $\lim_{t\to +\infty} \int_{t_{0}}^{t} \langle x(s) - x^{*}, \Phi_{s}(x(s))\rangle ds$, we deduce that $\lim_{t\to +\infty} \|x(t) - x^{*}\|$ exists. 
+\end{proof}
+
+Now, we want to produce a convergence rate for $\| \Phi_{t}(x(t))\|$. To that end, we make use of the energy functional $t\mapsto \cE(t)$ defined in \eqref{eq:definition-energies-cont}.
+\begin{proposition}\label{prop:rate-Phi-t}
+    Let $x : [t_{0}, +\infty) \to \cH$ be a solution to \ref{eq:system}. Assume that $F$ satisfies Assumption \ref{ass:Attouch-Czarnecki}. Then, 
+    \[
+        \| \Phi_{t}(x(t))\| = \mathcal{O}\left(\frac{1}{t}\right) 
+    \]
+    as $t\to +\infty$.
+\end{proposition}
+\begin{proof}
+    From the inequality obtained in part (ii) of Lemma \ref{lem:descent-and-lower-bound-cE}, and from part (iv) of Lemma \ref{lem:assumptions}, we have, after dropping the nonnegative terms, for every $t \geq t_0$,
+    \begin{equation}\label{eq:rate-Phi-t-1}
+        \begin{split}
+            \dot{\cE}(t) &\leq - 4 \lambda (c - 1) \left[ \langle x(t) - x^{*}, F(x(t))\rangle + \frac{\zeta_{2}(t)}{4 \lambda (c - 1)} (h(x(t)) - h(x^{*}))\right] \\
+            &\leq 4\lambda (c - 1) \varphi_{x^{*}, p^{*}} \left( \frac{\zeta_{2}(t)}{4\lambda (c - 1)}\right).
+        \end{split}
+    \end{equation} 
+    From part (i) of the same lemma and again due to Lemma \ref{lem:assumptions}, we get, for every $t \geq t_0$,
+    \begin{equation}\label{eq:rate-Phi-t-2}
+        \begin{split}
+            &\rph{\leq} \frac{\beta(2 - \beta)}{2} t^{2} \| \Phi_{t}(x(t))\|^{2} - 2\lambda (2 - \beta) t \varphi_{x^{*}, p^{*}} \left( \frac{\zeta_{1}(t)}{2\lambda (2 - \beta)}\right) \\
+            &\leq \frac{\beta(2 - \beta)}{2} t^{2} \| \Phi_{t}(x(t))\|^{2} +  t \Bigl[ 2\lambda(2 - \beta) \langle x(t) - x^{*}, F(x(t))\rangle + \zeta_{1}(t) (h(x(t)) - h(x^{*}))\Bigr] \leq \cE (t).
+        \end{split}
+    \end{equation}
+    Integrating \eqref{eq:rate-Phi-t-1} from $t_{0}$ to $t\geq t_{0}$ and combining it with \eqref{eq:rate-Phi-t-2}, yields 
+    \[
+        \frac{\beta(2 - \beta)}{2} t^{2} \| \Phi_{t}(x(t))\|^{2} - 2\lambda (2 - \beta) t \varphi_{x^{*}, p^{*}} \left( \frac{\zeta_{1}(t)}{2\lambda(2 - \beta)}\right) \leq \cE(t_{0}) + 4\lambda (c - 1) \int_{t_{0}}^{t} \varphi_{x^{*}, p^{*}} \left( \frac{\zeta_{2}(s)}{4\lambda(c - 1)}\right) ds.
+    \]
+    The integral on the right-hand side of the previous inequality is finite as $t\to +\infty$ due to Assumption \ref{ass:Attouch-Czarnecki}, and according to part (v) of Lemma \ref{lem:assumptions}, we have $ t\varphi_{x^{*}, p^{*}} \left( \frac{\zeta_{1}(t)}{2\lambda(2 - \beta)}\right) \to 0$ as $t\to +\infty$ (recall that $\zeta_{1}(t), \zeta_{2}(t)$ were positive multiples of $\varepsilon(t)$). Our statement follows. 
+\end{proof}
+We are now in a position to collect our results and state the main theorem in this section. 
+\begin{theorem}\label{thm:full-rates-cont}
+    Let $x : [t_{0}, +\infty) \to \cH$ be a solution to \ref{eq:system} and let $x^{*}$ be an optimal solution to \eqref{eq:bilevel-smooth}. Assume that $F$ satisfies Assumption \ref{ass:Attouch-Czarnecki}. Then, the following statements hold: 
+    \begin{enumerate}[\rm (i)]
+        \item If $0 < \delta \leq 1$, then 
+        \[
+            \langle x(t) - x^{*}, F(x(t))\rangle = \mathcal{O}\left(\frac{1}{t}\right), \quad \text{and} \quad | h(x(t)) - h(x^{*})| = \mathcal{O}\left(\frac{1}{t^{1 - \delta}}\right)
+        \]
+        as $t\to +\infty$. Furthermore, if $\delta < 1$, then $x(t)$ converges weakly to an optimal solution to the bilevel problem \eqref{eq:bilevel-smooth} as $t\to +\infty$;
+    \end{enumerate}
+    Suppose, additionally, that $\nabla h$ is bounded on $\{ x(t) : t\geq t_{0}\}$. Then, the following hold: 
+    \begin{enumerate}[\rm (i)]
+        \setcounter{enumi}{1}
+        \item If $\delta > 1$, then $\| F(x(t))\| = \mathcal{O}\left(\frac{1}{t}\right)$ as $t\to +\infty$;
+        \item If $0 < \delta \leq 1$, then $\| F(x(t))\| = \mathcal{O}\left( \frac{1}{t^{\delta}}\right)$ as $t\to +\infty$.
+    \end{enumerate}
+\end{theorem}
+\begin{proof}
+    (i) According to the boundedness of $t\mapsto x(t)$, Proposition \ref{prop:rate-Phi-t}
+    \begin{equation}\label{eq:full-rates-cont-1}
+        \begin{split}
+           2\langle x(t) - x^{*}, F(x(t))\rangle + 2\varepsilon(t) (h(x(t)) - h(x^{*})) &\leq 2\langle x(t) - x^{*}, \Phi_{t}(x(t))\rangle \\
+           &\leq 2 \| x(t) - x^{*}\| \| \Phi_{t}(x(t))\| = \mathcal{O}\left( \frac{1}{t}\right) 
+        \end{split}
+    \end{equation}
+    as $t \to +\infty$, and according to Lemma \ref{lem:assumptions}, we also have
+    \begin{equation}\label{eq:full-rates-cont-2}
+        - \langle x(t) - x^{*}, F(x(t))\rangle - 2\varepsilon(t) (h(x(t)) - h(x^{*})) \leq \varphi_{x^{*}, p^{*}}(2 \varepsilon(t)) = o\left( \frac{1}{t}\right)
+    \end{equation}
+    as $t\to +\infty$. Summing \eqref{eq:full-rates-cont-1} and \eqref{eq:full-rates-cont-2} yields 
+    \[
+        \langle x(t) - x^{*}, F(x(t))\rangle = \mathcal{O}\left(\frac{1}{t}\right)
+    \]
+    as $t\to +\infty$. Plugging the previous rate back into \eqref{eq:full-rates-cont-1} and \eqref{eq:full-rates-cont-2} gives 
+    \[
+        h(x(t)) - h(x^{*}) \leq \mathcal{O}\left(\frac{1}{t^{1 - \delta}}\right) \quad \text{and} \quad - (h(x(t)) - h(x^{*})) \leq \mathcal{O}\left(\frac{1}{t^{1 - \delta}}\right), 
+    \]
+    equivalently 
+    \[
+        | h(x(t)) - h(x^{*})| = \mathcal{O}\left(\frac{1}{t^{1 - \delta}}\right)
+    \]
+    as $t\to +\infty$. Regarding weak convergence of $t\mapsto x(t)$ when $\delta < 1$, thanks to part (ii) of Proposition \ref{prop:limit-cD-cont} we have already verified the first condition of Opial's Lemma. Let $\bar{x}$ be a weak sequential cluster point of $t\mapsto x(t)$. Arguing just as we did in \eqref{eq:feasibility-cluster-xt}, by possibly replacing $\inf h$ by $\inf_{t\geq t_{0}} h(x(t)) > -\infty$, we obtain $\limsup_{t\to +\infty} \langle x(t) - y, F(y)\rangle \leq 0$ for any $y\in \cH$, and thus obtain $F(\bar{x}) = 0$. The optimality of $\bar{x}$ is a direct consequence of the (weak) lower semicontinuity of $h$ and the fact that $\liminf_{t\to +\infty} h(x(t)) = \lim_{t\to +\infty} h(x(t)) = h(x^{*})$ when $\delta < 1$.
+
+    For parts (ii) and (iii), from Proposition \ref{prop:rate-Phi-t} we know that 
+    \[
+        \|F(x(t)) + \varepsilon(t) \nabla h(x(t))\| = \| \Phi_{t}(x(t))\| = \mathcal{O}\left( \frac{1}{t}\right)
+    \]
+    as $t\to +\infty$. Since $t\mapsto x(t)$ is bounded, our boundedness assumption on $\nabla h$ ensures that $\varepsilon(t) \| \nabla h(x(t))\| = \mathcal{O}\left(\frac{1}{t^{\delta}}\right)$ as $t\to +\infty$. The stated rates on $\|F(x(t))\|$ thus follow.
+\end{proof}
+
+\section{Discrete-time analysis} We now consider the full smooth+nonsmooth problem stated in the introduction: 
+\begin{equation}\label{eq:bilevel-nonsmooth}
+    \begin{aligned}
+        &\text{minimize} & & H(x) := h(x) + \hat{h}(x) \\
+        &\text{subject to} & & x\in \zer (F + \hat{F}).
+    \end{aligned}
+\end{equation}
+Recall the notation 
+\[
+    \Phi_{k}(x) := F(x) + \varepsilon_{k} \nabla h(x), \quad \Psi_{k}(x) := \hat{F}(x) + \varepsilon_{k} \partial \hat{h}(x) \quad \forall k \geq 0.
+\]
+To approach a solution to \eqref{eq:bilevel-nonsmooth}, we analyze the asymptotic properties of the \BiFastRFBIntro algorithm, which we recall below for the reader's convenience: we initialize $x_{0}, y_{0}, w_{0} \in \cH$ and $x_{1} = J_{\gamma \Psi_{1}}(y_{0} - \gamma \Phi_{1}(w_{0}))$, and for $k\geq 1$ we define
+\begin{equation*}\label{alg:reg-fast-rfb}\tag{\textsf{Bi-F-RFB}}
+    \left\{
+        \begin{aligned}
+            y_{k} &= x_{k} + \left( 1 - \frac{\alpha}{k + \alpha}\right)(x_{k} - x_{k - 1}) + \left(1 - \frac{c}{k + \alpha}\right)(y_{k - 1} - x_{k}), \\
+            w_{k} &= x_{k} + (y_{k} - y_{k - 1}), \\
+            x_{k + 1} &= J_{\gamma \Psi_{k + 1}}\bigl( y_{k} - \gamma \Phi_{k + 1}(w_{k})\bigr),
+        \end{aligned}
+    \right.
+\end{equation*}
+where the parameters are chosen such that 
+\[
+    \alpha > 2, \quad 1 < c < \alpha - 1, \quad 0 < \gamma < \frac{1}{2 L_{F}}, \quad \varepsilon_{k} = \frac{a}{(k + b)^{\delta}}, \text{ with } a > 0, \ b\in \N, \ \delta > 0.
+\]
+Throughout this section, we will be making the following standing assumptions on $F$, $\hat{F}$, $h$ and $\hat{h}$:
+\begin{ass}
+    The solution set of \eqref{eq:bilevel-nonsmooth} is nonempty. $h : \cH \to \R$ is convex, continuously Fréchet differentiable, and $\nabla h$ is $L_{\nabla h}$-Lipschitz continuous. The operator $F : \cH \to \cH$ is monotone and $L_{F}$-Lipschitz continuous. The function $\hat{h} : \cH\to \overline{\R}$ is proper, convex and lower semicontinuous, and the operator $\hat{F} : \cH \to 2^{\cH}$ is maximally monotone. We assume $\hat{F} + \varepsilon_{k} \partial \hat{h}$ to be maximally monotone for every $k\geq 1$, and that for every optimal solution $x^{*}$ to \eqref{eq:bilevel-nonsmooth}, we have $0 \in \partial H(x^{*}) + N_{\zer(F + \hat{F})}(x^{*})$. 
+\end{ass}
+
+\noindent In the convex analysis literature, various regularity conditions are available that guarantee exact subdifferential sum formulas and thus underpin both the maximal monotonicity of the sum of two convex subdifferentials and the splitting optimality condition for optimal solutions of \eqref{eq:bilevel-nonsmooth}, as required above.
+
+We immediately derive some important equalities, which we collect in the following lemma. 
+\begin{lemma}\label{lem:algorithm-facts}
+    Let $(x_{k})_{k\geq 0}, (y_{k})_{k\geq 0}, (w_{k})_{k\geq 0}$ be the sequences given by \BiFastRFB. Then, for every $k\geq 1$ it holds 
+    \begin{align}
+        \xi_{k} &:= \frac{1}{\gamma} (y_{k - 1} - x_{k}) - \Phi_{k}(w_{k - 1}) \in \Psi_{k}(x_{k}). \label{eq:alg-facts-1} \\
+        w_{k} &= x_{k} + \frac{k}{k + \alpha}(x_{k} - x_{k - 1}) - \frac{c \gamma }{k + \alpha} v_{k}, \label{eq:alg-facts-2}\\
+        x_{k + 1} &= w_{k} - \gamma (v_{k + 1} - v_{k}), \label{eq:alg-facts-3}\\
+        (k + \alpha) (x_{k + 1} - x_{k}) - k (x_{k} - x_{k - 1}) &= - c \gamma v_{k + 1} - \gamma (k + \alpha - c) (v_{k + 1} - v_{k}), \label{eq:alg-facts-4}.
+    \end{align}
+    Additionally, choose $\bar{L}$ such that $L_{F} < \bar{L} < \frac{1}{2\gamma}$. Then, there exists $k_{0} \in \N$ such that $\bar{L}$ is a Lipschitz constant for $\Phi_{k}$, for every $k\geq k_{0}$. Moreover, if for $k\geq 1$ we set 
+    \begin{equation}
+        v_{k} := \Phi_{k}(w_{k - 1}) + \xi_{k}, \label{eq:alg-facts-5}
+    \end{equation}
+    then, for every $k\geq k_{0}$, it holds 
+    \begin{equation}
+        \| \Phi_{k}(x_{k}) + \xi_{k} - v_{k}\| = \| \Phi_{k}(x_{k}) - \Phi_{k}(w_{k - 1})\| \leq \gamma \bar{L} \| v_{k} - v_{k - 1}\| \leq \| v_{k} - v_{k - 1}\|. \label{eq:alg-facts-6}
+    \end{equation}
+\end{lemma}
+\begin{proof}
+    Let $k\geq 1$. From the third update rule of \BiFastRFB, we deduce that $\xi_{k} \in \Psi_{k}(x_{k})$. Moreover, from its definition and \eqref{eq:alg-facts-5} we get $y_{k - 1} - x_{k} = \gamma v_{k}$. Combining this with the first and second update rule of \BiFastRFB gives 
+    \begin{align*}
+		w_{k} &= x_{k} + (y_{k} - y_{k - 1}) \\
+		&= x_{k} + \left[ x_{k} + \frac{k}{k + \alpha}(x_{k} - x_{k - 1}) + \left(1 - \frac{c}{k + \alpha}\right)(y_{k - 1} - x_{k})\right] - y_{k - 1} \\
+		&= x_{k} + \frac{k}{k + \alpha}(x_{k} - x_{k - 1}) - \frac{c}{k + \alpha} (y_{k - 1} - x_{k}) \\
+		&= x_{k} + \frac{k}{k + \alpha}(x_{k} - x_{k - 1}) - \frac{c\gamma}{k + \alpha}v_{k}, 
+	\end{align*}
+    Again using that $y_{k - 1} - x_{k} = \gamma v_{k}$, and from the second update rule of \BiFastRFB, we get 
+    \[
+        x_{k + 1} = y_{k} - \gamma v_{k + 1} = w_{k} - x_{k} + y_{k - 1} - \gamma v_{k + 1} = w_{k} - \gamma (v_{k + 1} - v_{k}).
+    \]
+    By summing \eqref{eq:alg-facts-2} and \eqref{eq:alg-facts-3} and rearranging terms we get 
+    \[
+        (k + \alpha) (x_{k + 1} - x_{k}) - k(x_{k} - x_{k - 1}) = -c\gamma v_{k + 1} - \gamma (k + \alpha - c)(v_{k + 1} - v_{k}). 
+    \]
+    For each $k$, a Lipschitz constant for $\Phi_{k}$ is given by $L_{k} = L_{F} + \varepsilon_{k} L_{\nabla h}$. Since 
+    \[
+        L_{F} \leq L_{k} = L_{F} + \frac{a}{(k + b)^{\delta}} L_{\nabla h} \leq L_{F} + \frac{a}{k^{\delta}} L_{\nabla h} \to L_{F} 
+    \]
+    as $k\to +\infty$, there exists $k_{0} \in \N$ such that $L_{k} \leq \bar{L}$ for every $k\geq k_{0}$. Thus, from the definition of $v_{k}$ and \eqref{eq:alg-facts-3} we get \eqref{eq:alg-facts-6}. 
+\end{proof}
+
+% \begin{algorithm}[t]
+%     \caption{{\sf Bi-Fast-RFB:} Bilevel Fast Reflected Forward-Backward}
+%     \label{alg:reg-fast-rfb}
+%     \textbf{Pick:} $\alpha > 2$, $1 < c < \alpha - 1$, stepsize $0 < \gamma < \frac{1}{2 L_{F}}$, regularization $\varepsilon_{k} = \frac{a}{(k + a)^{\delta}}$, $a > 0$, $b\in \N$\\
+%     \textbf{Input:} $x_{0}, y_{0}, w_{0} \in \cH$, $x_{1} = J_{\gamma \Psi_{1}}(y_{0} - \gamma\Phi_{1}(w_{0}))$ \hfill \textcolor{gray}{$\rhd$ $L_F$ Lipschitz constant of $F$}\vspace{0.1cm}\\
+%     \For {$k = 0, 1, 2, \ldots$}{
+%         $ \displaystyle y_k \gets x_{k} + \Big( 1 - \frac{\alpha}{k + \alpha}\Big) (x_{k} - x_{k - 1}) + \Big(1 - \frac{c}{k + \alpha}\Big)(y_{k - 1} - x_{k})$\\
+%         $ \displaystyle w_{k} \gets x_{k} + (y_{k} - y_{k - 1})$ \\
+%         $ \displaystyle  x_{k + 1} \gets J_{\gamma \Psi_{k + 1}} (y_{k} - \gamma \Phi_{k + 1}(w_{k}))$ \hfill \textcolor{gray}{$\rhd$ $\Psi_k, \Phi_k$ defined in \eqref{eq:def-Phi-k-Psi-k}}
+%     }
+% \end{algorithm}
+
+\subsection{Preliminary convergence results}
+In this subsection, we lay out the energy functionals used to study the convergence of Algorithm \ref{alg:reg-fast-rfb-intro}, and we present some partial convergence statements which hold under mild assumptions. For $\alpha > 2$, $0 < \lambda < \alpha - 1$, $1 < s < 2$, set 
+\begin{equation}\label{eq:def-constants}
+    \left\{
+    \begin{aligned}
+        t &:= 2 - s > 0, \quad \omega_{1} := t \lambda + s(\lambda + 1 - \alpha) + s - 2c, \quad \omega_{2} := 2\alpha \lambda + s - 2\alpha c, \\
+        \omega_{3} &:= 2(\lambda + 1 - \alpha) < 0, \quad \omega_{4} := 2s(1 - c) < 0, \quad \omega_{5} := (\alpha - 2) t > 0, \\
+        \omega_{6} &:= \alpha - c > 0, \quad \omega_{7} := (\alpha - 1)(2\omega_{6} - t) > 0, \\
+        \mu_{k} &:= t(1 - 2\gamma \bar{L})k^{2} + (2\omega_{6} + \alpha t)k + 2\omega_{6}\alpha \\
+        &\rph{:=} - 2\gamma \bar{L} \Bigl[ \Bigl( 2(t + 2\omega_{6}) - s\omega_{6} \Bigr)k + (t + 2\omega_{6})(\alpha + 1 - c)\Bigr] - (k + 1)^{\frac{3}{2}} \\
+        &\rph{:=} -\bigl( \omega_{5}(k + 1) + \omega_{7}\bigr)^{\frac{3}{2}} - \gamma^{2} \bar{L}^{2} c \Omega_{k + 1}^{\frac{3}{2}}, \\
+        \Omega_{k} &:= (2 - s)k + 2(\alpha - c) = t k + 2\omega_{6}.
+    \end{aligned}
+    \right.
+\end{equation}
+From the sequence $(\xi_{k})_{k\geq 1}$ defined in Lemma \ref{lem:algorithm-facts}, we write, for every $k \geq 1$, 
+\begin{equation}\label{eq:def-xi}
+    \begin{gathered}
+        \xi_{k} = \xi_{\hat{F}, k} + \varepsilon_{k} \xi_{\hat{h}, k} \text{ for certain } \xi_{\hat{F}, k} \in \hat{F}(x_{k}), \ \xi_{\hat{h}, k} \in \partial \hat{h}(x_{k}), \\
+        f_{k} := F(x_{k}) + \xi_{\hat{F}, k}, \ g_{k} := \nabla h(x_{k}) + \xi_{\hat{h}, k}.
+    \end{gathered}
+\end{equation}
+The parameter $\lambda$ will be chosen later, as well as the parameter $t = 2 - s > 0$, which is taken small enough such that certain estimates hold. In what follows we define the energy functionals we use for most of our analysis. Let $(x_{k})_{k\geq 0}, (w_{k})_{k\geq 0}$ be the sequences generated by \BiFastRFB, and let $(v_{k})_{k\geq 1}$ be given by \eqref{eq:alg-facts-5}.  For $x^{*}$, an optimal solution to \eqref{eq:bilevel-nonsmooth} and $k \geq 1$, set
+\begin{equation}\label{eq:def-cD-cE-cG}
+    \left\{
+    \begin{aligned}
+        U_{k} &:= k(x_{k} - x_{k - 1}) + \gamma (k + \alpha - c)v_{k} + (\alpha - c)(x_{k} - x^{*}),\\
+        \cD_{k} &:= \frac{1}{2(\alpha - c)} \| U_{k}\|^{2} + \frac{c - 1}{2} \|x_{k} - x^{*}\|^{2}, \\
+        V_{\lambda, k} &:= 2\lambda (x_{k} - x^{*}) + 2k (x_{k} - x_{k - 1}) + s\gamma k v_{k}, \\
+        \sE_{\lambda, k} &:= \frac{1}{2} \| V_{\lambda, k}\|^{2} + 2\lambda (\alpha - 1 - \lambda) \| x_{k} - x^{*}\|^{2} + 2\lambda \gamma\Omega_{k} \langle x_{k} - x^{*}, v_{k}\rangle + \frac{\gamma^{2}}{2} \Omega_{k}(sk + 2c) \| v_{k}\|^{2}, \\
+        \mathcal{G}_{\lambda, k} &:= \sE_{\lambda, k} - 2\gamma \Omega_{k} k \bigl\langle x_{k} - x_{k - 1}, \Phi_{k}(x_{k}) - \Phi_{k}(w_{k - 1})\bigr\rangle + \gamma^{3} \bar{L} \Omega_{k} \Bigl[ k + \alpha - c + c\gamma \bar{L} \sqrt{\Omega_{k}}\Bigr] \| v_{k} - v_{k - 1}\|^{2}, \\
+        \cE_{k} &:= \cG_{\lambda, k} - 2\gamma (k + \alpha) \Omega_{k} ( \varepsilon_{k} - \varepsilon_{k + 1}) (H(x_{k}) - H(x^{*})), 
+    \end{aligned}
+    \right.
+\end{equation}
+where we set (even though we never truly use) $v_{0} := 0$, such that $\cG_{\lambda, 1}$ is well defined. Given the length and technicality of the proofs for some of these estimates, we will defer some proofs to Appendix \ref{appendix:missing-proofs}. Furthermore, as we did in \eqref{eq:def-asymp-cont}, we also have an analogous notion of asymptotic equivalence for sequences. Given sequences of real numbers $(a_{k})_{k\geq 0}$ and $(b_{k})_{k\geq 0}$, we say that $(a_{k})_{k\geq 0}$ and $(b_{k})_{k\geq 0}$ are \emph{asymptotically equivalent}, and denote this by $a_{k} \asymp b_{k}$ as $k\to +\infty$, if there exist constants $C_{1}, C_{2} > 0$ such that 
+\begin{equation}\label{eq:def-asymp-disc}
+    C_{1} a_{k} \leq b_{k} \leq C_{2} a_{k}
+\end{equation}
+for all $k$ sufficiently large. 
+
+We start by showing estimates involving the energy functionals defined above. 
+
+\begin{lemma}\label{lem:descent-cD}
+    Let $(x_{k})_{k\geq 0}$ be the sequence generated by \BiFastRFB, let $(v_{k})_{k\geq 1}$ be given by \eqref{eq:alg-facts-5} and let $x^{*}$ be an optimal solution to \eqref{eq:bilevel-nonsmooth}. Then, for every $k\geq 1$, we have 
+    \begin{align*}
+        \cD_{k + 1} - \cD_{k} &= - \frac{(c - 1) (2k + \alpha + 1)}{2(\alpha - c)} \bigl\| x_{k + 1} - x_{k} + \gamma v_{k + 1}\bigr\|^{2} - \frac{(c - 1) \gamma^{2}}{2} \| v_{k + 1}\|^{2} \\
+        &\rph{=} - (c - 1)\gamma \langle x_{k + 1} - x^{*}, v_{k + 1}\rangle.
+    \end{align*}
+\end{lemma}
+\begin{proof}
+    We use the elementary identity $\frac{1}{2}(\| x\|^{2} - \| y\|^{2}) = \langle x, x - y\rangle - \frac{1}{2} \| x - y\|^{2}$. First, it is easy to check that, according to \eqref{eq:alg-facts-4}, we have, for every $k \geq 1$, 
+    \[
+        U_{k + 1} - U_{k} = - (c - 1) \bigl(x_{k + 1} - x_{k} + \gamma v_{k + 1} \bigr), 
+    \]
+    which in turn gives 
+    \begin{align*}
+        \frac{1}{2(\alpha - c)} \bigl(\| U_{k + 1}\|^{2} - \| U_{k}\|^{2}\bigr) &= - \frac{(c - 1) (2k + c + 1)}{2(\alpha - c)} \bigl\| x_{k + 1} - x_{k} + \gamma v_{k + 1}\bigr\|^{2} \\
+        &\rph{=} - (c - 1) \gamma \bigl\langle x_{k + 1} - x_{k}, v_{k + 1}\bigr\rangle - (c - 1) \gamma^{2} \| v_{k + 1}\|^{2} \\
+        &\rph{=} - (c - 1) \gamma \langle x_{k + 1} - x^{*}, v_{k + 1}\rangle - (c - 1) \langle x_{k + 1} - x^{*}, x_{k + 1} - x_{k}\rangle.
+    \end{align*}
+    Combining the previous equality with 
+    \[
+        \frac{c - 1}{2} \bigl( \| x_{k + 1} - x^{*}\|^{2} - \| x_{k} - x^{*}\|^{2}\bigr) = (c - 1)\langle x_{k + 1} - x^{*}, x_{k + 1} - x_{k}\rangle - \frac{c - 1}{2} \| x_{k + 1} - x_{k}\|^{2}
+    \]
+    yields the desired result. 
+\end{proof}
+
+\begin{lemma}\label{lem:descent-cE}
+    Let $(x_{k})_{k\geq 0}$ be the sequence generated by \BiFastRFB, let $(v_{k})_{k\geq 1}$ be given by \eqref{eq:alg-facts-5} and let $x^{*}$ be an optimal solution to \eqref{eq:bilevel-nonsmooth}. Then, for every $k\geq 1$, we have 
+    \begin{align*}
+        \sE_{\lambda, k + 1} - \sE_{\lambda, k} &= - 4(c - 1) \lambda \gamma \langle x_{k + 1} - x^{*}, v_{k + 1}\rangle \\
+        &\rph{=} + 2(\lambda + 1 - \alpha) (2k + \alpha + 1) \| x_{k + 1} - x_{k}\|^{2} \\
+        &\rph{=} + 2\gamma (\omega_{1}k + \omega_{2}) \langle x_{k + 1} - x_{k}, v_{k + 1}\rangle \\
+        &\rph{=} - 2\gamma (k + \alpha) \Omega_{k} \langle x_{k + 1} - x_{k}, v_{k + 1} - v_{k}\rangle \\
+        &\rph{=} - \gamma^{2} (k + \alpha) \Omega_{k} \| v_{k + 1} - v_{k}\|^{2} \\
+        &\rph{=} + \gamma^{2} \Bigl[ (1 - c) (2sk + 2c + s) + s(\alpha - c)\Bigr] \| v_{k + 1}\|^{2}. 
+    \end{align*}
+\end{lemma}
+\begin{proof}
+    Again, we use the fact that $\frac{1}{2}(\| x\|^{2} - \| y\|^{2}) = \langle x, x - y\rangle - \frac{1}{2} \| x - y\|^{2}$, and again from \eqref{eq:alg-facts-4}, we deduce, for every $k \geq 1$, that 
+    \[
+        V_{\lambda, k + 1} - V_{\lambda, k} = 2(\lambda + 1 - \alpha) (x_{k + 1} - x_{k}) - (2c - s) \gamma v_{k + 1} - \gamma \Omega_{k} (v_{k + 1} - v_{k}), 
+    \]
+    which gives 
+    \begin{align}
+        &\rph{=} \frac{1}{2} \bigl( \| V_{\lambda, k + 1}\|^{2} - \| V_{\lambda, k}\|^{2}\bigr) \nonumber\\
+        &= 4\lambda (\lambda + 1 - \alpha) \langle x_{k + 1} - x^{*}, x_{k + 1} - x_{k}\rangle - 2\lambda (2c - s) \gamma \langle x_{k + 1} - x^{*}, v_{k + 1}\rangle - 2\lambda \gamma \Omega_{k} \langle x_{k + 1} - x^{*}, v_{k + 1} - v_{k}\rangle \nonumber\\
+        &\rph{=} + \Bigl[ 4(\lambda + 1 - \alpha)(k + 1) - 2(\lambda + 1 - \alpha)^{2}\Bigr] \| x_{k + 1} - x_{k}\|^{2} - \left[ (2c - s)\gamma^{2} s (k + 1) + \frac{1}{2} (2c - s)^{2} \gamma^{2}\right] \| v_{k + 1}\|^{2} \nonumber\\
+        &\rph{=} - \frac{1}{2} \gamma^{2} \Omega_{k}^{2} \| v_{k + 1} - v_{k}\|^{2} + 2\gamma \Bigl\{  \Bigl[ s(\lambda + 1 - \alpha) + s - 2c\Bigr](k + 1) + (2c - s) (\lambda + 1 - \alpha)\Bigr\} \langle x_{k + 1} - x_{k}, v_{k + 1}\rangle \nonumber\\
+        &\rph{=} - \gamma^{2} \Omega_{k} (sk + 2c) \langle v_{k + 1}, v_{k + 1} - v_{k}\rangle - 2\gamma \Omega_{k} (k + \alpha - \lambda) \langle x_{k + 1} - x_{k}, v_{k + 1} - v_{k}\rangle. \label{eq:descent-cE-1}
+    \end{align}
+    Furthermore, we have 
+    \begin{equation}\label{eq:descent-cE-2}
+        \begin{split}
+            &\rph{=} 2\lambda (\alpha - 1 - \lambda) \bigl( \| x_{k + 1} - x^{*}\|^{2} - \| x_{k} - x^{*}\|^{2}\bigr) \\
+            &= 4\lambda (\alpha - 1 - \lambda) \langle x_{k + 1} - x^{*}, x_{k + 1} - x_{k}\rangle - 2\lambda (\alpha - 1 - \lambda) \| x_{k + 1} - x_{k}\|^{2}. 
+        \end{split}
+    \end{equation}
+    We also obtain 
+    \begin{align}
+		&\rph{=} 2\lambda \gamma \Omega_{k + 1} \langle x_{k + 1} - x^{*}, v_{k + 1}\rangle - 2\lambda \gamma \Omega_{k} \langle x_{k} - x^{*}, v_{k}\rangle \nonumber\\
+		&= 2\lambda \gamma \Omega_{k} \Bigl[ \langle x_{k + 1} - x^{*}, v_{k + 1}\rangle - \langle x_{k} - x^{*}, v_{k}\rangle\Bigr] + 2\lambda \gamma (\Omega_{k + 1} - \Omega_{k}) \langle x_{k + 1} - x^{*}, v_{k + 1}\rangle \nonumber\\
+		&= 2\lambda \gamma (2 - s) \langle x_{k + 1} - x^{*}, v_{k + 1}\rangle + 2\lambda \gamma \Omega_{k} \langle x_{k + 1} - x^{*}, v_{k + 1} - v_{k}\rangle - 2\lambda \gamma \Omega_{k} \langle x_{k + 1} - x_{k}, v_{k + 1} - v_{k}\rangle \nonumber\\
+		&\rph{=} + 2\lambda\gamma \Omega_{k}\langle x_{k + 1} - x_{k}, v_{k + 1}\rangle, \label{eq:descent-cE-3}
+	\end{align}
+    and 
+    \begin{align}
+		&\rph{=}\frac{1}{2} \gamma^{2} \Omega_{k + 1} (s(k + 1) + 2c) \| v_{k + 1}\|^{2} - \frac{1}{2} \gamma^{2} \Omega_{k} (sk + 2c) \| v_{k}\|^{2} \nonumber\\
+		&= \gamma^{2} \Omega_{k} (sk + 2c) \left( \langle v_{k + 1}, v_{k + 1} - v_{k}\rangle - \frac{1}{2} \| v_{k + 1} - v_{k}\|^{2}\right) + \frac{1}{2} \gamma^{2} \Bigl[ (2 - s)(2ks + 2c + s) + 2(\alpha - c)s\Bigr] \| v_{k + 1}\|^{2}. \label{eq:descent-cE-4}
+	\end{align}
+    By putting \eqref{eq:descent-cE-1}, \eqref{eq:descent-cE-2}, \eqref{eq:descent-cE-3} and \eqref{eq:descent-cE-4} together and recalling the definition of $\omega_{1}$ and $\omega_{2}$ (see \eqref{eq:def-constants}) we arrive at the desired result. 
+\end{proof}
+
+\begin{lemma}\label{lem:preliminary-descent-cG}
+    Let $(x_{k})_{k\geq 0}$ be the sequence generated by \BiFastRFB, let $(v_{k})_{k\geq 1}$ be given by \eqref{eq:alg-facts-5}, and let $(\xi_{k})_{k\geq 1}$ and $(g_{k})_{k\geq 1}$ be given by \eqref{eq:def-xi}. Recall the quantities defined in \eqref{eq:def-constants}, and let $x^{*}$ be an optimal solution to \eqref{eq:bilevel-nonsmooth}. Then, for every $k \geq 1$, we have 
+    \begin{align*}
+        \cG_{\lambda, k + 1} - \cG_{\lambda, k} &\leq \frac{4(c - 1)^{2} \lambda^{2}}{(k + 1)^{\frac{3}{2}}} \| x_{k + 1} - x^{*}\|^{2} \\
+        &\rph{=} - 4(c - 1) \lambda \gamma \langle x_{k + 1} - x^{*}, \Phi_{k + 1}(x_{k + 1}) + \xi_{k + 1}\rangle \\
+        &\rph{=} + 2\gamma (\omega_{1}k + \omega_{2}) \langle x_{k + 1} - x_{k}, v_{k + 1}\rangle \\
+        &\rph{=} - \mu_{k} \gamma^{2} \| v_{k + 1} - v_{k}\|^{2} \\
+        &\rph{=} + 2\Bigl( \omega_{3} k + \sqrt{\omega_{5}(k + 1) + \omega_{7}}\Bigr) \| x_{k + 1} - x_{k}\|^{2} \\
+        &\rph{=} + \gamma^{2} \Bigl( \omega_{4} k + c \sqrt{\Omega_{k}} + s\omega_{6}\Bigr) \| v_{k + 1}\|^{2} \\
+        &\rph{=} + 2\gamma (k + \alpha) \Omega_{k} (\varepsilon_{k} - \varepsilon_{k + 1}) (H(x_{k + 1}) - H(x_{k})).
+    \end{align*}
+\end{lemma}
+\begin{proof}
+    See Appendix \ref{appendix:missing-proofs}.
+\end{proof}
+
+\begin{lemma}\label{lem:quad-inequality}
+    Set $\lambda = \alpha - c + \varrho t$, where $\varrho > 0$. Define 
+    \[
+        \eta := \frac{\alpha - c - 1}{8(c - 1)} > 0, \quad \theta := 1 - \eta t.
+    \]
+    Then, it is possible to choose $t = 2 - s > 0$ sufficiently small such that $s = 2 - t \in (1, 2)$, $0 < \theta < 1$, and 
+    \[
+        \lambda < \frac{s(\alpha - 1)}{2}, \quad \omega_{1}^{2} - 2\theta^{2} \omega_{3}\omega_{4} < 0.
+    \]
+    With this choice, for $k$ large enough it holds 
+    \begin{equation}\label{eq:quad-inequality}
+        0 \geq 2\gamma (\omega_{1} k + \omega_{2}) \langle x, y\rangle + 2\theta \Bigl(\omega_{3}k + \sqrt{\omega_{5}(k + 1) + \omega_{7}} \Bigr)\| x\|^{2} + \theta \gamma^{2} \Bigl( \omega_{4}k + c \sqrt{\Omega_{k}} + s\omega_{6}\Bigr) \| y\|^{2} 
+    \end{equation}
+    for every $x, y\in \cH$. 
+\end{lemma}
+\begin{proof}
+    The corresponding quadratic expression reads 
+    \begin{align*}
+		&\rph{=}(\omega_{1}k + \omega_{2})^{2} - 2\theta^{2} \Bigl( \omega_{3}k + \sqrt{\omega_{5} (k + 1) + \omega_{7}}\Bigr)\Bigl( \omega_{4} k + c\sqrt{\Omega_{k}} + s\omega_{6}\Bigr) \\
+		&= \Bigl( \omega_{1}^{2} - 2\theta^{2} \omega_{3}\omega_{4}\Bigr)k^{2} - 2\theta^{2} \Bigl[ \omega_{3} \Bigl( c \sqrt{\Omega_{k}} + s\omega_{6}\Bigr) + \omega_{4} \sqrt{\omega_{5} (k + 1) + \omega_{7}}\Bigr]k + 2\omega_{1}\omega_{2} k \\
+		&\rph{=} - 2\theta^{2} \Bigl(c \sqrt{\Omega_{k}} + s\omega_{6}\Bigr) \sqrt{\omega_{5}(k + 1) + \omega_{7}}.
+	\end{align*}
+    The coefficient of the leading $k^{2}$ term is $\omega_{1}^{2} - 2\theta^{2} \omega_{3}\omega_{4}$. We readily see that, for the choice $\lambda = \alpha - c + \varrho t$, we get
+    \begin{align*}
+        \omega_{1}^{2} - 2 \theta^{2} \omega_{3}\omega_{4} &= \bigl[ -4(c - 1) + (\alpha - 2 + 2\varrho) t \bigr]^{2} - 2 (1 - \eta t)^{2} \cdot 2(c - 1) \cdot 2 (c - 1 - \varrho t) (2 - t) \\
+        &= - 4 (c - 1) (\alpha - 1 - c) t + \mathcal{O}(t^{2})
+    \end{align*}
+    as $t \to 0$, which means there exists some $t = 2 - s > 0$ small enough such that $\omega_{1}^{2} - 2\theta^{2} \omega_{3}\omega_{4} < 0$, which in turn means that for a sufficiently small $t$, \eqref{eq:quad-inequality} holds for large enough $k$.
+\end{proof}
+
+\begin{lemma}\label{lem:lower-bound-descent-cG}
+    Let $(x_{k})_{k\geq 0}$ be the sequence generated by \BiFastRFB, let $(v_{k})_{k\geq 1}$ be given by \eqref{eq:alg-facts-5} and let $(\xi_{k})_{k \geq 1}$ be given by \eqref{eq:def-xi}. Let $x^{*}$ be an optimal solution to \eqref{eq:bilevel-nonsmooth}. Then, the following hold:
+    \begin{enumerate}[\rm (i)]
+        \item For any $\lambda \in \left(0, \frac{s(\alpha - 1)}{2}\right)$, there exists a constant $\kappa > 0$ such that for $k$ large enough, it holds 
+        \[  
+            \cG_{\lambda, k} \geq \kappa \Bigl( \| x_{k} - x^{*}\|^{2} + k^{2} \| x_{k} - x_{k - 1}\|^{2} + k^{2}\| v_{k}\|^{2} + k^{2} \| v_{k} - v_{k - 1}\|^{2}\Bigr) \text{;}
+        \]
+        \item For $\lambda = \alpha - c + \varrho t$, where $t$ is chosen appropriately small according to Lemma \ref{lem:quad-inequality}, for $k$ large enough it holds
+        \begin{align*}
+            \cG_{\lambda, k + 1} - \cG_{\lambda, k} &\leq \frac{4(c - 1)^{2} \lambda^{2}}{(k + 1)^{\frac{3}{2}}} \| x_{k + 1} - x^{*}\|^{2} - 4(c - 1) \lambda \gamma \langle x_{k + 1} - x^{*}, \Phi_{k + 1}(x_{k + 1}) + \xi_{k + 1}\rangle\\
+            &\rph{\leq} - \frac{\gamma^{2} t (1 - 2\gamma \bar{L})}{2} k^{2} \| v_{k + 1} - v_{k}\|^{2} + (1 - \theta) \omega_{3} k \| x_{k + 1} - x_{k}\|^{2} \\
+            &\rph{\leq}+ \frac{(1 - \theta)\gamma^{2} \omega_{4}}{2} k \| v_{k + 1}\|^{2} +  2\gamma (k + \alpha) \Omega_{k} (\varepsilon_{k} - \varepsilon_{k + 1}) (H(x_{k + 1}) - H(x_{k})).
+        \end{align*}
+    \end{enumerate}
+\end{lemma}
+\begin{proof}
+    See Appendix \ref{appendix:missing-proofs}.
+\end{proof}
+
+We now come to the final lemma in this section, which provides a lower bound, as well as a descent property, for the ``corrected'' energy $(\cE_k)_{k\geq 1}$ defined in \eqref{eq:def-cD-cE-cG}. 
+\begin{lemma}\label{lem:lower-bound-descent-final-cE}
+    Let $(x_{k})_{k\geq 0}$ be the sequence generated by \BiFastRFB, let $(v_{k})_{k\geq 1}$ be given by \eqref{eq:alg-facts-5} and let $(\xi_{k})_{k \geq 1}$ and $(f_{k})_{k\geq 1}$ be given by \eqref{eq:def-xi}. Let $x^{*}$ be an optimal solution to \eqref{eq:bilevel-nonsmooth}. Set $\lambda = \alpha - c + \varrho t$, with $\varrho > \frac{\delta}{2}$, and choose $t = 2 - s$ small enough according to Lemma \ref{lem:quad-inequality}. Then, the following hold: 
+    \begin{enumerate}[\rm (i)]
+        \item There exist a constant $\kappa > 0$ and a sequence $(\zeta_{1, k})_{k\geq 1}$, where $\zeta_{1, k} \asymp \varepsilon_{k}$ as $k\to +\infty$, such that for $k$ large enough it holds 
+        \[
+            \begin{aligned}
+                \cE_{k} &\geq \kappa \Bigl( \| x_{k} - x^{*}\|^{2} + k^{2} \| x_{k} - x_{k - 1}\|^{2} + k^{2}\| v_{k}\|^{2} + k^{2} \| v_{k} - v_{k - 1}\|^{2}\Bigr) \\
+                &\rph{\geq} 4\gamma \varrho t (k + \alpha - c) \langle x_{k} - x^{*}, f_{k}\rangle + k\zeta_{1, k} (H(x_{k}) - H(x^{*})) \text{;}
+            \end{aligned}
+        \]
+        \item There exists a sequence $(\zeta_{2, k})_{k\geq 1}$, where $\zeta_{2, k} \asymp \varepsilon_{k}$ as $k\to +\infty$, such that for $k$ large enough it holds 
+        \[
+            \begin{aligned}
+                \cE_{k + 1} - \cE_{k} &\leq \frac{4 (c - 1)^{2} \lambda^{2}}{(k + 1)^{\frac{3}{2}}} \| x_{k + 1} - x^{*}\|^{2} \\
+                &\rph{\leq} - 4(c - 1) \lambda \gamma \langle x_{k + 1} - x^{*}, f_{k + 1}\rangle - \zeta_{2, k + 1} (H(x_{k + 1}) - H(x^{*})) \\
+                &\rph{\leq} - \frac{\gamma^{2} t (1 - 2\gamma \bar{L})}{2} k^{2} \| v_{k + 1} - v_{k}\|^{2} + (1 - \theta) \omega_{3} k \| x_{k + 1} - x_{k}\|^{2} + \frac{(1 - \theta) \gamma^{2} \omega_{4}}{2} k \| v_{k + 1}\|^{2}.
+            \end{aligned}
+        \]
+    \end{enumerate}    
+\end{lemma}
+\begin{proof}
+    Notice that 
+    \begin{equation}\label{eq:lower-bound-descent-final-cE-1}
+        \cG_{\lambda, k} = (\cG_{\lambda, k} - \cG_{\alpha - c, k}) + \cG_{\alpha - c, k}.
+    \end{equation}
+    It is straightforward to check, recalling the definitions given in \eqref{eq:def-cD-cE-cG}, that 
+    \begin{align}
+        &\rph{=} \cG_{\lambda, k} - \cG_{\alpha - c, k} = \sE_{\lambda, k} - \sE_{\alpha - c, k} \nonumber\\
+        &= 2\varrho t (\alpha - 1) \| x_{k} - x^{*}\|^{2} + 4\varrho t k \langle x_{k} - x^{*}, x_{k} - x_{k - 1}\rangle + 4\gamma \varrho t (k + \alpha - c)\langle x_{k} - x^{*}, v_{k}\rangle \nonumber\\
+        &= 2\varrho t (\alpha - 1) \| x_{k} - x^{*}\|^{2} + 4\varrho t k \langle x_{k} - x^{*}, x_{k} - x_{k - 1}\rangle + 4\gamma \varrho t (k + \alpha - c)\langle x_{k} - x^{*}, \Phi_{k}(x_{k}) + \xi_{k}\rangle \nonumber \\
+        &\rph{=} + 4\gamma \varrho t (k + \alpha - c)\bigl\langle x_{k} - x^{*}, v_{k} - (\Phi_{k}(x_{k}) + \xi_{k})\bigr\rangle. \label{eq:lower-bound-descent-final-cE-2}
+    \end{align}
+    According to Young's inequality and \eqref{eq:alg-facts-6}, for any $\epsilon > 0$ we have 
+    \begin{align}
+        4 \varrho t k | \langle x_{k} - x^{*}, x_{k} - x_{k - 1}\rangle| &\leq \epsilon \| x_{k} - x^{*}\|^{2} + \frac{4\varrho^{2} t^{2}}{\epsilon} k^{2} \| x_{k} - x_{k - 1}\|^{2}, \label{eq:lower-bound-descent-final-cE-3}\\
+        4\gamma \varrho t (k + \alpha - c) \bigl|\bigl\langle x_{k} - x^{*}, v_{k} - (\Phi_{k}(x_{k}) + \xi_{k})\bigr\rangle \bigr| &\leq \epsilon \| x_{k} - x^{*}\|^{2} + \frac{4 \gamma^{2} \varrho^{2} t^{2}}{\epsilon} (k + \alpha - c)^{2} \| v_{k} - v_{k - 1}\|^{2}. \label{eq:lower-bound-descent-final-cE-4}
+    \end{align}
+    From part (i) of Lemma \ref{lem:lower-bound-descent-cG}, possibly taking $t > 0$ even smaller (and thus making $s < 2$ closer to $2$), we can make $\alpha - c < \frac{s(\alpha - 1)}{2}$, thus ensuring the existence of some constant $\kappa > 0$ such that we eventually have 
+    \begin{equation}\label{eq:lower-bound-descent-final-cE-5}
+        \cG_{\alpha - c, k} \geq \kappa \Bigl( \| x_{k} - x^{*}\|^{2} + k^{2} \| x_{k} - x_{k - 1}\|^{2} + k^{2}\| v_{k}\|^{2} + k^{2} \| v_{k} - v_{k - 1}\|^{2}\Bigr).
+    \end{equation}
+    We have to be careful here, since in the proof for Lemma \ref{lem:lower-bound-descent-cG}, we see that the coefficients accompanying $k^{2} \| x_{k} - x_{k - 1}\|^{2}$ and $k^{2} \| v_{k} - v_{k - 1}\|^{2}$ are of order $\mathcal{O}(t)$. The way we bounded \eqref{eq:lower-bound-descent-final-cE-3} and \eqref{eq:lower-bound-descent-final-cE-4}, with coefficients of order $\mathcal{O}(t^{2})$ accompanying the corresponding terms, ensures that these terms can indeed be absorbed into \eqref{eq:lower-bound-descent-final-cE-5}, after first taking $\epsilon > 0$ and $t > 0$ small enough and possibly redefining $\kappa$. Recalling \eqref{eq:lower-bound-descent-final-cE-1}, after absorbing the aforementioned terms and applying the subgradient inequality to $H$ and $g_{k} = \nabla h(x_{k}) + \xi_{\hat{h}, k} \in \partial H(x_{k})$, we come to 
+    \begin{equation*}
+        \begin{split}
+            \cG_{\lambda, k} &\geq \kappa \Bigl( \| x_{k} - x^{*}\|^{2} + k^{2} \| x_{k} - x_{k - 1}\|^{2} + k^{2}\| v_{k}\|^{2} + k^{2} \| v_{k} - v_{k - 1}\|^{2}\Bigr) \\
+            &\rph{\geq} 4\gamma \varrho t (k + \alpha - c) \langle x_{k} - x^{*}, f_{k}\rangle + 4\gamma \varrho t (k + \alpha - c) \varepsilon_{k} (H(x_{k}) - H(x^{*})).
+        \end{split}
+    \end{equation*}
+    The desired lower bound follows after adding the $H$ correction to $\cG_{\lambda, k}$ and defining
+    \[
+        \zeta_{1, k} := \frac{1}{k} \Bigl[ 4\gamma \varrho t (k + \alpha - c)\varepsilon_{k} - 2\gamma (k + \alpha) \Omega_{k} (\varepsilon_{k} - \varepsilon_{k + 1}) \Bigr]. 
+    \]
+    It is easily seen that the leading term of $\zeta_{1, k}$ reads $2\gamma t (2\varrho - \delta) \varepsilon_{k}$, which is asymptotically equivalent to $\varepsilon_{k}$ as $k\to +\infty$ (since $\varrho$ was chosen such that $\varrho > \frac{\delta}{2}$); the rest of the terms in $\zeta_{1, k}$ become negligible with respect to $\varepsilon_{k}$, which gives $\zeta_{1, k} \asymp \varepsilon_{k}$ as $k\to +\infty$. 
+
+    (ii) We just need to add the variation of the $H$ correction to the descent estimate for $(\cG_{\lambda, k})_{k\geq 1}$ obtained in part (ii) of Lemma \ref{lem:lower-bound-descent-cG}. Said variation reads
+    \begin{equation}\label{eq:lower-bound-descent-final-cE-6}
+        \begin{split}
+            &- 2\gamma (k + \alpha) \Omega_{k} (\varepsilon_{k} - \varepsilon_{k + 1}) (H(x_{k + 1}) - H(x_{k})) \\
+            &\qquad\qquad - 2\gamma \Bigl[(k + 1 + \alpha) \Omega_{k + 1}(\varepsilon_{k + 1} - \varepsilon_{k + 2}) - (k + \alpha) \Omega_{k} (\varepsilon_{k} - \varepsilon_{k + 1})\Bigr] (H(x_{k + 1}) - H(x^{*})).
+        \end{split}
+    \end{equation}
+    The term corresponding to $H(x_{k + 1}) - H(x_{k})$ gets canceled out. We write, according to the subgradient inequality applied to $g_{k + 1} \in \partial H(x_{k + 1})$,
+    \begin{align}
+        &\rph{=} - 4 (c - 1) \lambda \gamma \langle x_{k + 1} - x^{*}, \Phi_{k + 1}(x_{k + 1}) + \xi_{k + 1}\rangle \nonumber\\
+        &= - 4(c - 1) \lambda \gamma \langle x_{k + 1} - x^{*}, f_{k + 1}\rangle - 4 (c - 1) \lambda \gamma \varepsilon_{k + 1} \langle x_{k + 1} - x^{*}, g_{k + 1}\rangle \nonumber\\
+        &\leq - 4(c - 1) \lambda \gamma \langle x_{k + 1} - x^{*}, f_{k + 1}\rangle - 4(c - 1) \lambda \gamma \varepsilon_{k + 1} (H(x_{k + 1}) - H(x^{*})) \label{eq:lower-bound-descent-final-cE-7}
+    \end{align}
+    We add the $H(x_{k + 1}) - H(x^{*})$ contribution from \eqref{eq:lower-bound-descent-final-cE-6} to \eqref{eq:lower-bound-descent-final-cE-7}, so the desired descent estimate follows after defining 
+    \[
+        \zeta_{2, k + 1} := 4 (c - 1) \lambda \gamma \varepsilon_{k + 1} + 2\gamma \Bigl[(k + 1 + \alpha) \Omega_{k + 1}(\varepsilon_{k + 1} - \varepsilon_{k + 2}) - (k + \alpha) \Omega_{k} (\varepsilon_{k} - \varepsilon_{k + 1})\Bigr].
+    \]
+    It is easy to see that the leading term of $\zeta_{2, k + 1}$ is $\bigl(4(c - 1) \lambda \gamma + 2\gamma t \delta (1 - \delta)\bigr) \varepsilon_{k + 1}$, which is asymptotically equivalent to $\varepsilon_{k + 1}$ as $k\to +\infty$ (provided $t > 0$ is small enough in the case $\delta > 1$); the rest of the terms in $\zeta_{2, k + 1}$ become negligible with respect to $\varepsilon_{k + 1}$, which gives $\zeta_{2, k} \asymp \varepsilon_{k}$ as $k\to +\infty$.
+\end{proof}
+
+We are finally in a position to state our partial convergence results, which we collect in the following theorem. 
+
+\begin{theorem}\label{thm:ergodic-disc}
+	Let $(x_{k})_{k\geq 0}$ be the sequence generated by \BiFastRFB, let $(\xi_{k})_{k\geq 1}$ and $(f_{k})_{k\geq 1}$ be given by \eqref{eq:def-xi} and let $x^{*}$ be an optimal solution to \eqref{eq:bilevel-nonsmooth}. Define 
+	\begin{equation}\label{eq:def-ergodic-disc}
+	    x_{k}^{\textnormal{best}} \in \argmin_{x\in \{ x_{k}, \bar{x}_{k}\}} H(x), \quad \text{where} \quad \bar{x}_{k} := \frac{1}{\sum_{\ell = 1}^{k} \zeta_{2, \ell}} \sum_{\ell = 1}^{k} \zeta_{2, \ell} x_{\ell},
+	\end{equation}
+	where $\zeta_{2, k} \asymp \varepsilon_{k}$ comes from Lemma \ref{lem:lower-bound-descent-final-cE}. Suppose that $(x_{k})_{k\geq 0}$ is bounded, and assume that $\inf H := \inf_{x\in \cH} H(x) > -\infty$. Then, as $k\to +\infty$, we have the convergence rates as shown by the following table:
+	\begin{whitetablebox}
+        \begin{tblr}{
+            width = \linewidth,
+            colspec = {
+                Q[c,m,wd=0.18\linewidth]
+                X[0.90,c,m]
+                X[1.35,c,m]
+                X[0.95,c,m]
+            },
+            cells = {
+                mode = math,
+            },
+            cell{1}{2-Z} = {
+                cmd = \textstyle,
+            },
+            cell{2-Z}{2-Z} = {
+                %bg = gray!10,
+                cmd = \displaystyle,
+            },
+            rows = {
+                rowsep = 8pt,
+            },
+            columns = {
+                colsep = 8pt,
+            },
+            % cell{2-Z}{2-Z} = {
+            %     bg = gray!10,
+            % },
+            hline{3,4} = {2-Z}{1.2pt,white},
+            vline{3,4} = {2-Z}{1.2pt,white},
+        }
+            \toprule
+            &
+            \| \Phi_{k}(x_{k}) + \xi_{k}\|
+            &
+            \langle x_{k} - x^{*}, f_{k}\rangle
+            &
+            H(x_{k}^{\text{\textnormal{best}}}) - H(x^{*})
+            \\
+            \midrule
+            \delta >1
+            &
+            \mathcal{O} \left(\frac{1}{k}\right)
+            &
+            \mathcal{O} \left(\frac{1}{k}\right)
+            &
+            \text{--}
+            \\
+            \delta=1
+            &
+            \mathcal{O} \left(\frac{\sqrt{\ln k}}{k}\right)
+            &
+            \mathcal{O} \left(\frac{\ln k}{k}\right)
+            &
+            \leq
+            \mathcal{O} \left(\frac{1}{\ln k}\right)
+            \\
+            0 < \delta < 1 
+            &
+            \mathcal{O}\left(\frac{1}{k^{\frac{1 + \delta}{2}}}\right)
+            &
+            \mathcal{O}\left(\frac{1}{k^{\delta}}\right)
+            &
+            \leq \mathcal{O}\left(\frac{1}{k^{1 - \delta}}\right)
+            \\
+            \bottomrule
+        \end{tblr}
+    \end{whitetablebox}
+    \noindent where we write $\leq$ to emphasize that we only obtain an upper bound for the sign-less quantity $H(x_{k}^{\textnormal{best}}) - H(x^{*})$. Additionally, if $\delta \leq 1$ and $\partial \hat{h}$ is bounded on $(x_{k})_{k\geq 0}$, then every weak sequential cluster point of $(x_{k}^{\textnormal{best}})_{k\geq 1}$ is a solution to \eqref{eq:bilevel-nonsmooth}.
+\end{theorem}
+\begin{proof}
+    We use Lemma \ref{lem:lower-bound-descent-final-cE} with the choice $\lambda = \alpha - c + \varrho t$ given by Lemma \ref{lem:quad-inequality}. We assume, without loss of generality, that the estimates obtained in Lemma \ref{lem:lower-bound-descent-final-cE} hold starting at $k = 1$; we also assume $\zeta_{2, k} > 0$ starting at $k = 1$ for simplicity. If not, the stated conclusions can still be reached by possibly redefining $\zeta_{2, k}$ to be positive for a finite number of indices. From part (ii) of said lemma, summing the inequality from $\ell = 1$ to $\ell = k$ and dropping the nonpositive summands gives 
+    \begin{equation*}
+        \cE_{k + 1} - \cE_{1} = \sum_{\ell = 1}^{k} (\cE_{\ell + 1} - \cE_{\ell }) \leq 4(c - 1)^{2} \lambda^{2} \sum_{\ell = 1}^{k} \frac{1}{(\ell + 1)^{\frac{3}{2}}} \| x_{\ell + 1} - x^{*}\|^{2} - \sum_{\ell = 1}^{k} \zeta_{2, \ell + 1} (H(x_{\ell + 1}) - H(x^{*})).
+    \end{equation*}
+    Combining this with part (i) of Lemma \ref{lem:lower-bound-descent-final-cE}, defining 
+    \begin{equation}\label{eq:ergodic-disc-1}
+        W_{k} := \kappa k^{2} \| v_{k}\|^{2} + \kappa k^{2} \| v_{k} - v_{k - 1}\|^{2} + 4\gamma \varrho t (k + \alpha - c) \langle x_{k} - x^{*}, f_{k}\rangle
+    \end{equation}
+    and applying Jensen's inequality yields 
+    \begin{align*}
+        &\rph{\leq} W_{k + 1} + \left( (k + 1) \zeta_{1, k + 1} + \sum_{\ell = 0}^{k} \zeta_{2, \ell + 1} \right) (\inf H - H(x^{*})) \\
+        &\leq W_{k + 1} + \left( (k + 1) \zeta_{1, k + 1} + \sum_{\ell = 0}^{k} \zeta_{2, \ell + 1} \right) (H(x_{k + 1}^{\text{best}}) - H(x^{*})) \\
+        &\leq W_{k + 1} + (k + 1) \zeta_{1, k + 1} (H(x_{k + 1}) - H(x^{*})) + \left(\sum_{\ell = 0}^{k} \zeta_{2, \ell + 1}\right) (H(\bar{x}_{k + 1}) - H(x^{*})) \\
+        &\leq W_{k + 1} + (k + 1) \zeta_{1, k + 1} (H(x_{k + 1}) - H(x^{*})) + \sum_{\ell = 0}^{k} \zeta_{2, \ell + 1} (H(x_{\ell + 1}) - H(x^{*})) \\
+        &\leq \cE_{1} + \zeta_{2, 1} (H(x_{1}) - H(x^{*})) + 4 (c - 1)^{2} \lambda^{2} \sum_{\ell = 1}^{k} \frac{1}{(\ell + 1)^{\frac{3}{2}}} \| x_{\ell + 1} - x^{*}\|^{2}.
+    \end{align*}
+    Since we are assuming $(x_{k})_{k\geq 0}$ bounded, the right-hand side of the previous inequality is bounded as $k\to +\infty$. Recall that $\zeta_{1, k}, \zeta_{2, k} \asymp \varepsilon_{k}$ as $k\to +\infty$. Analyzing the behavior of $k \zeta_{1, k} + \sum_{\ell = 1}^{k} \zeta_{2, \ell}$ as $k\to +\infty$ and distinguishing between the cases $\delta > 1$, $\delta = 1$ and $0 < \delta < 1$ (just like we did for the continuous-time analysis in \eqref{eq:ergodic-cont-1}) easily yields 
+    \[
+        W_{k} = 
+        \begin{dcases}
+            \text{bounded} &\text{if }\delta > 1, \\
+            \mathcal{O}(\ln k) &\text{if } \delta = 1, \\
+            \mathcal{O}(k^{1 - \delta}) &\text{if } 0 < \delta < 1,
+        \end{dcases}
+        \quad \text{and} \quad 
+        H(x_{k}^{\text{best}}) - H(x^{*}) \leq
+        \begin{dcases}
+            \mathcal{O}\left( \frac{1}{\ln k}\right) &\text{if }\delta = 1, \\
+            \mathcal{O}\left(\frac{1}{k^{1 - \delta}}\right) &\text{if } 0 < \delta < 1 
+        \end{dcases}
+    \]
+    as $k\to +\infty$. According to the definition \eqref{eq:ergodic-disc-1} of $W_{k}$, we have $4 \gamma \varrho t (k + \alpha - c) \langle x_{k} - x^{*}, f_{k}\rangle \leq W_{k}$, which gives the stated rates for $\langle x_{k} - x^{*}, f_{k}\rangle$. According to \eqref{eq:alg-facts-6}, we have 
+    \[
+        \| \Phi_{k}(x_{k}) + \xi_{k}\|^{2} \leq 2\| \Phi_{k}(x_{k}) + \xi_{k} - v_{k}\|^{2} + 2\| v_{k}\|^{2} \leq 2\| v_{k} - v_{k - 1}\|^{2} + 2\| v_{k}\|^{2}
+    \]
+    for large enough $k$. Since $W_{k} \geq \kappa k^{2} \bigl( \|v_{k}\|^{2} + \| v_{k} - v_{k - 1}\|^{2}\bigr)$, the stated rates for $\| \Phi_{k}(x_{k}) + \xi_{k}\|$ follow. Now, suppose that $\delta \leq 1$ and that $\partial \hat{h}$ is bounded on $(x_{k})_{k\geq 0}$. Let $x^{\diamond}$ be a weak sequential cluster point of $(x_{k}^{\textnormal{best}})_{k\geq 1}$. We must show that $x^{\diamond}$ is feasible (i.e., $0 \in F(x^{\diamond}) + \hat{F}(x^{\diamond})$) and optimal (i.e., $H(x^{\diamond}) \leq H(x^{*})$) for problem \eqref{eq:bilevel-nonsmooth}. First, we focus on feasibility. Take any $(y,u) \in \graph(F + \hat{F})$. Recall from
+    \eqref{eq:def-xi} that
+    \[
+        \Phi_{k}(x_{k}) + \xi_{k}
+        = f_{k} + \varepsilon_{k} g_{k},
+    \]
+    where $f_{k} \in F(x_{k}) + \hat{F}(x_{k})$ and $g_{k} \in \partial H(x_{k})$. Using the monotonicity of $F + \hat{F}$ and the Cauchy-Schwarz inequality yields
+    \begin{align}
+        \langle x_{k} - y, u\rangle
+        &\leq \langle x_{k} - y, f_{k}\rangle \nonumber\\
+        &= \langle x_{k} - y, \Phi_{k}(x_{k}) + \xi_{k}\rangle
+        - \varepsilon_{k}\langle x_{k} - y, g_{k}\rangle \nonumber\\
+        &\leq \| x_{k} - y\|
+        \|\Phi_{k}(x_{k}) + \xi_{k}\| + \varepsilon_{k} \| x_{k} - y\| \| g_{k}\|. \label{eq:feasibility-cluster-xk}
+    \end{align}
+    We have $(x_{k})_{k\geq 0}$ bounded, $\|\Phi_{k}(x_{k}) + \xi_{k}\| \to 0$ and $\varepsilon_{k} \to 0$ as $k\to +\infty$. The $L_{\nabla h}$-Lipschitz continuity of $\nabla h$, together with the boundedness assumption on $\partial \hat{h}$, ensures that $(\| g_{k}\|)_{k\geq 1}$ is bounded. Combining all these facts yields
+    \begin{equation}\label{eq:ergodic-disc-2}
+        \limsup_{k\to +\infty}
+        \langle x_{k} - y, u\rangle \leq 0.
+    \end{equation}
+    Set $\chi_{k} := \sum_{\ell = 1}^{k} \zeta_{2,\ell}$. Linearity yields
+    \[
+        \langle \bar{x}_{k} - y, u\rangle
+        = \frac{1}{\chi_{k}}
+        \sum_{\ell = 1}^{k} \zeta_{2,\ell}
+        \langle x_{\ell} - y, u\rangle.
+    \]
+    Using \eqref{eq:ergodic-disc-2}, take any $\epsilon > 0$ and $k_{1} \geq 2$ such that $\langle x_{k} - y, u\rangle \leq \epsilon$ for all $k\geq k_{1}$. Thus, for $k\geq k_{1}$, we arrive at
+    \[
+        \langle \bar{x}_{k} - y, u\rangle
+        \leq \frac{1}{\chi_{k}}
+        \sum_{\ell = 1}^{k_{1} - 1}
+        \zeta_{2,\ell}\langle x_{\ell} - y, u\rangle
+        + \frac{\epsilon(\chi_{k} - \chi_{k_{1} - 1})}{\chi_{k}}.
+    \]
+    Since $\chi_{k} \to +\infty$ when $\delta \leq 1$, this entails $\limsup_{k\to +\infty} \langle \bar{x}_{k} - y, u\rangle \leq \epsilon$, and since $\epsilon > 0$ was arbitrary, we obtain
+    \begin{equation}\label{eq:ergodic-disc-3}
+        \limsup_{k\to +\infty}
+        \langle \bar{x}_{k} - y, u\rangle \leq 0.
+    \end{equation}
+    Now, for each $k\geq 1$, we have $x_{k}^{\textnormal{best}} = x_{k}$ or $x_{k}^{\textnormal{best}} = \bar{x}_{k}$. This means that $x^{\diamond}$ is a weak sequential cluster point of either $(x_{k})_{k\geq 0}$ or $(\bar{x}_{k})_{k\geq 1}$. Thus, according to \eqref{eq:ergodic-disc-2} and \eqref{eq:ergodic-disc-3}, the definition of weak convergence gives
+    \[
+        \langle x^{\diamond} - y, u\rangle \leq 0.
+    \]
+    Since $(y,u) \in \graph(F + \hat{F})$ was arbitrary and $F + \hat{F}$ is maximally monotone, this shows that $0 \in F(x^{\diamond}) + \hat{F}(x^{\diamond})$. Optimality of $x^{\diamond}$ is a direct consequence of the (weak) lower semicontinuity of $H$ and the fact that $\limsup_{k\to +\infty} H(x_{k}^{\textnormal{best}}) \leq H(x^{*})$ when $\delta \leq 1$.
+\end{proof}
+
+\subsection{Convergence analysis under a geometric assumption on \texorpdfstring{$F + \hat{F}$}{}}
+Just as we did in the continuous-time analysis, we work under an Attouch--Czarnecki-type assumption on the inner-level operator. 
+\begin{ass}\label{ass:Attouch-Czarnecki-disc}
+    We say the operator $F + \hat{F}$ satisfies a Fitzpatrick-gap summability condition if for every optimal solution $x^{*}$ to \eqref{eq:bilevel-nonsmooth} and every $p \in N_{\zer (F + \hat{F})}(x^{*})$, it holds
+    \[
+        \sum_{k = 0}^{+\infty} \Bigl[ \mathcal{F}_{F + \hat{F}}(x^{*}, \varepsilon_{k} p) - \sigma_{\zer(F + \hat{F})}(\varepsilon_{k} p ) \Bigr] < +\infty.
+    \]
+\end{ass}
+\noindent We collect some important results in the following lemma, which serves as the smooth+nonsmooth counterpart of Lemma \ref{lem:assumptions} and admits a similar proof. Therefore, we defer its proof to Appendix \ref{appendix:missing-proofs}. 
+\begin{lemma}\label{lem:assumptions-disc}
+    Let $x^{*}$ be a solution to \eqref{eq:bilevel-nonsmooth} and let $p \in N_{\zer (F + \hat{F})}(x^{*})$, and define $\varphi_{x^{*}, p} : [0, +\infty) \to \bar{\R}$ by
+    \[
+        \varphi_{x^{*}, p}(s) := \mathcal{F}_{F + \hat{F}}(x^{*}, s p) - \sigma_{\zer (F + \hat{F})}(s p). 
+    \]
+    Then, the following hold: 
+    \begin{enumerate}[\rm (i)]
+        \item $\varphi_{x^{*}, p}(s) \geq 0$ for every $s \geq 0$ and $\varphi_{x^{*}, p}(0) = 0$; 
+        \item $\varphi_{x^{*}, p}$ is convex;
+        \item $\varphi_{x^{*}, p}$ is monotonically increasing on $[0, +\infty)$; 
+        \item If $p^{*} \in - (\nabla h(x^{*}) + \partial \hat{h}(x^{*}))\cap N_{\zer(F + \hat{F})}(x^{*})$, then for every $x \in \cH$ and every $s \geq 0$ and every $f \in F(x) + \hat{F}(x)$, $g\in \nabla h(x) + \partial\hat{h}(x)$ we have 
+        \[
+            - \langle x - x^{*}, f\rangle - s \langle x - x^{*}, g\rangle \leq \varphi_{x^{*}, p^{*}} (s) \text{;}
+        \]
+        \item If $F + \hat{F}$ satisfies Assumption \ref{ass:Attouch-Czarnecki-disc}, then $\varphi_{x^{*}, p}(\varepsilon_{k}) = o\left(\frac{1}{k}\right)$ as $k\to +\infty$;
+        \item As a direct corollary of part \textnormal{(iii)}, if $(\zeta_{k})_{k\geq 1}$ is a sequence which is asymptotically equivalent to $(\varepsilon_{k})_{k\geq 1}$, and if $F + \hat{F}$ satisfies Assumption \ref{ass:Attouch-Czarnecki-disc}, then $(\varphi_{x^{*}, p}(\zeta_{k}))_{k\geq 1}$ is summable (ignoring a finite number of indices for which it may happen that $\zeta_{k} < 0$) and $\varphi_{x^{*}, p^{*}}(\zeta_{k}) = o\left( \frac{1}{k}\right)$ as $k\to +\infty$.
+    \end{enumerate}
+\end{lemma}
+\noindent In the discrete-time case, the functional $\varphi_{x^{*}, p^{*}}$ plays the same role as its continuous-time counterpart, as the error introduced by adding the upper level information is controlled by $\varphi_{x^{*}, p^{*}}$ through
+\[
+    \langle x - x^{*}, \Phi_{k}(x) + \xi\rangle \geq - \varphi_{x^{*}, p^{*}}(\varepsilon_{k})
+\]
+for any $x\in \cH$ and $\xi \in \Psi_{k}(x)$. The first fact we wish to show is the boundedness of the sequence $(x_{k})_{k\geq 0}$ produced by \BiFastRFB.
+\begin{proposition}\label{prop:iterates-bounded} 
+    Let $(x_{k})_{k\geq 0}$ be the sequence generated by \BiFastRFB and let $x^{*}$ be an optimal solution to \eqref{eq:bilevel-nonsmooth}. Assume that $F + \hat{F}$ satisfies Assumption \ref{ass:Attouch-Czarnecki-disc}. Then, $\lim_{k\to +\infty} \cE_{k}$ exists, $(x_{k})_{k\geq 0}$ is bounded, and 
+    \[
+        \begin{gathered}
+            \sum_{k = 1}^{+\infty} k \| v_{k}\|^{2} < +\infty, \quad \sum_{k = 2}^{+\infty} k^{2} \| v_{k} - v_{k - 1}\|^{2} < +\infty, \quad \sum_{k = 2}^{+\infty} \| v_{k} - v_{k - 1}\| < +\infty \\
+            \text{and} \quad \sum_{k = 1}^{+\infty} k \| x_{k} - x_{k - 1}\|^{2} < +\infty.
+        \end{gathered}
+    \]
+\end{proposition}
+\begin{proof}
+    According to part (i) of Lemma \ref{lem:lower-bound-descent-final-cE} and part (iv) of Lemma \ref{lem:assumptions-disc}, after dropping some nonnegative terms we obtain 
+    \begin{equation}\label{eq:iterates-bounded-2}
+        \cE_{k} \geq \kappa \| x_{k} - x^{*}\|^{2} + 4\gamma \varrho t k \langle x_{k} - x^{*}, f_{k}\rangle + k \zeta_{1, k} (H(x_{k}) - H(x^{*})) \geq \kappa \| x_{k} - x^{*}\|^{2} - 4\gamma \varrho t k \varphi_{x^{*}, p^{*}} \left(\frac{\zeta_{1, k}}{4\gamma\varrho t}\right),
+    \end{equation}
+    which in particular gives
+    \[
+        \frac{4(c - 1)^{2} \lambda^{2}}{(k + 1)^{\frac{3}{2}}} \| x_{k + 1} - x^{*}\|^{2} \leq \frac{4 (c - 1)^{2} \lambda^{2}}{\kappa (k + 1)^{\frac{3}{2}}} \cE_{k + 1} + \frac{16 (c - 1)^{2} \lambda^{2} \gamma \varrho t}{ \kappa (k + 1)^{\frac{1}{2}}} \varphi_{x^{*}, p^{*}} \left( \frac{\zeta_{1, k + 1}}{4\gamma \varrho t}\right).
+    \]
+    Combining the previous estimate with the inequality given in part (ii) of Lemma \ref{lem:lower-bound-descent-final-cE} gives, after again using part (iv) of Lemma \ref{lem:assumptions-disc}, 
+    \begin{equation}\label{eq:iterates-bounded-1}
+        \begin{split}
+            \cE_{k + 1} - \cE_{k} &\leq \frac{4(c - 1)^{2}\lambda^{2}}{\kappa (k + 1)^{\frac{3}{2}}} \cE_{k + 1} + \frac{16 (c - 1)^{2} \lambda^{2} \gamma\varrho t}{\kappa (k + 1)^{\frac{1}{2}}} \varphi_{x^{*}, p^{*}} \left(\frac{\zeta_{1, k + 1}}{4\gamma \varrho t}\right) + 4(c - 1)\lambda \gamma \varphi_{x^{*}, p^{*}} \left( \frac{\zeta_{2, k + 1}}{4(c - 1) \lambda \gamma}\right) \\
+            &\rph{\leq} - \frac{\gamma^{2} t (1 - 2\gamma \bar{L})}{2} k^{2} \| v_{k + 1} - v_{k}\|^{2} + (1 - \theta) \omega_{3} k \| x_{k + 1} - x_{k}\|^{2} + \frac{(1 - \theta) \gamma^{2} \omega_{4}}{2} k \| v_{k + 1}\|^{2}.
+        \end{split}
+    \end{equation}
+    Note that 
+    \[
+        \left(1 - \frac{4(c - 1)^{2} \lambda^{2}}{\kappa (k + 1)^{\frac{3}{2}}}\right)^{-1} = 1 + \frac{4(c - 1)^{2} \lambda^{2}}{\kappa (k + 1)^{\frac{3}{2}} - 4(c - 1)^{2} \lambda^{2}} =: 1 + d_{k}.
+    \]
+    Multiplying \eqref{eq:iterates-bounded-1} by $1 + d_{k}$ and using that $1 \leq 1 + d_{k} \leq 2$ gives 
+    \[
+        \begin{split}
+            \cE_{k + 1} &\leq (1 + d_{k}) \cE_{k} + \frac{32 (c - 1)^{2} \lambda^{2} \gamma\varrho t}{\kappa (k + 1)^{\frac{1}{2}}} \varphi_{x^{*}, p^{*}} \left(\frac{\zeta_{1, k + 1}}{4\gamma\varrho t}\right) + 8 (c - 1) \lambda \gamma \varphi_{x^{*}, p^{*}}\left( \frac{\zeta_{2, k + 1}}{4(c - 1) \lambda \gamma}\right) \\
+            &\rph{\leq} - \frac{\gamma^{2} t (1 - 2\gamma \bar{L})}{2} k^{2} \| v_{k + 1} - v_{k}\|^{2} + (1 - \theta) \omega_{3} k \| x_{k + 1} - x_{k}\|^{2} + \frac{(1 - \theta) \gamma^{2} \omega_{4}}{2} k \| v_{k + 1}\|^{2}.
+        \end{split}
+    \]
+    for large enough $k$. According to Assumption \ref{ass:Attouch-Czarnecki-disc} and part (vi) of Lemma \ref{lem:assumptions-disc}, both terms with $\varphi_{x^{*}, p^{*}}$ are summable. Since the sequence $(d_{k})_{k\geq 1}$ is summable, Lemma \ref{lem:quasi-Fejer} ensures that $(\cE_{k})_{k\geq 1}$ is upper bounded. Therefore, from \eqref{eq:iterates-bounded-2} and part (vi) of Lemma \ref{lem:assumptions-disc}, which gives $\lim_{k\to +\infty} k \varphi_{x^{*}, p^{*}} \left(\frac{\zeta_{1, k}}{4\gamma \varrho t}\right) = 0$, we obtain that $(x_{k})_{k\geq 0}$ is bounded, and that $(\cE_{k})_{k\geq 1}$ is lower bounded. Again using Lemma \ref{lem:quasi-Fejer}, we deduce that $\lim_{k\to +\infty} \cE_{k}$ exists, and that 
+    \[
+        \sum_{k = 1}^{+\infty} k \| v_{k}\|^{2} < +\infty, \quad \sum_{k = 2}^{+\infty} k^{2} \| v_{k} - v_{k - 1}\|^{2} < +\infty \quad \text{and} \quad \sum_{k = 1}^{+\infty} k \| x_{k} - x_{k - 1}\|^{2} < +\infty.
+    \]
+    For the last summability statement, we use the Cauchy-Schwarz inequality: 
+    \[
+        \sum_{k = 2}^{+\infty} \| v_{k} - v_{k - 1}\| \leq \left( \sum_{k = 2}^{+\infty} k^{2} \| v_{k} - v_{k - 1}\|^{2}\right)^{\frac{1}{2}} \left(\sum_{k = 2}^{+\infty} k^{-2}\right)^{\frac{1}{2}} < +\infty. 
+    \]
+\end{proof}
+
+The following proposition ensures that the first condition of Opial's Lemma is met. 
+\begin{proposition}\label{prop:limit-cD-disc}
+    Let $(x_{k})_{k\geq 0}$ be the sequence generated by \BiFastRFB and let $x^{*}$ be an optimal solution to \eqref{eq:bilevel-nonsmooth}. Assume that $F + \hat{F}$ satisfies Assumption \ref{ass:Attouch-Czarnecki-disc}. Then, the following hold: 
+    \begin{enumerate}[\rm (i)]
+        \item $\lim_{k\to +\infty} \cD_{k}$ exists;
+        \item $\lim_{k\to +\infty} \| x_{k} - x^{*}\|$ exists. 
+    \end{enumerate} 
+\end{proposition}
+\begin{proof}
+    See Appendix \ref{appendix:missing-proofs}.
+\end{proof}
+
+We now come to a last-iterate rate for the regularized operator. 
+\begin{proposition}\label{prop:rate-inner-Phi-k}
+    Let $(x_{k})_{k\geq 0}$ be the sequence generated by \BiFastRFB and let $(\xi_{k})_{k\geq 1}$ be given by \eqref{eq:def-xi}. Assume that $F + \hat{F}$ satisfies Assumption \ref{ass:Attouch-Czarnecki-disc}. Then, 
+    \[
+        \| \Phi_{k}(x_{k}) + \xi_{k}\| = \mathcal{O}\left( \frac{1}{k}\right)
+    \]
+    as $k\to +\infty$. 
+\end{proposition}
+\begin{proof}
+    In Proposition \ref{prop:iterates-bounded}, we already established that $\lim_{k\to +\infty} \cE_{k}$ exists. According to Lemma \ref{lem:lower-bound-descent-final-cE}, and arguing just as we did in the proof for Theorem \ref{thm:ergodic-disc}, we know that 
+    \[
+        \frac{\kappa}{2} k^{2} \| \Phi_{k}(x_{k}) + \xi_{k}\|^{2} \leq \kappa k^{2} \bigl( \|v_{k}\|^{2} + \| v_{k} - v_{k - 1}\|^{2}\bigr) \leq \cE_{k} + 4\gamma \varrho t k \varphi_{x^{*}, p^{*}} \left(\frac{\zeta_{1, k}}{4\gamma \varrho t}\right)
+    \]
+    for large enough $k$. Since the term with $\varphi_{x^{*}, p^{*}}$ approaches zero as $k\to +\infty$, according to part (vi) of Lemma \ref{lem:assumptions-disc}, our claim follows. 
+\end{proof}
+
+We are now in a position to state the main theorem in this section. 
+\begin{theorem}\label{thm:full-rates-disc}
+    Let $(x_{k})_{k\geq 0}$ be the sequence generated by \BiFastRFB, let $(f_{k})_{k\geq 1}$ be given by \eqref{eq:def-xi} and let $x^{*}$ be an optimal solution to \eqref{eq:bilevel-nonsmooth}. Assume that $F + \hat{F}$ satisfies Assumption \ref{ass:Attouch-Czarnecki-disc}. Then, the following statements hold: 
+    \begin{enumerate}[\rm (i)]
+        \item If $0 < \delta \leq 1$, then 
+        \[
+            \langle x_{k} - x^{*}, f_{k}\rangle = \mathcal{O}\left(\frac{1}{k}\right) \quad \text{and} \quad |H(x_{k}) - H(x^{*})| = \mathcal{O}\left(\frac{1}{k^{1 - \delta}}\right) 
+        \]
+        as $k\to +\infty$;
+    \end{enumerate}
+    Suppose, additionally, that $\partial \hat{h}$ is bounded on $(x_k)_{k \geq 0}$. Then, the following hold: 
+    \begin{enumerate}[\rm (i)]
+        \setcounter{enumi}{1}
+        \item If $\delta > 1$, then $\dist (0, F(x_{k}) + \hat{F}(x_{k})) \leq \| f_{k}\| = \mathcal{O}\left(\frac{1}{k}\right)$ as $k\to +\infty$;
+        \item If $0 < \delta \leq 1$, then $\dist (0, F(x_{k}) + \hat{F}(x_{k})) \leq \| f_{k}\| = \mathcal{O}\left(\frac{1}{k^{\delta}}\right)$ as $k\to +\infty$. Additionally, if $\delta < 1$, then $(x_k)_{k \geq 0}$ converges weakly to an optimal solution to the bilevel problem \eqref{eq:bilevel-nonsmooth} as $k\to +\infty$.
+    \end{enumerate}
+\end{theorem}
+\begin{proof}
+    (i) According to the boundedness of $(x_{k})_{k\geq 0}$, Proposition \ref{prop:rate-inner-Phi-k} and the subgradient inequality applied to $H$, we get
+    \[
+        \begin{split}
+            2\langle x_{k} - x^{*}, f_{k}\rangle + 2\varepsilon_{k} (H(x_{k}) - H(x^{*})) &\leq 2 \langle x_{k} - x^{*}, \Phi_{k}(x_{k}) + \xi_{k}\rangle \\
+            &\leq 2 \| x_{k} - x^{*}\| \| \Phi_{k}(x_{k}) + \xi_{k}\| = \mathcal{O}\left(\frac{1}{k}\right)
+        \end{split}
+    \]
+    as $k\to +\infty$, and according to Lemma \ref{lem:assumptions-disc}, we also have 
+    \[
+        -\langle x_{k} - x^{*}, f_{k}\rangle - 2 \varepsilon_{k} (H(x_{k}) - H(x^{*})) \leq \varphi_{x^{*}, p^{*}} (2\varepsilon_{k}) = o\left(\frac{1}{k}\right)
+    \]
+    as $k\to +\infty$. Arguing just as we did in the proof for Theorem \ref{thm:full-rates-cont} gives 
+    \[
+        \langle x_{k} - x^{*}, f_{k}\rangle = \mathcal{O} \left(\frac{1}{k}\right) \quad \text{and} \quad | H(x_{k}) - H(x^{*})| = \mathcal{O}\left(\frac{1}{k^{1 - \delta}}\right)
+    \]
+    as $k\to +\infty$. 
+
+    For parts (ii) and (iii), from Proposition \ref{prop:rate-inner-Phi-k} we know that 
+    \[  
+        \| f_{k} + \varepsilon_{k} g_{k}\| = \| \Phi_{k}(x_{k}) + \xi_{k}\| = \mathcal{O}\left( \frac{1}{k}\right)
+    \]
+    as $k\to +\infty$, where $g_{k} \in \partial H(x_{k})$ for $k\geq 1$. Since $(x_{k})_{k\geq 0}$ is bounded, our boundedness assumption on $\partial \hat{h}$, together with the fact that $\nabla h$ is $L_{\nabla h}$-Lipschitz continuous, ensures that the sequence $(g_{k})_{k\geq 1}$ is also bounded, which entails $\varepsilon_{k} \| g_{k}\| = \mathcal{O}\left(\frac{1}{k^{\delta}}\right)$ as $k\to +\infty$, so the stated rates on $\| f_{k}\|$ follow. Assume now that $\delta < 1$. Thanks to part (ii) of Proposition \ref{prop:limit-cD-disc} we have already verified the first condition of Opial's Lemma. Let $\bar{x}$ be a weak sequential cluster point of $(x_{k})_{k\geq 0}$. Arguing just as we did in \eqref{eq:feasibility-cluster-xk}, we obtain $\limsup_{k\to +\infty} \langle x_{k} - y, u\rangle \leq 0$ for any $(y, u) \in \graph (F + \hat{F})$, and thus obtain $\bar{x} \in \zer (F + \hat{F})$. The optimality of $\bar{x}$ is a direct consequence of the (weak) lower semicontinuity of $H$ and the fact that $\liminf_{k\to +\infty} H(x_{k}) = \lim_{k\to +\infty} H(x_{k}) = H(x^{*})$ when $\delta < 1$. It follows that $\bar{x}$ is a solution to the bilevel problem \eqref{eq:bilevel-nonsmooth}, from which the second condition of Opial's Lemma is now verified. Therefore, the weak convergence of $(x_{k})_{k\geq 0}$ towards a solution to \eqref{eq:bilevel-nonsmooth} now follows. 
+\end{proof}
+
+\section{Numerics}
+
+We illustrate the numerical behavior of our \BiFastRFB algorithm on two hierarchical problems. The purpose of our first experiment is to compare the observed decay rates with the rates predicted by the analysis. To achieve this, we consider a modification of the illustrative example in \cite{BotChencheneHulett2026}, replacing the projection residual by a flat nonlinear penalty. In the second experiment, we compare \BiFastRFB with the regularized extragradient method \textsf{Bi-EG} introduced in \cite{BotChencheneHulett2026} and the optimistic extragradient method for hierarchical optimization \textsf{OEG-H} introduced in \cite{DvurechenskyMarschnerShternStaudigl2026} on an infinite dimensional optimization problem inspired by \cite{BotChenchene2024}. While Theorem \ref{thm:ergodic-disc} provides ergodic results, all reported quantities are evaluated at the last iterates.
+
+\subsection{Testing convergence rates}
+\label{sec:num_testing_rates}
+
+In this example, we adapt the problem introduced in \cite[Section 4.1]{BotChencheneHulett2026} to emphasize the worst-case behavior, so we recall the problem formulation. We work in $\R^d$ and set $m=\lfloor 3d/4\rfloor$. Let $A\in\R^{d\times d}$ be the skew-symmetric matrix defined by $A_{i+1,i}=1$, $A_{i,i+1}=-1$ for all $i=1,\ldots,m-1$, with all remaining entries equal to zero. Set $b=A(20e_1+e_m)$, where $e_i$ denotes the $i$th coordinate vector. The hierarchical problem reads as 
+\begin{equation}\label{eq:flat-toy}
+	\begin{aligned}
+		&\min_{x\in\R^d}\quad
+		\mathrm{tv}(x):=\sum_{i=1}^{d-1}|x_{i+1}-x_i|,\\
+		&\text{subject to}\quad
+		0=F(x):=Ax-b+Q(x),
+	\end{aligned}
+\end{equation}
+where $Q:\R^d\to \R^d$ is defined for parameters $p>1$, $\mu>0$, and $w>0$ as 
+\begin{equation}
+	Q_i(x):=
+	\begin{cases}
+		0,&i\leq m,\\
+		q(x_i-\tfrac12),&i>m, 
+	\end{cases} 
+	\quad \text{where} \quad q(r):=
+	\begin{cases}
+		0, & r\leq 0,\\
+		\mu(r/w)^p, & 0<r\leq w,\\
+		\mu+\dfrac{\mu p}{w}(r-w), & r>w.
+	\end{cases}
+	\label{eq:flat-penalty}
+\end{equation}
+This reduces to the illustrative example in \cite{BotChencheneHulett2026} by setting $q(r) = \max \{r, 0\}$. Since $q(r)=0$ precisely for $r\leq0$, the lower-level solution set remains $S=\{x\in\R^d:Ax=b,\ x_i\leq\tfrac12\text{ for }i>m\}$. The penalty is flat at the boundary, since $q'(0)=0$, and its linear continuation ensures global Lipschitz continuity. In particular, $F$ is monotone and admits the Lipschitz constant $L=\|A\|+ \mu p / w$.  Problem \eqref{eq:flat-toy} fits the hierarchical inclusion with $\hat F=0$, $h=0$, and $\hat h=\mathrm{tv}$.
+
+We consider \eqref{eq:flat-toy} with $d=6$, $p=2$, $\mu=1$, and $w=1/2$. A reference bilevel solution is $x^*=(20,0,0,1,1/2,1/2)$. We run \BiFastRFB on Problem \eqref{eq:flat-toy} with $\alpha=3, 5, 7$, and $c = \alpha-1.1$, and $ \gamma =0.49/L$, and use the regularization exponent $\delta\in\{0.4,0.7,0.9\}$. We run $10^4$ iterations from ten random initial points in $(0,1)^d$, using the same initial points for each choice of $\delta$. Thin curves represent the individual runs, while bold curves represent the geometric mean across runs at each iteration. We show the results in Figure \ref{fig:testing_rates}.
+\begin{figure}[t]
+	\centering
+	\includegraphics[width=.8\linewidth]{figures/rates_toy_example_replotted.pdf}
+	\caption{Inspecting the error decay rates of \BiFastRFB, cf. Section \ref{sec:num_testing_rates} for further details.}
+	\label{fig:testing_rates}
+\end{figure}
+
+The results are consistent with the theoretical rates displayed in Theorem \ref{thm:ergodic-disc}: The observed inner-gap and regularized-residual decays match or exceed the corresponding predictions. They also illustrate the trade-off induced by $\delta$: Increasing $\delta$ yields faster decay for the inner gap and regularized residual, but slower decay for the outer gap. The absolute outer-gap curves are likewise consistent with the displayed reference slopes.
+
+
+\subsection{Comparison with baselines}\label{sec:num_shift}
+
+We next adapt the infinite-dimensional example in \cite[Section~3.3]{BotChenchene2024} to the hierarchical setting. Let
+$\ell^2=\ell^2(\mathbb N_0)$, let $(e_j)_{j\geq0}$ be its canonical basis,
+and denote by $S$ the unilateral right-shift operator,
+$S(x_0,x_1,\ldots)=(0,x_0,x_1,\ldots)$. The original equation in \cite{BotChenchene2024} $(I-S)x=e_0-e_1$ has the unique solution $e_0$. To obtain a nontrivial lower-level solution set while retaining the shift structure, we work in $\mathcal H=\ell^2\times\R$ and introduce
+\begin{equation}
+	A:=I-S,\qquad b:=e_0-e_1,\qquad B(x,t):=x-te_0.
+\end{equation}
+Then, we define the lifted operator 
+\begin{equation}
+	F(x,t):=B^*\bigl(AB(x,t)-b\bigr)
+	=\bigl(Ar,-r_0\bigr),
+	\qquad r:=x-(1+t)e_0,
+	\label{eq:shift-operator}
+\end{equation}
+where $B^*u=(u,-u_0)$, which can be easily seen to be monotone since $A$ is. Moreover, $\|A\|=2$ and $\|B\|=\sqrt2$, so $L_F=4$ is a Lipschitz
+bound. The lower-level zeros form the affine line
+\begin{equation}
+	\zer F=\{((1+t)e_0,t):t\in\R\}.
+\end{equation}
+For a prescribed $\tau\in\R$, we consider the bilevel problem
+\begin{equation}\label{eq:shift-bilevel}
+	\min_{(x,t)\in\zer F} H(x,t),
+	\qquad H(x,t):=\tfrac12(t-\tau)^2.
+\end{equation}
+Its unique solution is $z^*=((1+\tau)e_0,\tau)$. Here, $\hat F=0$, $\hat h=0$ and $h=H$, so the backward step is the identity
+and the forward evaluations use $F(x,t)+\varepsilon_k(0,t-\tau)$. Thus the outer regularization acts
+only on the scalar variable, which is coupled to the beginning of the
+shift chain.
+
+To implement the infinite-dimensional problem, we follow \cite{BotChenchene2024}. We initialize $x^0\in\operatorname{span}\{e_0,e_1\}$ and draw its two coefficients and $t^0$ independently and uniformly from $(0,1)$. One operator evaluation extends the sequence support by at most one coordinate, whereas the outer gradient changes only the scalar. For a prescribed horizon $K$, we therefore store $n=2(K+1)+1$ sequence coordinates and one separate scalar. Hence the computed trajectories agree with those in $\ell^2\times\R$ over the prescribed horizon.
+
+We compare \textsf{Bi-EG}, {\sf OEG-H}, and \BiFastRFB from the same ten starting points, with $K=10^4$, $\tau=0$, and $\delta\in\{0.4,0.7,0.9\}$. Let
+$E:=\max_{\delta\in\{0.4,0.7,0.9\}}11^{-\delta}$. Since
+$\nabla H$ is $1$-Lipschitz, we use the common bound $\overline L=4+E$ and step sizes $99\%$ of their admissible range. For \BiFastRFB we utilize  $\alpha \in \{2.5, 3, 7\}$ with $c = \alpha - 1.1$. For each method, we compute the inner gap, the unregularized and regularized residual norms, the outer objective gap, and $\|x_k-x^*\|$. We show the results in Figure \ref{fig:comparison}.
+
+\begin{figure}[t]
+	\centering
+	\includegraphics[width=0.7\linewidth]{figures/right_shift_replotted.pdf}
+	\caption{Comparing \textsf{Bi-EG}, {\sf OEG-H}, and \BiFastRFB to solve the infinite dimensional problem \eqref{eq:shift-bilevel}, see Section \ref{sec:num_shift} for further details.}
+	\label{fig:comparison}
+\end{figure}
+
+Figure \ref{fig:comparison} shows that, for this example, the baseline method {\sf Bi-EG} exhibits a particularly rapid decrease in the residual during the initial iterations, consistently outperforming its two competitors. However, \BiFastRFB with $\alpha=3$ quickly achieves comparable performance and eventually surpasses {\sf Bi-EG} across all metrics except the outer objective gap, for which {\sf Bi-EG} maintains a consistent advantage. Importantly, similarly to {\sf OEG-H}, \BiFastRFB requires only one operator evaluation per iteration, whereas {\sf Bi-EG} requires two. This difference represents a significant computational advantage, particularly when operator evaluations are expensive.
+
+\section*{Acknowledgments}
+The authors would like to thank Robert Csetnek, whose valuable comments helped elevate the quality of the manuscript.
+
+\section*{AI usage statement}
+The manuscript was human-made in its majority and draws on existing literature, particularly \cite{BotCsetnekNguyen2025} for the continuous-time analysis and \cite{BotNguyenZong2025} for the discrete-time analysis. AI tools, specifically GPT-6 Sol with High reasoning effort, were primarily used to identify typographical errors and assess the soundness of mathematical arguments, especially the convergence analysis of the proposed algorithm. Notably, AI suggested that our general Fitzpatrick-gap integrability/summability assumption is a sufficient condition for establishing the whole suite of stronger convergence results, thereby avoiding the sharpness arguments employed in an earlier draft of the manuscript. All AI-assisted suggestions and mathematical arguments were independently verified by the authors, who take full responsibility for the accuracy and integrity of the manuscript.
+
+
+\appendix
+
+\section{Missing proofs}\label{appendix:missing-proofs}
+\begin{proof}[Proof of Lemma \ref{lem:preliminary-descent-cG}]
+Let $k \geq 1$. Using the definition of $\cG_{\lambda, k}$ yields 
+	\begin{align}
+		&\rph{=}\cG_{\lambda, k + 1} - \cG_{\lambda, k} \nonumber\\
+		&= \sE_{\lambda, k + 1} - \sE_{\lambda, k} \nonumber\\
+		&\rph{=} - 2\gamma \Bigl[ \Omega_{k + 1}(k + 1) \langle x_{k + 1} - x_{k}, \Phi_{k + 1}(x_{k + 1}) - \Phi_{k + 1}(w_{k})\rangle - \Omega_{k} k\langle x_{k} - x_{k - 1}, \Phi_{k}(x_{k}) - \Phi_{k}(w_{k - 1})\rangle\Bigr] \nonumber \\
+		&\rph{=} + \gamma^{4} \bar{L}^{2} c \Bigl[ \Omega_{k + 1}^{\frac{3}{2}} \| v_{k + 1} - v_{k}\|^{2} - \Omega_{k}^{\frac{3}{2}} \| v_{k} - v_{k - 1}\|^{2}\Bigr] \nonumber \\
+		&\rph{=} + \gamma^{3} \bar{L} \Bigl[ \Omega_{k + 1} (k + 1 + \alpha - c) \| v_{k + 1} - v_{k}\|^{2} - \Omega_{k} (k + \alpha - c) \| v_{k} - v_{k - 1}\|^{2}\Bigr]. \label{eq:descent-cG-1}
+	\end{align}
+	From Lemma \ref{lem:descent-cE}, and using the notation we introduced at the beginning, 
+	\begin{align}
+		&\rph{=} \sE_{\lambda, k + 1} - \sE_{\lambda, k} \nonumber\\
+		&= -4 (c - 1) \lambda \gamma \langle x_{k + 1} - x^{*}, v_{k + 1}\rangle + 2 \Bigl[ \omega_{3} k + (\lambda + 1 - \alpha)(\alpha + 1)\Bigr] \| x_{k + 1} - x_{k}\|^{2} \nonumber \\
+		&\rph{=} + 2\gamma (\omega_{1} k + \omega_{2}) \langle x_{k + 1} - x_{k}, v_{k + 1}\rangle - \gamma^{2} (k + \alpha) \Omega_{k} \| v_{k + 1} - v_{k}\|^{2} - 2\gamma (k + \alpha) \Omega_{k} \langle x_{k + 1} - x_{k}, v_{k + 1} - v_{k}\rangle \nonumber \\
+		&\rph{=} + \gamma^{2} \Bigl[ \omega_{4} k + (1 - c)(2c + s) + s\omega_{6}\Bigr] \| v_{k + 1}\|^{2} \nonumber \\
+		&\leq - 4(c - 1) \lambda \gamma \langle x_{k + 1} - x^{*}, v_{k + 1}\rangle + 2\omega_{3} k \| x_{k + 1} - x_{k}\|^{2} + \gamma^{2} (\omega_{4} k + s \omega_{6}) \| v_{k + 1}\|^{2} \nonumber\\
+		&\rph{\leq} + 2\gamma (\omega_{1} k + \omega_{2}) \langle x_{k + 1} - x_{k}, v_{k + 1}\rangle - \gamma^{2}(k + \alpha) \Omega_{k} \| v_{k + 1} - v_{k}\|^{2} - 2\gamma (k + \alpha) \Omega_{k} \langle x_{k + 1} - x_{k}, v_{k + 1} - v_{k}\rangle, \label{eq:descent-cG-2} 
+	\end{align}
+	where the inequality is due to $0 < \lambda < \alpha - 1$ and $1 < c$. Plugging \eqref{eq:descent-cG-2} back into \eqref{eq:descent-cG-1} gives 
+	\begin{align}
+		&\rph{\leq}\cG_{\lambda, k + 1} - \cG_{\lambda, k} \nonumber\\
+		&\leq -4 (c - 1) \lambda\gamma \langle x_{k + 1} - x^{*}, v_{k + 1}\rangle - 2\gamma (k + \alpha) \Omega_{k} \langle x_{k + 1} - x_{k}, v_{k + 1} - v_{k}\rangle \nonumber \\
+		&\rph{\leq} - 2\gamma \Bigl[ \Omega_{k + 1} (k + 1) \langle x_{k + 1} - x_{k}, \Phi_{k + 1}(x_{k + 1}) - \Phi_{k + 1}(w_{k})\rangle - \Omega_{k} k\langle x_{k} - x_{k - 1}, \Phi_{k}(x_{k}) - \Phi_{k}(w_{k - 1})\rangle\Bigr] \nonumber \\
+		&\rph{=} + \gamma^{4} \bar{L}^{2} c \Bigl[ \Omega_{k + 1}^{\frac{3}{2}} \| v_{k + 1} - v_{k}\|^{2} - \Omega_{k}^{\frac{3}{2}} \| v_{k} - v_{k - 1}\|^{2}\Bigr] \nonumber \\
+		&\rph{=} + \gamma^{3} \bar{L} \Bigl[ \Omega_{k + 1} (k + 1 + \alpha - c) \| v_{k + 1} - v_{k}\|^{2} - \Omega_{k} (k + \alpha - c) \| v_{k} - v_{k - 1}\|^{2}\Bigr] \nonumber \\
+		&\rph{\leq} + 2\gamma (\omega_{1}k + \omega_{2}) \langle x_{k + 1} - x_{k}, v_{k + 1}\rangle + 2\omega_{3} k \| x_{k + 1} - x_{k}\|^{2} + \gamma^{2} (\omega_{4}k + s\omega_{6}) \| v_{k + 1}\|^{2} \nonumber\\
+		&\rph{=} - \gamma^{2} (k + \alpha) \Omega_{k} \| v_{k + 1} - v_{k}\|^{2}. \label{eq:descent-cG-3}
+	\end{align}
+	We focus on the first two inner product terms of \eqref{eq:descent-cG-3}. First, from the Cauchy--Schwarz and Young's inequalities and \eqref{eq:alg-facts-6}, we obtain
+	\begin{align}
+		&\rph{=}- 4 (c - 1) \lambda\gamma \langle x_{k + 1} - x^{*}, v_{k + 1} \rangle = - 4 (c - 1) \lambda\gamma \langle x_{k + 1} - x^{*}, \Phi_{k + 1}(w_{k}) + \xi_{k + 1}\rangle \nonumber\\
+		&= - 4 (c - 1) \lambda\gamma \langle x_{k + 1} - x^{*}, \Phi_{k + 1}(x_{k + 1}) + \xi_{k + 1}\rangle + 4 (c - 1) \lambda\gamma \langle x_{k + 1} - x^{*}, \Phi_{k + 1}(x_{k + 1}) - \Phi_{k + 1}(w_{k})\rangle \nonumber \\
+		&\leq - 4 (c - 1) \lambda\gamma \langle x_{k + 1} - x^{*}, \Phi_{k + 1}(x_{k + 1}) + \xi_{k + 1}\rangle + 4 (c - 1) \lambda\gamma \| x_{k + 1} - x^{*}\| \| v_{k + 1} - v_{k}\| \nonumber\\
+		&\leq - 4 (c - 1) \lambda\gamma \langle x_{k + 1} - x^{*}, \Phi_{k + 1}(x_{k + 1}) + \xi_{k + 1}\rangle + \frac{4 (c - 1)^{2}}{(k + 1)^{\frac{3}{2}}} \lambda^{2} \| x_{k + 1} - x^{*}\|^{2} \nonumber\\
+		&\rph{\leq} + \gamma^{2} (k + 1)^{\frac{3}{2}} \| v_{k + 1} - v_{k}\|^{2}. \label{eq:descent-cG-4}
+	\end{align}
+    Recall the decomposition $\xi_{k} = \xi_{\hat{F}, k} + \varepsilon_{k} \xi_{\hat{h}, k}$ given in \eqref{eq:def-xi}. Define  
+	\[
+		\bar{\xi}_{k} := \xi_{\hat{F}, k} + \varepsilon_{k + 1} \xi_{\hat{h}, k} \in \Psi_{k + 1}(x_{k}).
+	\]
+	We use the monotonicity of $\Phi_{k + 1} + \Psi_{k + 1}$, add and subtract $\Phi_{k}(x_{k}) + \xi_{k}$ and take into account that 
+	\[
+		\Phi_{k}(x_{k}) + \xi_{k} - (\Phi_{k + 1}(x_{k}) + \bar{\xi}_{k}) = (\varepsilon_{k} - \varepsilon_{k + 1}) (\nabla h(x_{k}) + \xi_{\hat{h}, k}) = (\varepsilon_{k} - \varepsilon_{k + 1}) g_{k}
+	\]
+	and write, recalling the definition for $v_{k}$ and \eqref{eq:alg-facts-4}, 
+	\begin{align}
+		&\rph{\leq} - 2\gamma (k + \alpha) \Omega_{k} \langle x_{k + 1} - x_{k}, v_{k + 1} - v_{k}\rangle = - 2\gamma (k + \alpha) \Omega_{k} \langle x_{k + 1} - x_{k}, \Phi_{k + 1}(w_{k}) + \xi_{k + 1} - \Phi_{k}(w_{k - 1}) - \xi_{k}\rangle\nonumber \\
+		&\leq - 2\gamma (k + \alpha) \Omega_{k} \langle x_{k + 1} - x_{k}, \Phi_{k + 1}(w_{k}) + \xi_{k + 1} - \Phi_{k}(w_{k - 1}) - \xi_{k}\rangle \nonumber\\
+		&\rph{\leq} + 2\gamma (k + \alpha) \Omega_{k} \langle x_{k + 1} - x_{k}, \Phi_{k + 1}(x_{k + 1}) + \xi_{k + 1} - \Phi_{k + 1}(x_{k}) - \bar{\xi}_{k}\rangle \nonumber \\
+		&= - 2\gamma (k + \alpha) \Omega_{k} \langle x_{k + 1} - x_{k}, \Phi_{k + 1}(w_{k}) + \xi_{k + 1} - \Phi_{k}(w_{k - 1}) - \xi_{k}\rangle \nonumber\\
+		&\rph{=} + 2\gamma (k + \alpha) \Omega_{k} \langle x_{k + 1} - x_{k}, \Phi_{k + 1}(x_{k + 1}) + \xi_{k + 1} - \Phi_{k}(x_{k}) - \xi_{k}\rangle \nonumber \\
+		&\rph{=} + 2\gamma (k + \alpha) \Omega_{k} (\varepsilon_{k} - \varepsilon_{k + 1}) \langle x_{k + 1} - x_{k}, g_{k}\rangle \nonumber\\
+		&= 2\gamma (k + \alpha) \Omega_{k} \langle x_{k + 1} - x_{k}, \Phi_{k + 1}(x_{k + 1}) - \Phi_{k + 1}(w_{k})\rangle - 2\gamma (k + \alpha) \Omega_{k} \langle x_{k + 1} - x_{k}, \Phi_{k}(x_{k}) - \Phi_{k}(w_{k - 1})\rangle\nonumber \\
+		&\rph{=} + 2\gamma (k + \alpha) \Omega_{k} (\varepsilon_{k} - \varepsilon_{k + 1}) \langle x_{k + 1} - x_{k}, g_{k}\rangle \nonumber \\
+		&= 2\gamma (k + \alpha) \Omega_{k} \langle x_{k + 1} - x_{k}, \Phi_{k + 1}(x_{k + 1}) - \Phi_{k + 1}(w_{k})\rangle - 2\gamma \Omega_{k} k \langle x_{k} - x_{k - 1}, \Phi_{k}(x_{k}) - \Phi_{k}(w_{k - 1})\rangle \nonumber \\
+		&\rph{=} + 2\gamma^{2} c \Omega_{k} \langle v_{k + 1}, \Phi_{k}(x_{k}) - \Phi_{k}(w_{k - 1})\rangle + 2\gamma^{2} (k + \alpha - c) \Omega_{k} \langle v_{k + 1} - v_{k}, \Phi_{k}(x_{k}) - \Phi_{k}(w_{k - 1})\rangle\nonumber \\
+		&\rph{=} + 2\gamma (k + \alpha) \Omega_{k} (\varepsilon_{k} - \varepsilon_{k + 1})\langle x_{k + 1} - x_{k}, g_{k}\rangle \nonumber \\
+		&= 2\gamma \Bigl[ \Omega_{k + 1} (k + 1) \langle x_{k + 1} - x_{k}, \Phi_{k + 1}(x_{k + 1}) - \Phi_{k + 1}(w_{k})\rangle - \Omega_{k} k \langle x_{k} - x_{k - 1}, \Phi_{k}(x_{k}) - \Phi_{k}(w_{k - 1})\rangle\Bigr] \nonumber \\
+		&\rph{=} + 2\gamma (\omega_{5}(k + 1) + \omega_{7}) \langle x_{k + 1} - x_{k}, \Phi_{k + 1}(x_{k + 1}) - \Phi_{k + 1}(w_{k})\rangle + 2\gamma^{2} c \Omega_{k} \langle v_{k + 1}, \Phi_{k}(x_{k}) - \Phi_{k}(w_{k - 1})\rangle \nonumber \\
+		&\rph{=} + 2\gamma^{2} (k + \alpha - c) \Omega_{k} \langle v_{k + 1} - v_{k}, \Phi_{k}(x_{k}) - \Phi_{k}(w_{k - 1})\rangle + 2\gamma (k + \alpha) \Omega_{k} (\varepsilon_{k} - \varepsilon_{k + 1})\langle x_{k + 1} - x_{k}, g_{k}\rangle. \label{eq:descent-cG-5}
+	\end{align}
+	By using Young's inequality, \eqref{eq:alg-facts-6} and the fact that $\omega_{5}, \omega_{7} > 0$, we get 
+	\begin{align}
+		&\rph{\leq} 2\gamma (\omega_{5}(k + 1) + \omega_{7}) \langle x_{k + 1} - x_{k}, \Phi_{k + 1}(x_{k + 1}) - \Phi_{k + 1}(w_{k})\rangle \nonumber \\
+		&\leq \sqrt{\omega_{5}(k + 1) + \omega_{7}} \Bigl[ \| x_{k + 1} - x_{k}\|^{2} + \gamma^{2} (\omega_{5}(k + 1) + \omega_{7}) \| \Phi_{k + 1}(x_{k + 1}) - \Phi_{k + 1}(w_{k})\|^{2}\Bigr] \nonumber \\
+		&\leq \sqrt{\omega_{5}(k + 1) + \omega_{7}} \Bigl[ \| x_{k + 1} - x_{k}\|^{2} + \gamma^{2} (\omega_{5}(k + 1) + \omega_{7}) \| v_{k + 1} - v_{k}\|^{2}\Bigr] \label{eq:descent-cG-6}
+	\end{align}
+	and 
+	\begin{align}
+		2\gamma^{2} c \Omega_{k} \langle v_{k + 1}, \Phi_{k}(x_{k}) - \Phi_{k}(w_{k - 1})\rangle &\leq \gamma^{2} c \Bigl[ \Omega_{k}^{\frac{3}{2}} \| \Phi_{k}(x_{k}) - \Phi_{k}(w_{k - 1})\|^{2} + \sqrt{\Omega_{k}} \| v_{k + 1}\|^{2} \Bigr] \nonumber \\
+		&\leq \gamma^{2} c \Bigl[ \gamma^{2} \bar{L}^{2} \Omega_{k}^{\frac{3}{2}} \| v_{k} - v_{k - 1}\|^{2} + \sqrt{\Omega_{k}} \| v_{k + 1}\|^{2}\Bigr] \nonumber \\
+		&= -\gamma^{4} \bar{L}^{2} c \Bigl[ \Omega_{k + 1}^{\frac{3}{2}} \| v_{k + 1} - v_{k}\|^{2} - \Omega_{k}^{\frac{3}{2}} \| v_{k} - v_{k - 1}\|^{2}\Bigr] \nonumber \\
+		&\rph{=} + \gamma^{4} \bar{L}^{2} c \Omega_{k + 1}^{\frac{3}{2}} \| v_{k + 1} - v_{k}\|^{2} + \gamma^{2} c \sqrt{\Omega_{k}} \| v_{k + 1}\|^{2}. \label{eq:descent-cG-7}
+	\end{align}
+	Additionally, 
+	\begin{align}
+		&\rph{\leq} 2\gamma^{2} \Omega_{k} (k + \alpha - c) \langle v_{k + 1} - v_{k}, \Phi_{k}(x_{k}) - \Phi_{k}(w_{k - 1})\rangle \nonumber \\
+		&\leq 2\gamma^{3} \bar{L} \Omega_{k} (k + \alpha - c) \| v_{k + 1} - v_{k}\| \| v_{k} - v_{k - 1}\| \nonumber \\
+		&\leq \gamma^{3} \bar{L} \Omega_{k} (k + \alpha - c) \Bigl[ \| v_{k + 1} - v_{k}\|^{2} + \| v_{k} - v_{k - 1}\|^{2}\Bigr] \nonumber\\
+		&\leq -\gamma^{3} \bar{L} \Bigl[ \Omega_{k + 1} (k + 1 + \alpha - c) \| v_{k + 1} - v_{k}\|^{2} - \Omega_{k} (k + \alpha -  c) \| v_{k} - v_{k - 1}\|^{2}\Bigr] \nonumber \\
+		&\rph{\leq} + 2\gamma^{3} \bar{L} \Omega_{k + 1} (k + 1 + \alpha - c) \| v_{k + 1} - v_{k}\|^{2}. \label{eq:descent-cG-8}
+	\end{align}
+	Now, we plug \eqref{eq:descent-cG-6}, \eqref{eq:descent-cG-7} and \eqref{eq:descent-cG-8} back into \eqref{eq:descent-cG-5} and add the resulting inequality to \eqref{eq:descent-cG-4}, which gives us
+	\begin{align}
+		&\rph{\leq} - 4 (c - 1) \lambda \gamma \langle x_{k + 1} - x^{*}, v_{k + 1}\rangle - 2 \gamma (k + \alpha)\Omega_{k} \langle x_{k + 1} - x_{k}, v_{k + 1} - v_{k}\rangle \nonumber \\
+		&\leq 2\gamma \Bigl[ \Omega_{k + 1} (k + 1) \langle x_{k + 1} - x_{k}, \Phi_{k + 1}(x_{k + 1}) - \Phi_{k + 1}(w_{k})\rangle - \Omega_{k} k \langle x_{k} - x_{k - 1}, \Phi_{k}(x_{k}) - \Phi_{k}(w_{k - 1})\rangle\Bigr] \nonumber \\
+		&\rph{\leq} - \gamma^{4} \bar{L}^{2} c \Bigl[ \Omega_{k + 1}^{\frac{3}{2}} \| v_{k + 1} - v_{k}\|^{2} - \Omega_{k}^{\frac{3}{2}} \| v_{k} - v_{k - 1}\|^{2}\Bigr] \nonumber \\
+		&\rph{\leq} -\gamma^{3} \bar{L} \Bigl[ \Omega_{k + 1} (k + 1 + \alpha - c) \| v_{k + 1} - v_{k}\|^{2} - \Omega_{k} (k + \alpha -  c) \| v_{k} - v_{k - 1}\|^{2}\Bigr] \nonumber \\
+		&\rph{\leq} - 4 (c - 1) \lambda\gamma \langle x_{k + 1} - x^{*}, \Phi_{k + 1}(x_{k + 1}) + \xi_{k + 1}\rangle + \frac{4 (c - 1)^{2}}{(k + 1)^{\frac{3}{2}}}\lambda^{2} \| x_{k + 1} - x^{*}\|^{2} \nonumber\\
+		&\rph{\leq} + \gamma^{2}\Bigl[ (k + \alpha)\Omega_{k} - \mu_{k}\Bigr] \| v_{k + 1} - v_{k}\|^{2} + \sqrt{\omega_{5}(k + 1) + \omega_{7}} \| x_{k + 1} - x_{k}\|^{2} + \gamma^{2} c \sqrt{\Omega_{k}} \| v_{k + 1}\|^{2} \nonumber\\
+		&\rph{\leq} + 2\gamma (k + \alpha) \Omega_{k} (\varepsilon_{k} - \varepsilon_{k + 1}) \langle x_{k + 1} - x_{k}, g_{k}\rangle, \label{eq:descent-cG-9}
+	\end{align}
+	where 
+	\begin{align*}
+		\mu_{k} &= (k + \alpha)\Omega_{k} - 2\gamma \bar{L} \Omega_{k + 1} (k + 1 + \alpha - c) - (k + 1)^{\frac{3}{2}} - (\omega_{5} (k + 1) + \omega_{7})^{\frac{3}{2}} - \gamma^{2} \bar{L}^{2} c \Omega_{k + 1}^{\frac{3}{2}} \\
+		&= t (1 - 2\gamma \bar{L}) k^{2} + (2\omega_{6} + t \alpha) k + 2\omega_{6}\alpha \\
+		&\rph{=} - 2\gamma\bar{L} \Bigl[ \Bigl( 2(t + 2\omega_{6}) - s\omega_{6}\Bigr)k + (t + 2\omega_{6})(\alpha + 1 - c)\Bigr] - (k + 1)^{\frac{3}{2}} \\
+		&\rph{=} -\bigl( \omega_{5}(k + 1) + \omega_{7}\bigr)^{\frac{3}{2}} - \gamma^{2} \bar{L}^{2} c \Omega_{k + 1}^{\frac{3}{2}}.
+	\end{align*}
+	We now add \eqref{eq:descent-cG-9} to \eqref{eq:descent-cG-3}, use the subgradient inequality applied to $H$ and $g_{k} = \nabla h(x_{k}) + \xi_{\hat{h}, k} \in \partial H(x_{k})$ and take into account that $\varepsilon_{k} - \varepsilon_{k + 1} \geq 0$, and we come to the desired estimate.  
+\end{proof}
+
+\begin{proof}[Proof of Lemma \ref{lem:lower-bound-descent-cG}]
+    (i) Let $k \geq 1$. First of all, we rewrite $\sE_{\lambda, k}$. Developing the term $\frac{1}{2} \| V_{\lambda, k}\|^{2}$ gives 
+    \begin{equation*}
+        \begin{split}
+            \frac{1}{2} \| V_{\lambda, k}\|^{2} &= 2\lambda^{2} \| x_{k} - x^{*}\|^{2} + 2k^{2} \| x_{k} - x_{k - 1}\|^{2} + \frac{s^{2} \gamma^{2} k^{2}}{2} \| v_{k}\|^{2} \\
+            &\rph{=} + 4\lambda k \langle x_{k} - x^{*}, x_{k} - x_{k - 1}\rangle + 2s\lambda \gamma k \langle x_{k} - x^{*}, v_{k}\rangle + 2s \gamma k^{2} \langle x_{k} - x_{k - 1}, v_{k}\rangle.
+        \end{split}
+    \end{equation*}
+    Adding the rest of the terms of $\sE_{\lambda, k}$ and recalling that $\Omega_{k} = tk + 2\omega_{6}$ gives the following coefficients: 
+    \begin{align*}
+        2\lambda^{2} + 2\lambda (\alpha - 1 - \lambda) &= 2\lambda (\alpha - 1), \\
+        2s\lambda \gamma k + 2\lambda \gamma (tk + 2(\alpha - c)) &= 4\lambda \gamma (k + \alpha - c), \\
+        \frac{\gamma^{2}}{2} \Bigl[ s^{2} k^{2} + (tk + 2\omega_{6})(sk + 2c)\Bigr] &= s \gamma^{2} k^{2} + \gamma^{2} \bigl[ (tc + s\omega_{6})k + 2\omega_{6}c\bigr].
+    \end{align*}
+    This results in 
+    \begin{align*}
+        \sE_{\lambda, k} &= 2\lambda (\alpha - 1) \| x_{k} - x^{*}\|^{2} \\
+        &\rph{=} + 2k^{2} \| x_{k} - x_{k - 1}\|^{2} + 2s \gamma k^{2} \langle x_{k} - x_{k - 1}, v_{k}\rangle + s\gamma^{2} k^{2} \| v_{k}\|^{2} \\
+        &\rph{=} + 4\lambda k \bigl\langle x_{k} - x^{*}, x_{k} - x_{k - 1} + \gamma v_{k}\bigr\rangle \\
+        &\rph{=} + 4\lambda \omega_{6} \gamma \langle x_{k} - x^{*}, v_{k}\rangle \\
+        &\rph{=} + \gamma^{2} \bigl[ (tc + s\omega_{6})k + 2\omega_{6}c\bigr] \| v_{k}\|^{2}.
+    \end{align*}
+    Now, use that 
+    \begin{equation*}
+        2k^{2} \| x_{k} - x_{k - 1}\|^{2} + 2s \gamma k^{2} \langle x_{k} - x_{k - 1}, v_{k}\rangle + s\gamma^{2} k^{2} \| v_{k}\|^{2} = s k^{2} \bigl\| x_{k} - x_{k - 1} + \gamma v_{k}\bigr\|^{2} + tk^{2} \| x_{k} - x_{k - 1}\|^{2}
+    \end{equation*}
+    and complete the square
+    \begin{equation*}
+        \begin{split}
+            &\rph{=} sk^{2} \bigl\| x_{k} - x_{k - 1} + \gamma v_{k}\bigr\|^{2} + 4\lambda k \bigl\langle x_{k} - x^{*}, x_{k} - x_{k - 1} + \gamma v_{k}\bigr\rangle \\
+            &= s \left\| k \bigl( x_{k} - x_{k - 1} + \gamma v_{k}\bigr) + \frac{2\lambda}{s}(x_{k} - x^{*})\right\|^{2} - \frac{4\lambda^{2}}{s} \| x_{k} - x^{*}\|^{2}
+        \end{split}
+    \end{equation*}
+    to get 
+    \begin{equation}\label{eq:coercive-cG-1}
+        \begin{split}
+            \sE_{\lambda, k} &= s \left\| k \bigl( x_{k} - x_{k - 1} + \gamma v_{k}\bigr) + \frac{2\lambda}{s} (x_{k} - x^{*})\right\|^{2} + 2\lambda \left(\alpha - 1 - \frac{2\lambda}{s}\right) \| x_{k} - x^{*}\|^{2} + tk^{2} \| x_{k} - x_{k - 1}\|^{2} \\
+            &\rph{=} + 4\lambda \omega_{6} \gamma \langle x_{k} - x^{*}, v_{k}\rangle + \gamma^{2} \bigl[ (tc + s\omega_{6}) k + 2\omega_{6} c\bigr] \| v_{k}\|^{2}. 
+        \end{split}
+    \end{equation}
+    Now, recalling the definition of $\cG_{\lambda, k}$ and \eqref{eq:alg-facts-6} in Lemma \ref{lem:algorithm-facts}, we use Young's inequality and write 
+    \begin{align*}
+        &\rph{\leq} 2\gamma \Omega_{k} k \bigl| \bigl\langle x_{k} - x_{k - 1}, \Phi_{k}(x_{k}) - \Phi_{k}(w_{k - 1})\bigr\rangle\bigr| \\
+        &\leq 2\gamma^{2} \bar{L} \Omega_{k} k \| x_{k} - x_{k - 1}\| \| v_{k} - v_{k - 1}\| \\
+        &\leq \frac{2\gamma \bar{L}\Omega_{k}}{k + \alpha - c} k^{2} \| x_{k} - x_{k - 1}\|^{2} + \frac{\gamma^{3} \bar{L} \Omega_{k} (k + \alpha - c)}{2} \| v_{k} - v_{k - 1}\|^{2}. 
+    \end{align*}
+    We combine the previous estimate with \eqref{eq:coercive-cG-1}, and after dropping some nonnegative terms we arrive at 
+    \begin{align}
+        \cG_{\lambda, k} &\geq s \left\| k \bigl( x_{k} - x_{k - 1} + \gamma v_{k}\bigr) + \frac{2\lambda}{s}(x_{k} - x^{*})\right\|^{2} + 2\lambda \left( \alpha - 1 - \frac{2\lambda}{s}\right) \| x_{k} - x^{*}\|^{2} \nonumber\\
+        &\rph{\geq} + \left( t - \frac{2\gamma \bar{L} \Omega_{k}}{k + \alpha - c}\right) k^{2} \| x_{k} - x_{k - 1}\|^{2} + \frac{\gamma^{3} \bar{L} \Omega_{k} (k + \alpha - c)}{2} \| v_{k} - v_{k - 1}\|^{2} \nonumber\\
+        &\rph{\geq} + 4\lambda \omega_{6} \gamma \langle x_{k} - x^{*}, v_{k}\rangle. \label{eq:coercive-cG-2}
+    \end{align}
+    Recalling that $\Omega_{k} = tk + 2\omega_{6}$, we get 
+    \begin{align*}
+        t - \frac{2\gamma \bar{L} \Omega_{k}}{k + \alpha - c} = t(1 - 2\gamma \bar{L}) - \frac{2\gamma \bar{L}s\omega_{6}}{k + \alpha - c} &\geq \frac{t(1 - 2\gamma \bar{L})}{2}, \\
+        \frac{\gamma^{3} \bar{L} \Omega_{k} (k + \alpha - c)}{2} &\geq \frac{\gamma^{3} \bar{L} t}{2} k^{2}
+    \end{align*}
+    for large enough $k$, so from \eqref{eq:coercive-cG-2} we get 
+    \begin{equation}\label{eq:coercive-cG-4}
+        \begin{split}
+            \cG_{\lambda, k} &\geq s \left\| k \bigl( x_{k} - x_{k - 1} + \gamma v_{k}\bigr) + \frac{2\lambda}{s}(x_{k} - x^{*})\right\|^{2} + 2\lambda \left( \alpha - 1 - \frac{2\lambda}{s}\right) \| x_{k} - x^{*}\|^{2} \\
+            &\rph{\geq} + \frac{t(1 - 2\gamma \bar{L})}{2} k^{2} \| x_{k} - x_{k - 1}\|^{2} + \frac{\gamma^{3}\bar{L} t}{2} k^{2} \| v_{k} - v_{k - 1}\|^{2} + 4\lambda \omega_{6} \gamma \langle x_{k} - x^{*}, v_{k}\rangle.
+        \end{split}
+    \end{equation} 
+    We now want to absorb the term corresponding to $\langle x_{k} - x^{*}, v_{k}\rangle$ into the other norm-squared terms. By using Young's inequality we obtain 
+    \begin{equation}\label{eq:coercive-cG-3}
+        4\lambda \omega_{6} \gamma | \langle x_{k} - x^{*}, v_{k}\rangle| \leq \frac{4\lambda\omega_{6} \gamma}{k} \|x_{k} - x^{*}\| k \| v_{k}\| \leq \frac{2\lambda\omega_{6} \gamma}{k} \bigl( \| x_{k} - x^{*}\|^{2} + k^{2} \|v_{k}\|^{2} \bigr).
+    \end{equation}
+    Notice that 
+    \[
+        2\lambda \left( \alpha - 1 - \frac{2\lambda}{s}\right) - \frac{2\lambda \omega_{6} \gamma}{k} > \lambda \left( \alpha - 1 - \frac{2\lambda}{s}\right) > 0
+    \]
+    for $k$ large enough. Thus, combining the previous statement with \eqref{eq:coercive-cG-3} and \eqref{eq:coercive-cG-4} yields the existence of a constant $\kappa > 0$ such that 
+    \begin{equation}\label{eq:coercive-cG-5}
+        \begin{split}
+            \cG_{\lambda, k} &\geq \kappa \Biggl(\left\| k \bigl( x_{k} - x_{k - 1} + \gamma v_{k}\bigr) + \frac{2\lambda}{s}(x_{k} - x^{*})\right\|^{2} \\
+            &\rph{\geq} \qquad \qquad + \| x_{k} - x^{*}\|^{2} + k^{2} \| x_{k} - x_{k - 1}\|^{2} + k^{2} \| v_{k} - v_{k - 1}\|^{2}\Biggr) - \frac{2\lambda \omega_{6} \gamma}{k} \cdot k^{2} \| v_{k}\|^{2}. 
+        \end{split}
+    \end{equation}
+    Since 
+    \[
+        \gamma k v_{k} = \left[ k \bigl( x_{k} - x_{k - 1} + \gamma v_{k}\bigr) + \frac{2\lambda}{s} (x_{k} - x^{*})\right] - k(x_{k} - x_{k - 1}) - \frac{2\lambda}{s} (x_{k} - x^{*}), 
+    \]
+    Young's inequality once again entails
+    \[
+        \gamma^{2} k^{2} \| v_{k}\|^{2} \leq 3 \left\| k \bigl( x_{k} - x_{k - 1} + \gamma v_{k}\bigr) + \frac{2\lambda}{s} (x_{k} - x^{*})\right\|^{2} + 3 k^{2} \| x_{k} - x_{k - 1}\|^{2} + \frac{12 \lambda^{2}}{s^{2}} \| x_{k} - x^{*}\|^{2}. 
+    \]
+    Combining this upper bound with \eqref{eq:coercive-cG-5} means that by possibly redefining $\kappa$, we obtain 
+    \[
+        \cG_{\lambda, k} \geq \kappa \Bigl( \|x_{k} - x^{*}\|^{2} + k^{2} \| x_{k} - x_{k - 1}\|^{2} + k^{2} \| v_{k}\|^{2} + k^{2} \| v_{k} - v_{k - 1}\|^{2}\Bigr) - \frac{2\lambda \omega_{6} \gamma}{k} \cdot k^{2} \| v_{k}\|^{2}.
+    \]
+    Since we eventually have $\kappa - \frac{2\lambda \omega_{6} \gamma}{k} > \frac{\kappa}{2}$, our desired lower bound follows after possibly redefining $\kappa > 0$ once more. 
+
+    (ii) From Lemma \ref{lem:quad-inequality}, we use the choices $\lambda = \alpha - c + \varrho t$, $t = 2 - s$ and $0 < \theta < 1$ to get rid of the sign-less inner product term involving $\langle x_{k + 1} - x_{k}, v_{k + 1}\rangle$. With these in mind, from the descent property obtained in Lemma \ref{lem:preliminary-descent-cG} we deduce that
+    \begin{align}
+        \cG_{\lambda, k + 1} - \cG_{\lambda, k} &\leq \frac{4(c - 1)^{2} \lambda^{2}}{(k + 1)^{\frac{3}{2}}} \| x_{k + 1} - x^{*}\|^{2}  - 4(c - 1) \lambda \gamma \langle x_{k + 1} - x^{*}, \Phi_{k + 1}(x_{k + 1}) + \xi_{k + 1}\rangle \nonumber\\
+        &\rph{\leq} - \gamma^{2} \mu_{k} \| v_{k + 1} - v_{k}\|^{2} \nonumber\\
+        &\rph{\leq} + 2(1 - \theta) \Bigl( \omega_{3}k + \sqrt{\omega_{5}(k + 1) + \omega_{7}}\Bigr) \| x_{k + 1} - x_{k}\|^{2} \nonumber\\
+        &\rph{\leq} + \gamma^{2}(1 - \theta) \Bigl( \omega_{4} k + c\sqrt{\Omega_{k}} + s\omega_{6}\Bigr) \| v_{k + 1}\|^{2} \nonumber\\
+        &\rph{\leq} + 2\gamma (k + \alpha) \Omega_{k} (\varepsilon_{k} - \varepsilon_{k + 1}) (H(x_{k + 1}) - H(x_{k})). \label{eq:final-descent-cG-1}
+    \end{align}
+    Recalling the leading coefficient in the formula for $\mu_{k}$, as well as the fact that $\omega_{3}, \omega_{4} < 0$, for large enough $k$ we have the inequalities
+    \begin{align*}
+        - \gamma^{2}\mu_{k} &\leq - \frac{\gamma^{2} t(1 - 2\gamma \bar{L})}{2} k^{2}, \\
+        2(1 - \theta) \Bigl( \omega_{3} k + \sqrt{\omega_{5}(k + 1) + \omega_{7}}\Bigr) &\leq (1 - \theta) \omega_{3} k, \\
+        \gamma^{2}(1 - \theta) \Bigl( \omega_{4}k + c\sqrt{\Omega_{k}} + s \omega_{6}\Bigr) &\leq \frac{ (1 - \theta) \gamma^{2} \omega_{4}}{2} k, 
+    \end{align*}
+    whereby we obtain the desired descent estimate. 
+\end{proof}
+
+\begin{proof}[Proof of Lemma \ref{lem:assumptions-disc}]
+    (i) Since for $x, u \in \cH$ we have
+    \[
+        \mathcal{F}_{F + \hat{F}}(x, u) \geq \sup_{y\in \zer(F + \hat{F})} \bigl\{ \langle y, u\rangle + \langle x, 0\rangle - \langle y, 0\rangle\bigr\} = \sup_{y\in \zer(F + \hat{F})} \langle y, u\rangle = \sigma_{\zer(F + \hat{F})}(u),
+    \]
+    it holds $\varphi_{x^{*}, p}(s) \geq 0$ for every $s\geq 0$. Furthermore, noting that $\sigma_{\zer(F + \hat{F})}(sp) = \langle x^{*}, s p\rangle$ (on account of $p \in N_{\zer(F + \hat{F})}(x^{*})$), we have
+    \[
+        \varphi_{x^{*}, p}(0) = \sup_{(y,v)\in \graph(F + \hat{F})} \bigl\{ \langle x^{*}, v\rangle - \langle y, v\rangle\bigr\} = \sup_{(y,v)\in \graph(F + \hat{F})} - \langle y - x^{*}, v\rangle = 0,
+    \]
+    since $\langle y - x^{*}, v\rangle \geq 0$ for every $(y,v)\in \graph(F + \hat{F})$ and the inequality is saturated when $(y,v) = (x^{*},0)$.
+
+    (ii) We write
+    \[
+        \begin{aligned}
+            \varphi_{x^{*}, p}(s) &= \sup_{(y,v)\in \graph(F + \hat{F})} \bigl\{ \langle y, sp\rangle + \langle x^{*}, v\rangle - \langle y, v\rangle\bigr\} - \langle x^{*}, sp\rangle \\
+            &= \sup_{(y,v)\in \graph(F + \hat{F})} \bigl\{ s \langle y - x^{*}, p\rangle + \langle x^{*} - y, v\rangle\bigr\},
+        \end{aligned}
+    \]
+    i.e., $\varphi_{x^{*}, p}$ is a pointwise supremum of affine functions in $s$, thus convex.
+
+    (iii) Exactly as part (iii) of Lemma \ref{lem:assumptions}.
+
+    (iv) We use the fact that $\sigma_{\zer(F + \hat{F})}(s p^{*}) = \langle x^{*}, sp^{*}\rangle$, together with the subgradient inequality applied to $H$ and the definition of the Fitzpatrick function of $F + \hat{F}$. Since $p^{*} \in -(\nabla h(x^{*}) + \partial\hat{h}(x^{*}))$, there exists $g^{*} \in \nabla h(x^{*}) + \partial\hat{h}(x^{*}) = \partial H(x^{*})$ such that $p^{*} = -g^{*}$. Thus, for every $x \in \cH$, every $f \in F(x) + \hat{F}(x)$ and every $g \in \nabla h(x) + \partial\hat{h}(x) = \partial H(x)$, we have
+    \begin{align*}
+        -\langle x - x^{*}, f\rangle - s \langle x - x^{*}, g\rangle &\leq - \langle x - x^{*}, f\rangle - s (H(x) - H(x^{*})) \\
+        &\leq - \langle x - x^{*}, f\rangle - s \langle x - x^{*}, g^{*}\rangle \\
+        &= \langle x, s p^{*}\rangle + \langle x^{*}, f\rangle - \langle x, f\rangle - \langle x^{*}, s p^{*}\rangle \\
+        &= \langle x, s p^{*}\rangle + \langle x^{*}, f\rangle - \langle x, f\rangle - \sigma_{\zer(F + \hat{F})}(s p^{*}) \\
+        &\leq \sup_{(y,v)\in \graph(F + \hat{F})} \Bigl\{ \langle y, s p^{*}\rangle + \langle x^{*}, v\rangle - \langle y, v\rangle\Bigr\} - \sigma_{\zer(F + \hat{F})}(s p^{*}) \\
+        &= \mathcal{F}_{F + \hat{F}}(x^{*}, s p^{*}) - \sigma_{\zer(F + \hat{F})}(s p^{*}).
+    \end{align*}
+
+    (v) Assumption \ref{ass:Attouch-Czarnecki-disc} means that $\sum_{k = 1}^{+\infty} \varphi_{x^{*}, p}(\varepsilon_{k}) < +\infty$. For $k \geq 2$, we focus on the indices $\ell \in \{\lfloor k/2 \rfloor + 1, \ldots, k\}$. Since $(\varepsilon_{k})_{k\geq 1}$ is decreasing, we have $\varepsilon_{k} \leq \varepsilon_{\ell}$ for all such indices. Since $\varphi_{x^{*}, p}$ is monotonically increasing, this gives $\varphi_{x^{*}, p}(\varepsilon_{k}) \leq \varphi_{x^{*}, p}(\varepsilon_{\ell})$ for every $\ell \in \{\lfloor k/2 \rfloor + 1, \ldots, k\}$, which entails
+    \[
+        \left(k - \left\lfloor \frac{k}{2} \right\rfloor\right) \varphi_{x^{*}, p}(\varepsilon_{k}) \leq \sum_{\ell = \lfloor k/2 \rfloor + 1}^{k} \varphi_{x^{*}, p}(\varepsilon_{\ell}) \leq \sum_{\ell = \lfloor k/2 \rfloor + 1}^{+\infty} \varphi_{x^{*}, p}(\varepsilon_{\ell}) \to 0
+    \]
+    as $k\to +\infty$. Since $k - \lfloor k/2 \rfloor \geq k/2$, this gives
+    \[
+        0 \leq k\varphi_{x^{*}, p}(\varepsilon_{k}) \leq 2 \sum_{\ell = \lfloor k/2 \rfloor + 1}^{+\infty} \varphi_{x^{*}, p}(\varepsilon_{\ell}) \to 0
+    \]
+    as $k\to +\infty$, which finishes the proof.
+\end{proof}
+
+\begin{proof}[Proof of Proposition \ref{prop:limit-cD-disc}]
+    (i) First of all, according to Proposition \ref{prop:iterates-bounded}, we have 
+    \begin{equation}\label{eq:lim-cD-2}
+        \sum_{k = 1}^{+\infty} k\bigl\| x_{k} - x_{k - 1} + \gamma v_{k}\bigr\|^{2} \leq \sum_{k = 1}^{+\infty} \Bigl(2 k \| x_{k} - x_{k - 1}\|^{2} + 2 \gamma^{2} k \| v_{k}\|^{2}\Bigr) < +\infty \quad \text{and} \quad \sum_{k = 1}^{+\infty} \| v_{k}\|^{2} < +\infty.
+    \end{equation}
+    Using the definition of $v_{k}$ and $\xi_{k}$, from the equality in Lemma \ref{lem:descent-cD} we drop the nonpositive norm squared terms and write, using part (iv) of Lemma \ref{lem:assumptions-disc} and \eqref{eq:alg-facts-6}, for every $k \geq 1$,
+    \begin{align*}
+        &\rph{\leq} \cD_{k + 1} - \cD_{k} \\
+        &\leq - (c - 1) \gamma \langle x_{k + 1} - x^{*}, v_{k + 1}\rangle \\
+        &= - (c - 1)\gamma\langle x_{k + 1} - x^{*}, \Phi_{k + 1}(x_{k + 1}) + \xi_{k + 1}\rangle + (c - 1) \gamma\langle x_{k + 1} - x^{*}, \Phi_{k + 1}(x_{k + 1}) - \Phi_{k + 1}(w_{k})\rangle \\
+        &\leq (c - 1)\gamma \varphi_{x^{*}, p^{*}} (\varepsilon_{k + 1}) + (c - 1)\gamma \| x_{k + 1} - x^{*}\| \| v_{k + 1} - v_{k}\|.
+    \end{align*} 
+    According to Proposition \ref{prop:iterates-bounded}, $(x_{k})_{k\geq 0}$ is bounded; therefore, Assumption \ref{ass:Attouch-Czarnecki-disc} and \eqref{eq:lim-cD-2} ensure that the last line is summable. Since $(\cD_{k})_{k\geq 1}$ is nonnegative, it follows that $\lim_{k\to +\infty} \cD_{k}$ exists. Moreover, again from Lemma \ref{lem:descent-cD} we have 
+    \begin{align*}
+        (c - 1) \gamma \sum_{j = 1}^{k} \langle x_{j + 1} - x^{*}, v_{j + 1}\rangle &= - \frac{(c - 1)}{2(\alpha - c)} \sum_{j = 1}^{k} (2j + \alpha + 1) \bigl\| x_{j + 1} - x_{j} + \gamma v_{j + 1} \bigr\|^{2} - \frac{(c - 1) \gamma^{2}}{2} \sum_{j = 1}^{k} \| v_{j + 1}\|^{2} \\
+        &\rph{=} + \cD_{1} - \cD_{k + 1}.
+    \end{align*}
+    According to \eqref{eq:lim-cD-2} and the existence of $\lim_{k\to +\infty} \cD_{k}$, the right-hand side of the previous equality has a limit as $k\to +\infty$. In other words, 
+    \begin{equation}\label{eq:lim-cD-1}
+        \lim_{k\to +\infty} \sum_{j = 1}^{k} \langle x_{j} - x^{*}, v_{j}\rangle \quad \text{exists.}
+    \end{equation}
+
+    (ii) First of all, it is easy to check that expansion of $\cD_{k}$ gives 
+    \begin{align*}
+        \cD_{k} &= \frac{k^{2}}{2(\alpha - c)} \bigl\| x_{k} - x_{k - 1} + \gamma v_{k}\bigr\|^{2} + k \bigl\langle x_{k} - x^{*}, x_{k} - x_{k - 1} + \gamma v_{k}\bigr\rangle + \frac{\alpha - 1}{2} \| x_{k} - x^{*}\|^{2} + \tau_{k}, \\
+        \tau_{k} &:= k \bigl\langle x_{k} - x_{k - 1} + \gamma v_{k}, \gamma v_{k}\bigr\rangle + (\alpha - c) \langle x_{k} - x^{*}, \gamma v_{k}\rangle + \frac{\gamma^{2}(\alpha - c)}{2} \| v_{k}\|^{2}.
+    \end{align*}
+    According to part (i) of Lemma \ref{lem:lower-bound-descent-final-cE} and part (iv) of Lemma \ref{lem:assumptions-disc}, we obtain 
+    \[
+        \cE_{k} \geq \kappa \Bigl( \| x_{k} - x^{*}\|^{2} + k^{2} \| x_{k} - x_{k - 1}\|^{2} + k^{2} \| v_{k}\|^{2} + k^{2} \| v_{k} - v_{k - 1}\|^{2}\Bigr) - 4\gamma \varrho t k \varphi_{x^{*}, p^{*}}\left( \frac{\zeta_{1, k}}{4\gamma \varrho t}\right),
+    \]
+    for $k$ large enough. Combining this with the fact that $(\cE_{k})_{k\geq 1}$ is upper bounded (a particular consequence of Proposition \ref{prop:iterates-bounded}) and the fact that the term corresponding to $\varphi_{x^{*}, p^{*}}$ approaches zero as $k\to +\infty$ (part (vi) of Lemma \ref{lem:assumptions-disc}), we obtain the boundedness of $(k \| x_{k} - x_{k - 1} + \gamma v_{k}\|)_{k\geq 1}$, as well as $\lim_{k\to +\infty} v_{k} = 0$, and ultimately that $\lim_{k\to +\infty} \tau_{k} = 0$. Now, for every $k\geq 2$, set 
+    \[
+        q_{k} := \frac{1}{2} \| x_{k} - x^{*}\|^{2} + \gamma \sum_{j = 1}^{k} \langle x_{j} - x^{*}, v_{j}\rangle. 
+    \]
+    We easily compute 
+    \begin{align*}
+        q_{k} - q_{k - 1} &= \frac{1}{2} \bigl( \| x_{k} - x^{*}\|^{2} - \| x_{k - 1} - x^{*}\|^{2}\bigr) + \gamma \langle x_{k} - x^{*}, v_{k}\rangle \\
+        &= \langle x_{k} - x^{*}, x_{k} - x_{k - 1}\rangle - \frac{1}{2} \| x_{k} - x_{k - 1}\|^{2} + \gamma \langle x_{k} - x^{*}, v_{k}\rangle \\
+        &= \bigl\langle x_{k} - x^{*}, x_{k} - x_{k - 1} + \gamma v_{k}\bigr\rangle - \frac{1}{2} \| x_{k} - x_{k - 1}\|^{2}.
+    \end{align*}
+    It follows that 
+    \begin{align*}
+        &\rph{=} (\alpha - 1) q_{k} + k (q_{k} - q_{k - 1}) \\
+        &= \frac{\alpha - 1}{2} \| x_{k} - x^{*}\|^{2} + \gamma (\alpha - 1) \sum_{j = 1}^{k} \langle x_{j} - x^{*}, v_{j}\rangle + k\bigl\langle x_{k} - x^{*}, x_{k} - x_{k - 1} + \gamma v_{k}\bigr\rangle - \frac{k}{2} \| x_{k} - x_{k - 1}\|^{2} \\
+        &= \left[ \cD_{k} + \gamma (\alpha - 1) \sum_{j = 1}^{k} \langle x_{j} - x^{*}, v_{j}\rangle - \tau_{k}\right] - \left[ \frac{k^{2}}{2(\alpha - c)} \bigl\| x_{k} - x_{k - 1} + \gamma v_{k}\bigr\|^{2} + \frac{k}{2} \| x_{k} - x_{k - 1}\|^{2} \right]. 
+    \end{align*}
+    According to part (i) of this Proposition, as well as \eqref{eq:lim-cD-1} and the fact that $\lim_{k\to +\infty} \tau_{k} = 0$, the first summand in the previous equality has a limit as $k\to +\infty$. The second summand is summable when divided by $k$, according to Proposition \ref{prop:iterates-bounded} and \eqref{eq:lim-cD-2}. Thus, we can apply Lemma \ref{lem:lim-q-disc} to obtain the existence of $\lim_{k\to +\infty} q_{k}$. Once again using \eqref{eq:lim-cD-1} and plugging it in the definition of $q_{k}$ finally gives the existence of $\lim_{k\to +\infty} \| x_{k} - x^{*}\|$.
+\end{proof}
+
+\section{Auxiliary results}
+\begin{lemma}\label{lem:lim-q-cont}
+    Let $a > 0$ and let $q : [t_{0}, +\infty) \to \R$ be a continuously differentiable function such that for $t\geq t_{0}$
+    \begin{equation}\label{eq:limit-q-cont}
+        a q(t) + t \dot{q}(t) = \ell (t) + r(t), 
+    \end{equation}
+    where $ \ell, r : [t_{0}, +\infty) \to \R$ are functions such that $\lim_{t\to +\infty} \ell(t) = L \in \R$ and $\int_{t_{0}}^{+\infty} \frac{|r(t)|}{t} dt < +\infty$. Then, $\lim_{t\to +\infty} q(t) = \frac{L}{a}$. 
+\end{lemma}
+\begin{proof}
+    We multiply \eqref{eq:limit-q-cont} by $t^{a - 1}$ and obtain 
+    \[
+        \frac{d}{dt}(t^{a} q(t)) = a t^{a - 1} q(t) + t^{a} \dot{q}(t) = t^{a - 1} \ell(t) + t^{a - 1} r(t),
+    \]
+    which means that 
+    \[
+        q(t) = \frac{1}{t^{a}} \int_{t_{0}}^{t} \frac{d}{ds} (s^{a} q(s)) ds + \frac{t_{0}^{a} q(t_{0})}{t^{a}} = \frac{1}{t^{a}} \int_{t_{0}}^{t} s^{a - 1} \ell(s) ds + \frac{1}{t^{a}} \int_{t_{0}}^{t} s^{a - 1} r(s) ds + \frac{t_{0}^{a} q(t_{0})}{t^{a}}.
+    \]
+    Call the three summands on the right-hand side $I_{1}(t), I_{2}(t)$ and $I_{3}(t)$ respectively. First, we show that $\lim_{t\to +\infty} I_{1}(t) = \frac{L}{a}$. Indeed, let $\varepsilon > 0$ and $T \geq t_{0}$ be such that $t \geq T$ implies $|\ell(t) - L| \leq \varepsilon$. We can assume $\ell$ to be bounded on $[t_{0}, T]$ (otherwise, start the argument at a large enough $t_{0}$). We get, for $t\geq T$, 
+    \begin{align*}
+        \frac{1}{t^{a}}\int_{t_{0}}^{t} s^{a - 1} | \ell(s) - L| ds &\leq \frac{1}{t^{a}} \int_{t_{0}}^{T} s^{a - 1} \left(\sup_{[t_{0}, T]} |\ell| + |L|\right) ds + \frac{1}{t^{a}} \int_{T}^{t} \varepsilon s^{a - 1} ds \\
+        &= \frac{T^{a} - t_{0}^{a}}{a t^{a}} \left( \sup_{[t_{0}, T]} |\ell| + |L|\right) + \frac{\varepsilon}{a} \left( 1 - \frac{T^{a}}{t^{a}}\right).
+    \end{align*}
+    Taking the $\limsup$ over both sides of the previous inequality yields 
+    \[
+        \limsup_{t\to +\infty} \frac{1}{t^{a}} \left| \int_{t_{0}}^{t} s^{a - 1} (\ell(s) - L) ds\right| \leq \frac{\varepsilon}{a}, 
+    \]
+    and since $\varepsilon > 0$ was arbitrary, this is enough to show our claim that $\lim_{t\to +\infty} I_{1}(t) = \frac{L}{a}$. Next, we claim that $\lim_{t\to +\infty} I_{2}(t) = 0$. Indeed, for $t_{0} \leq T \leq t$, we have 
+    \begin{align*}
+        |I_{2}(t)| &\leq \frac{1}{t^{a}}\int_{t_{0}}^{t} s^{a} \frac{|r(s)|}{s} ds = \frac{1}{t^{a}} \int_{t_{0}}^{T} s^{a} \frac{|r(s)|}{s} ds + \frac{1}{t^{a}}\int_{T}^{t} s^{a} \frac{|r(s)|}{s} ds \\
+        &\leq \frac{1}{t^{a}} \int_{t_{0}}^{T} s^{a} \frac{|r(s)|}{s} ds + \frac{1}{t^{a}}\int_{T}^{t} t^{a} \frac{|r(s)|}{s} ds \\
+        &\leq \frac{1}{t^{a}} \int_{t_{0}}^{T} s^{a} \frac{|r(s)|}{s} ds + \int_{T}^{+\infty} \frac{|r(s)|}{s} ds.
+    \end{align*}
+    It follows that $\limsup_{t\to +\infty} |I_{2}(t)| \leq \int_{T}^{+\infty} \frac{|r(s)|}{s} ds$. Since $T \geq t_{0}$ was arbitrary, by taking $T\to +\infty$ we obtain $\lim_{t\to +\infty} I_{2}(t) = 0$. Finally, we obviously have $\lim_{t\to +\infty} I_{3}(t) = 0$. 
+\end{proof}
+
+The previous lemma admits a discrete-time counterpart. 
+\begin{lemma}\label{lem:lim-q-disc}
+    Let $a > 0$ and let $(q_{k})_{k\geq 0}$ be a sequence such that for $k\geq 1$
+    \begin{equation}\label{eq:lim-q-disc-1}
+        a q_{k} + k (q_{k} - q_{k - 1}) = \ell_{k} + r_{k},
+    \end{equation}
+    where $(\ell_{k})_{k\geq 1}, (r_{k})_{k\geq 1}$ are sequences such that $\lim_{k\to +\infty} \ell_{k} = L \in \R$ and $\sum_{k = 1}^{+\infty} \frac{|r_{k}|}{k} < +\infty$. Then, $\lim_{k\to +\infty} q_{k} = \frac{L}{a}$.
+\end{lemma}
+\begin{proof}
+    The recurrence \eqref{eq:lim-q-disc-1} can be rewritten as 
+    \begin{equation}\label{eq:lim-q-disc-2}
+        q_{k} - \frac{L}{a} = \frac{k}{k + a} \left(q_{k - 1} - \frac{L}{a}\right) + \frac{\ell_{k} - L}{k + a} + \frac{r_{k}}{k + a}.
+    \end{equation}
+    Fix $\varepsilon > 0$, and choose $N$ large enough such that for $k\geq N$ we have 
+    \begin{equation}\label{eq:lim-q-disc-3}
+        |\ell_{k} - L| \leq a \varepsilon \quad \text{and} \quad \sum_{k = N}^{+\infty} \frac{|r_{k}|}{k + a} \leq \varepsilon.
+    \end{equation}
+    From \eqref{eq:lim-q-disc-2}, for $k\geq N$ we thus obtain 
+    \[
+        \left| q_{k} - \frac{L}{a}\right| \leq \frac{k}{k + a} \left| q_{k - 1} - \frac{L}{a}\right| + \frac{a}{k + a} \varepsilon + \frac{|r_{k}|}{k + a}. 
+    \]
+    We may recursively apply the previous inequality up until $k = N$ and get 
+    \begin{equation}\label{eq:lim-q-disc-4}
+        \left| q_{k} - \frac{L}{a}\right| \leq \left(\prod_{j = N}^{k} \frac{j}{j + a}\right) \left| q_{N - 1} - \frac{L}{a}\right| + \varepsilon \sum_{j = N}^{k} \frac{a}{j + a} \prod_{i = j + 1}^{k} \frac{i}{i + a} + \sum_{j = N}^{k} \frac{|r_{j}|}{j + a}, 
+    \end{equation}
+    since the coefficient multiplying $\frac{|r_{j}|}{j + a}$ is always less than or equal to $1$. We focus on the coefficient accompanying $\varepsilon$: notice that 
+    \[
+        \frac{a}{j + a} \prod_{i = j + 1}^{k} \frac{i}{i + a} = \left( 1 - \frac{j}{j + a}\right) \prod_{i = j + 1}^{k} \frac{i}{i + a} = \prod_{i = j + 1}^{k} \frac{i}{i + a} - \prod_{i = j}^{k} \frac{i}{i + a}, 
+    \]
+    so the sum telescopes as (taking the convention that the empty product equals $1$)
+    \[
+        \sum_{j = N}^{k} \frac{a}{j + a} \prod_{i = j + 1}^{k} \frac{i}{i + a} = 1 - \prod_{i = N}^{k} \frac{i}{i + a} \leq 1. 
+    \]
+    Going back to \eqref{eq:lim-q-disc-4} and recalling \eqref{eq:lim-q-disc-3}, this means we now have 
+    \[
+        \left| q_{k} - \frac{L}{a}\right| \leq \left(\prod_{j = N}^{k} \frac{j}{j + a}\right) \left| q_{N - 1} - \frac{L}{a}\right| + 2\varepsilon. 
+    \]
+    Using the inequality $1 - x \leq e^{-x}$ we get
+    \[
+        0 \leq \prod_{j = N}^{k} \frac{j}{j + a} = \prod_{j = N}^{k} \left(1 - \frac{a}{j + a}\right) \leq \exp \left( - \sum_{j = N}^{k} \frac{a}{j + a}\right) \to 0 
+    \]
+    as $k\to +\infty$, which yields 
+    \[
+        \limsup_{k\to +\infty} \left| q_{k} - \frac{L}{a}\right| \leq 2\varepsilon.
+    \]
+    Since $\varepsilon > 0$ was arbitrary, our claim follows. 
+\end{proof}
+
+\begin{lemma}\label{lem:quasi-Fejer}
+	Let $(a_{k})_{k\geq 1}, (b_{k})_{k\geq 1}, (d_{k})_{k\geq 1}, (s_{k})_{k\geq 1}$ be sequences of real numbers such that $(d_{k})_{k\geq 1}$ and $(s_{k})_{k\geq 1}$ are nonnegative and summable, $(b_{k})_{k\geq 1}$ is nonnegative, and 
+	\begin{equation}\label{eq:quasi-Fejer-1}
+		a_{k + 1} \leq (1 + d_{k})a_{k} - b_{k} + s_{k}
+	\end{equation}
+	for all $k\geq 1$. Then, $(a_{k})_{k\geq 1}$ is upper bounded. Moreover, if $(a_{k})_{k\geq 1}$ is lower bounded, then $\lim_{k\to +\infty} a_{k}$ exists and $(b_{k})_{k\geq 1}$ is summable.  
+\end{lemma}
+\begin{proof}
+	From \eqref{eq:quasi-Fejer-1}, we momentarily drop the nonpositive term $-b_{k}$ and recursively write
+	\begin{align}
+		a_{k + 1} &\leq (1 + d_{k})a_{k} - b_{k} + s_{k} \leq (1 + d_{k})(1 + d_{k - 1})a_{k - 1} + (1 + d_{k}) s_{k - 1} + s_{k} \nonumber\\
+		&\;\;\vdots \nonumber\\
+		&\leq \left(\prod_{j = 1}^{k} (1 + d_{j})\right) |a_{1}| + \sum_{j = 1}^{k - 1} \left(\prod_{\ell = j + 1}^{k} (1 + d_{\ell})\right) s_{j} + s_{k}. \label{eq:quasi-Fejer-2}
+	\end{align}
+	Now, we use the inequality $1 + x \leq e^{x}$. Since $1 + d_{k} \geq 1$, for every $k\geq 1$ and $1 \leq k_{0} \leq k$, we get
+	\[
+		1\leq \prod_{j = k_{0}}^{k} (1 + d_{j}) \leq \prod_{j = k_{0}}^{k} e^{d_{j}} = \exp\left(\sum_{j = k_{0}}^{k} d_{j}\right) \leq \exp\left(\sum_{n = 1}^{+\infty} d_{n}\right).
+	\]
+	Plugging this upper bound back into \eqref{eq:quasi-Fejer-2} gives 
+	\[
+		a_{k + 1} \leq \exp\left(\sum_{n = 1}^{+\infty} d_{n}\right) |a_{1}| + \exp\left(\sum_{n = 1}^{+\infty} d_{n}\right) \sum_{j = 1}^{k} s_{j} \leq \exp\left(\sum_{n = 1}^{+\infty} d_{n}\right) |a_{1}| + \exp\left(\sum_{n = 1}^{+\infty} d_{n}\right) \sum_{n = 1}^{+\infty} s_{n} < +\infty, 
+	\]
+	which yields the upper boundedness of $(a_{k})_{k\geq 1}$. Denote $\sup |a| := \sup_{n\geq 1} |a_{n}|$. Assume now that $(a_{k})_{k\geq 1}$ is lower bounded. Again from \eqref{eq:quasi-Fejer-1}, we get 
+	\[
+		a_{k + 1} - a_{k} \leq d_{k}a_{k} - b_{k} + s_{k} \leq d_{k} \sup_{n\geq 1}a_{n} + s_{k},
+	\]
+	and since we just established that $\sup_{n\geq 1} a_{n} < +\infty$, the right-hand side of the previous inequality is summable. Combining this with the lower boundedness of $(a_{k})_{k\geq 1}$ yields the existence of $\lim_{k\to +\infty} a_{k}$; in particular, $\sup |a| < +\infty$. Going back to \eqref{eq:quasi-Fejer-1}, we get
+	\[
+		b_{k} \leq a_{k} - a_{k + 1} + d_{k}a_{k} + s_{k} \leq (a_{k} - a_{k + 1}) + d_{k} \sup |a| + s_{k}, 
+	\]
+	so summing the previous inequality from $j = 1$ to $j = k$ yields 
+	\begin{align*}
+		\sum_{j = 1}^{k} b_{j} &\leq \sum_{j = 1}^{k} (a_{j} - a_{j + 1}) + \sup |a| \sum_{j = 1}^{k} d_{j} + \sum_{j = 1}^{k} s_{j} \leq (a_{1} - a_{k + 1}) + \sup |a| \sum_{j = 1}^{+\infty} d_{j} + \sum_{n = 1}^{+\infty} s_{n} \\
+		&\leq a_{1} + \sup |a| + \sup |a| \sum_{j = 1}^{+\infty} d_{j} + \sum_{n = 1}^{+\infty} s_{n} \\
+		&< +\infty, 
+	\end{align*}
+	which finishes the proof of this lemma. 
+\end{proof} 
+
+\printbibliography
+
+% --------------------------------------------------------------
+%     You don't have to mess with anything below this line.
+% --------------------------------------------------------------
+
+\clearpage
+\end{document}

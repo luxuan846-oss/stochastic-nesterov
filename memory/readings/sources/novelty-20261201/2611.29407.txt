@@ -1,0 +1,9463 @@
+Preprint. Under review at ICLR 2027
+
+U NIVERSAL E XTRA -G RADIENT M ETHOD
+S TOCHASTIC VARIATIONAL I NEQUALITIES
+
+FOR
+
+Abhishek Chakraborty1 , Anton Rodomanov2 , Sebastian U. Stich2 , and Angelia Nedić1
+1
+2
+
+School of Electrical, Computer and Energy Engineering, Arizona State University
+CISPA Helmholtz Center for Information Security
+
+arXiv:2611.29407v1 [math.OC] 22 Nov 2026
+
+achakr61@asu.edu, anton.rodomanov@cispa.de,
+sebastian.stich@cispa.de, angelia.nedic@asu.edu
+
+A BSTRACT
+We study the stochastic Extra-Gradient Method (EGM) for solving a stochastic
+variational inequality (VI) over a compact convex set. The main assumption is
+(δ, L)-continuity of the VI mapping, which includes Hölder mappings and their
+linear combinations. We develop new adaptive, line-search-free step-size rules for
+stochastic EGM. These rules can be interpreted as enhanced AdaGrad-type updates
+and require no prior knowledge of either the continuity modulus of the VI mapping
+or the variance of the stochastic oracle. The resulting methods are universal and
+attain the best complexity bound among the admissible continuity regimes. We
+prove convergence guarantees in terms of an expected residual function that upper
+bounds the relevant accuracy measures for several important problem classes,
+including the dual gap for monotone VIs, and the primal-dual gap for saddle-point
+and optimization problems. For Hölder-continuous mappings, our bounds recover
+the optimal dimension-independent complexity of first-order methods.
+
+1
+
+I NTRODUCTION
+
+Variational inequalities (VIs) provide a unified framework for a wide range of problems in optimization, games, and machine learning. Convex minimization, convex-concave saddle-point problems,
+monotone inclusions, and equilibrium problems in games can all be formulated as VIs; see, e.g.,
+(Facchinei & Pang, 2003). This generality is especially relevant to modern machine learning, where
+adversarial and robust training (Goodfellow et al., 2020; Madry et al., 2018), multi-agent reinforcement learning, and constrained Markov decision processes (Jin & Sidford, 2020) naturally lead to
+saddle-point or game-theoretic formulations rather than the minimization of a single objective.
+A VI is characterized by an underlying mapping, and methods that use the mapping evaluations
+only are attractive because they avoid Jacobian evaluations, which can be computationally expensive.
+However, simple projection methods may fail to converge even for monotone mappings. The
+extragradient method (EGM) (Korpelevich, 1976) overcomes this difficulty by evaluating the mapping
+at an intermediate point before performing the “main” update. This extra-gradient correction ensures
+convergence under suitable step-size choices and has led to several extensions, including the MirrorProx method in deterministic (Nemirovski, 2004) and stochastic settings (Juditsky et al., 2011).
+A practical limitation of classical stochastic EGM is its dependence on problem parameters. Standard
+convergence guarantees typically require step sizes tuned to quantities such as the continuity modulus
+of the mapping, the Lipschitz or Hölder constants, the Hölder exponent, the diameter of the constraint
+set, or the variance of the stochastic oracle. In applications, these quantities are often unknown,
+expensive to estimate, or available only through conservative worst-case bounds. Moreover, a single
+problem may satisfy several continuity descriptions, and the most favorable one may not be apparent
+in advance. A step size tuned to the wrong regime can therefore lose much of the practical advantage
+promised by the theory.
+Universal methods remove this dependence by adapting automatically to the regularity of the problem.
+In optimization, this idea goes back to Nesterov’s universal gradient methods (Nesterov, 2015) and has
+1
+
+Preprint. Under review at ICLR 2027
+
+since led to a broad literature on adaptive and line-search-based schemes for optimization (Yurtsever
+et al., 2015; Guminov et al., 2019; Kamzolov et al., 2021; Ito et al., 2023). For VIs, line-search
+variants have also been developed (Stonyakin et al., 2021; 2022), but they typically require additional
+mapping evaluations or repeated local tests. While such tests are suitable in deterministic problems,
+they become delicate in stochastic settings because noisy mapping evaluations can make acceptance
+conditions unreliable. Moreover, a line-search-free adaptive method is preferable when stochastic
+oracle calls are costly.
+Apart from the line-search techniques, other adaptive algorithms for VIs have also been studied.
+One line of work develops Golden Ratio Algorithms for deterministic monotone VIs, including an
+adaptive variant for locally Lipschitz-continuous mappings (Malitsky, 2020). This variant estimates
+the local curvature from consecutive iterates and therefore requires neither prior knowledge of a
+Lipschitz constant nor a line search. Although its initial step size can be arbitrary in theory, this
+choice influences the subsequent step sizes in practice, and the original formulation also employs a
+prescribed upper bound on the step sizes. A method with a similar flavor was studied under Bregman
+continuity in (Antonakopoulos et al., 2019). It was shown to be universal by establishing rates for
+the bounded-variation and Lipschitz-continuous regimes. However, the method uses a “shrink ratio”
+hyperparameter, whose value can be sensitive in practice.
+Another line of fully adaptive and universal methods uses AdaGrad- or AdaGrad-Norm-type updates.
+In (Antonakopoulos et al., 2021), universal methods for stochastic VIs were developed using variants
+of AdaGrad-Norm stepsizes. However, the selected stepsizes are always smaller than 1 because of
+suboptimal choices of the associated constants. Moreover, the analysis assumes that the stochastic
+mapping is uniformly bounded almost surely, which is a strong assumption. A similar boundedmapping assumption was used in (Bach & Levy, 2019), where better constants allow the AdaGradNorm stepsizes to exceed 1. However, the method requires an arbitrary initial estimate of the
+mapping-norm bound, treated as a hyperparameter, as well as knowledge of the√diameter of the
+underlying bounded constraint set. Its convergence rate also incurs an additional log T factor in
+the stochastic term, making it suboptimal. Later work (Ene et al., 2021) developed an AdaGrad
+method for EGM that requires no hyperparameter other than an upper bound on the ℓ∞ -diameter of
+the underlying constraint set, which may be unknown in practice. Although this method is universal
+and addresses an important gap, its setting differs from ours since it uses coordinate-wise AdaGrad
+updates and an ℓ∞ -based√analysis. Moreover, its stochastic rate depends on the problem dimension
+and incurs an additional log T factor in the stochastic term. Inspired by work (Rodomanov et al.,
+2024b) in optimization, an attempt to close this gap by developing an adaptive, line-search-free, and
+universal stepsize for stochastic VIs was made in (Klimza et al., 2024). The work establishes rates
+for Hölder-continuous mappings but requires knowledge of the diameter of the underlying constraint
+set; some steps of its analysis appear to be incomplete, as discussed in Appendix A.
+Universality has no single formal definition, and its meaning varies across the literature. In the
+stochastic VI literature, a method is often called universal if it attains optimal convergence rates
+for Lipschitz-continuous mappings and mappings with bounded variance, or, more generally, for
+Hölder-continuous mappings. A broader notion of universality is introduced in (Nesterov, 2025)
+for optimization through a Global Curvature Bound (GCB) that acts as a modulus of smoothness.
+Hölder-continuous functions and their linear combinations arise as special cases of this framework.
+Subsequently, (Doikov & Nesterov, 2025) extended GCB approach to universal higher-order methods
+for deterministic VIs using line search. The modulus of smoothness is similar in spirit to (δ, L)smoothness in optimization (Rodomanov et al., 2024a). We extend this notion to mappings requiring
+that the constant L depends on δ, δ > 0, (see Section 2). To the best of our knowledge, no universal
+method for stochastic VIs exists that avoids all problem parameters and hyperparameters, requires no
+line search, and adapts to a broader class of mappings encompassing several continuity regimes.
+Contributions: Our main contributions are summarized below:
+(1) We introduce the class of (δ, L)-continuous VI mappings, an approximate-continuity condition
+tailored to variational inequalities. This class includes Hölder-continuous mappings, linear combinations of mappings with different continuity regimes, and mappings arising from inexact computations.
+This framework provides a unified way to analyze stochastic VIs beyond a single prescribed class.
+(2) We develop adaptive, line-search-free step-size rules for the stochastic Extra-Gradient Method.
+The proposed rules are derived from balance equations that control the key error terms in the EGM
+
+2
+
+Preprint. Under review at ICLR 2027
+
+analysis. They can be viewed as enhanced AdaGrad-type updates and do not require prior knowledge
+of the continuity modulus, Hölder exponent, Lipschitz constant, stochastic-oracle variance, or the
+exact diameter of the constraint set.
+(3) We prove a unified convergence guarantee for the proposed methods in terms of an expected
+residual function. This residual function upper bounds natural accuracy measures across several
+important settings, including the dual gap for monotone VIs, and the primal-dual gap for saddlepoint and optimization problems. For Hölder-continuous mappings, our bounds recover the optimal
+dimension-independent complexity of first-order methods.
+(4) We further develop distance-adaptive variants that reduce sensitivity to the initial diameter estimate.
+These variants preserve the same optimal convergence rates while improving the dependence of the
+constants on the quality of the initial estimate. Numerical experiments on optimization and min-max
+problems illustrate the practical effectiveness of the proposed adaptive rules.
+Notation. For any vectors x, y ∈ Rn , we denote ⟨x, y⟩ as their standard inner product. We denote
+the weighted Euclidean
+norm of a vector x ∈ Rn induced by a fixed positive definitep
+matrix B ∈
+p
+Rn×n as ∥x∥ = ⟨Bx, x⟩. The dual norm is defined as ∥g∥∗ = max∥x∥≤1 ⟨g, x⟩ = ⟨g, B −1 g⟩.
+For the standard Euclidean norm, we have B = I, where I is the identity matrix. For a scalar a ∈ R,
+we use the notation [a]+ = max{0, a}. We use E[·] for the expectation mapping.
+
+2
+
+P ROBLEM F ORMULATION
+
+We consider the following Variational Inequality (VI) problem:
+Find x∗ ∈ X :
+
+⟨F (x∗ ), x − x∗ ⟩ ≥ 0
+
+∀x ∈ X,
+
+(1)
+
+where X ⊆ Rn is a nonempty closed convex set, and F : X → Rn is a monotone mapping, i.e.,
+⟨F (x) − F (y), x − y⟩ ≥ 0
+
+∀x, y ∈ X.
+
+(2)
+
+We assume that the constraint set X is easy to project onto, so that projection onto X can be performed
+efficiently. We use the following assumption on the constraint set X.
+Assumption 2.1. The constraint set X in problem (1) is bounded, i.e., there exists a constant D > 0
+such that maxx,y∈X ∥x − y∥ ≤ D.
+A point x∗ satisfying inequality (1) is usually called a strong solution of the VI corresponding to
+(X, F ). In this regard, we would like to define also the concept of a weak (or Minty) solution:
+Find x∗ ∈ X :
+
+⟨F (x), x − x∗ ⟩ ≥ 0
+
+∀x ∈ X.
+
+(3)
+
+Assumption 2.1 ensures that the Minty solution exists by (Lassonde, 2015, Theorem 4); this result
+does not require continuity of F . If F is monotone, each strong solution (1) of the VI is also a weak
+solution. Conversely, if F is continuous, each weak solution is also a strong one (Minty, 1962),
+(Kinderlehrer & Stampacchia, 2000, Lemma 1.5, page 84). Therefore, when F is both monotone and
+continuous, the two solution concepts coincide.
+2.1
+
+(δ, L)- CONTINUITY OF M APPING
+
+We first state the notion of (δ, L)-smoothness in optimization, which has been studied in (Devolder
+et al., 2014; Nesterov, 2015; Rodomanov et al., 2024a; Savchuk et al., 2025), among others. Consider
+the optimization problem minx∈X1 f (x), where f is convex and X1 is a convex set. The function f
+is said to be (δ, L)-smooth over the set X1 if
+0 ≤ f (x) − (f (y) + ⟨∇f (y), x − y⟩) ≤
+
+L
+∥x − y∥2 + δ
+2
+
+∀x, y ∈ X1 .
+
+(4)
+
+Work (Nesterov, 2025) generalized this definition using a modulus of smoothness. This notion is
+similar in spirit to (4), which can be imposed for every δ1 > 0, with some L ≡ L(δ1 ) depending on
+δ1 . However for VIs, only mapping evaluations are available, and there is no corresponding notion of
+objective-function values. Therefore, the approximate-smoothness condition from optimization must
+3
+
+Preprint. Under review at ICLR 2027
+
+be adapted to define approximate continuity for VI mappings. Previous works on VIs (Juditsky et al.,
+2011; Chakraborty & Nedić, 2025) consider mappings satisfying
+∥F (x) − F (y)∥∗ ≤ L∥x − y∥ + δ
+
+∀x, y ∈ X.
+
+In this work, we consider a reparameterized version of the preceding relation and say that F is
+(δ, L)-continuous on X if, for every δ > 0, there exists L(δ) > 0 such that
+∥F (x) − F (y)∥2∗ ≤ L2 (δ)∥x − y∥2 + 4L(δ)δ
+
+∀x, y ∈ X.
+
+(5)
+
+Definition (5) of (δ, L)-continuous mapping F is analogous to the one used in the optimization
+literature1 . In what follows, we assume that F is (δ, L)-continuous mapping.
+Assumption 2.2. The mapping F is (δ, L)-continuous over the set X (cf. relation (5)).
+Assumption 2.2 may arise in settings where the mapping F is computed using an inexact oracle
+(see (Devolder et al., 2014) for examples in optimization). An important example of (δ, L)-continuous
+mapping is given by a Hölder-continuous mapping.
+Lemma 2.3. Let F be a Hölder continuous mapping, i.e., there exists ν ∈ [0, 1] and Hν > 0 such
+that
+∥F (x) − F (y)∥∗ ≤ Hν ∥x − y∥ν
+
+∀x, y ∈ X.
+
+(6)
+
+Then, F is (δ, L)-continuous with
+Å
+L(δ) =
+
+1−ν
+4δ
+
+ã 1−ν
+1+ν
+
+ν
+
+2
+
+ν 1+ν Hν1+ν ,
+
+where we use the convention 00 = 1.
+The (δ, L)-continuity properties are preserved under the following calculus rules: (i) scalar multiplication, (ii) summation, and (iii) composition with an affine mapping (see Lemma C.2). In
+particular, the sum of Hölder mappings with different Hölder exponents is also (δ, L)-continuous,
+even though the resulting mapping may not be Hölder (Nesterov, 2025, Example 1), where we do not
+take into account Assumption 2.1. Thus, the class of (δ, L)-continuous mappings is wider than that
+of Hölder-continuous ones.
+Remark 2.4. In the context of smooth optimization, we have F (·) = ∇f (·), a different (δ, L)
+condition than that of relation (4) follows from Hölder-continuity of the gradient with L̃(δ) =
+Ä
+ä 1−ν
+2
+1+ν
+1+ν
+1−ν
+H
+(Rodomanov et al., 2024a, Remark F.1). For a Hölder-continuous mapping F ,
+ν
+2(1+ν)δ
+Lemma 2.3 derives L(δ) which satisfies L(δ) ≤ L̃(δ), as shown in Lemma C.1.
+2.2
+
+R ESIDUAL F UNCTION
+
+Let (xt )kt=1 be a sequence of iterates generated by an algorithm up to iteration k ≥ 1, where xt ∈ X
+for all 1 ≤ t ≤ k, and let (λt )kt=1 be a sequence of nonnegative weights. We introduce the accuracy
+Pk
+certificate (xt , λt )kt=1 as the main object of interest. Define Λk = t=1 λt and assume that Λk > 0
+for all k ≥ 1. We consider the residual function ϵk associated with the accuracy certificate (xt , λt )kt=1
+over the set X, defined as (Nesterov, 2009; Nemirovski et al., 2010; Rodomanov & Nesterov, 2023),
+k
+
+1 X
+λt ⟨F (xt ), xt − x⟩.
+x∈X Λk
+t=1
+
+ϵk ≡ ϵk ((xt , λt )kt=1 ) := max
+
+(7)
+
+In view of relation (3), we have ϵk ≥ 0. Our goal is to develop a universal and parameter-free
+algorithm that produces an accuracy certificate whose residual is bounded by a prescribed tolerance
+ε. Note that this residual is a weighted average of the well-known gap function (Facchinei &
+Pang, 2003, equation (1.5.15)) studied in the variational inequality literature. Hence, it serves as
+a meaningful measure for analyzing the convergence of an algorithm. Below, we provide several
+1
+
+If F = ∇f and X ⊂ X1 , then relation (4) implies relation (5) (Devolder et al., 2014, Corollary 1).
+
+4
+
+Preprint. Under review at ICLR 2027
+
+examples illustrating the applicability of this residual, similar to those studied in (Rodomanov &
+Nesterov, 2023).
+i) Convex minimization problem: Let us consider the problem f ∗ = minx∈X f (x), where f :
+X → R is a differentiable convex function, X is a convex constraint set, and let F = ∇f . Then, for
+Pk
+x
+bk = Λ1k t=1 λt xt , we have
+f (b
+xk ) − f ∗ ≤ ϵk .
+Therefore, establishing a convergence rate for the quantity ϵk directly implies the same convergence
+rate for the function values evaluated at the averaged iterates. Moreover, the problem admits
+the dual formulation f ∗ = maxs∈dom f∗ [−f∗ (s) − ξX (−s)], where f∗ is the conjugate of f and
+ξX (−s) := maxx∈X ⟨−s, x⟩. In this setting, ϵk is an upper bound for the corresponding primal-dual
+Pk
+gap (Rodomanov & Nesterov, 2023), i.e., for all k ≥ 1 and sbk := Λ1k t=1 λt ∇f (xt ),
+f (b
+xk ) + f∗ (b
+sk ) + ξX (−b
+sk ) ≤ ϵk .
+ii) Convex-concave min-max problem: For convex and closed sets U ⊆ Rn1 and V ⊆ Rn2 ,
+consider the saddle-point problem minu∈U maxv∈V f (u, v), where the function f : U × V → R
+is convex in u for every fixed v ∈ V and concave in v for every fixed u ∈ U . With F (u, v) =
+Pk
+Pk
+(∇u f (u, v), −∇v f (u, v)), and u
+bk = Λ1k t=1 λt ut and vbk = Λ1k t=1 λt vt , we have
+max f (b
+uk , v) − min f (u, vbk ) ≤ ϵk .
+v∈V
+
+u∈U
+
+iii) Monotone Variational Inequality: Consider VI problem (1), with a monotone F (cf. relation (2)),
+and its dual gap function (Auslender et al., 1974; Marcotte & Zhu, 1998; Nemirovski, 2004)
+Ḡ(y) = max⟨F (x), y − x⟩.
+x∈X
+
+Then, for x
+bk = Λ1k
+
+Pk
+
+t=1 λt xt , we have for all k ≥ 1,
+
+Ḡ(b
+xk ) ≤ ϵk .
+The dual gap function characterizes a weak (or Minty) solution (cf. relation (3)). It is always
+non-negative and takes zero value only when y = x∗ is a weak solution.
+
+3
+
+A LGORITHM FOR S TOCHASTIC VARIATIONAL I NEQUALITIES
+
+î
+ó
+“(x, ω) , x ∈ X, where ω is a random
+We consider a stochastic VI with the mapping F (x) = E F
+“(x, ω).
+variable. We use the following assumption on the stochastic realizations of the mapping F
+“(x, ω) is unbiased and, for some σ > 0, has a bounded variance
+Assumption 3.1. The mapping F
+î
+ó
+î
+ó
+“(x, ω) = F (x) and E ∥F
+“(x, ω) − F (x)∥2 ≤ σ 2
+E F
+∀x ∈ X.
+∗
+For solving stochastic VI problem (1), we consider the stochastic Extra-Gradient Method (EGM) (Korpelevich, 1976), with iterates given by for k ≥ 0:
+ß
+™
+“(vk , ωk ), x − vk ⟩ + Hk ∥x − vk ∥2 ,
+xk+1 = arg min ⟨F
+(8)
+2
+x∈X
+ß
+™
+“(xk+1 , ωk+1 ), x − xk+1 ⟩ + Hk ∥x − vk ∥2 ,
+vk+1 = arg min ⟨F
+2
+x∈X
+where H0 = 0, Hk ≥ 0 for k ≥ 1, and (ωk )k≥0 is a sequence of stochastic samples. The method
+starts with some random initial point v0 ∈ X. Under Assumptions 2.1 and 3.1, for the method (8), we
+obtain the following upper bound on the expected residual function for any k ≥ 0 (cf. Lemma D.1):
+T −1
+
+E[ϵT ] ≤
+
+1 X
+Dσ
+E[Γk ] + √
+T
+T
+k=0
+
+where
+
+3
+Γk ≡ ∆k (Hk+1 ) + (Hk+1 − Hk )D2 .
+2
+
+5
+
+(9)
+
+Preprint. Under review at ICLR 2027
+
+2
+2
+2
+2
+The quantity ∆k (H) ≡ ξk − H
+2 rk with rk = ∥vk − xk+1 ∥ + ∥vk+1 − xk+1 ∥ and
+
+“(xk+1 , ωk+1 ), xk+1 − vk+1 ⟩ − Hk ∥vk − vk+1 ∥2 + Hk rk2
+ξk = ⟨F
+2
+2
+“(xk+1 , ωk+1 ) − F
+“(vk , ωk ), xk+1 − vk+1 ⟩ ≡ ξk′ .
+≤ ⟨F
+2
+The relation ∆k (Hk+1 ) = ξk − Hk+1
+2 rk is established using the optimality condition for the vk -update
+and is valid for any sequence (xk )k≥0 . The optimality conditions for both the vk - and xk -updates
+imply ξk ≤ ξk′ . Relation (9) is the key inequality guiding the choice of the sequence (Hk )k≥0 . In
+order to obtain the convergence rate with respect to the expected residual function, we require an
+upper bound on the quantity Γk . Its second quantity can be controlled via summation, and we require
+the upper bound on ∆k (Hk+1 ), which motivates the use of balance equations for updating Hk+1 . In
+Hk+1 2
+2
+′
+particular, by controlling either ∆k (Hk+1 ) = ξk − Hk+1
+2 rk or its upper bound ξk −
+2 rk , we will
+obtain update rules for Hk+1 , which we will describe next.
+
+“ > 0 be an arbitrary estimate of the true diameter D of the set X. We update (Hk+1 )k≥0
+Let D
+through a balance equation that controls Γk and yields, for all k ≥ 0, the upper bound (cf. Lemma D.4)
+î
+ ó
+2
+E min{Hk+1 , H̄} − Hk +
+“2 ) + 4Lδ + 2σ (3D2 + D
+“2 ),
+(c1 D2 + c2 D
+(10)
+E[Γk ] ≤
+“2
+2
+H̄ D
+√
+where H̄ ≥ 2L̄(δ), for δ > 0, is a parameter that is a byproduct of the analysis and not required
+to implement the methods. We choose H̄ optimally to obtain sharper convergence rates. Next, we
+present several examples that satisfy the preceding relation with different constants c1 , c2 , and L̄(δ).
+2
+To control either ∆k (Hk+1 ) in relation (9) or its upper bound ξk′ − Hk+1
+2 rk , we choose Hk+1 to
+satisfy one of the following balance equations: for all k ≥ 0,
+Hk+1 − Hk “2
+D = [∆k (Hk+1 )]+
+(Rule 1),
+(11)
+2
+ï
+ò
+Hk+1 − Hk “2
+Hk+1 2
+D = ξk′ −
+r
+(Rule 2).
+(12)
+2
+2 k +
+
+The balance equations (11) and (12) yield relation (10) with constants c1 = 3, c2 = 1, L̄(δ) = L(δ).
+The explicit update and algorithmic details for Rules 1 and 2 are provided in Appendix D.3. In the
+“2 = 2D2 in (Rodomanov
+context of optimization, a similar balance equation (12) appears with D
+et al., 2024b;a), where the knowledge of the set diameter D (cf. Assumption 2.1) is used. However,
+this requirement can be relaxed by modifying the analysis in (Rodomanov et al., 2024b;a), which
+“ > 0, instead. Along this line, an update rule simpler than the classic
+allows the use of an arbitrary D
+AdaGrad-norm can be obtained via the following balance equation: for all k ≥ 0,
+2
+“2 = ∥F
+“(xk+1 , ωk+1 ) − F
+“(vk , ωk )∥2∗
+(Hk+1
+− Hk2 )D
+
+(13)
+»
+“2 .
+which also satisfies relation (10) with the constants c1 = 3, c2 = 2, and L̄(δ) = L(δ) 1 + 3D2 /D
+
+4
+
+(Rule 3),
+
+C ONVERGENCE R ATE A NALYSIS
+
+In this section, a unified convergence rate analysis is provided for the iterates of the stochastic EGM
+in (8) with update rules given by balance equations (11)–(13).
+“ > 0 and δ > 0 be arbitrary, and
+Theorem 4.1. Let Assumptions 2.1, 2.2, and 3.1 hold. Let D
+consider update Rules 1–3 (balance equations (11)–(13)). Then, the following relation holds for the
+expected residual function value
+p
+ï
+ò
+ï
+ò
+2 2L(δ)δ D̄1 D̄2
+L̄(δ)D̄2
+σ
+2D̄1 D̄2
+√
+E[ϵT ] ≤ √ 1 +
++√
+D+
+∀T ≥ 1,
+“
+“
+2T
+T
+T
+D
+D
+where ϵT is the residual function (cf. relation (7)), D is the diameter of the set X, L(δ) is the constant
+“2 and D̄2 = 3D2 + D
+“2 . The
+characterizing (δ, L)-continuity of F (cf. (5)), D̄12 = c1 D2 + c2 D
+2
+constants c1 , c2 , and L̄(δ) depend on Rules
+» 1–3, as follows: c1 = 3, c2 = 1, L̄(δ) = L(δ) for Rules 1
+“2 for Rule 3.
+and 2, and c1 = 3, c2 = 2, L̄(δ) = L(δ) 1 + 3D2 /D
+6
+
+Preprint. Under review at ICLR 2027
+
+Theorem 4.1 shows that the expected residual function is bounded by (δ, L)-continuity
+related
+î
+ó term
+√
+p
+σ
+2
+“
+“
+L̄(δ)D̄1 /T + L(δ)δ D̄1 D̄2 /(D T ) and the variance-based term √T 2D̄1 D̄2 /D + D , both
+√
+decaying at the rate of O(1/ T ). Our method is universal as it achieves the desired rate for
+stochastic VIs under Assumption 2.2 without knowledge of any
+problem-dependent parameters. In
+√
+particular, the error due to (δ, L)-continuity decays in the order of O(1/ T ), rather than producing
+the non-vanishing O(δ) error floor observed in the optimization literature (Devolder et al., 2014;
+Rodomanov et al., 2024a), where a different approximate-smoothness condition is imposed on the
+objective function (cf. (4)). The bound in Theorem 4.1 can be optimized over δ > 0, since it holds
+for any δ > 0.
+For a Hölder continuous mapping, using Lemma 2.3, we have the following corollary of Theorem 4.1.
+Corollary 4.2. Let Assumptions 2.1 and 3.1 hold, and let the mapping F be Hölder continuous (cf.
+“ > 0, the expected residual function
+relation (6)) for some ν ∈ [0, 1] and Hν > 0. Then, for any D
+(cf. relation (7)) satisfies the following inequality
+1
+
+E[ϵT ] ≤
+
+2 2 −ν Hν
+1−ν
+
+ï
+ν
+
+(1 − ν) 2 ν 2
+
+D̄2
+“
+D
+
+ò1+ν(a−1) ï
+
+D̄12
+T
+
+ò 1+ν
+2
+
+σ
++√
+T
+
+ï
+
+2D̄1 D̄2
++D
+“
+D
+
+ò
+∀T ≥ 1,
+
+“2 and D̄2 = 3D2 + D
+“2 , with the constants c1 = 3, c2 = 1, a = 0 for
+where D̄12 = c1 D2 + c2 D
+2
+Rules 1 and 2, and c1 = 3, c2 = 2, a = 1 for Rule 3, and with the convention 00 = 1.
+Hence, the balance equations (11)–(13) prescribe rules that achieve the optimal convergence rate
+“ in both Theorem 4.1 and Corollary 4.2 may be
+for Hölder-continuous mappings. The constant D
+chosen arbitrarily,
+although its relation to D affects the constants in the bound through the ratio
+»
+“ = 1 + 3D2 /D
+“2 .
+D̄2 /D
+
+5
+
+A LGORITHM WITH D ISTANCE A DAPTATION
+
+“
+In this section, to obtain better constants in the convergence rate and eliminate the ratio D̄2 /D
+appearing in Theorem 4.1 and Corollary 4.2, we consider the EGM algorithm with distance adaptation.
+“ > 0, the distance adaptation (Carmon & Hinder,
+Specifically, an alternative to the use of a constant D
+2022; Ivgi et al., 2023; Khaled et al., 2023) provides iterative estimates Dk of the set X diameter D.
+“ > 0, the adaptive distance update is given by
+Starting with some initial D0 = D
+Dk+1 = max{Dk , ∥vk+1 − v0 ∥, rk }
+where rk =
+
+p
+
+∀k ≥ 0,
+
+(14)
+
+∥vk − xk+1 ∥2 + ∥vk+1 − xk+1 ∥2 .
+
+In this case, the iterates of the Distance-Adaptive EGM (DA EGM) are generated as: for all k ≥ 0,
+ß
+™
+“(vk , ωk ), x − vk ⟩ + Hk ∥x − vk ∥2 ,
+xk+1 = arg min Dk ⟨F
+2
+x∈X
+™
+ß
+“(xk+1 , ωk+1 ), x − xk+1 ⟩ + Hk ∥x − vk ∥2 .
+vk+1 = arg min Dk ⟨F
+2
+x∈X
+starting with a random initial point v0 ∈ X. Hence, both EGM (cf. relation (8)) and DA EGM are
+explicitly the same algorithm but with the effective step sizes as 1/Hk and Dk /Hk respectively for
+all k ≥ 1. At each iteration k, after performing the DA EGM updates, we update the diameter Dk+1
+according to (14) and then use an appropriate error balance equation similar to those for Rules 1
+and 2 (cf. relations (11) and (12)), but with an additional scaling factor involving distances. We refer
+to such balance equations as “Methods 1 and 2” which are presented below, i.e., for all k ≥ 0,
+ï
+ò
+î
+ó
+Hk+1 − Hk 2
+Hk+1 2
+Dk+1 = “
+∆k (Hk+1 ) = ξbk −
+rk
+(Method 1),
+(15)
++
+2
+2
++
+ï
+ò
+Hk+1 − Hk 2
+Hk+1 2
+Dk+1 = ξbk′ −
+rk
+(Method 2),
+(16)
+2
+2
++
+7
+
+Preprint. Under review at ICLR 2027
+
+where
+
+“(xk+1 , ωk+1 ), xk+1 − vk+1 ⟩ − Hk ∥vk − vk+1 ∥2 + Hk rk2
+ξbk ≡ Dk ⟨F
+2
+2
+′
+b
+“
+“
+≤ Dk ⟨F (xk+1 , ωk+1 ) − F (vk , ωk ), xk+1 − vk+1 ⟩ ≡ ξk .
+
+“ for all k ≥ 0, then Methods 1 and 2 reduce to Rules 1 and 2 respectively. A detailed
+If Dk = D
+discussion about the algorithm, balance equations, and its related analysis is presented in Appendix F.
+Under Assumption 2.2, both Methods 1 and 2 are universal because for any T ≥ 1,
+ô
+ñ √
+p
+√
+
+
+12D L(δ)δ + (6 2 + 5)σD
+3 2L(δ)D2
+1/T
+√
+(Theorem F.3),
+E ϵτ (T ) ≤ ρ
+log (eρ)
++
+T
+T
+©
+¶
+Dt
+D
+where τ (T ) := arg min Pt−1
+and
+ρ
+=
+max
+1,
+“ . For Hölder continuous mapping, we have
+D
+1≤t≤T
+
+k=0
+
+ñ
+
+
+E ϵτ (T ) ≤ ρ1/T log (eρ)
+
+D
+
+k
+
+√
+σD
+3 × 21−ν/2 Hν D1+ν
++ (6 2 + 5) √
+(1−ν)/2
+(1+ν)/2
+(1 − ν)
+T
+T
+
+ô
+(Corollary F.4),
+
+“ does
+with the convention 00 = 1. In comparison to Theorem 4.1 and Corollary 4.2, the factor D/D
+“
+not appear in the preceding results for distance-adaptive methods. If D << D, then the non-distanceadaptive bounds may contain a large factor proportional to D/ “
+D. In contrast, in the distance-adaptive
+methods the factor ρ1/T log(eρ) is milder, approaching log(eρ) as T increases.
+
+6
+
+E XPERIMENTS
+
+We evaluate our algorithms on both optimization and VI problems. For optimization, we consider (i)
+Hölder-smooth polyhedral feasibility, (ii) logistic regression, and (iii) softmax problems. We compare
+our methods EGM with Rules 1 and 2 (aka. Algorithm 1), EGM with Rule 3 (aka. Algorithm 2),
+and Distance-Adaptive EGM (DA EGM) Methods 1 and 2 (aka. Algorithm 3), with two variants of
+the Universal Gradient Method (UGM), corresponding to Equations (3.2) and (3.3) of Rodomanov
+et al. (2024a), which are denoted by UGM with AdaGrad and UGM, respectively. We also consider
+projected AdaGrad-Norm (Ward et al., 2020) and DoG (Ivgi et al., 2023) methods. Note that
+EGM with Rules 1–3 are provided in relations (11)–(13), whereas DA EGM Methods 1 and 2 are
+provided in relations (15) and (16). For the VI experiments, we consider (i) saddle-point formulation
+of a constrained ℓ2 -regression problem and compare our methods with EGM where step sizes
+are selected using grid-search, aka. EGM (grid-tuned), and also with Generalized Extra-Gradient
+(GEG) (Antonakopoulos et al., 2021) and (ii) bilinear saddle point problem, where we compare our
+“ for EGM
+methods with GEG. For all the experiments, we also study sensitivity of the selection of D
+Rules 1–3 and D0 for DA EGM Methods 1 and 2 in Appendix G.
+In this section, we present experiments on Hölder-smooth polyhedral feasibility and both the VI
+saddle-point problems. Additional experiments, implementation details, and results for all problems
+are provided in Appendix G. All experiments were conducted on a 2021 MacBook Pro equipped with
+an Apple M1 Pro chip and 16 GB of RAM.
+Hölder-smooth polyhedral feasibility problem.
+
+We consider the constrained optimization problem
+n
+
+fq⋆ :=
+
+min fq (x)
+
+∥x∥2 ≤R
+
+where
+
+1X
+q
+fq (x) :=
+[⟨ai , x⟩ − bi ]+ ,
+n i=1
+
+(17)
+
+where ai ∈ Rd , bi ∈ R, and q ∈ [1, 2]. This objective belongs to the Hölder-smooth function class
+with Hölder exponent ν = q − 1 ∈ [0, 1]. Thus, q = 1 corresponds to the non-smooth endpoint,
+q = 2 corresponds to the Lipschitz-gradient case, and values q ∈ (1, 2) describe intermediate levels
+of smoothness. Problem (17) can also be viewed as a penalty formulation of the polyhedral feasibility
+problem ⟨ai , x⟩ ≤ bi for all i = 1, . . . , n. In particular, fq (x) = 0 if and only if x satisfies all
+inequalities. The problem data are generated following the procedure in (Moshtaghifar et al., 2026,
+Appendix E). The construction ensures that x∗ lies in the Euclidean ball and satisfies every inequality
+constraint. Consequently, fq (x∗ ) = fq∗ = 0 for each tested value of q. The algorithms are run
+stochastically with batch size 1: every oracle call samples an index out of {1, . . . , n} uniformly at
+8
+
+Preprint. Under review at ICLR 2027
+
+random with replacement and evaluates its (sub)gradient. Figure 1 shows that the methods exhibit
+comparable empirical performance. For q = 1 and q = 1.5, our DA EGM Method 1 and EGM Rule 1
+perform slightly better, respectively. Whereas for q = 2, UGM with AdaGrad and DoG perform
+slightly better.
+Hölder-smooth problem: averaged-iterate objective gap (q = 1.5, = 0.5)
+
+Hölder-smooth problem: averaged-iterate objective gap (q = 1, = 0)
+
+1
+
+10
+
+1
+
+10
+
+2
+
+UGM
+UGM with AdaGrad
+Projected AdaGrad-Norm
+DoG
+Ours (EGM Rule 1)
+
+0
+
+1000
+
+2000
+
+Iteration k
+
+3000
+
+4000
+
+5000
+
+Hölder-smooth problem: averaged-iterate objective gap (q = 2, = 1)
+
+Ours (EGM Rule 2)
+Ours (EGM Rule 3)
+Ours (DA EGM Method 1)
+Ours (DA EGM Method 2)
+
+10
+
+1
+
+10
+
+2
+
+UGM
+UGM with AdaGrad
+Projected AdaGrad-Norm
+DoG
+Ours (EGM Rule 1)
+
+Ours (EGM Rule 2)
+Ours (EGM Rule 3)
+Ours (DA EGM Method 1)
+Ours (DA EGM Method 2)
+
+fq(xk) fq*
+
+10
+
+Ours (EGM Rule 2)
+Ours (EGM Rule 3)
+Ours (DA EGM Method 1)
+Ours (DA EGM Method 2)
+
+fq(xk) fq*
+
+fq(xk) fq*
+
+UGM
+UGM with AdaGrad
+Projected AdaGrad-Norm
+DoG
+Ours (EGM Rule 1)
+
+0
+
+1000
+
+2000
+
+Iteration k
+
+3000
+
+4000
+
+5000
+
+0
+
+1000
+
+2000
+
+Iteration k
+
+3000
+
+4000
+
+5000
+
+Figure 1: Results for the stochastic Hölder-smooth polyhedral feasibility problem. Averaged-iterate
+objective function gaps are presented for q = 1, q = 1.5, and q = 2, respectively.
+Min-max dual formulation of a constrained ℓ2 -regression problem.
+min ∥Ax − b∥2 = min
+
+∥x∥2 ≤1
+
+We consider the problem
+
+max ⟨Ax − b, y⟩.
+
+∥x∥2 ≤1 ∥y∥2 ≤1
+
+The dual reformulation is a min-max problem with the associated VI mapping given by
+ï ⊤ ò
+A y
+F ([x, y]) =
+.
+b − Ax
+If the dimension of matrix A is large, then computing the matrix-vector operation while computing
+F ([x, y]) can be costly. We employ the randomized matrix-vector oracle described in (Nesterov &
+“([x, y], ω), where the
+Nemirovski, 2013, Section 3.6.6) to construct the stochastic mapping oracle F
+randomness arises from sampling a column of the matrix. Further details are provided in Appendix G.
+Figure 2 reports the primal-dual gap at the averaged iterate and the step sizes generated by the various
+methods. EGM (grid-tuned) uses a step size selected via grid search and therefore performs well
+during the initial iterations. However, later on, the performance of all methods becomes comparable.
+DA-EGM Methods 1 and 2, as well as EGM with Rule 3, perform slightly better in the final iterations.
+Bilinear saddle-point problem.
+min
+
+We consider the following nonsmooth saddle-point problem:
+
+max Φ(x, y)
+
+x∈[−1,1] y∈[−1,1]
+
+Φ(x, y) = M xy + β|x| − β|y|.
+
+where
+
+The corresponding VI mapping of the problem is
+ï
+ò ï
+ò
+M y + β sign(x)
+∂x Φ(x, y)
+F ([x, y]) =
+=
+.
+−∂y Φ(x, y)
+−M x + β sign(y)
+The mapping consists of a combination of a smooth and a non-smooth component and it satisfies
+(δ, L)-continuity (cf. Assumption 2.2) with parameter
+2β 2
+,
+δ
+which is derived in detail towards the end of Appendix G. For our experiments, we consider stochastic
+mapping denoted as
+ï ò
+“([x, y], ω) = F ([x, y]) + ω where ω = ω1 ∼ N (0, σ 2 I2 ).
+F
+ω2
+LF (δ) = M +
+
+Hence, Assumption 3.1 is also satisfied. We report the residual function values for our experiment. If
+we substitute the value of LF (δ) in Theorems 4.1 or F.3 and then optimize the right hand side with
+respect to δ (similar to Corollaries 4.2 or F.4), we will obtain the universal rate
+Å
+ã
+M
+β+σ
+E [ϵT ] ≤ O
++ √
+T
+T
+9
+
+Preprint. Under review at ICLR 2027
+
+Stochastic min-max problem: step sizes
+
+10
+
+10
+
+10
+
+EGM (grid-tuned)
+GEG (Adapt)
+Ours (EGM Rule 1)
+Ours (EGM Rule 2)
+
+3
+
+10
+
+Ours (EGM Rule 3)
+Ours (DA EGM Method 1)
+Ours (DA EGM Method 2)
+
+Effective step size
+
+Primal-dual gap at (xk, yk)
+
+Stochastic min-max problem
+
+2
+
+1
+
+10
+
+0
+
+10
+
+1
+
+10
+
+2
+
+Iteration k
+
+10
+
+3
+
+10
+
+4
+
+10
+
+0
+
+10
+
+1
+
+10
+
+2
+
+10
+
+3
+
+10
+
+4
+
+10
+
+5
+
+10
+
+6
+
+5
+
+EGM (grid-tuned)
+GEG (Adapt)
+Ours (EGM Rule 1)
+Ours (EGM Rule 2)
+
+0
+
+20000
+
+40000
+
+Iteration k
+
+Ours (EGM Rule 3)
+Ours (DA EGM Method 1)
+Ours (DA EGM Method 2)
+
+60000
+
+80000
+
+100000
+
+Figure 2: Results for the min-max dual formulation of constrained ℓ2 -regression problem.
+Bilinear saddle-point problem: Residual Function
+EGM Rule 1
+EGM Rule 2
+EGM Rule 3
+
+Bilinear saddle-point problem: Step sizes
+DA-EGM Method 1
+DA-EGM Method 2
+GEG (Adapt)
+
+EGM Rule 1
+EGM Rule 2
+EGM Rule 3
+
+100
+
+DA-EGM Method 1
+DA-EGM Method 2
+GEG (Adapt)
+
+10 1
+
+100
+
+Step size
+
+Residual Function Value
+
+101
+
+10 1
+
+10 2
+
+10 2
+10 3
+10 3
+0
+
+20000
+
+40000
+
+Iteration k
+
+60000
+
+80000
+
+100000
+
+0
+
+20000
+
+40000
+
+Iteration k
+
+60000
+
+80000
+
+100000
+
+Figure 3: Results for the bilinear saddle-point problem.
+
+up to multiplicative factors depending on absolute constants, the diameter of the feasible set, and the
+initial diameter
+used by our algorithms. For Theorem F.3, the left-hand side of the preceding
+ estimate
+
+relation is E ϵτ (T ) . To the best of our knowledge, no existing method in the stochastic VI literature
+achieves such universal rates without requiring knowledge of the problem parameters.
+Figure 3 shows the performance of our EGM and DA EGM step-size update strategies, along with
+that of GEG. We compare the methods in terms of the residual function value and also report their
+step sizes over the iterations. The performance of all the methods is comparable, with EGM Rules 1
+and 2 performing slightly better. Details of the initialization and residual function calculation are
+provided in Appendix G.
+
+7
+
+C ONCLUSION
+
+We developed universal extra-gradient methods for stochastic VIs with approximately continuous
+mappings, a property we refer to as (δ, L)-continuity. We established calculus rules for (δ, L)continuous mappings and showed that Hölder-continuous mappings and their linear combinations
+belong to this class. We derived several line-search-free step-size rules in the form of balance
+equations that adapt to both the continuity of the mapping and the stochastic-oracle variance without
+requiring prior knowledge of either quantity. Our analysis establishes optimal convergence guarantees
+through a unified residual function encompassing optimization, saddle-point, and monotone VI
+problems. For Hölder-continuous mappings, the resulting rates recover the optimal dimensionindependent complexity. We also presented distance-adaptive variants that reduce sensitivity to
+the initial diameter estimate. These variants preserve the same optimal convergence rates while
+improving some of the constants relative to their non-distance-adaptive counterparts, whose bounds
+“ Numerical experiments on optimization and min-max
+depend more strongly on the initial estimate D.
+problems demonstrate the practical effectiveness of the proposed methods across different continuity
+and stochastic noise regimes. Future work may extend these methods to non-Euclidean geometries
+and to unbounded constraint sets.
+10
+
+Preprint. Under review at ICLR 2027
+
+AI USE STATEMENT
+In this work, we used generative AI tools to assist with implementing the experimental methods,
+including writing, debugging, and editing portions of the experimental code. We also used generative
+AI tools to correct grammar and improve the readability of author-written text.
+We did not use generative AI tools to develop the theoretical or conceptual framework, formulate
+mathematical claims, assist with proofs, propose or refine hypotheses, design the research methodology or experiments, generate synthetic datasets, analyze or interpret experimental results, or draw the
+scientific conclusions of this work. The remaining tasks requiring disclosure were not applicable to
+this work.
+All AI-assisted code was manually reviewed and tested by the authors before being used to produce
+the reported results. All AI-assisted language edits were reviewed to ensure that they preserved the
+authors’ intended technical meaning and claims. We take responsibility for the final content of this
+work, including all text, claims, results, and artifacts produced with the aid of generative AI.
+
+R EFERENCES
+Kimon Antonakopoulos, Veronica Belmega, and Panayotis Mertikopoulos. An adaptive mirror-prox
+algorithm for variational inequalities with singular operators. Advances in Neural Information
+Processing Systems, 32, 2019.
+Kimon Antonakopoulos, Thomas Pethick, Ali Kavis, Panayotis Mertikopoulos, and Volkan Cevher.
+Sifting through the noise: Universal first-order methods for stochastic variational inequalities.
+Advances in Neural Information Processing Systems, 34:13099–13111, 2021.
+A Auslender, M Gourgand, and A Guillet. Resolution numerique d’inegalites variationnelles. In
+Analyse Convexe et Ses Applications: Comptes Rendus, Janvier 1974, pp. 1–40. Springer, 1974.
+Francis Bach and Kfir Y Levy. A universal algorithm for variational inequalities adaptive to smoothness and noise. In Conference on Learning Theory, pp. 164–194. PMLR, 2019.
+Yair Carmon and Oliver Hinder. Making SGD parameter-free. In Conference on Learning Theory,
+pp. 2360–2389. PMLR, 2022.
+Abhishek Chakraborty and Angelia Nedić. Popov mirror-prox method for variational inequalities.
+arXiv preprint arXiv:2507.23395, 2025.
+Abhishek Chakraborty and Angelia Nedić. Randomized feasibility methods for constrained optimization with adaptive step sizes. In Forty-third International Conference on Machine Learning,
+2026.
+Olivier Devolder, Francois Glineur, and Yurii Nesterov. First-order methods of smooth convex
+optimization with inexact oracle. Mathematical Programming, 146(1):37–75, 2014.
+Nikita Doikov and Yurii Nesterov. Universal reduced-operator method and high-order global curvature
+bounds. arXiv preprint arXiv:2511.07341, 2025.
+Rick Durrett. Probability: theory and examples. Cambridge University Press, 5th edition, 2019.
+Alina Ene, Huy L Nguyen, and Adrian Vladu. Adaptive gradient methods for constrained convex
+optimization and variational inequalities. In Proceedings of the AAAI Conference on Artificial
+Intelligence, volume 35, pp. 7314–7321, 2021.
+Francisco Facchinei and Jong-Shi Pang. Finite-dimensional variational inequalities and complementarity problems. Springer, 2003.
+Ian Goodfellow, Jean Pouget-Abadie, Mehdi Mirza, Bing Xu, David Warde-Farley, Sherjil Ozair,
+Aaron Courville, and Yoshua Bengio. Generative adversarial networks. Communications of the
+ACM, 63(11):139–144, 2020.
+11
+
+Preprint. Under review at ICLR 2027
+
+Sergey Guminov, Alexander Gasnikov, Anton Anikin, and Alexander Gornov. A universal modification of the linear coupling method. Optimization methods and software, 34(3):560–577,
+2019.
+Masaru Ito, Zhaosong Lu, and Chuan He. A parameter-free conditional gradient method for composite
+minimization under hölder condition. Journal of Machine Learning Research, 24(166):1–34, 2023.
+Maor Ivgi, Oliver Hinder, and Yair Carmon. Dog is SGD’s best friend: A parameter-free dynamic
+step size schedule. In International Conference on Machine Learning, pp. 14465–14499. PMLR,
+2023.
+Yujia Jin and Aaron Sidford. Efficiently solving mdps with stochastic mirror descent. In International
+Conference on Machine Learning, pp. 4890–4900. PMLR, 2020.
+Anatoli Juditsky, Arkadi Nemirovski, and Claire Tauvel. Solving variational inequalities with
+stochastic mirror-prox algorithm. Stochastic Systems, 1(1):17–58, 2011.
+Dmitry Kamzolov, Pavel Dvurechensky, and Alexander V Gasnikov. Universal intermediate gradient
+method for convex problems with inexact oracle. Optimization Methods and Software, 36(6):
+1289–1316, 2021.
+Ahmed Khaled, Konstantin Mishchenko, and Chi Jin. DoWG unleashed: An efficient universal
+parameter-free gradient descent method. Advances in Neural Information Processing Systems, 36:
+6748–6769, 2023.
+David Kinderlehrer and Guido Stampacchia. An introduction to variational inequalities and their
+applications. SIAM, 2000.
+Anton Klimza, Alexander Gasnikov, Fedor Stonyakin, and Mohammad Alkousa. Universal methods
+for variational inequalities: Deterministic and stochastic cases. Chaos, Solitons & Fractals, 187:
+115418, 2024.
+Galina M Korpelevich. The extragradient method for finding saddle points and other problems.
+Matecon, 12:747–756, 1976.
+Marc Lassonde. Convex kkm maps, monotone operators and minty variational inequalities. Journal
+of Fixed Point Theory and Applications, 17(1):137–143, 2015.
+Dong C Liu and Jorge Nocedal. On the limited memory bfgs method for large scale optimization.
+Mathematical programming, 45(1):503–528, 1989.
+Zijian Liu and Zhengyuan Zhou. Stochastic nonsmooth convex optimization with heavy-tailed
+noises: High-probability bound, in-expectation rate and initial distance adaptation. arXiv preprint
+arXiv:2303.12277, 2023.
+Aleksander Madry, Aleksandar Makelov, Ludwig Schmidt, Dimitris Tsipras, and Adrian Vladu.
+Towards deep learning models resistant to adversarial attacks. In International Conference on
+Learning Representations, 2018.
+Yura Malitsky. Golden ratio algorithms for variational inequalities. Mathematical Programming, 184
+(1):383–410, 2020.
+Patrice Marcotte and Daoli Zhu. Weak sharp solutions of variational inequalities. SIAM Journal on
+Optimization, 9(1):179–189, 1998.
+George J Minty. Monotone (nonlinear) operators in Hilbert space. 29(3):341–346, 1962.
+Mohammad Moshtaghifar, Anton Rodomanov, Daniil Vankov, and U Sebastian Stich. DADA: Dual
+averaging with distance adaptation. In International Conference on Learning Representations,
+volume 2026, pp. 155565–155587, 2026.
+Arkadi Nemirovski. Prox-method with rate of convergence o (1/t) for variational inequalities with
+lipschitz continuous monotone operators and smooth convex-concave saddle point problems. SIAM
+Journal on Optimization, 15(1):229–251, 2004.
+12
+
+Preprint. Under review at ICLR 2027
+
+Arkadi Nemirovski, Shmuel Onn, and Uriel G Rothblum. Accuracy certificates for computational
+problems with convex structure. Mathematics of Operations Research, 35(1):52–78, 2010.
+Yu Nesterov. Smooth minimization of non-smooth functions. Mathematical programming, 103(1):
+127–152, 2005.
+Yu Nesterov. Universal gradient methods for convex optimization problems. Mathematical Programming, 152(1):381–404, 2015.
+Yurii Nesterov. Primal-dual subgradient methods for convex problems. Mathematical programming,
+120(1):221–259, 2009.
+Yurii Nesterov. Universal complexity bounds for universal gradient methods in nonlinear optimization.
+arXiv preprint arXiv:2509.20902, 2025.
+Yurii Nesterov and Arkadi Nemirovski. On first-order algorithms for ℓ1 /nuclear norm minimization.
+Acta Numerica, 22:509–575, 2013. doi: 10.1017/S096249291300007X.
+Anton Rodomanov and Yurii Nesterov. Subgradient ellipsoid method for nonsmooth convex problems.
+Mathematical Programming, 199(1):305–341, 2023.
+Anton Rodomanov, Xiaowen Jiang, and Sebastian U Stich. Universality of adagrad stepsizes for
+stochastic optimization: Inexact oracle, acceleration and variance reduction. Advances in Neural
+Information Processing Systems, 37:26770–26813, 2024a.
+Anton Rodomanov, Ali Kavis, Yongtao Wu, Kimon Antonakopoulos, and Volkan Cevher. Universal
+gradient methods for stochastic convex optimization. In Forty-first International Conference on
+Machine Learning, 2024b.
+Oleg S Savchuk, Fedor Sergeevich Stonyakin, Aleksandr A Vyguzov, Mohammad Soud Alkousa,
+and Alexander Vladimirovich Gasnikov. Adaptive primal–dual methods with an inexact oracle for
+relatively smooth optimization problems and their applications to recovering low-rank matrices.
+Computational Mathematics and Mathematical Physics, 65(7):1605–1627, 2025.
+Fedor Stonyakin, Alexander Tyurin, Alexander Gasnikov, Pavel Dvurechensky, Artem Agafonov,
+Darina Dvinskikh, Mohammad Alkousa, Dmitry Pasechnyuk, Sergei Artamonov, and Victorya
+Piskunova. Inexact model: A framework for optimization and variational inequalities. Optimization
+Methods and Software, 36(6):1155–1201, 2021.
+Fedor Stonyakin, Alexander Gasnikov, Pavel Dvurechensky, Alexander Titov, and Mohammad
+Alkousa. Generalized mirror prox algorithm for monotone variational inequalities: Universality
+and inexact oracle. Journal of Optimization Theory and Applications, 194(3):988–1013, 2022.
+Rachel Ward, Xiaoxia Wu, and Leon Bottou. Adagrad stepsizes: Sharp convergence over nonconvex
+landscapes. Journal of Machine Learning Research, 21(219):1–30, 2020.
+Alp Yurtsever, Quoc Tran Dinh, and Volkan Cevher. A universal primal-dual convex optimization
+framework. Advances in Neural Information Processing Systems, 28, 2015.
+
+A
+
+C OMPARISON WITH (K LIMZA ET AL ., 2024)
+
+Klimza et al. (2024, Algorithm 1) consider Hölder-continuous F and the balance equation
+ï
+ò
+Hk+1 − Hk 2
+“(xk+1 , ωk+1 ), xk+1 − vk+1 ⟩ − Hk+1 ∥vk − vk+1 ∥2 ,
+D = ⟨F
+2
+2
++
+which is equivalent to the explicit update
+î
+ó
+“(xk+1 , ωk+1 ), xk+1 − vk+1 ⟩ − Hk ∥vk − vk+1 ∥2
+2 ⟨F
+2
++
+Hk+1 = Hk +
+.
+D2 + ∥vk − vk+1 ∥2
+We point out three steps of the analysis that we were unable to verify.
+13
+
+Preprint. Under review at ICLR 2027
+
+(i) Lower bound in Klimza et al. (2024, Equation 33). The lower bound D2 + 12 ∥vk − vk+1 ∥2 −
+1
+D2
+2
+2 ∥vk + vk+1 − 2xk+1 ∥ ≥ 2 is claimed using compactness. However, this does not follow from
+boundedness alone. For instance, if vk+1 = vk , the left-hand side equals D2 − 2∥xk+1 − vk ∥2 , which
+is smaller than D2 /2 whenever ∥xk+1 − vk ∥ > D/2.
+(ii) Order of maximum and expectation in Equations (35)–(37). The analysis exchanges maxx∈X and
+E. Since E[maxx · ] ≥ maxx E[ · ], the resulting bound controls only the weaker quantity and not the
+expected gap. We avoid this by using an auxiliary sequence (hk )k≥0 (Lemma D.2), which allows us
+to take maxx∈X first and then the total expectation.
+(iii) Corner cases. As noted in the updated arXiv version of Klimza et al. (2024), some steps of the
+proof do not apply when the Hölder exponent is ν = 0 or ν = 1. The guarantees therefore do not
+cover the bounded-variation and Lipschitz regimes, both of which our analysis includes.
+
+B
+
+AUXILIARY R ESULTS
+
+Lemma B.1. (Rodomanov et al., 2024a, Lemma A.6) Let (Hk )∞
+k=0 be a non-negative non-decreasing
+sequence and let H̄ ≥ 0 be a constant. Then, for any T ≥ 1, we have
+T
+−1
+X
+
+
+
+
+
+min{H̄, Hk+1 } − Hk + = min{H̄, HT } − H0 + .
+
+k=0
+
+Lemma B.2. Let (γk )k≥0 be a nonnegative sequence such that
+γ0 ≤ V and γk+1 − γk ≤ a [V − γk+1 ]+ + ek
+where V, a > 0 and ek ≥ 0 for all k ≥ 0. Then, for any k ≥ 1,
+γk ≤ V +
+
+k−1
+X
+
+∀k ≥ 0,
+
+ei .
+
+(18)
+
+(19)
+
+i=0
+
+Proof. We prove relation (19) by induction. For k = 0, it is indeed satisfied by our assumption
+γ0 ≤ V . Now suppose relation (19) has been proved for some index k ≥ 0, and let us prove it for the
+next index k ′ = k + 1. We can assume that γk+1 > V since otherwise the induction step is trivial.
+Then, combining relations (18) and (19), we obtain
+γk+1 ≤ γk + ek ≤ V +
+
+k−1
+X
+i=0
+
+ei + e k = V +
+
+k
+X
+
+ei .
+
+i=0
+
+Thus, the induction is now complete. Q.E.D.
+Lemma B.3. (Liu & Zhou, 2023, Lemma 30), (Moshtaghifar et al., 2026, Lemma 2), (Chakraborty
+& Nedić, 2026, Lemma B.3) Let the sequence (Dt )t≥0 be positive and non-decreasing. Then for any
+T ≥ 1, we obtain
+Ä ä T1
+DT
+T
+log eD
+Dt
+D0
+D0
+min Pt−1
+≤
+.
+1≤t≤T
+T
+k=0 Dk
+Lemma B.4. (Durrett, 2019, Theorem 4.4.4) If the sequence (Bt )Tt=1 is a martingale, then by Doob’s
+L2 inequality we obtain the following for any T ≥ 1:
+ï
+ò
+
+
+2
+E max |Bt | ≤ 4E |BT |2 .
+1≤t≤T
+
+C
+
+P ROOFS FOR S ECTION 2
+
+C.1
+
+P ROOF OF L EMMA 2.3
+
+Proof. Let us fix arbitrary x, y ∈ X and denote r = ∥x − y∥. Suppose that ν < 1. Then, for any
+L > 0, we can estimate
+∥F (x) − F (y)∥2∗ ≤ Hν2 r2ν = L2 r2 + (Hν2 r2ν − L2 r2 ) ≤ L2 r2 + ∆(L),
+14
+
+Preprint. Under review at ICLR 2027
+
+where
+ν
+ ν  1−ν
+2
+
+Hν1−ν ,
+∆(L) = max{Hν2 r2ν − L2 r2 } = max Hν2 τ ν − L2 τ = (1 − ν)
+2
+r≥0
+τ ≥0
+L
+where the final identity follows from obtaining the maximum value of the concave function. Let
+us fix an arbitrary δ > 0 and choose L such that ∆(L) = 4Lδ. This is L = L(δ) as defined in the
+statement of Lemma 2.3. The claim now follows.
+
+If ν = 1, then ∥F (x) − F (y)∥2∗ ≤ H12 r2 and L(δ) = H1 , and the claim is again trivial. Q.E.D.
+C.2
+
+P ROOF OF THE C LAIM IN R EMARK 2.4
+
+Lemma C.1. For any ν ∈ [0, 1], Hν > 0, and δ > 0, let L(δ) and L̃(δ) be defined as
+Å
+ã 1−ν
+ã 1−ν
+Å
+2
+2
+1+ν
+ν
+1 − ν 1+ν 1+ν
+1−ν
+ν
+Hν1+ν , L̃(δ) =
+Hν1+ν
+L(δ) =
+4δ
+2(1 + ν)δ
+with the convention 00 = 1. Then,
+L(δ) ≤ L̃(δ).
+Proof. Using the definitions of L(δ) and L̃(δ), we have
+Å
+ã 1−ν
+ν
+1 + ν 1+ν 1+ν
+L(δ)
+=
+.
+ν
+2
+L̃(δ)
+The maximum value on the right-hand side is attained at ν = 1. In order to show that, we apply log
+on both sides (since log is a monotone function) to obtain
+Ç
+å
+Å
+ã
+1+ν
+L(δ)
+= (1 − ν) ln
+(1 + ν) ln
++ ν ln ν := ϕ(ν).
+(20)
+2
+L̃(δ)
+Applying double derivative on ϕ(ν) with respect to ν, we obtain
+1−ν
+∇2ν ϕ(ν) =
+≥ 0 for ν ∈ (0, 1].
+ν(1 + ν)2
+Hence, ϕ(ν) is a convex function with respect to ν. Since the function ϕ(ν) is convex, the maximum
+value will be attained at one of the end points. We see limν→0+ ϕ(ν) = ln(0.5) + limν→0+ ν ln ν =
+1/ν
+ln(0.5) + limν→0+ −1/ν
+2 = ln(0.5) < 0 and ϕ(1) = 0. Hence, we obtain ϕ(ν) ≤ 0 for any
+ν ∈ [0, 1], which when used in relation (20) yields L(δ) ≤ L̃(δ). Q.E.D.
+C.3
+
+C ALCULUS PROPERTIES OF (δ, L)- CONTINUITY FOR VI
+
+Lemma C.2. Suppose that, for every δ > 0, the mapping F admits a constant LF (δ) > 0 such that
+∥F (x) − F (y)∥2∗ ≤ L2F (δ)∥x − y∥2 + 4LF (δ)δ.
+Then the following properties hold:
+(i) (Scalar multiplication) If c > 0, then an admissible continuity modulus for cF is
+Å ã
+δ
+LcF (δ) := cLF
+.
+c
+(ii) (Composition with an affine mapping) Let G(x) := F (Ax + b), where A ∈ Rm×n and b ∈ Rm .
+Then an admissible continuity modulus for G is
+
+LG (δ) := ∥A∥LF ∥A∥δ .
+(iii) (Summation) Suppose that F1 and F2 admit continuity moduli L1 (δ) and L2 (δ), respectively.
+Then, for every δ1 , δ2 > 0 satisfying δ1 + δ2 = δ, the mapping F = F1 + F2 has the continuity
+modulus
+LF (δ) = LF1 (δ1 ) + LF2 (δ2 ).
+15
+
+Preprint. Under review at ICLR 2027
+
+Proof. Part (i): Let us fix δ > 0 and apply the continuity condition for F with the parameter δ/c.
+Then
+∥cF (x) − cF (y)∥2∗ = c2 ∥F (x) − F (y)∥2∗
+Å ã
+Å ã
+δ δ
+δ
+∥x − y∥2 + 4c2 LF
+≤ c2 L2F
+c
+c c
+2
+2
+= LcF (δ)∥x − y∥ + 4LcF (δ)δ,
+where
+LcF (δ) = cLF
+
+Å ã
+δ
+.
+c
+
+Part (ii): Let us fix δ > 0 and apply the continuity condition for F with the parameter ∥A∥δ. Then
+∥G(x) − G(y)∥2∗ = ∥F (Ax + b) − F (Ay + b)∥2∗
+≤ L2F (∥A∥δ)∥A(x − y)∥2 + 4LF (∥A∥δ)∥A∥δ
+2
+
+≤ ∥A∥LF (∥A∥δ) ∥x − y∥2 + 4 ∥A∥LF (∥A∥δ) δ.
+Hence,
+LG (δ) = ∥A∥LF (∥A∥δ).
+Part (iii): For simplicity, let us define
+∆1 = F1 (x) − F1 (y)
+
+and
+
+∆2 = F2 (x) − F2 (y).
+
+Then we see that
+ã
+Å
+1
+∥∆2 ∥2∗
+∥F (x) − F (y)∥2∗ = ∥∆1 + ∆2 ∥2∗ ≤ (1 + τ )∥∆1 ∥2∗ + 1 +
+τ
+Å
+Å
+ã
+ã
+ã
+ã
+Å
+Å
+1
+1
+≤ (1 + τ )L2F1 (δ1 ) + 1 +
+L2F2 (δ2 ) ∥x − y∥2 + 4 (1 + τ )LF1 (δ1 )δ1 + 1 +
+LF2 (δ2 )δ2 ,
+τ
+τ
+(21)
+where the last two relations are obtained from Young’s inequality for any constant τ > 0 and then the
+(δ, L)-continuity of the mappings. The optimal value τ ∗ > 0 that minimizes the coefficient of the
+first term in (21) is given by
+τ∗ =
+
+LF2 (δ2 )
+.
+LF1 (δ1 )
+
+Substituting the value of τ ∗ back in equation (21) yields
+∥F (x) − F (y)∥2∗ ≤ (LF1 (δ1 ) + LF2 (δ2 ))2 ∥x − y∥2 + 4(LF1 (δ1 ) + LF2 (δ2 ))(δ1 + δ2 ),
+which implies that F is (δ1 + δ2 , LF1 (δ1 ) + LF2 (δ2 )) continuous. Q.E.D.
+Lemma C.3. Let Fi is Hölder continuous with parameters (νi , Hνi ) for all
+P i ∈ |I1 | and
+P let F̄j is
+(δj , Lj )-continuous for all j ∈ |I2 |, where |I1 | ≥ 0 and |I2 | ≥ 0, then F = i∈|I1 | Fi + j∈|I2 | F̄j
+P
+P
+P
+P
+is ( i∈|I1 | δi + j∈|I2 | δj , i∈|I1 | Li + j∈|I2 | Lj )-continuous, where δi > 0 is an arbitrary
+constant and
+Å
+ã 1−νi νi
+2
+1 − νi 1+νi 1+ν
+1+ν
+Li ≡ Li (δi ) =
+νi i Hνi i ∀i ∈ |I1 | ,
+4δi
+with the convention 00 = 1.
+Proof. If Fi is Hölder continuous with parameters (νi , Hνi ) for any i ∈ |I1 |, then by Lemma 2.3,
+we can fix any arbitrary δi > 0 and obtain the expression for Li (δi ) as provided in the lemma. Now,
+by applying Lemma C.2(iii) recursively, we obtain the desired result. Q.E.D.
+16
+
+Preprint. Under review at ICLR 2027
+
+D
+
+P ROOFS FOR S ECTION 3
+
+For the algorithmic analysis, we encode the stochastic history generated by EGM (cf. relation (8)) up
+to iteration k in the sigma-algebra Fk , defined as follows:
+Fk = {v0 } ∪ {ωt | 0 ≤ t ≤ k}
+
+∀k ≥ 0.
+
+(22)
+
+For notational simplicity, we define the quantities
+“(vk , ωk ) − F (vk )
+Yk = F
+D.1
+
+and
+
+“(xk , ωk ) − F (xk )
+Zk = F
+
+∀k ≥ 0.
+
+(23)
+
+G ENERIC L EMMA FOR EGM
+
+Lemma D.1. Under Assumptions 2.1 and 3.1, and for any k ≥ 0, EGM algorithm satisfies
+T −1
+
+1 X
+Dσ
+E[ϵT ] ≤
+E[Γk ] + √
+T
+T
+
+3
+Γk ≡ ∆k (Hk+1 ) + (Hk+1 − Hk )D2 ,
+2
+
+where
+
+k=0
+
+2
+2
+2
+2
+∆k (H) ≡ ξk − H
+2 rk with rk = ∥vk − xk+1 ∥ + ∥vk+1 − xk+1 ∥ and
+
+Hk
+Hk 2
+∥vk − vk+1 ∥2 +
+r
+2
+2 k
+“(xk+1 , ωk+1 ) − F
+“(vk , ωk ), xk+1 − vk+1 ⟩ ≡ ξk′ .
+≤ ⟨F
+
+“(xk+1 , ωk+1 ), xk+1 − vk+1 ⟩ −
+ξk = ⟨F
+
+(24)
+
+Moreover,
+∆k (H) ≤ ξk′ −
+
+1 “
+H 2
+“(vk , ωk )∥2 − H ∥xk+1 − vk ∥2 ≡ ∆
+¯ k (H).
+r ≤
+∥F (xk+1 , ωk+1 ) − F
+∗
+2 k
+2H
+2
+(25)
+
+Proof. Let x ∈ X and k ≥ 0 be arbitrary. From the definition of vk+1 and using Hk -strong convexity
+of the update, it follows that
+Hk
+Hk
+∥vk − vk+1 ∥2 +
+∥x − vk+1 ∥2
+2
+2
+“(xk+1 , ωk+1 ), x − xk+1 ⟩ + Hk ∥vk − x∥2 .
+≤ ⟨F
+2
+Rearranging terms along with algebraic manipulations, we obtain
+“(xk+1 , ωk+1 ), vk+1 − xk+1 ⟩ +
+⟨F
+
+Hk+1 2 Hk+1 − Hk 2
+r +
+[rk + ∥x − vk+1 ∥2 ]
+2 k
+2
+Hk
+Hk+1
++
+∥x − vk ∥2 −
+∥x − vk+1 ∥2 ,
+2
+2
+
+“(xk+1 , ωk+1 ), xk+1 − x⟩ ≤ ξk −
+⟨F
+
+(26)
+
+where the quantity rk2 = ∥vk − xk+1 ∥2 + ∥vk+1 − xk+1 ∥2 and
+“(xk+1 , ωk+1 ), xk+1 − vk+1 ⟩ −
+ξk = ⟨F
+
+Hk
+Hk 2
+∥vk − vk+1 ∥2 +
+r .
+2
+2 k
+
+(27)
+
+For notational simplicity, we define
+H 2
+r .
+2 k
+Hence, applying the preceding relation and Assumption 2.1 to relation (26), we obtain
+∆k (H) = ξk −
+
+“(xk+1 , ωk+1 ), xk+1 − x⟩ ≤ Γk +
+⟨F
+
+Hk
+Hk+1
+∥x − vk ∥2 −
+∥x − vk+1 ∥2 ,
+2
+2
+
+(28)
+
+where the quantity
+3
+Γk ≡ ∆k (Hk+1 ) + (Hk+1 − Hk )D2 .
+2
+17
+
+(29)
+
+Preprint. Under review at ICLR 2027
+
+The left-hand side of the preceding relation can be written as
+“(xk+1 , ωk+1 ), xk+1 − x⟩ = ⟨F (xk+1 ), xk+1 − x⟩ + ⟨Zk+1 , xk+1 − hk ⟩ + ⟨Zk+1 , hk − x⟩,
+⟨F
+(30)
+“(xk+1 , ωk+1 ) − F (xk+1 ) (cf. relation (23)) and with h0 ∈ X, hk+1 for any k ≥ 0
+where Zk+1 = F
+is defined as
+n
+o
+η
+hk+1 = arg min ⟨−Zk+1 , x − hk ⟩ + ∥x − hk ∥2 ,
+2
+x∈X
+where η ≥ 0 is an arbitrary constant. Substituting relation (30) to relation (28) we obtain
+⟨F (xk+1 ), xk+1 − x⟩ ≤ Γk + ⟨Zk+1 , hk − xk+1 ⟩ + ⟨Zk+1 , x − hk ⟩
+Hk+1
+Hk
+∥x − vk ∥2 −
+∥x − vk+1 ∥2 .
++
+2
+2
+Applying Lemma D.2 on the third term of the right-hand side of the preceding relation yields
+η
+∥Zk+1 ∥2∗
++ [∥x − hk ∥2 − ∥x − hk+1 ∥2 ]
+2η
+2
+H
+Hk
+k+1
+∥x − vk ∥2 −
+∥x − vk+1 ∥2 ,
++
+2
+2
+We sum both sides of the preceding relation from k = 0 to T − 1 and divide both sides by T to obtain
+⟨F (xk+1 ), xk+1 − x⟩ ≤ Γk + ⟨Zk+1 , hk − xk+1 ⟩ +
+
+T −1
+
+T −1
+
+T −1
+
+T −1
+
+k=0
+
+k=0
+
+k=0
+
+k=0
+
+1 X
+1 X
+1 X
+1 X
+⟨F (xk+1 ), xk+1 − x⟩ ≤
+Γk +
+⟨Zk+1 , hk − xk+1 ⟩ +
+∥Zk+1 ∥2∗
+T
+T
+T
+2ηT
+η
+H0
+HT
++
+[∥x − h0 ∥2 − ∥x − hT ∥2 ] +
+∥x − v0 ∥2 −
+∥x − vT ∥2 .
+2T
+2T
+2T
+Recall that we choose H0 = 0. Next, we take maximum with respect to x ∈ X on both sides of the
+preceding relation and apply Assumption 2.1, yielding
+ϵT ≤
+
+T −1
+
+T −1
+
+T −1
+
+k=0
+
+k=0
+
+k=0
+
+1 X
+1 X
+ηD2
+1 X
+Γk +
+⟨Zk+1 , hk − xk+1 ⟩ +
+∥Zk+1 ∥2∗ +
+,
+T
+T
+2ηT
+2T
+
+ϵT ((xt , 1)Tt=1 ) is the residual function given in relation (7).
+
+where ϵT ≡
+expectation on both sides of the preceding relation to obtain
+E[ϵT ] ≤
+
+Next, we take total
+
+T −1
+T −1
+T −1
+ ηD2
+1 X
+1 X
+1 X 
+E[Γk ] +
+E [⟨Zk+1 , hk − xk+1 ⟩] +
+E ∥Zk+1 ∥2∗ +
+.
+T
+T
+2ηT
+2T
+k=0
+
+k=0
+
+k=0
+
+Next, we apply Assumption 3.1. The second quantity on the right-hand side can be simplified as
+T
+−1
+X
+
+E[⟨Zk+1 , hk − xk+1 ⟩] =
+
+k=0
+
+T
+−1
+X
+
+E[⟨E[Zk+1 | Fk ] , hk − xk+1 ⟩] = 0,
+
+k=0
+
+where the sigma algebra Fk is defined in relation (22). Hence, we obtain
+T −1
+
+E[ϵT ] ≤
+
+σ2
+ηD2
+1 X
+E[Γk ] +
++
+.
+T
+2η
+2T
+k=0
+
+Minimizing the right hand side of the preceding relation with respect to η > 0 yields the optimal
+√
+σ T
+∗
+η =
+,
+D
+which when substituted back yields the first relation of Lemma D.1.
+Next, we prove that ξk ≤ ξk′ . We have
+“(xk+1 , ωk+1 ) − F
+“(vk , ωk ), xk+1 − vk+1 ⟩ −
+ξk =⟨F
+“(vk , ωk ), xk+1 − vk+1 ⟩ +
++ ⟨F
+
+18
+
+Hk 2
+r .
+2 k
+
+Hk
+∥vk − vk+1 ∥2
+2
+(31)
+
+Preprint. Under review at ICLR 2027
+
+Since the iterate xk+1 is the solution of Hk -strongly convex function minimization over X, it follows
+that for any y ∈ X,
+“(vk , ωk ), xk+1 − vk ⟩ + Hk ∥vk − xk+1 ∥2 + Hk ∥y − xk+1 ∥2
+⟨F
+2
+2
+H
+k
+2
+“(vk , ωk ), y − vk ⟩ +
+≤ ⟨F
+∥y − vk ∥ ,
+2
+Substituting y = vk+1 in the preceding relation and rearranging terms yields the following upper
+bound
+“(vk , ωk ), xk+1 − vk+1 ⟩ ≤ Hk ∥vk − vk+1 ∥2 − Hk rk2 ,
+⟨F
+2
+2
+which when substituted back in relation (31) yields relation (24).
+Finally, the upper bound in relation (25) is obtained using Young’s inequality. This concludes the
+proof. Q.E.D.
+D.2
+
+L EMMA TO CONTROL THE STOCHASTIC ERROR
+
+We present a lemma which is a modification of (Juditsky et al., 2011, Lemma 3 and Corollary 2) and
+(Chakraborty & Nedić, 2025, Lemma 5) that controls the stochastic error quantity required for our
+analysis.
+Lemma D.2. Let h0 ∈ X and hk+1 for all k ≥ 0 be updated as
+o
+n
+η
+hk+1 = arg min ⟨−Zk+1 , x − hk ⟩ + ∥x − hk ∥2 ,
+2
+x∈X
+“
+where η ≥ 0 is a constant and Zk+1 := F (xk+1 , ωk+1 ) − F (xk+1 ) for any ωk+1 ∈ Ξ. Then, for
+any k ≥ 0 and any x ∈ X, we have
+∥Zk+1 ∥2∗
+η
+⟨Zk+1 , x − hk ⟩ ≤
++ [∥x − hk ∥2 − ∥x − hk+1 ∥2 ].
+2η
+2
+Proof. Using the Hk -strong convexity of the function in the update rule for hk+1 , we obtain for any
+k ≥ 0 and any x ∈ X,
+η
+η
+⟨−Zk+1 , hk+1 − hk ⟩ + ∥hk+1 − hk ∥2 + ∥x − hk+1 ∥2
+2
+2
+η
+2
+≤ ⟨−Zk+1 , x − hk ⟩ + ∥x − hk ∥ .
+2
+Simplifying the preceding relation yields
+η
+η
+⟨Zk+1 , x − hk ⟩ ≤ ⟨Zk+1 , hk+1 − hk ⟩ − ∥hk+1 − hk ∥2 + [∥x − hk ∥2 − ∥x − hk+1 ∥2 ].
+2
+2
+Applying Young’s inequality to the first quantity on the right-hand side yields the desired result.
+Q.E.D.
+D.3
+
+A LGORITHMIC UPDATES FOR VARIOUS EXAMPLES
+
+Here, we derive the explicit updates for Hk+1 under different balance equation examples. We first
+present a lemma that facilitates these derivations.
+Lemma D.3. (Rodomanov et al., 2024b, Lemma E.1) Let Ω > 0 be an arbitrary constant and let
+(ζk )k≥0 be a sequence of non-negative scalars. Let (Hk )k≥0 be a sequence of non-decreasing scalars
+and (βk )k≥0 be a scalar sequence. Then, for all k ≥ 0, the balance equation
+ï
+ò
+Hk+1 − Hk
+Hk+1
+Ω = βk −
+ζk
+2
+2
++
+is equivalent to the balance equation
+ï
+ò
+Hk+1 − Hk
+Hk
+(Ω + ζk ) = βk −
+ζk .
+2
+2
++
+We now present the explicit update rules for the sequence Hk corresponding to each balance-equation
+example separately, followed by the complete algorithm.
+19
+
+Preprint. Under review at ICLR 2027
+
+Rule 1:
+
+By Lemma D.3(i), the balance equation (11) has a unique solution given by
+
+
+2 ξk − H2k rk2 +
+2[∆k (Hk )]+
+Hk+1 = Hk +
+= Hk +
+Rk2
+Rk2
+î
+ó
+“(xk+1 , ωk+1 ), xk+1 − vk+1 ⟩ − Hk ∥vk − vk+1 ∥2
+2 ⟨F
+2
++
+= Hk +
+,
+Rk2
+
+(32)
+
+where the quantity Rk is defined as
+“2 + r2 = D
+“2 + ∥vk − xk+1 ∥2 + ∥vk+1 − xk+1 ∥2 .
+Rk2 = D
+k
+
+(33)
+
+Rule 2: Here, for the balance equation (12), we obtain a unique solution for Hk+1 for all k ≥ 0,
+using Lemma D.3(i) as follows:
+
+
+2 ξk′ − H2k rk2 +
+Hk+1 = Hk +
+,
+(34)
+Rk2
+where the quantity Rk is defined in relation (33).
+We present both Rules 1 and 2 in a combined way in Algorithm 1. If one compares the Hk+1 update
+Algorithm 1 Line search-free EGM using ξk or ξk′
+“>0
+1: Input: v0 ∈ X, H0 = 0, D
+2: for k = 0, 1, 2, . . . , T − 1 do
+3:
+Compute xk+1 and vk+1 according to EGM (relation (8))
+4:
+Compute Rk from
+relationó (33)
+î
+H
+
+Hk+1 = Hk +
+6: end for
+5:
+
+2
+2 ξ̄k − 2k rk
+2
+Rk
+
++
+
+where ξ¯k = ξk or ξk′ in Lemma D.1
+
+rules in Rules 1 (cf. relation (32)) and 2 (cf. relation (34)), we observe that since ξk ≤ ξk′ , it follows
+that
+
+
+
+
+2 ξk − H2k rk2 +
+2 ξk′ − H2k rk2 +
+Hk +
+≤ Hk +
+.
+Rk2
+Rk2
+This indicates that the balance equation in Rule 1 may yield larger step sizes (∝ 1/Hk+1 ) compared
+to Rule 2, which can be beneficial in practice.
+Rule 3: The errors in Lemma D.1 can also be controlled using a classical AdaGrad-norm-style
+“ should naturally lead to more conservative
+balance equation. In particular, large variations in F
+steps, while stable regions permit more aggressive updates. The classical AdaGrad-norm mechanism
+captures this intuition, as reflected in the balance equation (13). The complete method is presented in
+Algorithm 2.
+Algorithm 2 Line search-free EGM using classic AdaGrad-norm
+“>0
+1: Input: v0 ∈ X, H0 = 0, D
+2: for k = 0, 1, 2, . . . , T − 1 do
+3:
+Computeq
+xk+1 and vk+1 according to EGM (relation (8))
+
+4:
+Hk+1 =
+5: end for
+
+Hk2 +
+
+“(xk+1 ,ωk+1 )−F
+“(vk ,ωk )∥2
+∥F
+∗
+“2
+D
+
+Since Hk ≤ Hk+1 , the following relation holds for Rule 3, for all k ≥ 0:
+2
+“(xk+1 , ωk+1 ) − F
+“(vk , ωk )∥2∗
+“
+“
+∥F
+“2 ≤ ∥F (xk+1 , ωk+1 ) − F (vk , ωk )∥∗ . (35)
+≤ (Hk+1 − Hk )D
+2Hk+1
+Hk+1
+
+Relation (35) is essential for controlling the error quantities arising in the analysis of the method.
+20
+
+Preprint. Under review at ICLR 2027
+
+D.4
+
+UPPER BOUND ON Γk
+
+For the convenience of notation, we state L(δ) = L and L̄(δ) = L̄ everywhere in the analysis.
+“
+Lemma D.4. Let Assumptions
+» 2.1, 2.2, and 3.1 hold. Let D > 0 be a chosen constant. Define L̄ = L
+“2 for Algorithm 2. Then the iterates of Rules 1 and 2 (a.k.a.
+for Algorithm 1 and L̄ = L 1 + 3D2 /D
+√
+Algorithm 1) and Rule 3 (a.k.a. Algorithm 2) satisfy the following for any constant H̄ ≥ 2L̄, any
+x ∈ X, and any k ≥ 0:
+î
+ ó
+2
+E min{Hk+1 , H̄} − Hk +
+“2 ),
+“2 ) + 4Lδ + 2σ (3D2 + D
+E[Γk ] ≤
+(c1 D2 + c2 D
+2
+“
+2
+H̄ D
+where c1 = 3, c2 = 1 for Algorithm 1 and c1 = 3, c2 = 2 for Algorithm 2.
+Proof. We consider the quantity Γk (cf. relation (9)) defined as
+3
+Γk ≡ ∆k (Hk+1 ) + (Hk+1 − Hk )D2 ,
+2
+where ∆k (H) is defined in Lemma D.1. We choose a constant H̄ > 0 which can be chosen arbitrarily.
+We consider two cases. For each case, we analyze each example of Algorithm 1 and Algorithm 2
+separately.
+Case Hk+1 ≤ H̄: For Rule 1 (cf. relation (11)), we obtain
+3
+Hk+1 − Hk
+“2 )
+Γk ≤ [∆k (Hk+1 )]+ + (Hk+1 − Hk )D2 =
+(3D2 + D
+2
+2
+
+
+min{Hk+1 , H̄} − Hk +
+“2 ).
+(3D2 + D
+=
+2
+
+(36)
+
+2
+2
+For Rule 2 (cf. relation (12)), we apply the fact that ∆k (Hk+1 ) ≤ ξk′ − Hk+1
+2 rk , where rk is defined
+in Lemma D.1, and obtain
+ï
+ò
+Hk+1 2
+Hk+1 − Hk
+3
+′
+“2 ).
+Γk ≤ ξk −
+rk + (Hk+1 − Hk )D2 =
+(3D2 + D
+2
+2
+2
++
+
+Following similar lines of argument as above, we obtain relation (36).
+Next, we analyze Rule 3 (a.k.a. Algorithm 2). Application of the upper bounds of relation (25) in
+Lemma D.1 to relation (29) yields
+¯ k (Hk+1 ) + 3 (Hk+1 − Hk )D2 ,
+Γk ≤ ∆
+(37)
+2
+¯ k (Hk+1 ) can be algebraically simplified as
+which using the definition of ∆
+“(xk+1 , ωk+1 ) − F
+“(vk , ωk )∥2∗
+∥F
+Hk+1
+3
+−
+∥vk − xk+1 ∥2 + (Hk+1 − Hk )D2
+2Hk+1
+2
+2
+Hk+1 − Hk
+H
+“2 ) − k+1 ∥vk − xk+1 ∥2
+≤
+(3D2 + 2D
+(38)
+2
+2
+
+
+min{Hk+1 , H̄} − Hk +
+“2 ).
+≤
+(3D2 + 2D
+(39)
+2
+where relation (38) is obtained by applying relation (35).
+¯ k (Hk+1 ) ≤
+Case Hk+1 ≥ H̄: For this case, relation (37) is satisfied. Since Hk+1 ≥ H̄, hence ∆
+¯
+∆k (H̄) and we obtain
+ï
+ò
+2
+¯ k (H̄) + 3 (Hk+1 − Hk )D2 = ∆
+¯ k (H̄) + Hk+1 − Hk D
+“2 3D .
+E[Γk ] ≤ ∆
+(40)
+“2
+2
+2
+D
+Applying the upper bound relation (25) of Lemma D.1 and the fact that Hk+1 ≥ H̄, for both Rules 1
+and 2 of Algorithm 1, we have
+Hk+1 − Hk “2
+¯ k (Hk+1 )]+ ≤ [ ¯
+D ≤ [∆
+∆k (H̄)]+ .
+2
+Γk ≤
+
+21
+
+Preprint. Under review at ICLR 2027
+
+Hence, substituting the preceding relation back to relation (40) yields
+ï
+ò
+3D2
+¯
+Γk ≤ [∆k (H̄)]+ 1 +
+.
+“2
+D
+¯ k (H̄). We have
+Next, we show the upper bound of ∆
+
+(41)
+
+¯ k (H̄) = 1 ∥F
+“(xk+1 , ωk+1 ) − F
+“(vk , ωk )∥2∗ − H̄ ∥xk+1 − vk ∥2
+∆
+2
+2H̄
+1
+H̄
+=
+∥[F (xk+1 ) − F (vk )] + [Zk+1 − Yk ]∥2∗ − ∥xk+1 − vk ∥2
+2
+2H̄
+1
+H̄
+1
+≤ ∥F (xk+1 ) − F (vk )∥2∗ − ∥xk+1 − vk ∥2 + ∥Zk+1 − Yk ∥2∗ ,
+2
+H̄
+H̄
+where the stochastic errors Yk and Zk are defined in relation (10). Applying Assumption 2.2 to the
+preceding relation, we obtain
+ò
+ï 2
+H̄
+1
+L
+4Lδ
+¯
+−
+∥xk+1 − vk ∥2 +
++ ∥Zk+1 − Yk ∥2∗ .
+∆k (H̄) ≤
+2
+H̄
+H̄
+H̄
+√
+With the choice of H̄ ≥ 2L, we obtain
+¯ k (H̄) ≤ 4Lδ + 1 ∥Zk+1 − Yk ∥2∗ .
+∆
+H̄
+H̄
+Substituting the preceding relation to relation (41), we obtain
+Γk ≤
+
+4Lδ + ∥Zk+1 − Yk ∥2∗
+“2 ).
+(3D2 + D
+“2
+H̄ D
+
+(42)
+
+For Rule 3 (Algorithm 2), we apply relation (35) to relation (40) to obtain the upper bound
+2
+2
+“
+“
+¯ k (H̄) + ∥F (xk+1 , ωk+1 ) − F (vk , ωk )∥∗ 3D
+Γk ≤ ∆
+“2
+2Hk+1
+D
+ï
+2ò
+1
+3D
+“(xk+1 , ωk+1 ) − F
+“(vk , ωk )∥2 − H̄ ∥vk − xk+1 ∥2
+≤
+∥F
+1+
+∗
+2
+“
+2
+2H̄
+D
+ï 2ï
+ò
+ò
+2
+L
+3D2
+H̄
+4Lδ
++
+∥Z
+k+1 − Yk ∥∗
+“2 ).
+(3D2 + D
+≤
+1+
+−
+∥xk+1 − vk ∥2 +
+“2
+“2
+2
+H̄
+D
+H̄ D
+ï√
+ò
+√
+“2
+3D 2 +D
+We choose H̄ ≥ 2L
+, and see that for Rule 3 also relation (42) is satisfied. For
+“
+D
+
+“2 . The constants D1 and L̄ are defined
+notational simplicity, we define the constant D̄22 = 3D2 + D
+as
+®
+®
+D̄22
+for Algorithm 1,
+L
+for Algorithm 1,
+2
+D1 =
+and
+L̄ =
+2
+2
+“
+“
+D̄2 + D
+for Algorithm 2.
+LD̄2 /D
+for Algorithm 2.
+Now, we combine both cases Hk+1 ≤ H̄ and Hk+1 ≥ H̄ for both Rules 1 and 2 of Algorithm 1 (cf.
+relations (36) √
+and (42)) and Rule 3 of Algorithm 2 (cf. relations (39) and (42)) to obtain the following
+for any H̄ ≥ 2L̄, i.e.,
+
+®
+´
+min{Hk+1 , H̄} − Hk + 2 4Lδ + ∥Zk+1 − Yk ∥2∗ 2
+Γk ≤ max
+D̄1 ,
+D̄2
+“2
+2
+H̄ D
+
+
+min{Hk+1 , H̄} − Hk + 2 4Lδ + ∥Zk+1 − Yk ∥2∗ 2
+≤
+D̄1 +
+D̄2 .
+“2
+2
+H̄ D
+Next, we take expectation on both sides of the preceding relation and obtain
+î
+ ó
+
+
+E min{Hk+1 , H̄} − Hk + 2 4Lδ + E ∥Zk+1 − Yk ∥2∗ 2
+E[Γk ] ≤
+D̄1 +
+D̄2 .
+“2
+2
+H̄ D
+22
+
+Preprint. Under review at ICLR 2027
+
+The second quantity on the right hand side can be simplified using Assumption 3.1 yielding
+
+
+
+
+E ∥Zk+1 − Yk ∥2∗ = E ∥Zk+1 ∥2∗ + ∥Yk ∥2∗ − 2⟨E[Zk+1 | Fk ] , Yk ⟩
+
+
+= E ∥Zk+1 ∥2∗ + ∥Yk ∥2∗ ≤ 2σ 2 .
+
+(43)
+
+Hence, we obtain the desired relation of the lemma.
+î
+ ó
+E min{Hk+1 , H̄} − Hk + 2 4Lδ + 2σ 2 2
+E[Γk ] ≤
+D̄1 +
+D̄2 .
+“2
+2
+H̄ D
+Finally, substituting the values of D̄1 and D̄2 concludes the proof. Q.E.D.
+
+E
+
+P ROOFS FOR S ECTION 4
+
+Throughout this section, for any fixed δ > 0, we write L(δ) = L and L̄(δ) = L̄ for notational
+simplicity.
+E.1
+
+P ROOF OF T HEOREM 4.1
+
+Proof. Let x ∈ X and T ≥ 1 be arbitrary. Let us denote
+“2
+D̄12 = c1 D2 + c2 D
+
+and
+
+“2 .
+D̄22 = 3D2 + D
+
+(44)
+
+Applying relation (10) to relation (9) and use of Lemma B.1 yields
+E[ϵT ] ≤
+
+ ó 4Lδ + 2σ 2 2 Dσ
+D̄12 î
+E min{HT , H̄} − H0 + +
+D̄2 + √ .
+“2
+2T
+T
+H̄ D
+
+Recall that we choose H0 = 0 for all the algorithms. Hence,
+
+
+min{HT , H̄} − H0 + = min{HT , H̄} ≤ H̄.
+So we obtain
+E[ϵT ] ≤
+
+H̄ D̄12
+4Lδ + 2σ 2 2 Dσ
++
+D̄2 + √ .
+“2
+2T
+T
+H̄ D
+
+(45)
+
+For simplicity, let us denote
+θ=
+
+4Lδ + 2σ 2 2
+D̄2 .
+“2
+D
+
+(46)
+
+We minimize the right-hand side of the relation (45) with respect to H̄ ≥
+®
+´
+√
+√
+2T θ
+∗
+2L̄,
+.
+H̄ = max
+D̄1
+Substituting H̄ = H̄ ∗ back to relation (45), we obtain
+(
+)
+(
+L̄D̄12
+θ
+D̄12 θ
+E[ϵT ] ≤ max √ ,
++ min √ ,
+2T
+2T
+2L̄
+L̄D̄2
+≤ √ 1 +2
+2T
+
+D̄12 θ
+Dσ
++√
+2T
+T
+
+L̄D̄2
+=√ 1 +
+2T
+
+2D̄12 θ
+Dσ
++√ .
+T
+T
+
+√
+
+D̄12 θ
+2T
+
+2L̄ and obtain the optimal
+
+)
+
+Dσ
++√
+T
+
+Substituting the value of θ from relation (46) and applying the sub-additivity of square-root function
+yields the final relation of the theorem. Q.E.D.
+23
+
+Preprint. Under review at ICLR 2027
+
+E.2
+
+P ROOF OF C OROLLARY 4.2
+
+Ä äa
+Ä äa
+Proof. We start from the relation of Theorem 4.1 and use L̄ = L D̄“2
+= L(δ) D̄“2 , where
+D
+D
+a = 0 for Algorithm 1 and a = 1 for Algorithm 2, and the quantity L(δ) is derived in Lemma 2.3,
+and obtain
+ã 1−ν
+Å
+ãa Å
+2
+1−ν
+ν
+D̄12 D̄2
+1 − ν 1+ν 1+ν
+E[ϵT ] ≤ √
+ν
+Hν1+ν δ − 1+ν
+“
+4
+2T D
+" √
+#
+ã 1−ν
+Å
+1
+ν
+ν
+D̄12 2 2 D̄2 1 − ν 2(1+ν) 2(1+ν)
+2
+D̄
+Dσ
+2
+1+ν
++
+Hν δ 1+ν +
+σ +√
+(47)
+ν
+“
+“
+T
+4
+T
+D
+D
+“2 and D2 = 3D2 + D
+“2 .
+for all ν ∈ [0, 1] with the convention that 00 = 1, where D12 = c1 D2 + c2 D
+2
+Since L(δ) in Lemma 2.3 holds for any δ > 0, we minimize relation (47) with respect to δ and obtain
+the optimal for any ν ∈ (0, 1) as
+"
+#1+ν Å
+Ç
+å1−a
+ã 1−ν
+“
+1−ν D
+D̄12
+1−ν 2 ν
+∗
+ν 2 Hν .
+δ =
+4ν
+T
+4
+D̄2
+Substituting δ = δ ∗ back to relation (47) yields the following for any ν ∈ (0, 1):
+1
+
+2 2 −ν Hν
+
+ã1+ν(a−1) Å
+
+D̄12
+T
+
+ã 1+ν
+2
+
+D̄12 2D̄2
+Dσ
+σ+ √
+ν
+“
+T D
+T
+(1 − ν)
+ν2
+1+ν
+ã
+Å
+ã
+Å
+ã
+Å
+1
+1+ν(a−1)
+D̄12 2
+σ
+2 2 −ν Hν
+2D̄1 D̄2
+D̄2
+√
++
+=
++
+D
+.
+1−ν
+ν
+“
+“
+T
+T
+(1 − ν) 2 ν 2 D
+D
+
+E[ϵT ] ≤
+
+1−ν
+2
+
+Å
+
+D̄2
+“
+D
+
++
+
+(48)
+
+Next, we consider the corner cases. When ν = 0, relation (47) yields
+(
+ñ√
+ô)
+ãa
+Å
+2D̄2
+Dσ
+D̄12
+D̄2
+D̄12
+2 D̄2
+2 −1
+√
+H0 δ +
+H0 +
+σ
++√
+E[ϵT ] ≤ inf
+“
+“
+“
+δ>0
+T
+4 2T D
+T
+D
+D
+®
+´
+ô
+ñ
+√
+ã
+Å
+a
+D̄2
+D̄12
+2 D̄2
+2D̄2
+Dσ
+D̄2
+√1
+= lim
+H02 δ −1 +
+H0 +
+σ +√
+“
+“
+“
+δ→∞ 4 2T
+T
+T
+D
+D
+D
+ñ√
+ô
+D̄12
+2 D̄2
+2D̄2
+Dσ
+H0 +
+σ +√
+=
+“
+“
+T
+T
+D
+D
+√
+ã
+Å
+2 H0 D̄1 D̄2
+σ
+2D̄1 D̄2
++D .
+=
++√
+√
+“ T
+“
+T
+D
+D
+On the other hand, when ν = 1, relation (47) simplifies to
+(
+ñ √
+ô)
+Å
+ãa
+D̄12 D̄2
+D̄12 2 2 D̄2 p
+2D̄2
+Dσ
+E[ϵT ] ≤ inf √
+H1 +
+δH1 +
+σ
++√
+“
+“
+“
+δ>0
+T
+2T D
+T
+D
+D
+(
+)
+√
+Å
+ãa
+D̄12 D̄2
+D̄12 2D̄2
+Dσ
+D̄12 2 2 D̄2 p
+=√
+H1 +
+σ + √ + lim
+δH1
+“
+“
+“
+T D
+T
+2T D
+T δ→0
+D
+Å
+ã
+ãa
+Å
+D̄2 D̄2
+σ
+2D̄1 D̄2
+=√1
+H1 + √
++D .
+“
+“
+2T D
+T
+D
+Hence, relation (48) holds for any ν ∈ [0, 1], with the convention 00 = 1. Q.E.D.
+
+F
+
+M ISSING DETAILS OF S ECTION 5
+
+There can exist settings where the underlying set is complex, for example multiple intersections of
+convex sets. In these settings, a closed form expression of projection might not be easily computable
+24
+
+Preprint. Under review at ICLR 2027
+
+and one might resort to solving the EGM prox subproblem upto a desired accuracy. So, it is
+theoretically interesting to investigate whether the estimate of the true diameter can be done adaptively.
+This question is also motivated by the broader goal of extending parameter-free VI methods to
+problems with an unknown effective diameter, including VIs over unbounded feasible sets or the
+entire space. A complete treatment of such problems requires additional ideas and is beyond the
+scope of this work. As an initial step toward this goal, we remain in the bounded-set setting but
+remove the need to specify a sufficiently accurate diameter estimate in advance.
+F.1
+
+A LGORITHMIC D EVELOPMENT FOR D ISTANCE A DAPTATION
+
+We consider the modified ExtraGradient Method, aka. modified EGM, which we present again here.
+The method starts with the initialization v0 ∈ X and H0 = 0, and update for all k ≥ 0 as
+ß
+™
+“(vk , ωk ), x − vk ⟩ + Hk ∥x − vk ∥2 ,
+xk+1 = arg min Dk ⟨F
+(49)
+2
+x∈X
+ß
+™
+“(xk+1 , ωk+1 ), x − xk+1 ⟩ + Hk ∥x − vk ∥2 ,
+vk+1 = arg min Dk ⟨F
+2
+x∈X
+where Dk is the adaptive diameter and is updated for all k ≥ 0 as
+Dk+1 = max{Dk , ∥vk+1 − v0 ∥, rk }
+
+with
+
+“ > 0.
+D0 = D
+
+We present a lemma from where the error balance equations will be derived.
+Lemma F.1. For the modified EGM, the following holds for any x ∈ X and any k ≥ 0:
+Hk+1 − Hk 2
+rk + Dk ⟨Zk+1 , hk − xk+1 ⟩
+2
+Dk ∥Zk+1 ∥2∗
+ηDk
+Hk
++
++
+[∥x − hk ∥2 − ∥x − hk+1 ∥2 ] +
+[∥x − vk ∥2 − ∥x − vk+1 ∥2 ],
+2η
+2
+2
+
+“k (Hk+1 ) +
+Dk ⟨F (xk+1 ), xk+1 − x⟩ ≤ ∆
+
+where the sequence {hk } is defined in Lemma D.1, η > 0 is any constant, Zk is the stochastic error
+“k (H) := ξbk − H r2 , where
+(cf. relation (23)), Dk is the adaptive diameter, and ∆
+2 k
+rk2 = ∥vk − xk+1 ∥2 + ∥vk+1 − xk+1 ∥2
+“(xk+1 , ωk+1 ), xk+1 − vk+1 ⟩ − Hk ∥vk − vk+1 ∥2 + Hk r2
+ξbk = Dk ⟨F
+2
+2 k
+“(xk+1 , ωk+1 ) − F
+“(vk , ωk ), xk+1 − vk+1 ⟩ ≡ ξbk′ .
+≤ Dk ⟨F
+Moreover,
+2
+“(xk+1 , ωk+1 ) − F
+“(vk , ωk )∥2 − H ∥xk+1 − vk ∥2 ≡ ∆
+‹k (H).
+“k (H) ≤ ξb′ − H r2 ≤ Dk ∥F
+∆
+k
+∗
+k
+2
+2H
+2
+(50)
+
+Proof. Similar to the start of Lemma D.1, we apply Hk strong convexity of vk+1 update and simplify
+terms to obtain
+“(xk+1 , ωk+1 ), xk+1 − x⟩ ≤ ξbk −
+D k ⟨F
++
+
+Hk+1 2 Hk+1 − Hk 2
+r +
+rk
+2 k
+2
+
+Hk
+[∥x − vk ∥2 − ∥x − vk+1 ∥2 ],
+2
+
+where rk2 = ∥vk − xk+1 ∥2 + ∥vk+1 − xk+1 ∥2 and
+“(xk+1 , ωk+1 ), xk+1 − vk+1 ⟩ − Hk ∥vk − vk+1 ∥2 + Hk rk2 .
+ξbk = Dk ⟨F
+2
+2
+We denote
+“k (Hk+1 ) := ξbk − Hk+1 rk2 .
+∆
+2
+25
+
+(51)
+
+Preprint. Under review at ICLR 2027
+
+The rest of the proof follows along lines similar to that of Lemma D.1, and applying Lemma D.2 to
+simplify the left-hand side of relation (51), we can finally obtain
+“k (Hk+1 ) + Hk+1 − Hk rk2 + Dk ⟨Zk+1 , hk − xk+1 ⟩
+Dk ⟨F (xk+1 ), xk+1 − x⟩ ≤ ∆
+2
+ηDk
+Dk ∥Zk+1 ∥2∗
++
+[∥x − hk ∥2 − ∥x − hk+1 ∥2 ]
++
+2η
+2
+Hk
++
+[∥x − vk ∥2 − ∥x − vk+1 ∥2 ].
+2
+Moreover from Hk strong convexity of xk+1 update, we can obtain
+¨
+∂
+“(vk , ωk ), xk+1 − vk+1 ≤ Hk ∥vk − vk+1 ∥2 − Hk rk2 .
+Dk F
+2
+2
+Applying the preceding relation to upper bound “
+∆k (Hk+1 ), we obtain
+“k (Hk+1 ) ≤ Dk ⟨F
+“(xk+1 , ωk+1 ) − F
+“(vk , ωk ), xk+1 − vk+1 ⟩ − Hk+1 r2
+∆
+|
+{z
+}
+2 k
+′
+ξbk
+
+≤
+
+Dk2
+“(xk+1 , ωk+1 ) − F
+“(vk , ωk )∥2∗ − Hk+1 ∥xk+1 − vk ∥2 .
+∥F
+2Hk+1
+2
+|
+{z
+}
+‹ k (Hk+1 )
+∆
+
+This concludes the proof. Q.E.D.
+Similar to Section 3, here we also design balance equations to update the sequence Hk and control
+the error. We present two such examples below:
+î
+ó
+Hk+1 − Hk 2
+“k (Hk+1 )
+Dk+1 = ∆
+(Method 1),
++
+2
+ï
+ò
+Hk+1 − Hk 2
+Hk+1 2
+Dk+1 = ξbk′ −
+r
+(Method 2).
+2
+2 k +
+Since the balance equations in Section 3 are labeled as “Rule”, we use “Method” with the corresponding number here to distinguish. Applying Lemma D.3, a unique solution of Hk+1 for both the
+methods can be obtained, i.e., for all k ≥ 0,
+î
+ó
+2 ξbk − H2k rk2
++
+Hk+1 = Hk +
+2
+b
+Rk
+î
+ó
+“(xk+1 , ωk+1 ), xk+1 − vk+1 ⟩ − Hk ∥vk − vk+1 ∥2
+2 D k ⟨F
+2
++
+= Hk +
+(Method 1)
+2
+b
+Rk
+î
+ó
+2 ξbk′ − H2k rk2
++
+and Hk+1 = Hk +
+(Method 2),
+2
+b
+Rk
+bk is defined as
+where the quantity R
+2
+2
+bk2 = Dk+1
+R
++ rk2 = Dk+1
++ ∥vk − xk+1 ∥2 + ∥vk+1 − xk+1 ∥2 .
+
+(52)
+
+We present the pseudocode of both methods in Algorithm 3. Both balance equations of Methods 1
+and 2 yield an upper bound on Hk for all k ≥ 0, which we present next.
+Note that the effective step size of Algorithm 3 is Dk /Hk for all k ≥ 1. There is a beautiful
+analogy between Rules 1 and 2 of Algorithm 1 and Methods 1 and 2 of Algorithm 3. Let us denote
+Hk = Mk Dk . Then, the balance equations of Methods 1 and 2 can be equivalently written as
+î
+ó
+Mk+1 Dk+1 − Mk Dk 2
+“k (Mk+1 Dk+1 )
+Dk+1 = ∆
+(Method 1),
++
+2
+ï
+ò
+Mk+1 Dk+1 − Mk Dk 2
+Mk+1 Dk+1 2
+Dk+1 = ξbk′ −
+rk
+(Method 2).
+2
+2
++
+26
+
+Preprint. Under review at ICLR 2027
+
+Algorithm 3 Line search-free modified EGM using Distance Adaptation
+“>0
+1: Input: v0 ∈ X, H0 = 0, small estimate D0 = D
+2: for k = 0, 1, 2, . . . , T − 1 do
+3:
+Compute xk+1 and vk+1 according to modified EGM (relation (49))
+4:
+Compute Dk+1 = max{Dk , ∥vk+1 − v0 ∥, rk }
+bk as in relation (52)
+5:
+Compute R
+î
+ó
+H
+
+6:
+
+Hk+1 = Hk +
+
+2
+2 ξ̄k − 2k rk
+
+“2
+R
+k
+
++
+
+where ξ¯k = ξbk or ξbk′ as in Lemma F.1
+
+7: end for
+
+“ for all k ≥ 0, Methods 1 and 2 reduce to Rules 1 and 2, respectively,
+In the special case where Dk = D
+of Algorithm 1, with Mk corresponding to Hk . Next, we present a lemma to obtain the upper bound
+on Hk for Algorithm 3.
+Lemma F.2. Under Assumptions 2.1 and 2.2, and with the initialization H0 = 0, the balance
+equations of Methods 1 and 2 (cf. relations (15) and (16)) satisfy the following for any k ≥ 1:
+Ã
+k−1
+»
+X
+√
+∥Zi+1 − Yi ∥2∗ .
+Hk ≤ 2L(δ)D + 4 L(δ)δk + 2
+i=0
+
+Proof. Applying relation (50) of Lemma F.1, for both Methods 1 and 2, we have
+ï
+ò
+Dk2
+Hk+1 − Hk 2
+Hk+1
+2
+2
+“
+“
+Dk+1 ≤
+∥F (xk+1 , ωk+1 ) − F (vk , ωk )∥∗ −
+∥xk+1 − vk ∥
+2
+2Hk+1
+2
++
+ï 2
+ò
+Dk
+H
+k+1
+≤
+∥xk+1 − vk ∥2
+∥F (xk+1 ) − F (vk )∥2∗ −
+Hk+1
+2
++
+Dk2
+∥Zk+1 − Yk ∥2∗ ,
+Hk+1
+where the quantity Zk+1 and Yk are the stochastic errors and are defined in relation (23). Now
+application of Assumption 2.2 on the preceding relation yields
+ï 2
+ò
+Dk 2 Hk+1
+4LδDk2
+Dk2
+Hk+1 − Hk 2
+Dk+1 ≤
+∥xk+1 − vk ∥2 +
+L −
++
+∥Zk+1 − Yk ∥2∗ ,
+2
+Hk+1
+2
+H
+H
+k+1
+k+1
++
++
+
+where for notational simplicity, we denoted L(δ) ≡ L for any δ > 0. We multiply both sides of the
+preceding relation by 4Hk+1 and obtain
+
+
+2
+2
+2Hk+1 (Hk+1 −Hk )Dk+1
+≤ 2 2Dk2 L2 − Hk+1
+∥xk+1 −vk ∥2 + 16LδDk2 + 4Dk2 ∥Zk+1 − Yk ∥2∗
++
+ 2 2
+
+2
+≤ 2 2D L − Hk+1
+D2 + 16LδDk2 + 4Dk2 ∥Zk+1 − Yk ∥2∗ , (53)
++ k+1
+where the last relation is obtained using Assumption 2.1. Note that for any k ≥ 0,
+2
+2Hk+1 (Hk+1 −Hk ) = (Hk+1 + Hk+1 )(Hk+1 −Hk ) ≥ (Hk+1 + Hk )(Hk+1 −Hk ) = Hk+1
+−Hk2 .
+
+Applying the preceding relation to lower bound the left-hand side of relation (53), we obtain
+
+
+2
+2
+2
+(Hk+1
+− Hk2 )Dk+1
+≤ 2 2D2 L2 − Hk+1
+D2 + 16LδDk2 + 4Dk2 ∥Zk+1 − Yk ∥2∗ .
++ k+1
+2
+2
+We divide both sides of the relation by Dk+1
+and using the fact that Dk2 /Dk+1
+≤ 1, we obtain
+
+
+2
+2
+2 2
+2
+Hk+1 − Hk ≤ 2 2D L − Hk+1 + + 16Lδ + 4∥Zk+1 − Yk ∥2∗ .
+
+Applying Lemma B.2 with γk = Hk2 , a = 2, V = 2L2 D2 , ek = 16Lδ + 4∥Zk+1 − Yk ∥2∗ , and noting
+that γ0 = H02 = 0 (based on the initialization H0 = 0), we have for all k ≥ 1,
+Hk2 ≤ 2L2 D2 + 16Lδk + 4
+
+k−1
+X
+
+∥Zi+1 − Yi ∥2∗ .
+
+i=0
+
+Taking square root on both sides of the preceding relation and using sub-additivity of the square root
+function yield the final relation of the lemma. Q.E.D.
+27
+
+Preprint. Under review at ICLR 2027
+
+Lemma F.2 serves as a counterpart to Lemma D.4. However, their analyses differ. Lemma D.4
+also accommodates the classical AdaGrad-norm update (cf. Algorithm 2) within the same universal
+analysis by introducing the proxy constant H̄. However, in the distance-adaptive setting, we no
+longer consider the classical AdaGrad-norm update, which allows us to improve the constants and
+considerably simplify the analysis. A similar analysis can also be applied to Algorithm 1.
+F.2
+
+C ONVERGENCE ANALYSIS FOR D ISTANCE A DAPTIVE VI ALGORITHM
+
+In this subsection, we present theorems that establish the convergence rate of Algorithm 3 under
+Assumption 2.2 and also study the rate for Hölder continuous mapping as a special case.
+Theorem F.3. Let Assumptions 2.1, 2.2 and 3.1 hold, and let ρ = max{1, D/ “
+D}. Then, for any
+T ≥ 1, the iterates generated by Algorithm 3 converge as
+ô
+ñ √
+p
+√
+
+
+12D L(δ)δ + (6 2 + 5)σD
+3 2L(δ)D2
+1/T
+√
++
+,
+E ϵτ (T ) ≤ (ρ)
+log (eρ)
+T
+T
+Dt
+where τ (T ) := arg min1≤t≤T Pt−1
+and ϵτ (T ) is the corresponding residual function (cf. relak=0 Dk
+tion (7)).
+
+“k (H) ≤ ξb′ − H r2 from
+Proof. We start from the first relation of Lemma F.1, and see that since ∆
+k
+2 k
+relation (50), hence using the balance equations of both Methods 1 and 2 can yield
+Dk ⟨F (xk+1 ), xk+1 − x⟩ ≤
+
+Hk+1 − Hk 2
+2
+(rk + Dk+1
+) + Dk ⟨Zk+1 , hk − xk+1 ⟩
+2
+ηDk
+Dk ∥Zk+1 ∥2∗
++
+[∥x − hk ∥2 − ∥x − hk+1 ∥2 ]
++
+2η
+2
+Hk
++
+[∥x − vk ∥2 − ∥x − vk+1 ∥2 ].
+2
+
+We apply the fact that rk ≤ Dk+1 in order to simplify the first quantity on the right-hand side. Then
+we sum both sides of the preceding relation from k = 0 to T − 1 for any T ≥ 1, yielding
+T
+−1
+X
+
+Dk ⟨F (xk+1 ), xk+1 − x⟩ ≤(HT − H0 )DT2 +
+
+k=0
+
+T
+−1
+X
+
+Dk ⟨Zk+1 , hk − xk+1 ⟩
+
+k=0
+
+PT −1
++
++
+
+2
+k=0 Dk ∥Zk+1 ∥∗
+
+2η
+T
+−1
+X
+k=0
+
++
+
+ηDT
+[∥x − h0 ∥2 − ∥x − hT ∥2 ]
+2
+
+Hk
+[∥x − vk ∥2 − ∥x − vk+1 ∥2 ],
+2
+
+(54)
+
+where in some of the terms, we use the fact that Dk ≤ DT for any 0 ≤ k ≤ T and any T ≥ 1. We
+initialized H0 = 0. We also denote dk = ∥x − vk ∥. Then, the last term on the right-hand side of
+relation (54) can be simplified as
+"
+#
+T −1
+T
+−1
+X
+1X
+1
+Hk [d2k − d2k+1 ] =
+H0 d20 − HT −1 d2T +
+d2k (Hk − Hk−1 )
+2
+2
+k=0
+
+k=1
+
+
+1
+=
+H0 d20 − HT −1 d2T + d¯2T (HT −1 − H0 )
+2
+HT −1 ¯2
+=
+(dT − d2T ) ≤ HT d¯T (d¯T − dT ),
+2
+where d¯T = max1≤k≤T −1 dk . Using Assumption 2.1, we obtain d¯T ≤ D. Let us denote the index
+ι = arg max1≤k≤T −1 dk . Then,
+d¯T − dT = dι − dT ≤ ∥vT − vι ∥ ≤ ∥vT − v0 ∥ + ∥vι − v0 ∥ ≤ 2DT .
+28
+
+Preprint. Under review at ICLR 2027
+
+Hence, we obtain
+T
+−1
+X
+k=0
+
+Hk
+[∥x − vk ∥2 − ∥x − vk+1 ∥2 ] ≤ 2DDT HT .
+2
+
+Moreover using Assumption 2.1, the first quantity on the right-hand side of relation (54) can be upper
+bounded as
+(HT − H0 )DT2 ≤ DDT HT .
+Making use of the preceding two relationships, relation (54) simplifies as
+T
+−1
+X
+
+Dk ⟨F (xk+1 ), xk+1 − x⟩ ≤ 3DDT HT +
+
+k=0
+
++
+
+T
+−1
+X
+
+Dk ⟨Zk+1 , hk − xk+1 ⟩
+
+k=0
+PT −1
+DT k=0 ∥Zk+1 ∥2∗
+
+2η
+
++
+
+ηDT
+∥x − h0 ∥2 .
+2
+
+PT −1
+Taking maximum with respect to x ∈ X and dividing by k=0 Dk on both sides and using
+Assumption 2.1, we obtain the upper bound on the residual function ϵT = ϵT ((xt , Dt )Tt=1 ) as
+ô PT −1
+ñ
+PT −1
+2
+Dk ⟨Zk+1 , hk − xk+1 ⟩
+DT
+ηD2
+k=0 ∥Zk+1 ∥∗
+ϵT ≤ PT −1
++
++ k=0 PT −1
+3DHT +
+.
+2η
+2
+k=0 Dk
+k=0 Dk
+Next, we substitute the value of HT from Lemma F.2 in the preceding relation and change the variable
+name from T to t to obtain
+Ã
+
+
+Pt−1
+t−1
+2
+2
+X
+√
+√
+∥Z
+∥
+ηD
+Dt
+k+1 ∗
+
+3 2LD2 + 12D Lδt + 6D
+∥Zi+1 − Yi ∥2∗ + k=0
++
+ϵt ≤ Pt−1
+2η
+2
+D
+k=0 k
+i=0
+Pt−1
+Dk ⟨Zk+1 , hk − xk+1 ⟩
++ k=0 Pt−1
+, (55)
+k=0 Dk
+where for simplicity, we considered L(δ) ≡ L for any δ > 0. Let us denote
+Dt
+τ ≡ τ (T ) := arg min Pt−1
+1≤t≤T
+
+k=0 Dk
+
+.
+
+For notational simplicity, we will write τ (T ) as τ throughout the rest of the proof. Hence, we see
+Dt
+min Pt−1
+
+1≤t≤T
+
+k=0 Dk
+
+Dτ
+= Pτ −1
+
+k=0 Dk
+
+.
+
+Note that 1 ≤ τ ≤ T . Then, relation (55) can be simplified as
+Ã
+ñ
+ô"
+T
+−1
+X
+√
+√
+Dτ
+3 2LD2 + 12D LδT + 6D
+∥Zi+1 − Yi ∥2∗
+ϵτ ≤ Pτ −1
+D
+k
+k=0
+i=0
+# ñ
+ô Pτ −1
+PT −1
+2
+2
+ηD
+Dτ
+k=0 Dk ⟨Zk+1 , hk − xk+1 ⟩
+k=0 ∥Zk+1 ∥∗
++
++ Pτ −1
+.
++
+2η
+2
+Dτ
+k=0 Dk
+For notational simplicity, let us denote
+ß
+™
+Dτ
+D
+qτ = Pτ −1
+, ρ = max 1,
+,
+“
+D
+k=0 Dk
+
+bk = ⟨Zk+1 , hk − xk+1 ⟩,
+
+Bt =
+
+t−1
+X
+
+(56)
+
+bi with B0 = 0,
+
+i=0
+
+(57)
+“ < D and D
+“ ≥ D, and we note that D0 = D
+“≤
+where the definition of ρ captures both the cases D
+DT . By Lemma B.3 and Assumption 2.1, we obtain
+Ä ä T1
+1
+DT
+T
+log eD
+(ρ) T log(eρ)
+D0
+D0
+qτ ≤
+≤
+,
+(58)
+T
+T
+29
+
+Preprint. Under review at ICLR 2027
+
+Moreover, using the notation in (57), for the last summation term on the right-hand side of relation (56)
+we have
+τ
+−1
+τ
+−1
+τ
+−2
+X
+X
+X
+Dk bk =
+Dk (Bk+1 − Bk ) = Dτ −1 Bτ −
+(Dk+1 − Dk ) Bk+1 ,
+k=0
+
+k=0
+
+k=0
+
+Pτ −1
+
+which holds for any τ ≥ 2, and k=0 Dk bk = D0 b0 for τ = 1. Now, using the triangle inequality,
+and the fact that (Dk )k≥0 is positive and non-decreasing, we obtain for any τ ≥ 2,
+Pτ −1
+Pτ −2
+(Dk+1 − Dk ) |Bk+1 |
+Dτ −1
+k=0 Dk bk
+=
+|Bτ | + k=0
+Dτ
+Dτ
+Dτ
+Pτ −2
+Dτ −1 + k=0 (Dk+1 − Dk )
+max |Bt |
+≤
+1≤t≤τ
+Dτ
+2Dτ −1 − D0
+=
+max |Bt |
+1≤t≤τ
+Dτ
+≤ 2 max |Bt |.
+(59)
+1≤t≤T
+
+Note that the right-hand side of the preceding relation also gives an upper bound for τ = 1. Hence,
+substituting relations (58) and (59) back to (56), we obtain
+Ã
+"
+1
+T
+−1
+X
+T
+√
+(ρ) log(eρ) √
+∥Zi+1 − Yi ∥2∗
+ϵτ ≤
+3 2LD2 + 12D LδT + 6D
+T
+i=0
+#
+PT −1
+2
+2
+∥Z
+∥
+ηD
+k+1
+∗
++ k=0
++
++ 2 max |Bt | .
+1≤t≤T
+2η
+2
+Taking total expectation on both sides of the preceding relation, we obtain for any T ≥ 1,
+Ã
+
+"
+1
+T
+−1
+X
+T
+√
+√
+(ρ) log(eρ)
+2
+E[ϵτ ] ≤
+3 2LD + 12D LδT + 6DE
+∥Zi+1 − Yi ∥2∗ 
+T
+i=0
+îPT −1
+ó
+ï
+ò#
+2
+E
+ηD2
+k=0 ∥Zk+1 ∥∗
++
++
++ 2E max |Bt | . (60)
+1≤t≤T
+2η
+2
+Note that the third term on the right-hand side can be upper bounded using Jensen’s inequality,
+relation (43), and Assumption 3.1 to yield
+Ã "
+Ã
+
+#
+T
+−1
+T
+−1
+X
+X
+√
+√
+6DE
+∥Zi+1 − Yi ∥2∗  ≤ 6D E
+∥Zi+1 − Yi ∥2∗ ≤ 6 2σD T .
+(61)
+i=0
+
+i=0
+
+The fourth term on the right-hand side of relation (60) can be upper bounded using Assumption 3.1
+yielding
+îPT −1
+ó
+2
+E
+σ2 T
+k=0 ∥Zk+1 ∥∗
+≤
+.
+(62)
+2η
+2η
+Next, we focus on the sixth term on the right-hand side of relation (60). We have
+E[bk | Fk ] = ⟨E[Zk+1 | Fk ] , hk − xk+1 ⟩ = 0.
+Next, we show that the sequence (Bt )Tt=1 is a martingale. Using the definition of Bt+1 from
+relation (57), we have
+E[Bt+1 | Ft ] = E[Bt + bt | Ft ] = Bt + E[bt | Ft ] = Bt .
+Hence, the sequence (Bt )Tt=1 is a martingale. Hence, by Lemma B.4, we obtain
+ñÅ
+ã2 ô
+ï
+ò
+
+
+E
+max |Bt |
+= E max |Bt |2 ≤ 4E |BT |2 .
+1≤t≤T
+
+1≤t≤T
+
+30
+
+Preprint. Under review at ICLR 2027
+
+
+
+Next, for E |BT |2 we have
+
+
+2
+T
+−1
+X
+
+
+E |BT |2 = E
+⟨Zk+1 , hk − xk+1 ⟩ 
+k=0
+
+=
+
+T
+−1
+X
+
+ó
+î
+2
+E (⟨Zk+1 , hk − xk+1 ⟩)
+
+k=0
+
+X
+
++2
+
+E[[⟨Zi+1 , hi − xi+1 ⟩ ⟨Zj+1 , hj − xj+1 ⟩]]
+
+0≤i<j≤T −1
+
+≤
+
+T
+−1
+X
+k=0
+
+
+
+
+
+
+
+E∥Zk+1 ∥2 ∥hk − xk+1 ∥2 
+{z
+}
+|
+≤D 2
+
+
+X
+
++2
+
+0≤i<j≤T −1
+2
+
+
+
+E⟨Zi+1 , hi − xi+1 ⟩ E[⟨Zj+1 , hj − xj+1 ⟩ | Fj ]
+|
+{z
+}
+=0
+
+2
+
+≤ σ D T,
+where we used Assumptions 2.1 and 3.1. Hence, using Jensen’s inequality, we obtain
+" Å
+ï
+ò
+ã2 # s ñÅ
+ã2 ô
+√
+E max |Bt | = E
+max |Bt |
+≤ E
+max |Bt |
+≤ 2σD T .
+1≤t≤T
+
+1≤t≤T
+
+1≤t≤T
+
+(63)
+
+Now substituting relations (61), (62), and (63) back in relation (60), we further obtain
+"
+#
+1
+2
+2
+√
+√
+√
+√
+(ρ) T log(eρ) √
+σ
+T
+ηD
+E[ϵτ ] ≤
+3 2LD2 + 12D LδT + 6 2σD T +
++
++ 4σD T .
+T
+2η
+2
+(64)
+We minimize the preceding expression with respect to η and obtain the optimal selection
+√
+σ T
+∗
+η =
+.
+D
+Substituting η = η ∗ in relation (64), we obtain the final relation of the theorem. Q.E.D.
+It is evident from the results of Theorem F.3 that Algorithm 3 is universal. Moreover, compared to
+Theorem 4.1, we are able to remove the constant D
+“ directly, which can get large when the estimate is
+D
+1/T
+“ << D. We just have the term (ρ)
+poor D
+which decreases very fast to 1 as T increases, where
+1/T
+“
+ρ = max{1, D/D}. Moreover, when T ≥ log ρ, then (ρ)
+≤ e which is a modest constant. Next,
+we present a corollary to show the convergence rate for Hölder continuous mapping.
+Corollary F.4. Suppose that Assumptions 2.1 and 3.1 hold, and F is a Hölder continuous mapping
+for some ν ∈ [0, 1] and Hν > 0. Then, for any T ≥ 1, the iterates generated by Algorithm 3 satisfy
+ñ
+ô
+√
+
+
+3 × 21−ν/2 Hν D1+ν
+σD
+1/T
+√
+E ϵτ (T ) ≤ (ρ)
+log (eρ)
++ (6 2 + 5)
+,
+(1 − ν)(1−ν)/2 T (1+ν)/2
+T
+where ρ = max{1, D/ “
+D} and we use the convention 00 = 1.
+Proof. The proof follows along the similar lines as Corollary 4.2. We start from the final relation of
+Theorem F.3 and substitute the value of L(δ) from Lemma 2.3 to the expression to obtain
+" √
+Å
+ã 1−ν
+2
+
+
+1−ν
+2ν
+3 2D2 1 − ν 1+ν 1+ν
+1/T
+E ϵτ (T ) ≤ ρ
+log(eρ)
+ν
+Hν1+ν δ − 1+ν
+T
+4
+#
+Å
+ã 1−ν
+1
+√
+ν
+ν
+12D 1 − ν 2(1+ν) 1+ν
+σD
+1+ν
+1+ν
++ √
+ν
+Hν δ
++ (6 2 + 5) √ ,
+4
+T
+T
+
+31
+
+Preprint. Under review at ICLR 2027
+
+¶
+©
+where ρ = max 1, D
+. For ν ∈ (0, 1), minimizing the first two terms on the right-hand side over
+“
+D
+δ > 0 yields
+δ∗ =
+
+(1 − ν)(3+ν)/2 Hν D1+ν
+,
+2(5+ν)/2 ν T (1+ν)/2
+
+which when substituted back yields
+ñ √
+ô
+√
+
+
+(3 2)ν 61−ν Hν D1+ν
+σD
+1/T
+E ϵτ (T ) ≤ ρ
+log(eρ)
++ (6 2 + 5) √
+(1 − ν)(1−ν)/2 T (1+ν)/2
+T
+ô
+ñ
+1−ν/2
+1+ν
+√
+σD
+3×2
+Hν D
+1/T
++ (6 2 + 5) √
+=ρ
+.
+log(eρ)
+(1 − ν)(1−ν)/2 T (1+ν)/2
+T
+For the corner cases, i.e., when ν = 0 and ν = 1, the proof follows similarly to that of Corollary 4.2,
+and we obtain the desired relation for every ν ∈ [0, 1]. Q.E.D.
+
+G
+
+E XPERIMENTAL D ETAILS AND A DDITIONAL E XPERIMENTS
+
+For all experiments, the diameter-related parameters used by our methods and DoG are reported in
+Table 1. For projected AdaGrad-Norm in the optimization experiments, we set b0 = 1 and η = 1,
+following the notation of (Ward et al., 2020). We also conduct an ablation study to evaluate the
+“ ∈ {0.5, 0.7, 1, 1.5, 2, 3} for EGM Rules 1–3 and
+sensitivity of all experiments to the parameters D
+D0 ∈ {0.01, 0.1, 1} for DA EGM Methods 1 and 2. Only for the bilinear saddle-point problem,
+“ ∈ {0.05, 0.08, 0.1, 0.5, 1, 2} and D0 ∈ {10−10 , 10−5 , 10−2 , 10−1 , 1}. Our results
+we considered D
+“ than DA EGM Methods 1 and 2 are
+show that EGM Rules 1–3 are more sensitive to the choice of D
+to the choice of D0 . This observation is consistent with our theory, as the convergence rates for DA
+EGM have better distance-dependent constants.
+
+For the optimization problems, we report the best-iterate gap min1≤j≤k f (xj ) − f ∗ = f (x∗k ) − f ∗ ,
+as well as the gap at the corresponding averaged iterate, f (b
+xk ) − f ∗ . We also report the step sizes
+generated by the different methods. For the stochastic min-max dual formulation of ℓ2 -regression
+problem, we report the primal-dual gap at the averaged iterate, together with the corresponding step
+sizes. For the bilinear saddle-point problem, we present the decrease in the residual function value
+along with the associated step sizes. For both optimization and VI experiments, we use uniform
+Pk
+averaging, i.e., x
+bk = k1 t=1 xt , for our EGM Rules 1–3 (cf. Algorithms 1 and 2), UGM, UGM
+with AdaGrad, projected AdaGrad-Norm, grid-tuned EGM, and adaptive GEG. Whereas, for our
+DA EGM
+Methods 1 and 2 (cf. Algorithm 3), and DoG, we instead use Dt -weighted averaging, i.e.,
+P
+k
+
+D x
+
+t t
+x
+bk = Pt=1
+. For the stochastic min-max problem, the corresponding averaged dual iterate ybk is
+k
+t=1 Dt
+computed analogously.
+
+Table 1: Distance parameters used in the numerical experiments, which can be chosen arbitrarily.
+DoG is not included in the VI experiments.
+Problem
+
+“
+Estimate D
+
+DoG rϵ
+
+Algorithm 3 D0
+
+2
+2
+2
+√
+2 2
+0.1
+
+0.2
+0.2
+0.2
+Not used
+Not used
+
+0.2
+0.2
+0.2
+√
+0.2 2
+0.1
+
+Softmax
+Logistic regression
+Hölder-smooth
+Min-max dual of constrained ℓ2 -regression
+Bilinear saddle-point
+
+Next, we present additional experiments on Softmax problem and Logistic-regression problem.
+Towards the end, we also provide some of the additional experimental details on Hölder-smooth
+polyhedral feasibility problem and the VI problems which are also studied in Section 6.
+Softmax problem.
+
+We consider the optimization problem
+Å
+ã!
+n
+X
+⟨ai , x⟩ − bi
+min f (x) where f (x) := µ log
+exp
+,
+µ
+∥x∥2 ≤1
+i=1
+32
+
+Preprint. Under review at ICLR 2027
+
+Deterministic softmax: best-iterate objective gap ( = 0.1)
+
+10
+
+2
+
+10
+
+3
+
+4
+
+0
+
+500
+
+1
+
+10
+
+2
+
+10
+
+3
+
+1000
+
+1250
+
+1500
+
+1750
+
+Iteration k
+Deterministic softmax: averaged-iterate objective gap ( = 0.1)
+UGM
+UGM with AdaGrad
+Projected AdaGrad-Norm
+DoG
+Ours (EGM Rule 1)
+
+0
+
+10
+
+750
+
+10
+
+1
+
+10
+
+2
+
+0
+
+250
+
+500
+
+0
+
+Ours (EGM Rule 2)
+Ours (EGM Rule 3)
+Ours (DA EGM Method 1)
+Ours (DA EGM Method 2)
+
+10
+
+2
+
+1000
+
+1250
+
+1500
+
+UGM
+UGM with AdaGrad
+Projected AdaGrad-Norm
+DoG
+Ours (EGM Rule 1)
+
+1750
+
+10
+
+1
+
+10
+
+0
+
+250
+
+500
+
+Ours (EGM Rule 2)
+Ours (EGM Rule 3)
+Ours (DA EGM Method 1)
+Ours (DA EGM Method 2)
+
+750
+
+1000
+
+1250
+
+1500
+
+1750
+
+Iteration k
+Deterministic softmax: averaged-iterate objective gap ( = 0.01)
+UGM
+UGM with AdaGrad
+Projected AdaGrad-Norm
+DoG
+Ours (EGM Rule 1)
+
+0
+
+250
+
+500
+
+750
+
+1000
+
+Iteration k
+
+0
+
+Ours (EGM Rule 2)
+Ours (EGM Rule 3)
+Ours (DA EGM Method 1)
+Ours (DA EGM Method 2)
+
+1250
+
+1500
+
+1750
+
+UGM
+UGM with AdaGrad
+Projected AdaGrad-Norm
+DoG
+Ours (EGM Rule 1)
+
+0
+
+10
+
+1
+
+10
+
+2
+
+10
+
+1
+
+10
+
+0
+
+2000
+
+0
+
+Ours (EGM Rule 2)
+Ours (EGM Rule 3)
+Ours (DA EGM Method 1)
+Ours (DA EGM Method 2)
+
+1
+
+2000
+
+10
+
+Step size
+
+1
+
+750
+
+Iteration k
+Deterministic softmax: step sizes ( = 0.1)
+
+0
+
+10
+
+UGM
+UGM with AdaGrad
+Projected AdaGrad-Norm
+DoG
+Ours (EGM Rule 1)
+
+2000
+
+10
+
+10
+
+10
+
+f(xk) f *
+
+f(xk) f *
+
+10
+
+250
+
+0
+
+250
+
+500
+
+750
+
+1000
+
+Ours (EGM Rule 2)
+Ours (EGM Rule 3)
+Ours (DA EGM Method 1)
+Ours (DA EGM Method 2)
+
+1250
+
+1500
+
+1750
+
+Iteration k
+Deterministic softmax: averaged-iterate objective gap ( = 0.005)
+UGM
+UGM with AdaGrad
+Projected AdaGrad-Norm
+DoG
+Ours (EGM Rule 1)
+
+2000
+
+Ours (EGM Rule 2)
+Ours (EGM Rule 3)
+Ours (DA EGM Method 1)
+Ours (DA EGM Method 2)
+
+f(xk) f *
+
+10
+
+Step size
+
+10
+
+Deterministic softmax: best-iterate objective gap ( = 0.005)
+
+250
+
+500
+
+1
+
+10
+
+2
+
+10
+
+3
+
+1000
+
+1250
+
+1500
+
+Iteration k
+Deterministic softmax: step sizes ( = 0.01)
+UGM
+UGM with AdaGrad
+Projected AdaGrad-Norm
+DoG
+Ours (EGM Rule 1)
+
+0
+
+10
+
+750
+
+1750
+
+2000
+
+0
+
+2000
+
+250
+
+500
+
+750
+
+1000
+
+Iteration k
+
+10
+
+1
+
+10
+
+2
+
+Ours (EGM Rule 2)
+Ours (EGM Rule 3)
+Ours (DA EGM Method 1)
+Ours (DA EGM Method 2)
+
+1250
+
+1500
+
+1750
+
+0
+
+10
+
+Step size
+
+10
+
+1
+
+Deterministic softmax: best-iterate objective gap ( = 0.01)
+
+Ours (EGM Rule 2)
+Ours (EGM Rule 3)
+Ours (DA EGM Method 1)
+Ours (DA EGM Method 2)
+
+f(xk* ) f *
+
+UGM
+UGM with AdaGrad
+Projected AdaGrad-Norm
+DoG
+Ours (EGM Rule 1)
+
+0
+
+f(xk* ) f *
+
+f(xk* ) f *
+
+10
+
+250
+
+500
+
+1
+
+10
+
+2
+
+10
+
+3
+
+1000
+
+1250
+
+UGM
+UGM with AdaGrad
+Projected AdaGrad-Norm
+DoG
+Ours (EGM Rule 1)
+
+0
+
+10
+
+750
+
+2000
+
+0
+
+250
+
+1500
+
+Iteration k
+Deterministic softmax: step sizes ( = 0.005)
+
+500
+
+750
+
+1000
+
+Iteration k
+
+1750
+
+2000
+
+Ours (EGM Rule 2)
+Ours (EGM Rule 3)
+Ours (DA EGM Method 1)
+Ours (DA EGM Method 2)
+
+1250
+
+1500
+
+1750
+
+2000
+
+Figure 4: Results for the deterministic softmax problem. From top to bottom, the rows show the
+best-iterate objective function gaps, averaged-iterate objective function gaps, and step sizes.
+
+4
+
+10
+
+5
+
+10
+
+6
+
+0
+
+0
+
+10
+
+1
+
+10
+
+2
+
+f(xk) f *
+
+10
+
+Step size
+
+1
+
+10
+
+2
+
+10
+
+3
+
+500
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+1500
+
+1750
+
+250
+
+500
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+1500
+
+Softmax EGM Rules 1--3: step size ( = 0.1)
+Rule 1, D = 0.5
+Rule 2, D = 0.5
+Rule 1, D = 0.7
+Rule 2, D = 0.7
+Rule 1, D = 1
+Rule 2, D = 1
+Rule 1, D = 1.5
+Rule 2, D = 1.5
+Rule 1, D = 2
+Rule 2, D = 2
+Rule 1, D = 3
+Rule 2, D = 3
+
+0
+
+250
+
+500
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+1500
+
+1750
+
+10
+
+2
+
+2000
+
+Rule 1, D = 0.5
+Rule 1, D = 0.7
+Rule 1, D = 1
+Rule 1, D = 1.5
+Rule 1, D = 2
+Rule 1, D = 3
+0
+
+10
+
+0
+
+10
+
+1
+
+2000
+
+Rule 3, D = 0.5
+Rule 3, D = 0.7
+Rule 3, D = 1
+Rule 3, D = 1.5
+Rule 3, D = 2
+Rule 3, D = 3
+
+1750
+
+1
+
+2000
+
+Softmax EGM Rules 1--3: averaged-iterate objective gap ( = 0.1)
+Rule 1, D = 0.5
+Rule 2, D = 0.5
+Rule 3, D = 0.5
+Rule 1, D = 0.7
+Rule 2, D = 0.7
+Rule 3, D = 0.7
+Rule 1, D = 1
+Rule 2, D = 1
+Rule 3, D = 1
+Rule 1, D = 1.5
+Rule 2, D = 1.5
+Rule 3, D = 1.5
+Rule 1, D = 2
+Rule 2, D = 2
+Rule 3, D = 2
+Rule 1, D = 3
+Rule 2, D = 3
+Rule 3, D = 3
+
+0
+
+10
+
+250
+
+10
+
+1
+
+10
+
+2
+
+10
+
+3
+
+500
+
+750
+
+Rule 3, D = 0.5
+Rule 3, D = 0.7
+Rule 3, D = 1
+Rule 3, D = 1.5
+Rule 3, D = 2
+Rule 3, D = 3
+1000
+
+Iteration k
+
+1250
+
+1500
+
+1750
+
+250
+
+500
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+1500
+
+Softmax EGM Rules 1--3: step size ( = 0.01)
+Rule 1, D = 0.5
+Rule 2, D = 0.5
+Rule 1, D = 0.7
+Rule 2, D = 0.7
+Rule 1, D = 1
+Rule 2, D = 1
+Rule 1, D = 1.5
+Rule 2, D = 1.5
+Rule 1, D = 2
+Rule 2, D = 2
+Rule 1, D = 3
+Rule 2, D = 3
+
+0
+
+250
+
+500
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+10
+
+1
+
+10
+
+1
+
+10
+
+0
+
+10
+
+1
+
+2000
+
+Softmax EGM Rules 1--3: averaged-iterate objective gap ( = 0.01)
+Rule 1, D = 0.5
+Rule 2, D = 0.5
+Rule 3, D = 0.5
+Rule 1, D = 0.7
+Rule 2, D = 0.7
+Rule 3, D = 0.7
+Rule 1, D = 1
+Rule 2, D = 1
+Rule 3, D = 1
+Rule 1, D = 1.5
+Rule 2, D = 1.5
+Rule 3, D = 1.5
+Rule 1, D = 2
+Rule 2, D = 2
+Rule 3, D = 2
+Rule 1, D = 3
+Rule 2, D = 3
+Rule 3, D = 3
+
+0
+
+10
+
+250
+
+Rule 2, D = 0.5
+Rule 2, D = 0.7
+Rule 2, D = 1
+Rule 2, D = 1.5
+Rule 2, D = 2
+Rule 2, D = 3
+
+0
+
+Softmax EGM Rules 1--3: best-iterate objective gap ( = 0.005)
+Rule 1, D = 0.5
+Rule 2, D = 0.5
+Rule 3, D = 0.5
+Rule 1, D = 0.7
+Rule 2, D = 0.7
+Rule 3, D = 0.7
+Rule 1, D = 1
+Rule 2, D = 1
+Rule 3, D = 1
+Rule 1, D = 1.5
+Rule 2, D = 1.5
+Rule 3, D = 1.5
+Rule 1, D = 2
+Rule 2, D = 2
+Rule 3, D = 2
+Rule 1, D = 3
+Rule 2, D = 3
+Rule 3, D = 3
+
+f(xk* ) f *
+
+3
+
+10
+
+10
+
+1500
+
+1750
+
+2000
+
+Rule 3, D = 0.5
+Rule 3, D = 0.7
+Rule 3, D = 1
+Rule 3, D = 1.5
+Rule 3, D = 2
+Rule 3, D = 3
+
+1750
+
+0
+
+f(xk) f *
+
+10
+
+10
+
+2000
+
+10
+
+1
+
+10
+
+2
+
+10
+
+3
+
+250
+
+500
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+1500
+
+1750
+
+2000
+
+Softmax EGM Rules 1--3: averaged-iterate objective gap ( = 0.005)
+Rule 1, D = 0.5
+Rule 2, D = 0.5
+Rule 3, D = 0.5
+Rule 1, D = 0.7
+Rule 2, D = 0.7
+Rule 3, D = 0.7
+Rule 1, D = 1
+Rule 2, D = 1
+Rule 3, D = 1
+Rule 1, D = 1.5
+Rule 2, D = 1.5
+Rule 3, D = 1.5
+Rule 1, D = 2
+Rule 2, D = 2
+Rule 3, D = 2
+Rule 1, D = 3
+Rule 2, D = 3
+Rule 3, D = 3
+
+0
+
+Step size
+
+2
+
+Softmax EGM Rules 1--3: best-iterate objective gap ( = 0.01)
+
+0
+
+f(xk* ) f *
+
+10
+
+Softmax EGM Rules 1--3: best-iterate objective gap ( = 0.1)
+Rule 1, D = 0.5
+Rule 2, D = 0.5
+Rule 3, D = 0.5
+Rule 1, D = 0.7
+Rule 2, D = 0.7
+Rule 3, D = 0.7
+Rule 1, D = 1
+Rule 2, D = 1
+Rule 3, D = 1
+Rule 1, D = 1.5
+Rule 2, D = 1.5
+Rule 3, D = 1.5
+Rule 1, D = 2
+Rule 2, D = 2
+Rule 3, D = 2
+Rule 1, D = 3
+Rule 2, D = 3
+Rule 3, D = 3
+
+f(xk) f *
+
+10
+
+1
+
+Step size
+
+0
+
+f(xk* ) f *
+
+10
+
+250
+
+500
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+1500
+
+Softmax EGM Rules 1--3: step size ( = 0.005)
+Rule 1, D = 0.5
+Rule 2, D = 0.5
+Rule 1, D = 0.7
+Rule 2, D = 0.7
+Rule 1, D = 1
+Rule 2, D = 1
+Rule 1, D = 1.5
+Rule 2, D = 1.5
+Rule 1, D = 2
+Rule 2, D = 2
+Rule 1, D = 3
+Rule 2, D = 3
+
+0
+
+250
+
+500
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+1500
+
+1750
+
+2000
+
+Rule 3, D = 0.5
+Rule 3, D = 0.7
+Rule 3, D = 1
+Rule 3, D = 1.5
+Rule 3, D = 2
+Rule 3, D = 3
+
+1750
+
+2000
+
+“ for the deterministic softmax problem.
+Figure 5: Sensitivity of EGM Rules 1–3 to the choice of D
+From left to right, the columns correspond to µ = 0.1, µ = 0.01, and µ = 0.005. From top to bottom,
+the rows show the best-iterate objective function gaps, averaged-iterate objective function gaps, and
+step sizes.
+
+where (ai , bi )ni=1 ∈ Rd × R are the data points and µ > 0 is a parameter. The problem is a smooth
+approximation of max1≤i≤n [⟨ai , x⟩ − bi ] (Nesterov, 2005). The data are generated following the
+procedure in the paper (Moshtaghifar et al., 2026, Appendix E). The data generation technique ensures
+that the optimal function value f ∗ = 0. We use n = 1000, d = 2000, and µ ∈ {0.1, 0.01, 0.005}.
+The experiment is deterministic, and the full batch is used at every iteration. As µ decreases, the
+softmax function becomes a sharper approximation of the non-smooth maximum function, making
+the optimization problem more difficult.
+33
+
+Preprint. Under review at ICLR 2027
+
+10
+
+3
+
+10
+
+4
+
+0
+
+10
+
+1
+
+10
+
+2
+
+250
+
+500
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+1500
+
+1750
+
+0
+
+10
+
+1
+
+2000
+
+0
+
+Softmax DA-EGM: averaged-iterate objective gap ( = 0.1)
+DA Method 1, D0 = 0.01
+DA Method 2, D0 = 0.01
+DA Method 1, D0 = 0.1
+DA Method 2, D0 = 0.1
+DA Method 1, D0 = 1
+DA Method 2, D0 = 1
+
+10
+
+10
+
+10
+
+10
+
+500
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+1500
+
+1750
+
+1
+
+0
+
+500
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+1500
+
+1750
+
+0
+
+10
+
+1
+
+2000
+
+0
+
+0
+
+10
+
+250
+
+500
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+1500
+
+1750
+
+2000
+
+Softmax DA-EGM: averaged-iterate objective gap ( = 0.005)
+DA Method 1, D0 = 0.01
+DA Method 2, D0 = 0.01
+DA Method 1, D0 = 0.1
+DA Method 2, D0 = 0.1
+DA Method 1, D0 = 1
+DA Method 2, D0 = 1
+
+1
+
+0
+
+1
+
+2000
+
+0
+
+Softmax DA-EGM: step size ( = 0.1)
+DA Method 1, D0 = 0.01
+DA Method 2, D0 = 0.01
+DA Method 1, D0 = 0.1
+DA Method 2, D0 = 0.1
+DA Method 1, D0 = 1
+DA Method 2, D0 = 1
+
+Step size
+
+Step size
+
+10
+
+250
+
+10
+
+10
+
+10
+
+0
+
+250
+
+Softmax DA-EGM: averaged-iterate objective gap ( = 0.01)
+DA Method 1, D0 = 0.01
+DA Method 2, D0 = 0.01
+DA Method 1, D0 = 0.1
+DA Method 2, D0 = 0.1
+DA Method 1, D0 = 1
+DA Method 2, D0 = 1
+
+f(xk) f *
+
+0
+
+f(xk) f *
+
+10
+
+10
+
+f(xk* ) f *
+
+2
+
+Softmax DA-EGM: best-iterate objective gap ( = 0.005)
+DA Method 1, D0 = 0.01
+DA Method 2, D0 = 0.01
+DA Method 1, D0 = 0.1
+DA Method 2, D0 = 0.1
+DA Method 1, D0 = 1
+DA Method 2, D0 = 1
+
+f(xk) f *
+
+1
+
+10
+
+Softmax DA-EGM: best-iterate objective gap ( = 0.01)
+DA Method 1, D0 = 0.01
+DA Method 2, D0 = 0.01
+DA Method 1, D0 = 0.1
+DA Method 2, D0 = 0.1
+DA Method 1, D0 = 1
+DA Method 2, D0 = 1
+
+10
+
+1
+
+10
+
+0
+
+10
+
+1
+
+10
+
+2
+
+10
+
+3
+
+250
+
+500
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+1500
+
+1750
+
+0
+
+2000
+
+Softmax DA-EGM: step size ( = 0.01)
+DA Method 1, D0 = 0.01
+DA Method 2, D0 = 0.01
+DA Method 1, D0 = 0.1
+DA Method 2, D0 = 0.1
+DA Method 1, D0 = 1
+DA Method 2, D0 = 1
+
+Step size
+
+10
+
+Softmax DA-EGM: best-iterate objective gap ( = 0.1)
+DA Method 1, D0 = 0.01
+DA Method 2, D0 = 0.01
+DA Method 1, D0 = 0.1
+DA Method 2, D0 = 0.1
+DA Method 1, D0 = 1
+DA Method 2, D0 = 1
+
+f(xk* ) f *
+
+0
+
+f(xk* ) f *
+
+10
+
+10
+
+1
+
+10
+
+0
+
+10
+
+1
+
+10
+
+2
+
+10
+
+3
+
+250
+
+500
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+1500
+
+1750
+
+2000
+
+Softmax DA-EGM: step size ( = 0.005)
+DA Method 1, D0 = 0.01
+DA Method 2, D0 = 0.01
+DA Method 1, D0 = 0.1
+DA Method 2, D0 = 0.1
+DA Method 1, D0 = 1
+DA Method 2, D0 = 1
+
+1
+
+2
+
+0
+
+250
+
+500
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+1500
+
+1750
+
+2000
+
+0
+
+250
+
+500
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+1500
+
+1750
+
+2000
+
+0
+
+250
+
+500
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+1500
+
+1750
+
+2000
+
+Figure 6: Sensitivity of DA-EGM Methods 1 and 2 to the initial distance estimate D0 for the
+deterministic softmax problem. From left to right, the columns correspond to µ = 0.1, µ = 0.01, and
+µ = 0.005. From top to bottom, the rows show the best-iterate objective function gaps, averagediterate objective function gaps, and step sizes.
+The convergence results in Figure 4 show that, in terms of the best-iterate objective function gap
+f (x∗k ) − f ∗ , our methods perform competitively on the smoother instance with µ = 0.1. For the
+less smooth instances with µ = 0.01 and µ = 0.005, DoG attains smaller objective function gaps
+over the considered iteration horizon, while the other methods perform similarly. In terms of the
+averaged-iterate objective function gap f (b
+xk ) − f ∗ , DoG performs better for all tested values of µ.
+The purpose of these experiments is not to establish uniform empirical dominance over the existing
+methods. Rather, they demonstrate that our methods remain stable and consistently reduce the
+objective function gap across different smoothness regimes, in agreement with their theoretical
+“ we use
+universality guarantees. Although their empirical performance may be improved by tuning D,
+“ = D in our EGM Rules 1–3, without instance-specific tuning.
+the principled and uniform choice D
+“ and D0 in Figures 5 and 6,
+We study the sensitivity of EGM and DA EGM to the choices of D
+“ = 3 performs well for both the best and
+respectively. Figure 5 shows that, for µ = 0.1, Rule 3 with D
+“
+averaged iterates. When µ = 0.01, Rules 1 and 2 with D = 0.5 perform well in both cases, while
+“ = 0.5 also performs well for the best iterate. When µ = 0.005, corresponding to the
+Rule 3 with D
+“ = 0.5 performs best. Thus, for this problem, smaller values of
+least smooth setting, Rule 1 with D
+“
+D yield better objective-value reductions as the problem becomes less smooth. Figure 6 shows that
+most DA EGM variants perform similarly across the tested settings. This observation is consistent
+with our theory, which predicts substantially reduced sensitivity of DA EGM to the initialization D0 .
+Moreover, the best-tuned configurations in Figure 5 outperform the DoG results reported in Figure 4.
+Logistic-regression problem. We consider the stochastic constrained logistic-regression problem
+n
+
+min f (x)
+
+∥x∥2 ≤1
+
+where
+
+f (x) :=
+
+1X
+log (1 + exp (−bi ⟨ai , x⟩)) ,
+n i=1
+
+where ai ∈ Rd and bi ∈ {−1, +1}. We use the following datasets: (i) colon-cancer, (ii) leu, (iii)
+mushrooms, and (iv) w8a. We select mini-batches of sizes 32 for mushrooms and w8a, and 1 for leu
+and colon-cancer. Since the exact optimal objective value f ⋆ is unknown, for each dataset we use the
+objective value returned by L-BFGS (Liu & Nocedal, 1989) as an approximation to f ⋆ . We then use
+this approximation to compute the objective-function gap.
+34
+
+Preprint. Under review at ICLR 2027
+
+1
+
+10
+
+2
+
+10
+
+1
+
+10
+
+0
+
+10
+
+1
+
+10
+
+2
+
+10
+
+3
+
+10
+
+4
+
+UGM
+UGM with AdaGrad
+Projected AdaGrad-Norm
+DoG
+Ours (EGM Rule 1)
+
+500
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+1500
+
+1750
+
+2000
+
+0
+
+250
+
+0
+
+10
+
+1
+
+10
+
+2
+
+0
+
+250
+
+500
+
+750
+
+1000
+
+Iteration k
+
+10
+
+2
+
+1500
+
+1750
+
+2000
+
+10
+
+1
+
+10
+
+0
+
+10
+
+1
+
+10
+
+2
+
+10
+
+3
+
+10
+
+4
+
+1000
+
+Iteration k
+
+1250
+
+10
+
+0
+
+Ours (EGM Rule 2)
+Ours (EGM Rule 3)
+Ours (DA EGM Method 1)
+Ours (DA EGM Method 2)
+
+10
+
+3
+
+10
+
+1
+
+10
+
+2
+
+1500
+
+1750
+
+2000
+
+0
+
+10
+
+Ours (EGM Rule 2)
+Ours (EGM Rule 3)
+Ours (DA EGM Method 1)
+Ours (DA EGM Method 2)
+
+250
+
+500
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+1500
+
+1750
+
+10
+
+3
+
+UGM
+UGM with AdaGrad
+Projected AdaGrad-Norm
+DoG
+Ours (EGM Rule 1)
+
+1
+
+10
+
+2
+
+10
+
+3
+
+1000
+
+Iteration k
+
+1250
+
+UGM
+UGM with AdaGrad
+Projected AdaGrad-Norm
+DoG
+Ours (EGM Rule 1)
+
+2000
+
+0
+
+250
+
+500
+
+leu (B=1): step sizes
+UGM
+UGM with AdaGrad
+Projected AdaGrad-Norm
+DoG
+Ours (EGM Rule 1)
+
+750
+
+1500
+
+1750
+
+2000
+
+0
+
+Ours (EGM Rule 2)
+Ours (EGM Rule 3)
+Ours (DA EGM Method 1)
+Ours (DA EGM Method 2)
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+1500
+
+1750
+
+10
+
+1
+
+10
+
+2
+
+10
+
+1
+
+10
+
+0
+
+UGM
+UGM with AdaGrad
+Projected AdaGrad-Norm
+DoG
+Ours (EGM Rule 1)
+
+Step size
+
+Step size
+500
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+1500
+
+1750
+
+2000
+
+0
+
+250
+
+500
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+1500
+
+1750
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+10
+
+3
+
+10
+
+2
+
+10
+
+1
+
+10
+
+0
+
+UGM
+UGM with AdaGrad
+Projected AdaGrad-Norm
+DoG
+Ours (EGM Rule 1)
+
+2000
+
+0
+
+1500
+
+1750
+
+2000
+
+250
+
+500
+
+750
+
+1000
+
+Iteration k
+
+Ours (EGM Rule 2)
+Ours (EGM Rule 3)
+Ours (DA EGM Method 1)
+Ours (DA EGM Method 2)
+
+1250
+
+1500
+
+1750
+
+2000
+
+w8a (B=32): step sizes
+Ours (EGM Rule 2)
+Ours (EGM Rule 3)
+Ours (DA EGM Method 1)
+Ours (DA EGM Method 2)
+
+UGM
+UGM with AdaGrad
+Projected AdaGrad-Norm
+DoG
+Ours (EGM Rule 1)
+
+Ours (EGM Rule 2)
+Ours (EGM Rule 3)
+Ours (DA EGM Method 1)
+Ours (DA EGM Method 2)
+
+1
+1
+
+10
+
+250
+
+500
+
+w8a (B=32): averaged-iterate objective gap
+
+Ours (EGM Rule 2)
+Ours (EGM Rule 3)
+Ours (DA EGM Method 1)
+Ours (DA EGM Method 2)
+
+mushrooms (B=32): step sizes
+Ours (EGM Rule 2)
+Ours (EGM Rule 3)
+Ours (DA EGM Method 1)
+Ours (DA EGM Method 2)
+
+10
+
+0
+
+250
+
+mushrooms (B=32): averaged-iterate objective gap
+
+0
+
+10
+
+500
+
+2
+
+10
+
+2
+
+250
+
+1
+
+10
+1
+
+UGM
+UGM with AdaGrad
+Projected AdaGrad-Norm
+DoG
+Ours (EGM Rule 1)
+
+0
+
+colon-cancer (B=1): step sizes
+UGM
+UGM with AdaGrad
+Projected AdaGrad-Norm
+DoG
+Ours (EGM Rule 1)
+
+0
+
+750
+
+leu (B=1): averaged-iterate objective gap
+
+Ours (EGM Rule 2)
+Ours (EGM Rule 3)
+Ours (DA EGM Method 1)
+Ours (DA EGM Method 2)
+
+1250
+
+500
+
+f(xk) f *
+
+UGM
+UGM with AdaGrad
+Projected AdaGrad-Norm
+DoG
+Ours (EGM Rule 1)
+
+f(xk) f *
+
+f(xk) f *
+
+10
+
+Step size
+
+1
+
+w8a (B=32): best-iterate objective gap
+
+Ours (EGM Rule 2)
+Ours (EGM Rule 3)
+Ours (DA EGM Method 1)
+Ours (DA EGM Method 2)
+
+f(xk) f *
+
+250
+
+colon-cancer (B=1): averaged-iterate objective gap
+
+10
+
+10
+
+UGM
+UGM with AdaGrad
+Projected AdaGrad-Norm
+DoG
+Ours (EGM Rule 1)
+
+Step size
+
+0
+
+10
+
+mushrooms (B=32): best-iterate objective gap
+
+0
+
+3
+
+10
+
+10
+
+10
+
+Ours (EGM Rule 2)
+Ours (EGM Rule 3)
+Ours (DA EGM Method 1)
+Ours (DA EGM Method 2)
+
+f(xk* ) f *
+
+10
+
+leu (B=1): best-iterate objective gap
+
+Ours (EGM Rule 2)
+Ours (EGM Rule 3)
+Ours (DA EGM Method 1)
+Ours (DA EGM Method 2)
+
+f(xk* ) f *
+
+f(xk* ) f *
+
+UGM
+UGM with AdaGrad
+Projected AdaGrad-Norm
+DoG
+Ours (EGM Rule 1)
+
+0
+
+f(xk* ) f *
+
+colon-cancer (B=1): best-iterate objective gap
+10
+
+2000
+
+0
+
+250
+
+500
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+1500
+
+1750
+
+2000
+
+0
+
+250
+
+500
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+1500
+
+1750
+
+2000
+
+Figure 7: Results for logistic regression problem (stochastic). From top to bottom, the rows show the
+best-iterate objective function gaps, averaged-iterate objective function gaps, and step sizes.
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+1500
+
+1750
+
+2000
+
+2
+
+10
+
+1
+
+10
+
+2
+
+10
+
+3
+
+0
+
+250
+
+2
+
+10
+
+500
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+1500
+
+w8a (B=32) EGM Rules 1--3: averaged-iterate objective gap
+Rule 1, D = 0.5
+Rule 2, D = 0.5
+Rule 1, D = 0.7
+Rule 2, D = 0.7
+Rule 1, D = 1
+Rule 2, D = 1
+Rule 1, D = 1.5
+Rule 2, D = 1.5
+Rule 1, D = 2
+Rule 2, D = 2
+Rule 1, D = 3
+Rule 2, D = 3
+
+1750
+
+0
+
+3
+
+10
+
+10
+
+1
+
+10
+
+0
+
+10
+
+1
+
+10
+
+2
+
+10
+
+3
+
+10
+
+4
+
+250
+
+500
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+1500
+
+leu (B=1) EGM Rules 1--3: averaged-iterate objective gap
+Rule 1, D = 0.5
+Rule 2, D = 0.5
+Rule 1, D = 0.7
+Rule 2, D = 0.7
+Rule 1, D = 1
+Rule 2, D = 1
+Rule 1, D = 1.5
+Rule 2, D = 1.5
+Rule 1, D = 2
+Rule 2, D = 2
+Rule 1, D = 3
+Rule 2, D = 3
+
+1750
+
+10
+
+0
+
+10
+
+1
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+1500
+
+mushrooms (B=32) EGM Rules 1--3: step size
+Rule 1, D = 0.5
+Rule 2, D = 0.5
+Rule 1, D = 0.7
+Rule 2, D = 0.7
+Rule 1, D = 1
+Rule 2, D = 1
+Rule 1, D = 1.5
+Rule 2, D = 1.5
+Rule 1, D = 2
+Rule 2, D = 2
+Rule 1, D = 3
+Rule 2, D = 3
+
+0
+
+250
+
+500
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+1500
+
+1750
+
+2000
+
+Rule 3, D = 0.5
+Rule 3, D = 0.7
+Rule 3, D = 1
+Rule 3, D = 1.5
+Rule 3, D = 2
+Rule 3, D = 3
+
+1750
+
+0
+
+10
+
+1
+
+10
+
+0
+
+10
+
+1
+
+250
+
+500
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+1500
+
+w8a (B=32) EGM Rules 1--3: step size
+Rule 1, D = 0.5
+Rule 2, D = 0.5
+Rule 1, D = 0.7
+Rule 2, D = 0.7
+Rule 1, D = 1
+Rule 2, D = 1
+Rule 1, D = 1.5
+Rule 2, D = 1.5
+Rule 1, D = 2
+Rule 2, D = 2
+Rule 1, D = 3
+Rule 2, D = 3
+
+2000
+
+0
+
+250
+
+500
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+1500
+
+1750
+
+2000
+
+Rule 3, D = 0.5
+Rule 3, D = 0.7
+Rule 3, D = 1
+Rule 3, D = 1.5
+Rule 3, D = 2
+Rule 3, D = 3
+
+1750
+
+0
+
+10
+
+1
+
+10
+
+2
+
+10
+
+3
+
+2000
+
+Rule 3, D = 0.5
+Rule 3, D = 0.7
+Rule 3, D = 1
+Rule 3, D = 1.5
+Rule 3, D = 2
+Rule 3, D = 3
+
+colon-cancer (B=1) EGM Rules 1--3: best-iterate objective gap
+Rule 1, D = 0.5
+Rule 2, D = 0.5
+Rule 3, D = 0.5
+Rule 1, D = 0.7
+Rule 2, D = 0.7
+Rule 3, D = 0.7
+Rule 1, D = 1
+Rule 2, D = 1
+Rule 3, D = 1
+Rule 1, D = 1.5
+Rule 2, D = 1.5
+Rule 3, D = 1.5
+Rule 1, D = 2
+Rule 2, D = 2
+Rule 3, D = 2
+Rule 1, D = 3
+Rule 2, D = 3
+Rule 3, D = 3
+
+0
+
+0
+
+10
+
+1
+
+10
+
+2
+
+250
+
+500
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+1500
+
+leu (B=1) EGM Rules 1--3: step size
+Rule 1, D = 0.5
+Rule 2, D = 0.5
+Rule 1, D = 0.7
+Rule 2, D = 0.7
+Rule 1, D = 1
+Rule 2, D = 1
+Rule 1, D = 1.5
+Rule 2, D = 1.5
+Rule 1, D = 2
+Rule 2, D = 2
+Rule 1, D = 3
+Rule 2, D = 3
+
+0
+
+2000
+
+250
+
+500
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+1500
+
+1750
+
+10
+
+0
+
+10
+
+1
+
+10
+
+2
+
+Rule 3, D = 0.5
+Rule 3, D = 0.7
+Rule 3, D = 1
+Rule 3, D = 1.5
+Rule 3, D = 2
+Rule 3, D = 3
+
+10
+
+1
+
+10
+
+2
+
+1750
+
+2000
+
+10
+
+3
+
+250
+
+500
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+1500
+
+1750
+
+2000
+
+colon-cancer (B=1) EGM Rules 1--3: averaged-iterate objective gap
+Rule 1, D = 0.5
+Rule 2, D = 0.5
+Rule 3, D = 0.5
+Rule 1, D = 0.7
+Rule 2, D = 0.7
+Rule 3, D = 0.7
+Rule 1, D = 1
+Rule 2, D = 1
+Rule 3, D = 1
+Rule 1, D = 1.5
+Rule 2, D = 1.5
+Rule 3, D = 1.5
+Rule 1, D = 2
+Rule 2, D = 2
+Rule 3, D = 2
+Rule 1, D = 3
+Rule 2, D = 3
+Rule 3, D = 3
+
+2000
+
+0
+
+Step size
+
+1
+
+500
+
+Step size
+
+10
+
+250
+
+Step size
+
+0
+
+10
+
+4
+
+2000
+
+Rule 3, D = 0.5
+Rule 3, D = 0.7
+Rule 3, D = 1
+Rule 3, D = 1.5
+Rule 3, D = 2
+Rule 3, D = 3
+
+Rule 3, D = 0.5
+Rule 3, D = 0.7
+Rule 3, D = 1
+Rule 3, D = 1.5
+Rule 3, D = 2
+Rule 3, D = 3
+
+f(xk* ) f *
+
+10
+
+leu (B=1) EGM Rules 1--3: best-iterate objective gap
+Rule 1, D = 0.5
+Rule 2, D = 0.5
+Rule 1, D = 0.7
+Rule 2, D = 0.7
+Rule 1, D = 1
+Rule 2, D = 1
+Rule 1, D = 1.5
+Rule 2, D = 1.5
+Rule 1, D = 2
+Rule 2, D = 2
+Rule 1, D = 3
+Rule 2, D = 3
+
+3
+
+10
+
+Step size
+
+0
+
+f(xk) f *
+
+500
+
+mushrooms (B=32) EGM Rules 1--3: averaged-iterate objective gap
+Rule 1, D = 0.5
+Rule 2, D = 0.5
+Rule 3, D = 0.5
+Rule 1, D = 0.7
+Rule 2, D = 0.7
+Rule 3, D = 0.7
+Rule 1, D = 1
+Rule 2, D = 1
+Rule 3, D = 1
+Rule 1, D = 1.5
+Rule 2, D = 1.5
+Rule 3, D = 1.5
+Rule 1, D = 2
+Rule 2, D = 2
+Rule 3, D = 2
+Rule 1, D = 3
+Rule 2, D = 3
+Rule 3, D = 3
+
+1
+
+f(xk) f *
+
+250
+
+f(xk) f *
+
+0
+
+10
+
+1
+
+10
+
+10
+
+4
+
+10
+
+10
+
+f(xk) f *
+
+f(xk* ) f *
+
+3
+
+10
+
+3
+
+10
+
+Rule 3, D = 0.5
+Rule 3, D = 0.7
+Rule 3, D = 1
+Rule 3, D = 1.5
+Rule 3, D = 2
+Rule 3, D = 3
+
+f(xk* ) f *
+
+2
+
+10
+
+w8a (B=32) EGM Rules 1--3: best-iterate objective gap
+Rule 1, D = 0.5
+Rule 2, D = 0.5
+Rule 1, D = 0.7
+Rule 2, D = 0.7
+Rule 1, D = 1
+Rule 2, D = 1
+Rule 1, D = 1.5
+Rule 2, D = 1.5
+Rule 1, D = 2
+Rule 2, D = 2
+Rule 1, D = 3
+Rule 2, D = 3
+
+2
+
+10
+
+f(xk* ) f *
+
+mushrooms (B=32) EGM Rules 1--3: best-iterate objective gap
+Rule 1, D = 0.5
+Rule 2, D = 0.5
+Rule 3, D = 0.5
+Rule 1, D = 0.7
+Rule 2, D = 0.7
+Rule 3, D = 0.7
+Rule 1, D = 1
+Rule 2, D = 1
+Rule 3, D = 1
+Rule 1, D = 1.5
+Rule 2, D = 1.5
+Rule 3, D = 1.5
+Rule 1, D = 2
+Rule 2, D = 2
+Rule 3, D = 2
+Rule 1, D = 3
+Rule 2, D = 3
+Rule 3, D = 3
+
+1
+
+10
+
+250
+
+500
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+1500
+
+colon-cancer (B=1) EGM Rules 1--3: step size
+Rule 1, D = 0.5
+Rule 2, D = 0.5
+Rule 1, D = 0.7
+Rule 2, D = 0.7
+Rule 1, D = 1
+Rule 2, D = 1
+Rule 1, D = 1.5
+Rule 2, D = 1.5
+Rule 1, D = 2
+Rule 2, D = 2
+Rule 1, D = 3
+Rule 2, D = 3
+
+0
+
+250
+
+500
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+1500
+
+1750
+
+2000
+
+Rule 3, D = 0.5
+Rule 3, D = 0.7
+Rule 3, D = 1
+Rule 3, D = 1.5
+Rule 3, D = 2
+Rule 3, D = 3
+
+1750
+
+2000
+
+“ for stochastic logistic regression. From left to right,
+Figure 8: Sensitivity of EGM Rules 1–3 to D
+the columns correspond to Mushrooms, W8a, Leu, and Colon Cancer. From top to bottom, the rows
+show the best-iterate function values, averaged-iterate function values, and step sizes.
+
+10
+
+1
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+1500
+
+1750
+
+2000
+
+0
+
+250
+
+500
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+1500
+
+1750
+
+10
+
+3
+
+10
+
+4
+
+10
+
+0
+
+10
+
+1
+
+10
+
+2
+
+10
+
+3
+
+10
+
+4
+
+10
+
+0
+
+10
+
+1
+
+10
+
+2
+
+10
+
+3
+
+colon-cancer (B=1) DA-EGM: best-iterate objective gap
+DA Method 1, D0 = 0.01
+DA Method 2, D0 = 0.01
+DA Method 1, D0 = 0.1
+DA Method 2, D0 = 0.1
+DA Method 1, D0 = 1
+DA Method 2, D0 = 1
+
+250
+
+500
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+1500
+
+1750
+
+2000
+
+0
+
+leu (B=1) DA-EGM: averaged-iterate objective gap
+DA Method 1, D0 = 0.01
+DA Method 2, D0 = 0.01
+DA Method 1, D0 = 0.1
+DA Method 2, D0 = 0.1
+DA Method 1, D0 = 1
+DA Method 2, D0 = 1
+
+10
+
+0
+
+10
+
+1
+
+10
+
+2
+
+250
+
+500
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+1500
+
+1750
+
+2000
+
+colon-cancer (B=1) DA-EGM: averaged-iterate objective gap
+DA Method 1, D0 = 0.01
+DA Method 2, D0 = 0.01
+DA Method 1, D0 = 0.1
+DA Method 2, D0 = 0.1
+DA Method 1, D0 = 1
+DA Method 2, D0 = 1
+
+2
+
+2
+
+2
+
+10
+
+1
+
+10
+
+0
+
+500
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+1500
+
+1750
+
+2000
+
+0
+
+mushrooms (B=32) DA-EGM: step size
+DA Method 1, D0 = 0.01
+DA Method 2, D0 = 0.01
+DA Method 1, D0 = 0.1
+DA Method 2, D0 = 0.1
+DA Method 1, D0 = 1
+DA Method 2, D0 = 1
+
+Step size
+
+10
+
+250
+
+10
+
+3
+
+10
+
+2
+
+10
+
+1
+
+10
+
+1
+
+0
+
+250
+
+500
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+1500
+
+1750
+
+2000
+
+250
+
+500
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+w8a (B=32) DA-EGM: step size
+DA Method 1, D0 = 0.01
+DA Method 1, D0 = 0.1
+DA Method 1, D0 = 1
+
+1500
+
+1750
+
+2000
+
+DA Method 2, D0 = 0.01
+DA Method 2, D0 = 0.1
+DA Method 2, D0 = 1
+
+0
+
+10
+
+1
+
+10
+
+0
+
+10
+
+1
+
+10
+
+2
+
+250
+
+500
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+leu (B=1) DA-EGM: step size
+DA Method 1, D0 = 0.01
+DA Method 1, D0 = 0.1
+DA Method 1, D0 = 1
+
+1500
+
+1750
+
+2000
+
+0
+
+DA Method 2, D0 = 0.01
+DA Method 2, D0 = 0.1
+DA Method 2, D0 = 1
+
+Step size
+
+0
+
+10
+
+10
+
+0
+
+Step size
+
+10
+
+2
+
+2000
+
+w8a (B=32) DA-EGM: averaged-iterate objective gap
+DA Method 1, D0 = 0.01
+DA Method 2, D0 = 0.01
+DA Method 1, D0 = 0.1
+DA Method 2, D0 = 0.1
+DA Method 1, D0 = 1
+DA Method 2, D0 = 1
+
+f(xk) f *
+
+0
+
+500
+
+3
+
+mushrooms (B=32) DA-EGM: averaged-iterate objective gap
+DA Method 1, D0 = 0.01
+DA Method 2, D0 = 0.01
+DA Method 1, D0 = 0.1
+DA Method 2, D0 = 0.1
+DA Method 1, D0 = 1
+DA Method 2, D0 = 1
+
+f(xk) f *
+
+10
+
+250
+
+1
+
+leu (B=1) DA-EGM: best-iterate objective gap
+DA Method 1, D0 = 0.01
+DA Method 2, D0 = 0.01
+DA Method 1, D0 = 0.1
+DA Method 2, D0 = 0.1
+DA Method 1, D0 = 1
+DA Method 2, D0 = 1
+
+f(xk) f *
+
+0
+
+10
+
+10
+
+10
+
+3
+
+10
+
+0
+
+f(xk* ) f *
+
+f(xk* ) f *
+
+2
+
+10
+
+10
+
+2
+
+f(xk* ) f *
+
+1
+
+10
+
+Step size
+
+w8a (B=32) DA-EGM: best-iterate objective gap
+DA Method 1, D0 = 0.01
+DA Method 2, D0 = 0.01
+DA Method 1, D0 = 0.1
+DA Method 2, D0 = 0.1
+DA Method 1, D0 = 1
+DA Method 2, D0 = 1
+10
+
+f(xk* ) f *
+
+mushrooms (B=32) DA-EGM: best-iterate objective gap
+DA Method 1, D0 = 0.01
+DA Method 2, D0 = 0.01
+DA Method 1, D0 = 0.1
+DA Method 2, D0 = 0.1
+DA Method 1, D0 = 1
+DA Method 2, D0 = 1
+
+0
+
+f(xk) f *
+
+10
+
+10
+
+1
+
+10
+
+0
+
+10
+
+1
+
+10
+
+2
+
+250
+
+500
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+1500
+
+1750
+
+2000
+
+colon-cancer (B=1) DA-EGM: step size
+DA Method 1, D0 = 0.01
+DA Method 2, D0 = 0.01
+DA Method 1, D0 = 0.1
+DA Method 2, D0 = 0.1
+DA Method 1, D0 = 1
+DA Method 2, D0 = 1
+
+0
+
+0
+
+250
+
+500
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+1500
+
+1750
+
+0
+
+2000
+
+250
+
+500
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+1500
+
+1750
+
+2000
+
+0
+
+250
+
+500
+
+750
+
+1000
+
+Iteration k
+
+1250
+
+1500
+
+1750
+
+2000
+
+Figure 9: Sensitivity of DA-EGM Methods 1 and 2 to D0 for stochastic logistic regression. From left
+to right, the columns correspond to Mushrooms, W8a, Leu, and Colon Cancer. From top to bottom,
+the rows show the best-iterate function values, averaged-iterate function values, and step sizes.
+
+35
+
+Preprint. Under review at ICLR 2027
+
+fq(xk* ) fq*
+
+1000
+
+2000
+
+3000
+
+2000
+
+3000
+
+4000
+
+3000
+
+4000
+
+UGM
+UGM with AdaGrad
+Projected AdaGrad-Norm
+DoG
+Ours (EGM Rule 1)
+
+10
+
+2
+
+10
+
+3
+
+10
+
+1
+
+10
+
+2
+
+UGM
+UGM with AdaGrad
+Projected AdaGrad-Norm
+DoG
+Ours (EGM Rule 1)
+
+0
+
+5000
+
+Ours (EGM Rule 2)
+Ours (EGM Rule 3)
+Ours (DA EGM Method 1)
+Ours (DA EGM Method 2)
+
+10
+
+1
+
+Ours (EGM Rule 2)
+Ours (EGM Rule 3)
+Ours (DA EGM Method 1)
+Ours (DA EGM Method 2)
+
+10
+
+1000
+
+2000
+
+3000
+
+4000
+
+Iteration k
+Hölder-smooth problem: step sizes (q = 1.5, = 0.5)
+
+10
+
+1
+
+10
+
+2
+
+UGM
+UGM with AdaGrad
+Projected AdaGrad-Norm
+DoG
+Ours (EGM Rule 1)
+
+1
+
+0
+
+Ours (EGM Rule 2)
+Ours (EGM Rule 3)
+Ours (DA EGM Method 1)
+Ours (DA EGM Method 2)
+
+0
+
+10
+
+1
+
+10
+
+2
+
+10
+
+14
+
+10
+
+11
+
+10
+
+8
+
+10
+
+5
+
+10
+
+2
+
+10
+
+1000
+
+2000
+
+Iteration k
+
+3000
+
+4000
+
+5000
+
+1000
+
+Ours (EGM Rule 2)
+Ours (EGM Rule 3)
+Ours (DA EGM Method 1)
+Ours (DA EGM Method 2)
+2000
+
+3000
+
+4000
+
+5000
+
+Iteration k
+Hölder-smooth problem: averaged-iterate objective gap (q = 2, = 1)
+UGM
+UGM with AdaGrad
+Projected AdaGrad-Norm
+DoG
+Ours (EGM Rule 1)
+
+5000
+
+2
+
+0
+
+UGM
+UGM with AdaGrad
+Projected AdaGrad-Norm
+DoG
+Ours (EGM Rule 1)
+0
+
+Step size
+
+2000
+
+1
+
+5000
+
+fq(xk) fq*
+1000
+
+Iteration k
+Hölder-smooth problem: step sizes (q = 1, = 0)
+
+0
+
+Step size
+10
+
+1000
+
+Ours (EGM Rule 2)
+Ours (EGM Rule 3)
+Ours (DA EGM Method 1)
+Ours (DA EGM Method 2)
+
+10
+
+Iteration k
+Hölder-smooth problem: averaged-iterate objective gap (q = 1.5, = 0.5)
+
+Ours (EGM Rule 2)
+Ours (EGM Rule 3)
+Ours (DA EGM Method 1)
+Ours (DA EGM Method 2)
+
+Step size
+
+10
+
+UGM
+UGM with AdaGrad
+Projected AdaGrad-Norm
+DoG
+Ours (EGM Rule 1)
+0
+
+5000
+
+1
+
+0
+
+10
+
+2
+
+Iteration k
+Hölder-smooth problem: averaged-iterate objective gap (q = 1, = 0)
+UGM
+UGM with AdaGrad
+Projected AdaGrad-Norm
+DoG
+Ours (EGM Rule 1)
+
+10
+
+4000
+
+10
+
+1
+
+Ours (EGM Rule 2)
+Ours (EGM Rule 3)
+Ours (DA EGM Method 1)
+Ours (DA EGM Method 2)
+
+fq(xk) fq*
+
+0
+
+fq(xk) fq*
+
+10
+
+fq(xk* ) fq*
+
+1
+
+Ours (EGM Rule 2)
+Ours (EGM Rule 3)
+Ours (DA EGM Method 1)
+Ours (DA EGM Method 2)
+
+fq(xk* ) fq*
+
+10
+
+UGM
+UGM with AdaGrad
+Projected AdaGrad-Norm
+DoG
+Ours (EGM Rule 1)
+
+Hölder-smooth problem: best-iterate objective gap (q = 2, = 1)
+
+Hölder-smooth problem: best-iterate objective gap (q = 1.5, = 0.5)
+
+Hölder-smooth problem: best-iterate objective gap (q = 1, = 0)
+
+0
+
+1000
+
+2000
+
+Iteration k
+
+3000
+
+4000
+
+5000
+
+1000
+
+2000
+
+3000
+
+4000
+
+Iteration k
+Hölder-smooth problem: step sizes (q = 2, = 1)
+UGM
+UGM with AdaGrad
+Projected AdaGrad-Norm
+DoG
+Ours (EGM Rule 1)
+
+5000
+
+Ours (EGM Rule 2)
+Ours (EGM Rule 3)
+Ours (DA EGM Method 1)
+Ours (DA EGM Method 2)
+
+1
+
+0
+
+1000
+
+2000
+
+Iteration k
+
+3000
+
+4000
+
+5000
+
+Figure 10: Results for the Hölder-smooth polyhedral feasibility problem (stochastic). From top to
+bottom, the rows show the best-iterate objective function gaps, averaged-iterate objective function
+gaps, and step sizes. The columns correspond to q = 1, q = 1.5, and q = 2, respectively.
+The objective function gap values evaluated at both the best-iterate and the averaged-iterate and also
+the step sizes are presented in Figure 7. For the averaged-iterate plot, our algorithms perform better
+on the colon-cancer and leukemia datasets, whereas Projected AdaGrad-Norm performs better on the
+mushrooms and w8a datasets.
+“ across the different datasets.
+Figure 8 illustrates the sensitivity of EGM Rules 1–3 to the choice of D
+“ = 0.5. For the leu
+For the mushrooms and w8a datasets, all three EGM rules perform well with D
+“ = 2 and D
+“ = 3, respectively. For the DA
+and colon-cancer datasets, Rule 3 performs well with D
+EGM methods, Figure 9 shows that all tested values of D0 yield relatively similar performance across
+the datasets, although DA EGM Method 1 with D0 = 0.1 performs slightly better on the leu dataset.
+Hölder-smooth polyhedral feasibility problem. In our experiments, we use n = 1000 inequality
+constraints, an optimization-variable dimension of d = 1000, and a Euclidean-ball radius of R = 1.
+We consider three values of q, namely, q ∈ {1, 1.5, 2}. The same realization of the generated data is
+used for all three values of q, so only the smoothness of the objective changes across the experiments.
+Figure 10 shows the objective function gaps evaluated at the best and averaged iterates, along with
+the corresponding step sizes for all methods. Our algorithms perform comparably to the benchmark
+methods and, in most cases, achieve slightly smaller objective function gaps. The only exception is
+the averaged-iterate result for q = 2, for which UGM with AdaGrad and DoG perform slightly better.
+Figure 11 illustrates the sensitivity of EGM Rules 1–3 to the choice of “
+D. For the best iterate, Rule 1
+“
+with D = 1 performs well for the Hölder exponents ν = 0 and ν = 0.5, whereas Rules 2 and 3 with
+“ = 1 perform well for ν = 1. For the averaged iterate, Rule 2 with D
+“ = 1.5 performs well for
+D
+“ = 2 performs well for ν = 0.5, and Rule 3 with D
+“ = 2 or 3 performs well for
+ν = 0, Rule 1 with D
+ν = 1. For the DA EGM methods, Figure 12 shows that Method 1 with D0 = 1 performs well for
+the best iterate across all smoothness regimes. For the averaged iterate, Method 1 with D0 = 10−2
+performs slightly better across all smoothness regimes, although its performance remains comparable
+to that obtained with the other choices of D0 .
+Min-max dual formulation of a constrained ℓ2 -regression problem. In our experiments, we
+considered the matrix A ∈ Rm×n with m = 10000 and n = 8000. The entries of the matrix A,
+36
+
+Preprint. Under review at ICLR 2027
+
+EGM Rules 1--3: best-iterate objective gap (q=1.5, nu=0.5)
+
+EGM Rules 1--3: best-iterate objective gap (q=1, nu=0)
+
+Step size
+
+10
+
+2
+
+EGM Rules 1--3: best-iterate objective gap (q=2, nu=1)
+10
+
+1
+
+3000
+
+4000
+
+1000
+
+2000
+
+Iteration k
+
+3000
+
+EGM Rules 1--3: step size (q=1, nu=0)
+EGM Rule 2, D = 0.5
+EGM Rule 2, D = 0.7
+EGM Rule 2, D = 1
+EGM Rule 2, D = 1.5
+EGM Rule 2, D = 2
+EGM Rule 2, D = 3
+
+EGM Rule 1, D = 0.5
+EGM Rule 1, D = 0.7
+EGM Rule 1, D = 1
+EGM Rule 1, D = 1.5
+EGM Rule 1, D = 2
+EGM Rule 1, D = 3
+
+1
+
+4000
+
+Iteration k
+
+3000
+
+4000
+
+2000
+
+Iteration k
+
+EGM Rule 3, D = 0.5
+EGM Rule 3, D = 0.7
+EGM Rule 3, D = 1
+EGM Rule 3, D = 1.5
+EGM Rule 3, D = 2
+EGM Rule 3, D = 3
+
+10
+
+2
+
+3000
+
+4000
+
+EGM Rule 1, D = 0.5
+EGM Rule 1, D = 0.7
+EGM Rule 1, D = 1
+EGM Rule 1, D = 1.5
+EGM Rule 1, D = 2
+EGM Rule 1, D = 3
+
+5000
+
+0
+
+EGM Rules 1--3: averaged-iterate objective gap (q=1.5, nu=0.5)
+
+10
+
+1
+
+10
+
+2
+
+EGM Rule 1, D = 0.5
+EGM Rule 1, D = 0.7
+EGM Rule 1, D = 1
+EGM Rule 1, D = 1.5
+EGM Rule 1, D = 2
+EGM Rule 1, D = 3
+0
+
+10
+
+10
+
+10
+2000
+
+1000
+
+fq(xk* ) fq*
+
+fq(xk* ) fq*
+
+EGM Rule 3, D = 0.5
+EGM Rule 3, D = 0.7
+EGM Rule 3, D = 1
+EGM Rule 3, D = 1.5
+EGM Rule 3, D = 2
+EGM Rule 3, D = 3
+
+3
+
+1000
+
+0
+
+5000
+
+2
+
+0
+
+3
+
+10
+
+5000
+
+EGM Rule 2, D = 0.5
+EGM Rule 2, D = 0.7
+EGM Rule 2, D = 1
+EGM Rule 2, D = 1.5
+EGM Rule 2, D = 2
+EGM Rule 2, D = 3
+
+EGM Rule 2, D = 0.5
+EGM Rule 2, D = 0.7
+EGM Rule 2, D = 1
+EGM Rule 2, D = 1.5
+EGM Rule 2, D = 2
+EGM Rule 2, D = 3
+
+1000
+
+2000
+
+Iteration k
+
+EGM Rule 3, D = 0.5
+EGM Rule 3, D = 0.7
+EGM Rule 3, D = 1
+EGM Rule 3, D = 1.5
+EGM Rule 3, D = 2
+EGM Rule 3, D = 3
+3000
+
+EGM Rules 1--3: step size (q=1.5, nu=0.5)
+EGM Rule 2, D = 0.5
+EGM Rule 2, D = 0.7
+EGM Rule 2, D = 1
+EGM Rule 2, D = 1.5
+EGM Rule 2, D = 2
+EGM Rule 2, D = 3
+
+EGM Rule 1, D = 0.5
+EGM Rule 1, D = 0.7
+EGM Rule 1, D = 1
+EGM Rule 1, D = 1.5
+EGM Rule 1, D = 2
+EGM Rule 1, D = 3
+
+1
+
+4000
+
+3
+
+0
+
+1000
+
+2000
+
+Iteration k
+
+3000
+
+4000
+
+10
+
+1
+
+10
+
+2
+
+1000
+
+EGM Rule 1, D = 0.5
+EGM Rule 1, D = 0.7
+EGM Rule 1, D = 1
+EGM Rule 1, D = 1.5
+EGM Rule 1, D = 2
+EGM Rule 1, D = 3
+
+5000
+
+EGM Rule 3, D = 0.5
+EGM Rule 3, D = 0.7
+EGM Rule 3, D = 1
+EGM Rule 3, D = 1.5
+EGM Rule 3, D = 2
+EGM Rule 3, D = 3
+
+2
+
+5000
+
+EGM Rule 2, D = 0.5
+EGM Rule 2, D = 0.7
+EGM Rule 2, D = 1
+EGM Rule 2, D = 1.5
+EGM Rule 2, D = 2
+EGM Rule 2, D = 3
+2000
+
+Iteration k
+
+EGM Rule 3, D = 0.5
+EGM Rule 3, D = 0.7
+EGM Rule 3, D = 1
+EGM Rule 3, D = 1.5
+EGM Rule 3, D = 2
+EGM Rule 3, D = 3
+3000
+
+4000
+
+5000
+
+EGM Rules 1--3: averaged-iterate objective gap (q=2, nu=1)
+
+fq(xk) fq*
+
+Iteration k
+
+EGM Rule 1, D = 0.5
+EGM Rule 1, D = 0.7
+EGM Rule 1, D = 1
+EGM Rule 1, D = 1.5
+EGM Rule 1, D = 2
+EGM Rule 1, D = 3
+
+0
+
+Step size
+
+0
+
+10
+
+2000
+
+EGM Rules 1--3: averaged-iterate objective gap (q=1, nu=0)
+EGM Rule 1, D = 0.5
+EGM Rule 2, D = 0.5
+EGM Rule 3, D = 0.5
+EGM Rule 1, D = 0.7
+EGM Rule 2, D = 0.7
+EGM Rule 3, D = 0.7
+EGM Rule 1, D = 1
+EGM Rule 2, D = 1
+EGM Rule 3, D = 1
+EGM Rule 1, D = 1.5
+EGM Rule 2, D = 1.5
+EGM Rule 3, D = 1.5
+EGM Rule 1, D = 2
+EGM Rule 2, D = 2
+EGM Rule 3, D = 2
+EGM Rule 1, D = 3
+EGM Rule 2, D = 3
+EGM Rule 3, D = 3
+
+1
+
+10
+
+1000
+
+EGM Rule 3, D = 0.5
+EGM Rule 3, D = 0.7
+EGM Rule 3, D = 1
+EGM Rule 3, D = 1.5
+EGM Rule 3, D = 2
+EGM Rule 3, D = 3
+
+fq(xk) fq*
+
+fq(xk) fq*
+
+0
+
+EGM Rule 2, D = 0.5
+EGM Rule 2, D = 0.7
+EGM Rule 2, D = 1
+EGM Rule 2, D = 1.5
+EGM Rule 2, D = 2
+EGM Rule 2, D = 3
+
+Step size
+
+fq(xk* ) fq*
+
+EGM Rule 1, D = 0.5
+EGM Rule 1, D = 0.7
+EGM Rule 1, D = 1
+EGM Rule 1, D = 1.5
+EGM Rule 1, D = 2
+EGM Rule 1, D = 3
+
+2
+
+10
+
+10
+
+1
+
+1
+
+10
+
+10
+
+10
+
+10
+
+1
+
+10
+
+0
+
+10
+
+1
+
+10
+
+2
+
+10
+
+3
+
+EGM Rule 2, D = 0.5
+EGM Rule 2, D = 0.7
+EGM Rule 2, D = 1
+EGM Rule 2, D = 1.5
+EGM Rule 2, D = 2
+EGM Rule 2, D = 3
+
+1000
+
+2000
+
+Iteration k
+
+EGM Rule 3, D = 0.5
+EGM Rule 3, D = 0.7
+EGM Rule 3, D = 1
+EGM Rule 3, D = 1.5
+EGM Rule 3, D = 2
+EGM Rule 3, D = 3
+3000
+
+EGM Rules 1--3: step size (q=2, nu=1)
+EGM Rule 2, D = 0.5
+EGM Rule 2, D = 0.7
+EGM Rule 2, D = 1
+EGM Rule 2, D = 1.5
+EGM Rule 2, D = 2
+EGM Rule 2, D = 3
+
+EGM Rule 1, D = 0.5
+EGM Rule 1, D = 0.7
+EGM Rule 1, D = 1
+EGM Rule 1, D = 1.5
+EGM Rule 1, D = 2
+EGM Rule 1, D = 3
+
+5000
+
+0
+
+1000
+
+2000
+
+Iteration k
+
+3000
+
+4000
+
+5000
+
+EGM Rule 3, D = 0.5
+EGM Rule 3, D = 0.7
+EGM Rule 3, D = 1
+EGM Rule 3, D = 1.5
+EGM Rule 3, D = 2
+EGM Rule 3, D = 3
+
+4000
+
+5000
+
+“ for the stochastic Hölder problem. From left to right,
+Figure 11: Sensitivity of EGM Rules 1–3 to D
+the columns correspond to q = 1, q = 1.5, and q = 2. From top to bottom, the rows show the
+best-iterate function-value gaps, averaged-iterate function-value gaps, and step sizes.
+
+0
+
+1000
+
+2000
+
+Iteration k
+
+3000
+
+4000
+
+0
+
+1
+
+0
+
+10
+
+1
+
+10
+
+2
+
+10
+
+3
+
+1000
+
+2000
+
+Iteration k
+
+3000
+
+4000
+
+10
+
+1
+
+10
+
+2
+
+1000
+
+DA-EGM Method 2, D0 = 10 2
+DA-EGM Method 2, D0 = 10 1
+DA-EGM Method 2, D0 = 1
+2000
+
+Iteration k
+
+3000
+
+4000
+
+1
+
+10
+
+2
+
+10
+
+3
+
+0
+
+DA-EGM Methods 1 and 2: effective step size (q=1, nu=0)
+DA-EGM Method 1, D0 = 10 2
+DA-EGM Method 2, D0 = 10 2
+DA-EGM Method 1, D0 = 10 1
+DA-EGM Method 2, D0 = 10 1
+DA-EGM Method 1, D0 = 1
+DA-EGM Method 2, D0 = 1
+
+0
+
+1000
+
+2000
+
+Iteration k
+
+3000
+
+4000
+
+5000
+
+DA-EGM Method 1, D0 = 10 2
+DA-EGM Method 1, D0 = 10 1
+DA-EGM Method 1, D0 = 1
+
+5000
+
+0
+
+DA-EGM Methods 1 and 2: averaged-iterate objective gap (q=1.5, nu=0.5)
+DA-EGM Method 1, D0 = 10 2
+DA-EGM Method 2, D0 = 10 2
+DA-EGM Method 1, D0 = 10 1
+DA-EGM Method 2, D0 = 10 1
+DA-EGM Method 1, D0 = 1
+DA-EGM Method 2, D0 = 1
+
+5000
+
+Step size
+
+10
+
+fq(xk* ) fq*
+
+5000
+
+fq(xk) fq*
+
+fq(xk) fq*
+Step size
+
+10
+
+2
+
+DA-EGM Method 1, D0 = 10 2
+DA-EGM Method 1, D0 = 10 1
+DA-EGM Method 1, D0 = 1
+
+2
+
+0
+
+1
+
+10
+
+DA-EGM Methods 1 and 2: best-iterate objective gap (q=2, nu=1)
+10
+
+1
+
+DA-EGM Methods 1 and 2: averaged-iterate objective gap (q=1, nu=0)
+DA-EGM Method 1, D0 = 10 2
+DA-EGM Method 2, D0 = 10 2
+DA-EGM Method 1, D0 = 10 1
+DA-EGM Method 2, D0 = 10 1
+DA-EGM Method 1, D0 = 1
+DA-EGM Method 2, D0 = 1
+10
+
+1
+
+10
+
+1
+
+10
+
+2
+
+1000
+
+DA-EGM Method 2, D0 = 10 2
+DA-EGM Method 2, D0 = 10 1
+DA-EGM Method 2, D0 = 1
+2000
+
+Iteration k
+
+3000
+
+4000
+
+5000
+
+DA-EGM Methods 1 and 2: averaged-iterate objective gap (q=2, nu=1)
+DA-EGM Method 1, D0 = 10 2
+DA-EGM Method 2, D0 = 10 2
+DA-EGM Method 1, D0 = 10 1
+DA-EGM Method 2, D0 = 10 1
+DA-EGM Method 1, D0 = 1
+DA-EGM Method 2, D0 = 1
+
+fq(xk) fq*
+
+10
+
+10
+
+10
+
+1
+
+10
+
+0
+
+10
+
+1
+
+10
+
+2
+
+1000
+
+2000
+
+Iteration k
+
+3000
+
+4000
+
+5000
+
+0
+
+DA-EGM Methods 1 and 2: effective step size (q=1.5, nu=0.5)
+DA-EGM Method 1, D0 = 10 2
+DA-EGM Method 2, D0 = 10 2
+DA-EGM Method 1, D0 = 10 1
+DA-EGM Method 2, D0 = 10 1
+DA-EGM Method 1, D0 = 1
+DA-EGM Method 2, D0 = 1
+Step size
+
+10
+
+DA-EGM Methods 1 and 2: best-iterate objective gap (q=1.5, nu=0.5)
+
+fq(xk* ) fq*
+
+fq(xk* ) fq*
+
+DA-EGM Methods 1 and 2: best-iterate objective gap (q=1, nu=0)
+DA-EGM Method 1, D0 = 10 2
+DA-EGM Method 2, D0 = 10 2
+DA-EGM Method 1, D0 = 10 1
+DA-EGM Method 2, D0 = 10 1
+DA-EGM Method 1, D0 = 1
+DA-EGM Method 2, D0 = 1
+
+0
+
+1000
+
+2000
+
+Iteration k
+
+3000
+
+4000
+
+5000
+
+10
+
+0
+
+10
+
+1
+
+10
+
+2
+
+1000
+
+2000
+
+Iteration k
+
+3000
+
+4000
+
+5000
+
+DA-EGM Methods 1 and 2: effective step size (q=2, nu=1)
+DA-EGM Method 1, D0 = 10 2
+DA-EGM Method 2, D0 = 10 2
+DA-EGM Method 1, D0 = 10 1
+DA-EGM Method 2, D0 = 10 1
+DA-EGM Method 1, D0 = 1
+DA-EGM Method 2, D0 = 1
+
+0
+
+1000
+
+2000
+
+Iteration k
+
+3000
+
+4000
+
+5000
+
+Figure 12: Sensitivity of DA-EGM Methods 1 and 2 to D0 for the stochastic Hölder problem. From
+left to right, the columns correspond to q = 1, q = 1.5, and q = 2. From top to bottom, the rows
+show the best-iterate function-value gaps, averaged-iterate function-value gaps, and step sizes.
+
+37
+
+Preprint. Under review at ICLR 2027
+
+Stochastic min-max DA-EGM: averaged primal-dual gap
+DA Method 1, D0 = 0.01
+DA Method 2, D0 = 0.01
+DA Method 1, D0 = 0.1
+DA Method 2, D0 = 0.1
+DA Method 1, D0 = 1
+DA Method 2, D0 = 1
+
+10
+
+Primal-dual gap at (xk, yk)
+
+10
+
+3
+
+Rule 1, D = 0.5
+Rule 1, D = 0.7
+Rule 1, D = 1
+Rule 1, D = 1.5
+Rule 1, D = 2
+Rule 1, D = 3
+
+2
+
+10
+
+3
+
+10
+
+4
+
+10
+
+10
+
+5
+
+10
+
+6
+
+1
+
+Rule 3, D = 0.5
+Rule 3, D = 0.7
+Rule 3, D = 1
+Rule 3, D = 1.5
+Rule 3, D = 2
+Rule 3, D = 3
+10
+
+2
+
+10
+
+Iteration k
+
+3
+
+10
+
+Stochastic min-max EGM Rules 1--3: step size
+Rule 1, D = 0.5
+Rule 2, D = 0.5
+Rule 1, D = 0.7
+Rule 2, D = 0.7
+Rule 1, D = 1
+Rule 2, D = 1
+Rule 1, D = 1.5
+Rule 2, D = 1.5
+Rule 1, D = 2
+Rule 2, D = 2
+Rule 1, D = 3
+Rule 2, D = 3
+
+Step size
+
+10
+
+0
+
+Rule 2, D = 0.5
+Rule 2, D = 0.7
+Rule 2, D = 1
+Rule 2, D = 1.5
+Rule 2, D = 2
+Rule 2, D = 3
+
+0
+
+2000
+
+4000
+
+Iteration k
+
+6000
+
+3
+
+10
+
+2
+
+10
+
+Rule 3, D = 0.5
+Rule 3, D = 0.7
+Rule 3, D = 1
+Rule 3, D = 1.5
+Rule 3, D = 2
+Rule 3, D = 3
+
+8000
+
+10
+
+4
+
+Step size
+
+Primal-dual gap at (xk, yk)
+
+Stochastic min-max EGM Rules 1--3: averaged primal-dual gap
+
+10
+
+1
+
+10
+
+2
+
+10
+
+3
+
+10
+
+4
+
+10
+
+5
+
+0
+
+10
+
+0
+
+10000
+
+1
+
+10
+
+2
+
+10
+
+Iteration k
+
+3
+
+10
+
+4
+
+Stochastic min-max DA-EGM: effective step size
+DA Method 1, D0 = 0.01
+DA Method 2, D0 = 0.01
+DA Method 1, D0 = 0.1
+DA Method 2, D0 = 0.1
+DA Method 1, D0 = 1
+DA Method 2, D0 = 1
+
+2000
+
+4000
+
+Iteration k
+
+6000
+
+8000
+
+10000
+
+Figure 13: Sensitivity results for the stochastic least-squares min–max problem. The left column
+“ and the right column shows DA-EGM Methods 1 and 2 for
+shows EGM Rules 1–3 for varying D,
+varying D0 . The first row presents the variational-inequality gaps, and the second row presents the
+corresponding step sizes.
+denoted by Aij , are sampled independently and identically from the uniform distribution U [0, 1). We
+generate a target vector xtar that satisfies ∥xtar ∥2 = 1.5 and we set
+b = Axtar + ξ,
+∥ξ∥2 = 0.05∥Axtar ∥2 .
+Thus, the generating target lies outside the feasible ball, while the additive perturbation prevents a
+trivial exact fit.
+Next, we discuss about the construction of the stochastic VI mapping. Following Nesterov &
+Nemirovski (2013, Section 3.6.6), we construct an unbiased stochastic estimate of the VI mapping
+using importance sampling. Let ω = (I, J) denote the sampled indices. For x ̸= 0 and y ̸= 0, we
+sample I ∈ {1, . . . , m} and J ∈ {1, . . . , n} independently according to
+|yi |
+P(I = i | y) =
+,
+i ∈ {1, . . . , m},
+∥y∥1
+|xj |
+,
+j ∈ {1, . . . , n}.
+P(J = j | x) =
+∥x∥1
+We then define the stochastic matrix-vector product estimators
+‘
+⊤ y = ∥y∥ sign(y )A⊤ ,
+A
+1
+I
+I,:
+
+” = ∥x∥1 sign(xJ )A:,J .
+Ax
+When x = 0 or y = 0, the corresponding estimator is defined to be zero. These estimators are
+conditionally unbiased because
+m
+m
+h
+i X
+X
+|yi |
+⊤
+⊤
+‘
+⊤
+E A y|y =
+∥y∥1 sign(yi )Ai,: =
+y i A⊤
+i,: = A y,
+∥y∥
+1
+i=1
+i=1
+n
+n
+î
+ó X
+X
+|xj |
+”|x =
+E Ax
+∥x∥1 sign(xj )A:,j =
+xj A:,j = Ax.
+∥x∥1
+j=1
+j=1
+
+Consequently, we define the stochastic VI mapping by
+ñ
+ô
+‘
+⊤y
+A
+“
+F ([x, y], ω) :=
+.
+”
+b − Ax
+38
+
+Preprint. Under review at ICLR 2027
+
+It follows that
+î
+ó ï A⊤ y ò
+“
+E F ([x, y], ω) | x, y =
+= F ([x, y]).
+b − Ax
+Hence, the stochastic mapping oracle is unbiased. Each oracle call accesses only one row and one
+column of A and has an arithmetic cost of O(m + n). By contrast, evaluating the exact mapping
+using the full matrix-vector products has a cost of O(mn) for a dense matrix.
+For a feasible averaged point (b
+xt , ybt ) at iteration k for any k ≥ 0, we evaluate the primal-dual gap
+function as
+Gap(b
+xt , ybt ) := max ⟨Ab
+xt − b, y⟩ − min ⟨Ax − b, ybt ⟩ .
+∥y∥2 ≤1
+
+∥x∥2 ≤1
+
+Both optimization problems admit closed-form solutions. In particular, we obtain
+max ⟨Ab
+xt − b, y⟩ = ∥Ab
+xt − b∥2 ,
+
+∥y∥2 ≤1
+
+min ⟨Ax − b, ybt ⟩ = − A⊤ ybt 2 − ⟨b, ybt ⟩ .
+
+∥x∥2 ≤1
+
+Therefore, the primal-dual gap is evaluated exactly as
+Gap(b
+xt , ybt ) = ∥Ab
+xt − b∥2 + A⊤ ybt 2 + ⟨b, ybt ⟩ .
+The exact full matrix-vector products in this expression are used only to evaluate the reported
+primal-dual gap and are not used in the stochastic algorithmic updates.
+“ and
+We present an ablation study on the sensitivity of EGM and DA EGM to the initialization D
+“ = 3 yields a slightly smaller
+D0 , respectively, in Figure 13. The results show that Rule 2 with D
+primal–dual gap. For DA EGM, all tested initializations eventually achieve similar performance.
+Bilinear saddle-point problem.
+
+For the saddle-point problem we set
+
+M = 10,
+
+β = 0.5,
+
+and
+
+σ = 0.1.
+
+Next, we show that the mapping F satisfies Assumption 2.2. For simplicity, let us denote z = [x, y].
+We see that the mapping F consists of a 1-Hölder smooth part F1 and a 0-Hölder nonsmooth part F0 .
+Hence, we can write
+F (z) = F1 (z) + F0 (z)
+
+where F1 (z) = M [y, −x]
+
+and F0 (z) = β[sign(x), sign(y)].
+
+We see that
+∥F1 (z) − F1 (z ′ )∥2 = M ∥z − z ′ ∥2
+which shows that F1 is 1-Hölder continuous and by Lemma 2.3, we see that H1 = M and we obtain
+LF1 (δ1 ) = M.
+For the mapping F0 , we see that
+
+√
+∥F0 (z) − F0 (z ′ )∥2 ≤ 2 2β.
+
+√
+Hence by Lemma 2.3, H0 = 2 2β, and we see that
+√
+(2 2β)2
+2β 2
+LF0 (δ0 ) =
+=
+.
+4δ0
+δ0
+By Lemma C.2(iii), we can take δ = δ1 + δ0 , and obtain an admissible continuity modulus for
+F = F1 + F0 as
+2β 2
+.
+δ0
+Since, the Lipschitz component F1 requires no additive approximation error, the full δ-budget can be
+assigned to F0 , giving δ0 = δ. Thus, an admissible continuity modulus for the complete mapping is
+LF (δ) = L1 (δ1 ) + L0 (δ0 ) = M +
+
+LF (δ) = M +
+
+39
+
+2β 2
+.
+δ
+
+Preprint. Under review at ICLR 2027
+
+EGM Rule 1: residual function value
+D=2
+D=1
+D = 0.5
+
+100
+
+10 1
+
+10 2
+
+EGM Rule 2: residual function value
+D=2
+D=1
+D = 0.5
+
+101
+
+Residual Function Value
+
+Residual Function Value
+
+Bilinear saddle-point problem
+D = 0.1
+D = 0.08
+D = 0.05
+
+Bilinear saddle-point problem
+D = 0.1
+D = 0.08
+D = 0.05
+
+100
+
+10 1
+
+10 2
+
+EGM Rule 3: residual function value
+
+101
+
+Residual Function Value
+
+Bilinear saddle-point problem
+101
+
+D=2
+D=1
+D = 0.5
+
+D = 0.1
+D = 0.08
+D = 0.05
+
+80000
+
+100000
+
+100
+
+10 1
+
+10 2
+
+10 3
+
+10 3
+
+10 3
+0
+
+20000
+
+40000
+
+Iteration k
+
+Bilinear saddle-point problem
+
+60000
+
+80000
+
+100000
+
+0
+
+EGM Rule 1: step size
+
+40000
+
+Iteration k
+
+Bilinear saddle-point problem
+
+D=2
+D=1
+D = 0.5
+
+10 1
+
+20000
+
+D = 0.1
+D = 0.08
+D = 0.05
+
+60000
+
+80000
+
+100000
+
+D=2
+D=1
+D = 0.5
+
+10 1
+
+20000
+
+40000
+
+Iteration k
+
+60000
+
+80000
+
+100000
+
+Iteration k
+
+60000
+
+EGM Rule 3: step size
+D=2
+D=1
+D = 0.5
+
+D = 0.1
+D = 0.08
+D = 0.05
+
+80000
+
+100000
+
+Step size
+
+Step size
+
+Step size
+0
+
+40000
+
+Bilinear saddle-point problem
+
+10 2
+
+10 3
+
+10 3
+
+20000
+
+10 1
+
+D = 0.1
+D = 0.08
+D = 0.05
+
+10 2
+
+10 2
+
+10 4
+
+0
+
+EGM Rule 2: step size
+
+10 4
+
+10 3
+
+0
+
+20000
+
+40000
+
+Iteration k
+
+60000
+
+80000
+
+100000
+
+0
+
+20000
+
+40000
+
+Iteration k
+
+60000
+
+“ The first row shows the residual function values, and
+Figure 14: Sensitivity of EGM Rules 1–3 to D.
+the second row shows the corresponding step sizes.
+Bilinear saddle-point problem
+
+DA-EGM Method 1: residual function value
+D0 = 1e 10
+D0 = 1e 05
+D0 = 0.01
+
+Bilinear saddle-point problem
+
+D0 = 0.1
+D0 = 1
+
+DA-EGM Method 2: residual function value
+
+101
+
+Residual Function Value
+
+Residual Function Value
+
+101
+
+100
+
+10 1
+
+D0 = 1e 10
+D0 = 1e 05
+D0 = 0.01
+
+D0 = 0.1
+D0 = 1
+
+80000
+
+100000
+
+100
+
+10 1
+
+10 2
+
+10 2
+0
+
+20000
+
+40000
+
+Iteration k
+
+Bilinear saddle-point problem
+
+60000
+
+80000
+
+100000
+
+0
+
+DA-EGM Method 1: step size
+D0 = 1e 10
+D0 = 1e 05
+D0 = 0.01
+
+40000
+
+Iteration k
+
+Bilinear saddle-point problem
+D0 = 0.1
+D0 = 1
+
+60000
+
+DA-EGM Method 2: step size
+D0 = 1e 10
+D0 = 1e 05
+D0 = 0.01
+
+D0 = 0.1
+D0 = 1
+
+80000
+
+100000
+
+Step size
+
+10 1
+
+Step size
+
+10 1
+
+20000
+
+10 2
+
+10 2
+0
+
+20000
+
+40000
+
+Iteration k
+
+60000
+
+80000
+
+100000
+
+0
+
+20000
+
+40000
+
+Iteration k
+
+60000
+
+Figure 15: Sensitivity of DA-EGM Methods 1 and 2 to D0 . The first row shows the residual function
+values, and the second row shows the corresponding step sizes.
+
+Hence, the mapping F satisfies (δ, L)-continuity.
+Next, we show how the residual function is computed for the experimental evaluation. Let is denote
+the iterate at time t as zt = [xt , yt ] ∈ [−1, 1]2 . By the definition of the residual function (cf.
+relation (7)), we see that
+k
+
+1 X
+λt ⟨F (zt ), zt − z⟩
+z∈[−1,1] Λk
+t=1
+*
++
+k
+k
+1 X
+1 X
+=
+λt ⟨F (zt ), zt ⟩ + max 2 −
+λt F (zt ), z
+Λk t=1
+Λk t=1
+z∈[−1,1]
+
+ϵk =
+
+=
+
+max 2
+
+k
+k
+1 X
+1 X
+λt ⟨F (zt ), zt ⟩ +
+λt F (zt )
+Λk t=1
+Λk t=1
+
+40
+
+,
+1
+
+Preprint. Under review at ICLR 2027
+
+where the second equality follows because the support function of [−1, 1]2 is the ℓ1 norm. The first
+term on the right hand side of the preceding relation can be simplified as
+⟨F (zt ), zt ⟩ = (M yt + β sign(xt )) xt + (−M xt + β sign(yt )) yt = β (|xt | + |yt |) .
+Hence, we obtain the final expression of the residual as
+ϵk =
+
+k
+k
+k
+β X
+1 X
+1 X
+λt (|xt |+|yt |) +
+λt (M yt +β sign(xt )) +
+λt (−M xt +β sign(yt )) .
+Λk t=1
+Λk t=1
+Λk t=1
+
+Next, Figures 14 and 15 present the sensitivity of EGM and DA EGM to the initialization parameters
+“ and D0 , respectively. We see that D
+“ = 0.05 work well for EGM Rules 1 and 2, whereas D
+“ = 0.5
+D
+works well for Rules 3. DA EGM experiments are pretty insensitive to the choice of the initialization
+D0 for this problem.
+
+41
+
+

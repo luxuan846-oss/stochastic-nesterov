@@ -1,0 +1,2226 @@
+Variance-Reduced Stochastic Hessian-Driven Nesterov
+Acceleration with Adam-Style Preconditioning
+
+arXiv:2611.11277v1 [math.OC] 8 Nov 2026
+
+Yaxin Yu∗
+
+Long Chen†
+
+Minfu Feng∗
+
+Abstract
+Stochastic first-order methods use sampled gradients to reduce per-iteration costs,
+but estimation errors can slow convergence and, in some settings, cause divergence.
+To improve gradient accuracy while retaining acceleration, we develop scalar and diagonal versions of VR-Adam-SHANG for smooth stochastic convex optimization. The
+methods combine STORM-type recursive estimation, Adam-style preconditioning, and
+SHANG’s accelerated interpolation and correction, using at most two stochastic gradient
+evaluations per iteration without full-gradient refreshes. Under unbiased sampling,
+bounded variance, and mean-square smoothness of gradient noise, polynomial steps with
+prescribed initialization yield O(1/K) mean-square gradient-estimation error and√expected objective-gap bounds combining O(1/K 2 ) initial-energy decay with an O(1/ K)
+stochastic term after K iterations. These guarantees require neither monotonicity of
+the preconditioner nor a uniform positive lower bound on its eigenvalues. The analysis
+also establishes polynomial-step convergence of projected nonrecursive Adam-SHANG-s,
+filling a gap in its original theory. Experiments compare the methods at matched
+sample-gradient budgets. In every tested setting, at least one of the two versions achieves
+the lowest mean terminal objective gap among all compared methods.
+
+1
+
+Introduction
+
+Many optimization problems involve minimizing an expected objective whose gradient is
+costly to evaluate exactly. They can often be formulated as
+min f (x),
+
+x∈Rd
+
+f (x) := Eξ∼D [f (x, ξ)].
+
+(1)
+
+Here the objective f is convex and smooth, and we assume that a minimizer x⋆ exists.
+Examples include regularized logistic regression and convex learning from streaming data.
+Stochastic gradient descent (SGD) replaces the exact gradient by a sampled gradient [1]:
+xk+1 = xk − ηk ∇f (xk , ξk ).
+When the gradient-noise variance does not vanish near a minimizer, constant steps can leave
+a nonzero objective gap. Decreasing steps reduces the effect of noise but slows progress,
+∗
+School of Mathematics, Sichuan University, Chengdu, China (yaxin yu@stu.scu.edu.cn,
+fmf@scu.edu.cn).
+†
+Corresponding author. Department of Mathematics, University of California, Irvine, CA, USA
+(lchen7@uci.edu).
+
+1
+
+while larger batches increase the cost per iteration. Uneven curvature and gradient scales
+pose further difficulties. Acceleration, adaptive preconditioning, and variance reduction
+address these difficulties through momentum, gradient-dependent scaling, and more accurate
+gradient estimates, respectively. This paper combines variance reduction with acceleration
+and adaptive preconditioning, using recursive gradient estimates to drive both the accelerated
+updates and the preconditioner.
+Acceleration and noise stability. For smooth convex objectives with exact gradients,
+Nesterov acceleration [2] improves the worst-case objective-gap rate of gradient descent
+from O(1/K) to O(1/K 2 ) after K iterations. Simply replacing exact gradients by stochastic
+estimates in NAG need not preserve acceleration [3, 4]; standard Nesterov SGD can even
+diverge at step sizes for which SGD converges√[4]. Noise-aware accelerated methods achieve
+an O(1/K 2 ) deterministic term and an O(1/ K) stochastic term under bounded variance
+[5, 6]. Further acceleration results exploit least-squares structure [7] or multiplicative noise
+[8–10].
+The Hessian-driven Nesterov accelerated gradient (HNAG) flow [11] provides a Lyapunov
+framework for acceleration. SHANG and SHANG++ [12] use this structure to improve
+stability under multiplicative noise. SHANG uses a semi-implicit discretization; SHANG++
+adds damping. Their accelerated guarantees use a multiplicative-noise scaling assumption,
+under which the noise variance is bounded by a multiple of ∥∇f (xk )∥2 . We retain the
+accelerated update structure while allowing bounded-variance noise that need not vanish at
+a minimizer.
+Adaptive scaling. Adaptive methods use gradient history to accommodate heterogeneous
+gradient scales and feature frequencies. AdaGrad [13] accumulates squared gradients,
+whereas Adam [14] and AMSGrad [15] combine momentum with adaptive scaling based
+on exponentially averaged squared gradients. Shampoo [16] goes beyond diagonal scaling
+with structured matrix preconditioners. AcceleGrad [17] accelerates with adaptive scalar
+steps without knowing the smoothness constant, while diagonal adaptation is combined with
+acceleration for stochastic convex optimization in [18, 19]. Adam is a central motivation
+for this work: it combines momentum with coordinatewise scaling, allowing updates to
+respond to different gradient magnitudes across coordinates. Understanding how to retain
+this adaptation while proving convergence motivates the Adam-type methods below.
+Adam-HNAG [20] couples the HNAG flow with feedback based on squared gradients:
+gradient magnitudes drive the preconditioner update, and the inverse preconditioner scales
+the gradient response. This feedback balances changes in the metric against energy descent
+in the Lyapunov analysis. Adam-SHANG [21] extends this approach to stochastic gradients.
+Its synchronous variant, Adam-SHANG-s, uses the current gradient in both the direction
+and the preconditioner and thus is closer to Adam. The original analysis in [21], however,
+treats a lagged preconditioner and leaves convergence of the synchronous variant open.
+Variance reduction. Adaptive preconditioning changes how gradient estimates enter
+the updates, while variance reduction improves the estimates themselves by exploiting past
+information and correlated samples. For finite sums, SVRG [22] uses a reference point and
+its full gradient, while SAGA [23] stores component gradients. SARAH [24] and SPIDER
+2
+
+[25] update estimates through gradient differences, with periodic full-gradient or large-batch
+refreshes. STORM [26] replaces these refreshes by a damped recursion with 0 ≤ ρk < 1:
+
+gk+1 = ∇f (xk+1 , ξk+1 ) + ρk gk − ∇f (xk , ξk+1 ) .
+Here gk estimates ∇f (xk ), and both gradients use the same fresh sample or minibatch. The
+recursion reflects the bias–variance tradeoff in statistical learning [27, Section 7.3]: a biased
+estimate can have smaller mean-square error if the variance reduction outweighs the squared
+bias. Here the decomposition is conditional on the past. Let Uk = gk − ∇f (xk ) denote the
+gradient-estimation error. Unbiased sampling gives Ek Uk+1 = ρk Uk , where Ek conditions on
+the history before drawing ξk+1 . The conditional mean-square error therefore decomposes as
+Ek ∥Uk+1 ∥2 =
+
+ρ2k ∥Uk ∥2
+| {z }
+
+squared conditional bias
+
++ Ek ∥Uk+1 − ρk Uk ∥2 .
+|
+{z
+}
+
+(2)
+
+Vark (Uk+1 )
+
+Increasing ρk retains more past error but damps fresh noise through the factor 1 − ρk .
+Under mean-square smoothness of the gradient noise, the conditional second moment of the
+same-sample noise difference is at most O(∥xk+1 − xk ∥2 ). Thus small query motion—the
+distance between successive points where gradients are evaluated—and damped fresh noise
+together control the variance contribution. Neither gradient tables nor periodic refreshes are
+required.
+Variance reduction has already been combined with acceleration in Katyusha [28], Varag
+[29], and related methods [30, 31]. SUPER-ADAM [32], VRAdam [33], and MARS [34]
+combine recursive estimation with adaptive preconditioning and prove nonconvex stationarity
+guarantees. The closest convex comparison is µ2 -ExtraSGD [35], which combines recursive
+estimation, weighted averaging, and Euclidean extragradient steps to obtain the same
+objective-bound orders as in (3). It requires three stochastic gradient evaluations per
+iteration and does not incorporate adaptive scaling. Both versions of our method achieve
+these orders with at most two evaluations per iteration. At matched sample-gradient budgets,
+both attain lower mean terminal objective gaps than µ2 -ExtraSGD in our experiments.
+Contributions and scope. We develop scalar and diagonal versions of VR-Adam-SHANG,
+combining STORM-type recursive estimation, Adam-style preconditioning, and SHANG’s
+accelerated interpolation and correction. The main analytical challenge is a coupled recursion:
+the conditionally biased gradient estimate determines its own preconditioner and drives the
+query motion, which in turn governs subsequent estimation errors.
+1. We give a Lyapunov analysis under unbiased sampling, bounded variance, and meansquare smoothness of gradient noise. Compared with SHANG, it controls the dependence between the estimate and its preconditioner; compared with nonrecursive
+Adam-SHANG-s, it additionally handles the coupling between query motion and
+recursive estimation error. Gradient feedback in the preconditioner update bounds
+correction lengths, while projection bounds the auxiliary variable, jointly controlling
+query motion and the gradient-estimation error. Closing these coupled bounds is the
+main technical contribution.
+
+3
+
+2. With the prescribed initialization and polynomial steps, both versions achieve meansquare gradient-estimation error E∥gK − ∇f (xK )∥2 = O(1/K). For the corrected
+output of the scalar version, we obtain
+
+
+E[E(z0+ , P0 )] Rσ + Lδ R2
++
+⋆
+√
+E[f (xK ) − f (x )] = O
++
+.
+(3)
+K2
+K
+Here E(z0+ , P0 ) is the initial energy, while R, σ, and Lδ quantify the projection radius,
+noise magnitude, and query dependence,√respectively. The diagonal version attains the
+same orders, with stochastic coefficient d Rσ + dLδ R2 . Query-independent additive
+noise gives Lδ = 0.
+Under the same projection and polynomial steps, we also establish convergence of
+nonrecursive Adam-SHANG-s with the same stochastic order, addressing a gap in its
+convergence theory in [21].
+3. Experiments on graph-signal denoising and logistic regression with synthetic and real
+data show reduced mean-square gradient-estimation errors consistent with the theory.
+In every tested setting, either the scalar or the diagonal version achieves the lowest
+mean terminal objective gap at matched sample-gradient budgets, outperforming
+SHANG, Adam-SHANG-s, STORM, µ2 -ExtraSGD, and Adam.
+Notation and assumptions. Unsubscripted norms are Euclidean. A symmetric matrix
+P ≻ 0 means P is symmetric and positive definite. Write ⟨x, y⟩P := ⟨P x, y⟩ and ∥x∥2P :=
+⟨P x, x⟩. We refer to Pk as the preconditioner and apply its inverse Pk−1 to the gradient
+estimate. We write diag(u.2 ) := diag(u21 , . . . , u2d ). The Bregman divergence measures the
+error of linearization:
+Df (y, x) := f (y) − f (x) − ⟨∇f (x), y − x⟩.
+
+(4)
+
+We impose convexity and an L-Lipschitz gradient on the mean objective:
+Df (x, y) ≥ 0,
+
+∥∇f (x) − ∇f (y)∥ ≤ L∥x − y∥,
+
+x, y ∈ Rd .
+
+(5)
+
+Let Fk be the sigma-field generated by initialization and the history through step k.
+Draw ξk+1 ∼ D independently of Fk and write Ek [·] := E[· | Fk ]. For any square-integrable
+random vector X, define its conditional total variance by Vark (X) := Ek ∥X − Ek X∥2 . The
+first two assumptions hold for every k ≥ 0 and Fk -measurable x ∈ Rd .
+Assumption 1 (Unbiasedness). Ek [∇f (x, ξk+1 )] = ∇f (x).
+Assumption 2 (Coordinatewise bounded variance). There are σi ≥ 0, with σ 2 :=
+such that
+Ek [(∇f (x, ξk+1 ) − ∇f (x))2i ] ≤ σi2 ,
+i = 1, . . . , d.
+
+Pd
+
+2
+i=1 σi ,
+
+(6)
+
+Assumption 3 (Mean-square smoothness of gradient noise). There is Lδ ≥ 0 such that, for
+all x, y ∈ Rd ,
+Eξ ∇f (x, ξ) − ∇f (y, ξ) − (∇f (x) − ∇f (y))
+
+2
+
+≤ L2δ ∥x − y∥2 .
+
+Query-independent additive noise and exact gradients give Lδ = 0.
+4
+
+(7)
+
+2
+
+Scalar VR-Adam-SHANG
+
+We first present the scalar version of VR-Adam-SHANG, combining variance-reduced Hessiandriven Nesterov acceleration with scalar Adam-style preconditioning. This setting clarifies
+the main argument; Section 3 extends the method to coordinatewise scaling.
+
+2.1
+
+Algorithm
+
+Choose R > 0 such that ∥x⋆ ∥ ≤ R/2, and let BR = {y ∈ Rd : ∥y∥ ≤ R/2}. Initialize
+x0 , x+
+0 , y0 ∈ BR , p0 > 0 and ρ0 = 0. For k ≥ 0, the updates are
+xk+1 − x+
+k
+= yk − xk+1 ,
+αk
+
+gk+1 = ∇f (xk+1 , ξk+1 ) + ρk gk − ∇f (xk , ξk+1 ) ,
+pk+1 − pk
+2
+= −pk + γk p−1
+k+1 ∥gk+1 ∥ ,
+α̃k
+yk+ 1 − yk
+2
+= −p−1
+k+1 gk+1 ,
+α̃k
+yk+1 = argmin ∥y − yk+ 1 ∥2 ,
+y∈BR
+
+(8a)
+k ≥ 1,
+
+(8b)
+(8c)
+(8d)
+(8e)
+
+2
+
+−1
+x+
+k+1 = xk+1 − ηk+1 pk+1 gk+1 .
+
+(8f)
+
+Here αk , ηk+1 > 0 are the discretization and correction steps, respectively; α̃k = αk /(1+αk ) ∈
+(0, 1), γk ≥ 0 controls gradient feedback, and ρk ∈ [0, 1) is the memory weight. At k = 0, set
+g1 = ∇f (x1 , ξ1 ); no g0 is needed. The preconditioner update (8c) preserves positivity and
+admits the explicit solution given in Algorithm 1.
+Algorithm 1 VR-Adam-SHANG: scalar version
+Require: L > 0, R > 0, x0 , x+
+0 , y0 ∈ BR , and iteration count K ≥ 1.
+1: Initialize p0 ← 2L and ρ0 ← 0.
+2: for k = 0, . . . , K − 1 do
+3:
+α̃k ← 2/(k + 4).
+4:
+αk ← α̃k /(1 − α̃k ), γk ← α̃k /R2 , ηk+1 ← 2α̃k2 . If k ≥ 1, set ρk ← 1 − α̃k .
+5:
+xk+1 ← (x+
+k + αk yk )/(1 + αk ).
+6:
+Draw a fresh sample ξk+1 ∼ D, independently of Fk , and evaluate ∇f (xk+1 , ξk+1 ).
+7:
+If ρk = 0, set gk+1 ← ∇f (xk+1 , ξk+1 ).
+
+8:
+If ρk ̸= 0,hevaluate ∇f (xk , ξk+1 ) and set gk+1 ← ∇f (x i
+k+1 , ξk+1 ) + ρk gk − ∇f (xk , ξk+1 ) .
+p
+9:
+pk+1 ← 12 (1 − α̃k )pk + (1 − α̃k )2 p2k + 4α̃k γk ∥gk+1 ∥2 .
+yk+ 12 ← yk − α̃k p−1
+yk+1 ← yk+ 21 / max{1, 2∥yk+ 12 ∥/R}.
+k+1 gk+1 ,
++
+−1
+11:
+xk+1 ← xk+1 − ηk+1 pk+1 gk+1 .
+12: end for
+13: return x+
+K.
+10:
+
+We retain the preconditioning structure of Adam-SHANG-s [21], specialized here to
+scalar preconditioning. The recursive estimate (8b) replaces the fresh sampled gradient in
+5
+
+both the search direction and the scalar preconditioner pk I. The suffix -s in the baseline’s
+name denotes use of the current gradient in both the direction and the preconditioner.
+Algorithm 1 uses the polynomial steps and initialization in Corollary 1, with the parameter
+coupling (31). Gradient feedback adapts the preconditioner pk+1 , which scales both the
+auxiliary and correction updates.
+These guarantees require BR to contain a minimizer. A sufficiently large R ensures
+containment, but reduces the feedback coefficient γk = α̃k /R2 . Thus, R controls both the
+projection domain and the strength of gradient feedback. In practice, it may be treated
+as a separate tuning parameter; the guarantees remain applicable provided the required
+containment holds.
+Both queries are formed before drawing the fresh sample. The first iteration uses one
+stochastic gradient evaluation; each later iteration uses two with the same fresh sample or
+minibatch. The total is 2K − 1 gradient-oracle calls.
+
+2.2
+
+Gradient-estimation error recursion
+
+The energy argument follows Adam-SHANG [21]. The additional task is to close a coupled
+bound: query motion controls the recursive estimation error, while the estimate drives the
+preconditioner that controls query motion.
+Define the gradient-estimation error by
+Uk = gk − ∇f (xk ),
+
+k ≥ 1.
+
+(9)
+
+Subtracting ∇f (xk+1 ) from (8b) gives
+Uk+1 = ρk Uk + (1 − ρk )Zk+1 + ρk (Zk+1 − Zk+ ),
+
+(10)
+
+where the two noises use the same fresh sample:
+Zk+1 = ∇f (xk+1 , ξk+1 ) − ∇f (xk+1 ),
+
+Zk+ = ∇f (xk , ξk+1 ) − ∇f (xk ).
+
+The term ρk Uk propagates past error, while (1 − ρk )Zk+1 damps fresh noise. The remaining
+term captures noise changes between queries, controlled by mean-square smoothness. The
+next lemma quantifies these contributions through conditional moment bounds.
+Lemma 1 (Conditional error moments). For k ≥ 1, suppose that Assumptions 1–3 hold,
+that xk , xk+1 , gk are Fk -measurable, and that ρk ∈ [0, 1) is Fk -measurable. Let gk+1 follow
+(8b), with the error defined in (9). Then
+Ek Uk+1 = ρk Uk ,
+
+(11)
+
+and the conditional total variance satisfies
+2
+Vark (Uk+1 ) ≤ (1 − ρk )σ + ρk Lδ ∥xk+1 − xk ∥ .
+
+(12)
+
+Proof. The fresh sample is independent of Fk . Unbiasedness therefore gives Ek (Zk+1 −
+ρk Zk+ ) = 0, so (10) yields (11). Subtracting this conditional mean gives
+Ek ∥Uk+1 − ρk Uk ∥2 = Ek ∥(1 − ρk )Zk+1 + ρk (Zk+1 − Zk+ )∥2 .
+6
+
+Since xk , xk+1 are Fk -measurable and ξk+1 is independent of Fk , Assumption 3 gives
+Ek ∥Zk+1 − Zk+ ∥2 ≤ L2δ ∥xk+1 − xk ∥2 .
+
+(13)
+
+The triangle inequality in conditional L2 and the variance bound give
+q
+q
+p
+Ek ∥(1 − ρk )Zk+1 + ρk (Zk+1 − Zk+ )∥2 ≤ |1 − ρk | Ek ∥Zk+1 ∥2 + |ρk | Ek ∥Zk+1 − Zk+ ∥2
+≤ |1 − ρk |σ + |ρk |Lδ ∥xk+1 − xk ∥.
+Squaring this bound proves (12).
+The conditional mean-square error exhibits a bias–variance tradeoff:
+Ek ∥Uk+1 ∥2 =
+
+ρ2 ∥Uk ∥2
+| k {z }
+
+squared conditional bias
+
+≤ ρ2k ∥Uk ∥2 +
+
++ Ek ∥Uk+1 − ρk Uk ∥2
+|
+{z
+}
+
+(14)
+
+Vark (Uk+1 )
+
+2
+
+(1 − ρk )σ + ρk Lδ ∥xk+1 − xk ∥ .
+
+Increasing the memory weight retains more past error and damps the fresh-noise term, while
+the noise-difference term also depends on query motion. With 1 − ρk = α̃k , the query-motion
+bound ∥xk+1 − xk ∥ ≤ 5Rα̃k in Lemma 4 makes the variance contribution of order α̃k2 , while
+the squared conditional bias contracts by (1 − α̃k )2 .
+
+2.3
+
+Energy dissipation and self-normalization
+
+For z = (x, y) and P ≻ 0, define
+1
+E(z, P ) = f (x) − f (x⋆ ) + ∥y − x⋆ ∥2P .
+2
+
+(15)
+
+The energy is the objective gap plus a metric-weighted distance to the minimizer. For
+the scalar version, set Pk = pk I, zk+ = (x+
+k , yk ), and zk = (xk , yk ). Split its change into a
+gradient-correction term and an interpolation–metric term:
++
+E(zk+1
+, Pk+1 ) − E(zk+ , Pk ) = I1 + I2 ,
+
+(16)
+
++
+where I1 = E(zk+1
+, Pk+1 ) − E(zk+1 , Pk+1 ) and I2 = E(zk+1 , Pk+1 ) − E(zk+ , Pk ). We estimate
+the gradient-correction and interpolation–metric terms separately.
+
+Lemma 2 (Descent block). Let f be L-smooth and suppose that the correction step (8f)
+satisfies
+pk+1
+0 < ηk+1 ≤
+.
+(17)
+L
+Then, pathwise,
+ηk+1 p−1
+k+1
+I1 ≤ −
+∥gk+1 ∥2 + ηk+1 p−1
+(18)
+k+1 ⟨Uk+1 , gk+1 ⟩.
+2
+
+7
+
+Proof. The correction changes only x. By L-smoothness and gk+1 = ∇f (xk+1 ) + Uk+1 ,
+2 p−2
+Lηk+1
+k+1
+∥gk+1 ∥2
+2
+!
+
+I1 ≤ −ηk+1 p−1
+k+1 ⟨∇f (xk+1 ), gk+1 ⟩ +
+= −ηk+1 p−1
+k+1
+
+1−
+
+Lηk+1 p−1
+k+1
+2
+
+∥gk+1 ∥2 + ηk+1 p−1
+k+1 ⟨Uk+1 , gk+1 ⟩.
+
+The step bound (17) gives (18).
+Lemma 3 (Projected interpolation block). Suppose that f is convex and that the updates
+(8) use γk = α̃k /R2 , with yk , x⋆ ∈ BR . Then, pathwise,
+2
+I2 ≤ − α̃k E(zk+ , Pk ) − α̃k ⟨Uk+1 , yk − x⋆ ⟩ + α̃k2 p−1
+k+1 ∥gk+1 ∥ .
+
+(19)
+
+Proof. Projection does not increase the distance to x⋆ . Using the unprojected step, the
+preconditioner update, and ∥yk − x⋆ ∥ ≤ R gives
+pk
+pk+1
+∥yk+1 − x⋆ ∥2 − ∥yk − x⋆ ∥2
+2
+2
+pk+1
+pk
+⋆ 2
+≤
+∥yk+ 1 − x ∥ − ∥yk − x⋆ ∥2
+2
+2
+2
+α̃k pk
+=−
+∥yk − x⋆ ∥2 − α̃k ⟨gk+1 , yk − x⋆ ⟩
+2
+α̃2 p−1
+α̃k γk p−1
+k+1
++ k k+1 ∥gk+1 ∥2 +
+∥yk − x⋆ ∥2 ∥gk+1 ∥2
+2
+2
+α̃k pk
+2
+≤−
+∥yk − x⋆ ∥2 − α̃k ⟨gk+1 , yk − x⋆ ⟩ + α̃k2 p−1
+k+1 ∥gk+1 ∥ .
+2
+The second inequality uses γk = α̃k /R2 . Interpolation gives
+α̃k (yk − x⋆ ) = α̃k (xk+1 − x⋆ ) + (1 − α̃k )(xk+1 − x+
+k ).
+Applying convexity to the two terms on the right yields
+
++
+⋆
+⋆
+f (xk+1 ) − f (x+
+k ) − α̃k ⟨∇f (xk+1 ), yk − x ⟩ ≤ −α̃k f (xk ) − f (x ) .
+Substituting gk+1 = ∇f (xk+1 ) + Uk+1 into the weighted-distance estimate and adding the
+objective bound proves (19).
+The choice ηk+1 = 2α̃k2 cancels the two gradient-square terms in Lemmas 2 and 3.
+Substituting their bounds into (16) gives
++
+⋆
+E(zk+1
+, Pk+1 ) − (1 − α̃k )E(zk+ , Pk ) ≤ ⟨Uk+1 , 2α̃k2 p−1
+k+1 gk+1 − α̃k (yk − x )⟩.
+
+(20)
+
+The pathwise bound (20) applies to both recursive and nonrecursive estimates.
+The next lemma controls the remaining error pairing through pathwise bounds on
+correction lengths and query motion. Here self-normalization means that the same gradient
+estimate sets both the direction and its scale: the feedback term ensures pk+1 ≥ α̃k ∥gk+1 ∥/R.
+Thus the normalized correction remains bounded even when ∥gk+1 ∥ is large. Section 2.5
+discusses the roles of feedback and recursive estimation.
+8
+
+Lemma 4 (Self-normalization and energy bound). Consider (8) with the correction coupling
+⋆
+ηk+1 = 2α̃k2 , γk = α̃k /R2 , p0 > 0, and x0 , x+
+0 , y0 , x ∈ BR . Suppose that 0 < α̃k < 1 for
+k ≥ 0 and
+(1 − α̃k )α̃k−1 ≤ α̃k ,
+k ≥ 1.
+(21)
+Then, pathwise,
+ηk+1 ∥p−1
+k+1 gk+1 ∥ ≤ 2Rα̃k ,
+⋆
+⋆
+max{∥x+
+k − x ∥, ∥xk − x ∥} ≤ 3R,
+
+k ≥ 0,
+
+(22)
+
+k ≥ 0,
+
+∥xk+1 − xk ∥ ≤ 5Rα̃k ,
+
+(23)
+
+k ≥ 1.
+
+(24)
+
+If f is also convex and L-smooth and the correction step satisfies (17), then
++
+E(zk+1
+, Pk+1 ) − (1 − α̃k )E(zk+ , Pk ) ≤ 3Rα̃k ∥Uk+1 ∥.
+
+(25)
+
+If Assumptions 1–3 hold, the steps α̃k are Fk -measurable, and ρk = 1 − α̃k for k ≥ 1, then
+Ek ∥Uk+1 ∥2 ≤ (1 − α̃k )2 ∥Uk ∥2 + α̃k2 (σ + 5Lδ R)2 ,
+
+k ≥ 1.
+
+(26)
+
+Proof. The feedback term is nonnegative, so
+pk+1 ≥ (1 − α̃k )pk > 0.
+
+(27)
+
+Multiplying the preconditioner update by pk+1 yields
+p2k+1 = (1 − α̃k )pk pk+1 + α̃k2 R−2 ∥gk+1 ∥2 ≥ α̃k2 R−2 ∥gk+1 ∥2 .
+Taking square roots and using ηk+1 = 2α̃k2 proves the correction bound (22).
+Projection keeps yk , x⋆ ∈ BR , so ∥yk − x⋆ ∥ ≤ ∥yk ∥ + ∥x⋆ ∥ ≤ R. To bound the unprojected
+iterates, combine interpolation and correction:
++
+−1
+x+
+k+1 = (1 − α̃k )xk + α̃k yk − ηk+1 pk+1 gk+1 .
+
+By (22),
++
+−1
++
+5R
+∥x+
+k+1 ∥ ≤ (1 − α̃k )∥xk ∥ + α̃k ∥yk ∥ + ηk+1 ∥pk+1 gk+1 ∥ ≤ (1 − α̃k )∥xk ∥ + 2 α̃k .
++
+Since ∥x+
+0 ∥ ≤ R/2, induction gives ∥xk ∥ ≤ 5R/2. Interpolation gives the same bound for
+⋆
+∥xk ∥. Together with ∥x ∥ ≤ R/2, these bounds prove (23) and give
+
+∥yk − xk ∥ ≤ ∥yk ∥ + ∥xk ∥ ≤ 3R.
+For k ≥ 1, the preceding correction implies
+xk+1 − xk = α̃k (yk − xk ) − (1 − α̃k )ηk p−1
+k gk .
+The correction bound and (21) now give
+∥xk+1 − xk ∥ ≤ α̃k ∥yk − xk ∥ + (1 − α̃k )ηk ∥p−1
+k gk ∥ ≤ 3Rα̃k + 2R(1 − α̃k )α̃k−1 ≤ 5Rα̃k .
+Finally, (22) and ∥yk − x⋆ ∥ ≤ R bound the error term in (20):
+−1
+⋆
+⋆
+Uk+1 , ηk+1 p−1
+k+1 gk+1 − α̃k (yk − x ) ≤ ∥Uk+1 ∥ ηk+1 ∥pk+1 gk+1 ∥ + α̃k ∥yk − x ∥
+
+≤ 3Rα̃k ∥Uk+1 ∥.
+
+
+(28)
+
+Under the stated convexity, smoothness, and step conditions, (20) applies. Substituting (28)
+proves (25). The conditional mean-square bound follows from Lemma 1 and (24), using
+1 − ρk = α̃k and ρk ≤ 1.
+9
+
+2.4
+
+Convergence bounds and rates
+
+The preceding lemmas control one step; convergence requires controlling how estimation
+errors accumulate over all iterations. We use weights matching the contraction factors 1 − α̃k
+and (1 − α̃k )2 in the energy and mean-square error bounds:
+A0 = 1,
+
+Ak+1 = Ak /(1 − α̃k ) = (1 + αk )Ak .
+
+(29)
+
+Weighting (25) and (26) by Ak+1 and A2k+1 , respectively, and summing separates the initialenergy contribution from accumulated noise. The following theorem gives a bound for
+feasible steps. The corollaries then specialize it to polynomial and spectral steps.
+Theorem 1 (Stochastic energy bound). Suppose that f satisfies (5), that Assumptions 1–3
+hold, and that x⋆ ∈ BR . Initialize x0 , x+
+0 , y0 ∈ BR , ρ0 = 0, and p0 > 0. Use the update rule
+(8) with Fk -measurable steps α̃k satisfying the following feasibility conditions almost surely:
+n
+o
+p
+0 < α̃k ≤ min 1/2, pk+1 /(2L)
+(k ≥ 0), and (1 − α̃k )α̃k−1 ≤ α̃k (k ≥ 1). (30)
+Choose the remaining parameters as
+αk = α̃k /(1 − α̃k ),
+
+γk = α̃k /R2 ,
+
+ηk+1 = 2α̃k2 ,
+
+ρk = 1 − α̃k
+
+(k ≥ 1).
+
+Then, for every K ≥ 1,
+
+
++
++
+, PK ) ≤ E[A−1
+E E(zK
+K E(z0 , P0 )]
+q
+q
+P
+Pk
+2
+2
+2 A−2 ] 4σ 2 + (σ + 5L R)2
++ 3R K−1
+E[α̃
+δ
+k=0
+i=1 E[Ai+1 α̃i ].
+k K
+
+(31)
+
+(32)
+
+The inner sum is zero for k = 0.
+Proof. The feasibility conditions and parameter coupling imply the correction-step bound
+(17) and the hypotheses of Lemma 4, so (25) applies. Multiplying (25) by Ak+1 gives
++
+Ak+1 E(zk+1
+, Pk+1 ) − Ak E(zk+ , Pk ) ≤ 3Rα̃k Ak+1 ∥Uk+1 ∥.
+
+Summing over k = 0, . . . , K − 1 and dividing by AK > 0 gives
++
++
+E(zK
+, PK ) ≤ A−1
+K E(z0 , P0 ) + 3R
+
+−1
+k=0 α̃k Ak+1 AK ∥Uk+1 ∥.
+
+PK−1
+
+(33)
+
+The initial sample gives U1 = ∇f (x1 , ξ1 ) − ∇f (x1 ), hence E0 ∥U1 ∥2 ≤ σ 2 by Assumption 2.
+No bound on the initial query displacement x1 − x0 is needed.
+Since Ak+1 is Fk -measurable and Ak+1 (1 − α̃k ) = Ak , multiplying (26) by A2k+1 yields
+Ek [A2k+1 ∥Uk+1 ∥2 ] ≤ A2k ∥Uk ∥2 + A2k+1 α̃k2 (σ + 5Lδ R)2 .
+The initial mean-square gradient-estimation error bound and A1 ≤ 2 imply E[A21 ∥U1 ∥2 ] ≤ 4σ 2 .
+Taking expectation and summing from i = 1 to k therefore gives
+P
+E[A2k+1 ∥Uk+1 ∥2 ] ≤ 4σ 2 + (σ + 5Lδ R)2 ki=1 E[A2i+1 α̃i2 ],
+k ≥ 0.
+(34)
+10
+
+Finally, Cauchy–Schwarz implies
+q
+
+
+
+ q
+−1
+−1
+]
+E[A2k+1 ∥Uk+1 ∥2 ].
+E α̃k Ak+1 AK ∥Uk+1 ∥ = E α̃k AK ∥Ak+1 Uk+1 ∥ ≤ E[α̃k2 A−2
+K
+No independence between AK and Uk+1 is needed. Taking expectation in (33) and applying
+(34) proves (32).
+The cap 1/2 in (30) is chosen for convenience: it ensures A1 ≤ 2, yielding the initial-error
+term 4σ 2 in (32). Any fixed cap ᾱ ∈ [1/2, 1) can be used instead, with this term replaced by
+σ 2 /(1 − ᾱ)2 .
+Corollary 1 (Polynomial-step stochastic rate). Under the problem and initialization assumptions of Theorem 1, use the parameter coupling (31) with
+p0 = 2L,
+
+α̃k = 2/(k + 4),
+
+k ≥ 0,
+
+(35)
+
+Then the steps satisfy (30), and for every K ≥ 1,
+E∥UK ∥2 ≤
++
+, PK )] ≤
+E[E(zK
+
+5
+4
+(σ + √ Lδ R)2 ,
+K +3
+2
+
+√
+6E[E(z0+ , P0 )]
+8Rσ + 20 2 Lδ R2
+√
++
+.
+(K + 2)(K + 3)
+K +3
+
+(36)
+(37)
+
+Query-independent additive noise gives Lδ = 0; exact gradients recover O(1/K 2 ) convergence
+under (35).
+Proof. For the polynomial choice (35), the weight recursion and (27) give
+Ak = (k + 2)(k + 3)/6,
+
+pk ≥ 2LA−1
+k .
+
+2
+Thus pk+1 ≥ 2LA−1
+k+1 ≥ 3Lα̃k . Together with 0 < α̃k ≤ 1/2 and
+
+2(k + 2)
+≤ α̃k ,
+k ≥ 1,
+(k + 4)(k + 3)
+√
+this verifies (30). Since (σ +5Lδ R)2 ≤ 2(σ +5Lδ R/ 2)2 , induction in (26) from E∥U1 ∥2 ≤ σ 2
+gives, for k ≥ 1,
+√
+√
+
+
+4(σ + 5Lδ R/ 2)2 (k + 2)2
+4(σ + 5Lδ R/ 2)2
+2
+E∥Uk+1 ∥ ≤
++2 ≤
+.
+(k + 4)2
+k+3
+k+4
+(1 − α̃k )α̃k−1 =
+
+This proves (36). Taking expectations in (33), using Cauchy–Schwarz and Ak+1 α̃k = (k+3)/3,
+yields
+K−1
+√ X
+k+3
++
+−1
+√
+E[E(zK
+, PK )] ≤ E[E(z0+ , P0 )]A−1
++
+2RA
+(σ
++
+5L
+R/
+2)
+.
+δ
+K
+K
+k+4
+k=0
+√
+Finally, 1 + t ≤ 1 + t/2 gives
+i
+√
+√
+k+3
+2h
+√
+≤
+(k + 3) k + 4 − (k + 2) k + 3 .
+3
+k+4
+√
+Thus the sum is at most 2(K + 2) K + 3/3, which gives (37).
+
+11
+
+Corollary 2 (Spectral-step feasibility and initial-energy decay). Under the problem and
+initialization assumptions of Theorem 1, use the parameter coupling (31). The spectral rule
+ r 
+1
+pk
+α̃k = min
+(38)
+,
+3
+3L
+is predictable and satisfies (30), so the bound (32) applies. Moreover,
+2
+
+ r
+1
+p0
+,
+K ≥ 0.
+AK ≥ 1 + K min
+,
+6
+12L
+
+(39)
+
+Thus the initial-energy contribution decays as O(1/K 2 ). With exact gradients, the full energy
++
+satisfies E(zK
+, PK ) ≤ E(z0+ , P0 )/AK = O(1/K 2 ).
+Proof. The step is predictable because pk is Fk -measurable. Indeed, pk+1 ≥ (1 − α̃k )pk gives
+2
+2Lα̃k2 ≤ pk ≤ (1 − α̃k )pk ≤ pk+1 .
+3
+The same decay bound at the preceding step gives
+p
+α̃k ≥ α̃k−1 1 − α̃k−1 ≥ α̃k−1 /(1 + α̃k−1 ),
+
+(40)
+
+k ≥ 1.
+
+(41)
+
+The cap preserves the first inequality, and the second follows from (1 − t)(1 + t)2 =
+1 + t(1 − t − t2 ) ≥ 1 for 0 ≤ t ≤ 1/3. Rearranging gives the adjacent-step condition.
+For the initial-energy term, Ak pk ≥ p0 gives
+Ak+1 α̃k2 ≥ min{1/9, p0 /(3L)}.
+Hence
+p
+p
+Ak+1 − Ak =
+
+p
+ r
+
+Ak+1 α̃k
+p0
+1
+√
+≥ min
+,
+.
+6
+12L
+1 + 1 − α̃k
+
+Summation gives (39). With exact gradients, the initial refresh gives U1 = 0, and the
+recursion gives Uk = 0 for all k ≥ 1. The energy rate follows from (33).
+The spectral rule lets the step respond to changes in the preconditioner. The explicit
+stochastic rate (37) concerns the polynomial choice.
+
+2.5
+
+Roles of feedback and recursive estimation
+
+The proposed updates provide a common framework for HNAG-type methods through
+different choices of the gradient estimator and preconditioner feedback. The table summarizes
+these connections under the projection and parameter couplings considered here:
+Gradient estimate
+
+No feedback γk = 0
+
+Feedback γk = α̃k /R2
+
+Exact
+
+HNAG [11]
+
+Adam-HNAG-s [20]
+
+Nonrecursive (ρk = 0)
+
+SHANG [12]
+
+Adam-SHANG-s [21]
+
+Recursive
+
+Not considered here
+
+VR-Adam-SHANG (this work)
+
+12
+
+1. No noise and no feedback: HNAG. Use exact gradients, so Uk = 0, and set γk = 0. Let
+Ak denote the weights defined in (29). The preconditioner then follows a prescribed
+decay:
+pk+1 = (1 − α̃k )pk ,
+pk = p0 A−1
+k .
+For example, choose
+α̃k = 2/(k + 4),
+
+αk = 2/(k + 2),
+
+ηk+1 = 2α̃k2 ,
+
+p0 = 2L.
+
+Then Ak = (k +2)(k +3)/6 and pk = 12L/((k +2)(k +3)), which ensure ηk+1 ≤ pk+1 /L.
+With no estimation error, it therefore gives
++
+2
+E(zK
+, PK ) ≤ E(z0+ , P0 )A−1
+K = O(1/K ).
+
+This is the HNAG acceleration mechanism [11].
+2. Feedback with exact gradients: Adam-HNAG-s. Keep Uk = 0 and set γk = α̃k /R2 . The
+metric update now contains gradient feedback:
+2
+pk+1 = (1 − α̃k )pk + R−2 α̃k2 p−1
+k+1 ∥∇f (xk+1 )∥ .
+
+For fixed pk and α̃k , a larger gradient norm gives a larger pk+1 . The spectral alternative
+in Corollary 2 also lets the interpolation step
+Q respond to this feedback, until its cap
+is reached. The accumulated factor AK = K−1
+k=0 (1 + αk ) responds to these adaptive
+steps, and the energy bound remains
++
+E(zK
+, PK ) ≤ E(z0+ , P0 )A−1
+K .
+
+This preserves the O(1/K 2 ) guarantee while allowing gradient-dependent steps. This
+is the synchronous Adam-HNAG structure [20].
+3. Sampling noise without feedback: SHANG. Set γk = 0 and use a fresh, nonrecursive
+sampled gradient, so ρk = 0 and Ek Uk+1 = 0. The metric pk+1 = (1 − α̃k )pk is known
+before sampling. Under the descent condition, the energy estimate becomes
++
+2
+Ek [E(zk+1
+, Pk+1 )] ≤ (1 − α̃k )E(zk+ , Pk ) + ηk+1 p−1
+k+1 Ek ∥Uk+1 ∥ .
+
+Setting ρk = 0 in (14) gives Ek ∥Uk+1 ∥2 ≤ σ 2 , with no decay implied by this bound.
+With persistent noise, deterministic contraction alone therefore does not yield an
+O(1/K 2 ) stochastic objective bound. SHANG obtains accelerated guarantees under
+multiplicative noise, using noise-dependent parameter choices to absorb the variance
+contribution [12].
+4. Sampling noise with feedback: Adam-SHANG. Add gradient feedback to the third
+case by setting γk = α̃k /R2 , while retaining the fresh sampled gradient and ρk = 0.
+Since the current gradient determines both the direction and the metric, this is the
+synchronous variant Adam-SHANG-s [21]. Conditional unbiasedness still cancels the
+interpolation-error term, but the correction term now contains a random preconditioner:
++
+Ek [E(zk+1
+, Pk+1 )] ≤ (1 − α̃k )E(zk+ , Pk ) + ηk+1 Ek ⟨Uk+1 , p−1
+k+1 gk+1 ⟩.
+
+13
+
+Unlike the third case, p−1
+k+1 cannot be taken outside the conditional expectation. The
+original Adam-SHANG analysis [21] uses the lagged metric pk , which is known before
+sampling. This permits taking p−1
+k outside the conditional expectation, but leaves a
+variance term that need not decay.
+VR-Adam-SHANG adds recursive estimation to the fourth case, trading conditional bias
+for reduced variance. By Lemma 1,
+Ek ∥Uk+1 ∥2 = ρ2k ∥Uk ∥2 + Vark (Uk+1 ).
+With ρk = 1− α̃k , the inherited error contracts, while self-normalization bounds query motion
+and makes the variance term of order α̃k2 ; see
+√ (26). Polynomial steps then give O(1/K)
+mean-square estimation error and an O(1/ K) stochastic contribution to the objective
+bound.
+
+3
+
+Diagonal VR-Adam-SHANG
+
+The diagonal version of VR-Adam-SHANG uses the same queries and recursive gradient
+estimates as the scalar version, with a diagonal preconditioner and box projection.
+
+3.1
+
+Algorithm
+
+Choose R > 0 such that ∥x⋆ ∥∞ ≤ R/2, set HR = [−R/2, R/2]d , and initialize x0 , x+
+0 , y0 ∈
+HR , ρ0 = 0, and diagonal P0 ≻ 0. Keep the query and estimator updates (8a)–(8b), including
+g1 = ∇f (x1 , ξ1 ). Replace the scalar preconditioner update by
+Pk+1 − Pk
+−1
+G2k+1 .
+= −Pk + γk Pk+1
+α̃k
+
+(42a)
+
+−1
+In the auxiliary step and correction, replace p−1
+k+1 gk+1 by Pk+1 gk+1 . Replace projection onto
+BR by projection onto HR in the Pk+1 -norm; since Pk+1 is diagonal, this clips each coordinate
+to [−R/2, R/2]. Here G2k+1 = diag(gk+1 .2 ) contains the squared gradient components.
+
+Algorithm 2 VR-Adam-SHANG: diagonal version (changes to Algorithm 1)
+Use Algorithm 1 with the following changes:
+1. Replace BR by HR and initialize P0 = 2LI.
+−1
+2. Update Pk+1 by (43), use Pk+1
+gk+1 in the auxiliary step and correction, and clip yk+ 12 to HR .
+
+The preconditioner remains positive definite and satisfies Pk+1 ⪰ (1 − α̃k )Pk , hence
+Ak+1 Pk+1 ⪰ Ak Pk for the weights in (29). Its explicit solution is
+Pk+1 =
+
+1/2 i
+1h
+(1 − α̃k )Pk + (1 − α̃k )2 Pk2 + 4α̃k γk G2k+1
+.
+2
+
+14
+
+(43)
+
+3.2
+
+Convergence analysis
+
+The energy decomposition and gradient-estimation error recursion are unchanged. We record
+only the changes needed for diagonal scaling: a directional descent condition, coordinatewise
+bounds from box projection, and the resulting dimension factors.
+Lemma 5 (Preconditioned descent block). Suppose that f is L-smooth and that x+
+k+1 =
+−1
+xk+1 − ηk+1 Pk+1 gk+1 . If gk+1 ̸= 0 and
+0 < ηk+1 ≤ qk+1 /L,
+
+qk+1 = ∥gk+1 ∥2P −1 /∥gk+1 ∥2P −2 ,
+k+1
+
+(44)
+
+k+1
+
+then, pathwise,
+
+ηk+1
+∥gk+1 ∥2P −1 + ηk+1 ⟨Uk+1 , gk+1 ⟩P −1 .
+k+1
+2
+k+1
+If gk+1 = 0, the bound holds for every finite ηk+1 > 0.
+I1 ≤ −
+
+(45)
+
+−1
+The proof follows the scalar argument in Lemma 2, replacing p−1
+k+1 gk+1 by Pk+1 gk+1 : the
+2 ∥g
+2
+2
+smoothness term is Lηk+1
+k+1 ∥P −2 /2, which (44) bounds by ηk+1 ∥gk+1 ∥P −1 /2.
+k+1
+
+k+1
+
+The ratio qk+1 is a weighted average of the diagonal entries of Pk+1 , with weights
+−1
+proportional to ((Pk+1
+gk+1 )i )2 . Hence
+λmin (Pk+1 ) ≤ qk+1 ≤ λmax (Pk+1 ).
+
+(46)
+
+The descent condition therefore depends on both the preconditioner and the update direction.
+2
+For the interpolation block, Lemma 3 applies coordinatewise: replace p−1
+k+1 ∥gk+1 ∥ by
+2
+⋆
+∥gk+1 ∥P −1 in (19). Box projection gives |(yk − x )i | ≤ R, which bounds each coordinate
+k+1
+
+of the feedback term; the convexity argument is unchanged. Under (44), combining this
+estimate with (45) and choosing ηk+1 = 2α̃k2 gives
++
+−1
+E(zk+1
+, Pk+1 ) − (1 − α̃k )E(zk+ , Pk ) ≤ Uk+1 , 2α̃k2 Pk+1
+gk+1 − α̃k (yk − x⋆ ) .
+
+(47)
+
+To control the remaining error pairing, we bound the correction and query motion using a
+coordinatewise version of the scalar argument.
+Lemma 6 (Correction, iterate, and query bounds). Consider the diagonal updates above,
+⋆
+with ηk+1 = 2α̃k2 , γk = α̃k /R2 , P0 ≻ 0, x0 , x+
+0 , y0 ∈ HR , and x ∈ HR . Suppose that
+0 < α̃k < 1 for k ≥ 0 and the adjacent-step condition (21) holds. Then, pathwise,
+−1
+ηk+1 ∥Pk+1
+gk+1 ∥∞ ≤ 2Rα̃k ,
+⋆
+⋆
+max{∥x+
+k − x ∥∞ , ∥xk − x ∥∞ } ≤ 3R,
+
+k ≥ 0,
+
+k ≥ 0,
+√
+∥xk+1 − xk ∥ ≤ 5 d Rα̃k ,
+k ≥ 1.
+
+(48)
+(49)
+(50)
+
+These bounds follow by applying
+√ the self-normalization and iterate bounds in Lemma 4
+coordinatewise, then using ∥v∥ ≤ d ∥v∥∞ for the query bound.
+Each coordinate of the vector paired with Uk+1 in (47) has
+√ magnitude at most 3Rα̃k .
+Thus the pairing is at most 3Rα̃k ∥Uk+1 ∥1 . Using ∥Uk+1 ∥1 ≤ d ∥Uk+1 ∥ gives
+√
+−1
+Uk+1 , ηk+1 Pk+1
+gk+1 − α̃k (yk − x⋆ ) ≤ 3 d Rα̃k ∥Uk+1 ∥.
+(51)
+15
+
+Combining (47) with (51) and summing with the weights Ak+1 from (29), as in the proof
+of Theorem 1, yields
+√
+P
++
+(52)
+AK E(zK
+, PK ) ≤ E(z0+ , P0 ) + 3 d R K−1
+k=0 (Ak+1 − Ak )∥Uk+1 ∥.
+Controlling the gradient-estimation error Uk+1 then gives the following convergence theorem.
+Theorem 2 (Stochastic energy bound). Suppose that f satisfies (5), that Assumptions 1–3
+hold, and that x⋆ ∈ HR . Initialize x0 , x+
+0 , y0 ∈ HR , ρ0 = 0, and a deterministic diagonal
+matrix P0 ≻ 0. Use the diagonal updates with Fk -measurable steps satisfying, almost surely,
+n
+o
+p
+0 < α̃k ≤ min 1/2, qk+1 /(2L)
+(k ≥ 0),
+(1 − α̃k )α̃k−1 ≤ α̃k (k ≥ 1),
+(53)
+where qk+1 is the directional ratio in (44). The restriction involving qk+1 is required only
+when gk+1 ̸= 0. Set
+αk = α̃k /(1 − α̃k ),
+
+γk = α̃k /R2 ,
+
+ηk+1 = 2α̃k2 ,
+
+ρk = 1 − α̃k
+
+(k ≥ 1).
+
+(54)
+
+Define Ak by (29). Then, for every K ≥ 1,
++
++
+E[E(zK
+, PK )] ≤ E[A−1
+K E(z0 , P0 )]
+q
+q
+√
+√
+P
+P
+2 A−2 ]
++ 3 d R K−1
+E[α̃
+4σ 2 + (σ + 5 d Lδ R)2 ki=1 E[A2i+1 α̃i2 ].
+k=0
+k K
+(55)
+The inner sum is zero for k = 0. In particular, P0 = 2LI and α̃k = 2/(k + 4)
+√ satisfy (53).
+The mean-square gradient-estimation error satisfies (36) with R replaced by d R, and, for
+every K ≥ 1,
+√
+√
+6E[E(z0+ , P0 )]
+8 d Rσ + 20 2 dLδ R2
++
+√
+E[E(zK , PK )] ≤
++
+.
+(56)
+(K + 2)(K + 3)
+K +3
+
+Proof. The error recursion in Lemma 1 is unchanged. Substituting the query bound (50)
+gives
+√
+k ≥ 1.
+Ek ∥Uk+1 ∥2 ≤ (1 − α̃k )2 ∥Uk ∥2 + α̃k2 (σ + 5 d Lδ R)2 ,
+√
+Together with E0 ∥U1 ∥2 ≤ σ 2 and (52), this is the scalar proof with R replaced by d R.
+For the polynomial choice, feasibility follows as in Theorem 1, using λmin (Pk+1
+√) ≥
+2L/Ak+1 ≥ 3Lα̃k2 and (46). The scalar polynomial-step argument with R replaced by d R
+then gives the explicit error bound and (56).
+Remark 1 (Spectral steps as an alternative). The general bound (55) also applies to other
+predictable steps satisfying (53). For any deterministic diagonal P0 ≻ 0, one such choice is
+( r
+)
+1
+λmin (Pk )
+α̃k = min
+,
+.
+(57)
+3
+3L
+Indeed, when gk+1 ̸= 0,
+qk+1 ≥ λmin (Pk+1 ) ≥ (1 − α̃k )λmin (Pk ) ≥ 3L(1 − α̃k )α̃k2 ≥ 2Lα̃k2 .
+The adjacent-step condition and the O(1/K 2 ) initial-energy bound follow from Corollary 2
+with pk replaced by λmin (Pk ).
+16
+
+3.3
+
+VR-Adam-SHANG without recursive estimation
+
+The energy and motion bounds also hold when ρk = 0, so gk+1 = ∇f (xk+1 , ξk+1 ). This
+specialization of VR-Adam-SHANG has the nonrecursive Adam-SHANG-s structure [21],
+with the box projection and polynomial steps used here.
+Corollary 3 (Polynomial-step bound without recursive estimation). Under the assumptions
+of Theorem 2, use P0 = 2LI, α̃k = 2/(k + 4), and the initialization and parameter couplings
+stated there, except that ρk = 0 for all k ≥ 0. Then, for every K ≥ 1,
+√ √
+6E[E(z0+ , P0 )]
+8R 6d 9L2 dR2 + σ 2
++
+⋆
+√
+E[f (xK ) − f (x )] ≤
++
+.
+(58)
+(K + 2)(K + 3)
+3 K +2
+Proof. The feasibility and motion bounds for the polynomial choice in Theorem 2 do not
+depend on the memory schedule, so (47) still applies. Here Uk+1 = gk+1 − ∇f (xk+1 ) is fresh
+gradient noise with Ek Uk+1 = 0. Taking conditional expectations cancels the pairing with
+the Fk -measurable vector yk − x⋆ , giving
++
+−1
+Ek [E(zk+1
+, Pk+1 )] − (1 − α̃k )E(zk+ , Pk ) ≤ 2α̃k2 Ek ⟨Uk+1 , Pk+1
+gk+1 ⟩.
+
+It remains to control the correlation on the right, since the preconditioner uses the current
+gradient. Fix k and a coordinate i, and condition on Fk . Substituting γk = α̃k /R2 into the
+explicit preconditioner update (43) defines the scalar map
+−1
+q
+2
+2
+2
+2
+2
+,
+ψk,i (t) = 2t (1 − α̃k )(Pk )ii + (1 − α̃k ) (Pk )ii + 4α̃k t /R
+
+
+t ∈ R.
+
+−1
+It maps a gradient component to its preconditioned value: (Pk+1
+gk+1 )i = ψk,i ((gk+1 )i ).
+Here Pk and α̃k are fixed under conditioning. The even denominator makes ψk,i odd, and
+differentiation shows that it is strictly increasing.
+Let X = (gk+1 )i . Since |ψk,i (X)| = ψk,i (|X|), Chebyshev’s integral inequality for the
+increasing functions t and ψk,i (t) on [0, ∞) gives
+
+|Ek X Ek [ψk,i (X)]| ≤ Ek |X| Ek [ψk,i (|X|)] ≤ Ek [|X|ψk,i (|X|)] = Ek [Xψk,i (X)].
+−1
+Unbiasedness gives (Uk+1 )i = X − Ek X and Xψk,i (X) = (Pk+1
+)ii (gk+1 )2i , so
+−1
+−1
+Ek [(Uk+1 )i (Pk+1
+gk+1 )i ] = Ek [Xψk,i (X)] − Ek X Ek [ψk,i (X)] ≤ 2Ek (Pk+1
+)ii (gk+1 )2i .
+
+No symmetry assumption on the noise distribution is needed. Summing over coordinates
+and applying the conditional energy estimate gives
++
+Ek [E(zk+1
+, Pk+1 )] − (1 − α̃k )E(zk+ , Pk ) ≤ 4α̃k2 Ek ∥gk+1 ∥2P −1 .
+k+1
+
+−1
+The preconditioner update gives Ak+1 Pk+1 − Ak Pk = Ak+1 α̃k2 Pk+1
+G2k+1 /R2 . Taking traces
+and summing the energy bound therefore yields
++
+AK E[E(zK
+, PK )] ≤ E[E(z0+ , P0 )] + 4R2 E[Tr(AK PK − P0 )].
+
+17
+
+Factoring the difference of squares and using Ak+1 − Ak = Ak+1 α̃k in the preconditioner
+update identity gives, coordinatewise,
+
+
+Ak (Pk )ii
+A2k+1 (Pk+1 )2ii − A2k (Pk )2ii = (Ak+1 − Ak )2 (gk+1 )2i R−2 1 + Ak+1
+(Pk+1 )ii
+≤ 2R−2 (Ak+1 − Ak )2 (gk+1 )2i .
+The inequality uses Ak Pk ⪯ Ak+1 Pk+1 , so the ratio in parentheses is at most one. Lemma 6
+gives ∥xk+1 − x⋆ ∥2 ≤ d∥xk+1 − x⋆ ∥2∞ ≤ 9dR2 . Unbiasedness eliminates the gradient–noise
+cross term; L-smoothness and ∇f (x⋆ ) = 0 then give
+Ek ∥gk+1 ∥2 = ∥∇f (xk+1 )∥2 + Ek ∥Uk+1 ∥2 ≤ L2 ∥xk+1 − x⋆ ∥2 + σ 2 ≤ 9L2 dR2 + σ 2 .
+√
+√
+√
+Summing the coordinatewise preconditioner bound, using u + v − u ≤ v, and applying
+Cauchy–Schwarz therefore gives
+q
+p
+√
+PK−1
+2
+E[Tr(AK PK − P0 )] ≤ 2dR−1 9L2 dR2 + σ 2
+k=0 (Ak+1 − Ak ) .
+Finally, the polynomial weights satisfy
+AK = (K + 2)(K + 3)/6,
+
+Ak+1 − Ak = (k + 3)/3,
+
+A−2
+K
+
+P
+
+k<K (Ak+1 − Ak )
+
+2 ≤
+
+4
+3(K+2) .
+
+Substituting into the energy bound proves (58).
+√
+The nonrecursive bound in Corollary 3 has the same O(1/ K) stochastic order as the
+recursive bound in Theorem 2, but differs in its noise dependence. It uses the full
+√ gradient
+2
+second moment, introducing a noise-independent contribution of order LdR / K. The
+corresponding term in the recursive bound instead depends on σ and Lδ . Thus the distinction
+between these bounds lies in their noise dependence rather than their convergence orders.
+Scalar preconditioning changes only the length of gk+1 , whereas diagonal preconditioning
+rescales each coordinate separately and can change its direction. This allows different
+coordinates to adapt to heterogeneous gradient magnitudes. Both versions have the same
+convergence orders; their distinction is directional adaptation rather than a different rate
+order. The dimension factors in the diagonal bounds arise from converting box bounds to
+Euclidean bounds. Since BR is a ball and HR is a box, constants at the same numerical R
+are not directly comparable.
+
+4
+
+Numerical Experiments
+
+We test the scalar and diagonal versions of VR-Adam-SHANG (Algorithms 1 and 2). The
+baselines are projected SHANG [12], STORM [26], Adam [14], Adam-SHANG-s [21], and
+µ2 -ExtraSGD [35]. The comparison with nonrecursive Adam-SHANG-s isolates recursive
+estimation under the same polynomial schedule and diagonal geometry.
+Initialization and parameters. All methods evaluate their first minibatch gradient at 1.
+SHANG-based methods set x0 = 1 and y0 = 0, with x+
+0 = x0 for their adaptive variants.
+Both proposed versions follow the initialization and parameter choices in Algorithms 1 and 2.
+Nonrecursive Adam-SHANG-s follows Corollary 3. Projected SHANG uses αk = 2/(k + 1),
+18
+
+pk = Lαk2 , and ηk = 1/L. The legends abbreviate the proposed versions as “Ours (scalar)”
+and “Ours (diagonal).” Projection radii are fixed before the runs and pass the posterior
+checks in Appendix A.4.
+Adam initializes both moment vectors to zero √
+and uses moment parameters (0.9, 0.999),
+bias correction, ε = 10−8 , and learning rate ℓ0 / k + 1. STORM uses ηk = κ/(w + (k +
+1)σ 2 )1/3 and recursive coefficient 1 − cηk2 , with κ, w determined by L, σ 2 , c as in [26, Appendix B]. For µ2 -ExtraSGD, we use Algorithm 2 in [35], with weights αk = k + 1, recursive
+coefficients βk = 1/αk , step η = θ/(2L), and weighted-average output. Its extragradient
+base point starts at 1, the accumulated averaging weight starts at zero, and its projection
+ball is the same as that of scalar VR-Adam-SHANG.
+For each dataset and noise setting, we tune Adam’s ℓ0 , STORM’s c, and the step factor
+θ of µ2 -ExtraSGD by minimizing the mean terminal objective at the comparison budget
+over three independent pilot runs. Selected parameters appear in the legends. Appendix A.1
+gives the grids and seeds.
+Gradient budgets and evaluation. We use a batch size of B = 64 throughout and
+measure computational cost in sample-gradient evaluations. For T updates, the costs are
+BT for SHANG and Adam, B(T + 1) for Adam-SHANG-s, B(2T − 1) for STORM, 2BT for
+both proposed methods, and B(3T − 1) for µ2 -ExtraSGD.
+We compare terminal objective gaps under a common budget of 3BK sample-gradient
+evaluations, with K = 2048. Each method performs as many complete updates as this
+budget permits, and its objective gap is evaluated at the final output. Gradient-estimation
+mean-square errors are compared separately over the first K iterations of each method.
+All methods share sample streams. Reference solutions and exact-gradient diagnostics
+are used only for evaluation and excluded from the sample-gradient budget. All curves show
+means over ten runs with pointwise 95% bootstrap confidence intervals.
+
+4.1
+
+Graph-signal denoising
+
+We consider graph-Laplacian Tikhonov denoising [36] on a 12 × 12 grid:
+1
+1
+f (x) = E∥x − z∥2D + x⊤ LG x.
+2
+2
+
+(59)
+
+Here x ∈ R144 is the estimated signal, LG is the graph Laplacian, and D ≻ 0 is diagonal.
+Its entries vary by a factor of 1000, with Tr(D) = 144. Observations have the form
+z = b + νD−1/2 ζ, where b is a fixed signal and ζ ∼ N (0, I). The data-generation procedure
+described in Appendix A.2 yields an objective with L ≈ 11.072. The noise is additive, so
+Lδ = 0 and same-sample gradient differences are noise-free. We choose R = 2∥x0 ∥ = 24 for
+the scalar methods and R = 2∥x0 ∥∞ = 2 for the diagonal methods. We test ν ∈ {0.1, 1}.
+Both versions attain lower mean terminal gaps than the baselines at both noise levels,
+with a modest advantage over µ2 -ExtraSGD and a larger advantage over nonrecursive AdamSHANG-s (Figure 1). Mean-square estimation errors, E∥g − ∇f (x)∥2 at each method’s
+gradient query, decrease for recursive methods but remain at the minibatch-noise level for
+nonrecursive methods (Figure 2).
+
+19
+
+Batch size=64, ν = 0.1
+
+102
+
+SHANG (Projected)
+Adam-SHANG-s
+Adam (ℓ0 = 0.05)
+STORM (c = 3432.31)
+
+101
+
+10
+
+10−1
+
+f(x) − f(x ⋆ )
+
+f(x) − f(x ⋆ )
+
+100
+
+Batch size=64, ν = 1
+102
+
+μ 2 -ExtraSGD (θ = 0.5)
+Ours (scalar)
+Ours (diagonal)
+
+10−2
+10−3
+10−4
+
+SHANG (Projected)
+Adam-SHANG-s
+Adam (ℓ0 = 0.05)
+STORM (c = 3432.31)
+
+1
+
+μ 2 -ExtraSGD (θ = 0.1)
+Ours (scalar)
+Ours (diagonal)
+
+100
+10−1
+10−2
+10−3
+
+10−5
+
+10−4
+
+10−6
+0
+
+1
+
+2
+
+Sample-gradient evaluations
+
+3
+
+0
+
+×105
+
+1
+
+2
+
+Sample-gradient evaluations
+
+3
+
+×105
+
+Figure 1: Objective gaps for graph-signal denoising at ν = 0.1 (left) and ν = 1 (right). The scalar
+and diagonal curves nearly overlap.
+Noise scale ν = 1
+SHANG (Projected)
+Adam-SHANG-s
+Ours (scalar)
+Ours (diagonal)
+
+10−1
+10−2
+
+‖g − ∇f(xquery )‖2
+
+‖g − ∇f(xquery )‖2
+
+Noise scale ν = 0.1
+
+10−3
+10−4
+
+SHANG (Projected)
+Adam-SHANG-s
+Ours (scalar)
+Ours (diagonal)
+
+101
+100
+10−1
+10−2
+10−3
+
+10−5
+0
+
+600
+
+1200
+
+Iterations
+
+1800
+
+0
+
+600
+
+1200
+
+Iterations
+
+1800
+
+Figure 2: Mean-square gradient-estimation errors for graph-signal denoising. The SHANG and
+Adam-SHANG-s curves nearly overlap, as do the scalar and diagonal curves.
+
+4.2
+
+Logistic regression on synthetic data
+
+We test query-dependent noise using sparse logistic regression on N = 12000 observations
+(ai , bi ) ∈ R60 × {−1, 1}:
+ λ
+P
+⊤
+2
+λ = 10−4 .
+(60)
+f (x) = N1 N
+i=1 log 1 + exp(−bi ai x) + 2 ∥x∥ ,
+Feature frequencies (fractions of observations with a nonzero entry) vary approximately
+geometrically, with a largest-to-smallest ratio of 99.2. The 72000 nonzero entries
+indepen√
+dently take values ±1, without standardization. We use L = 4.25 + λ, R = 2 60 for scalar
+methods, and R = 2 for diagonal methods; Appendix A.3 gives the data and oracle details.
+Both versions initially reduce objective gaps faster than Adam and continue improving
+after its gap levels off. The diagonal version achieves the lowest mean terminal gap.
+Recursive estimation also reduces gradient-estimation errors beyond the additive-noise
+setting (Figure 3).
+
+4.3
+
+Logistic regression on real data
+
+We next use all N = 10000 cat and dog training images from CIFAR-10 [37], with 5000
+images per class. Each RGB image is flattened into d = 3072 raw pixel features and
+normalized to unit Euclidean norm; labels are −1 for cats and 1 for dogs. We minimize
+20
+
+Batch size=64
+
+100
+
+SHANG (Projected)
+Adam-SHANG-s
+Adam (ℓ0 = 0.1)
+STORM (c = 505.774)
+
+10
+
+−2
+
+10−3
+
+10−4
+
+SHANG (Projected)
+Adam-SHANG-s
+Ours (scalar)
+Ours (diagonal)
+
+10−1
+
+‖g − ∇f(xquery )‖2
+
+f(x) − f(xref )
+
+10−1
+
+Batch size=64
+μ 2 -ExtraSGD (θ = 0.1)
+Ours (scalar)
+Ours (diagonal)
+
+10−2
+10−3
+10−4
+10−5
+
+0
+
+1
+
+2
+
+Sample-gradient evaluations
+
+3
+
+0
+
+×105
+
+600
+
+1200
+
+Iterations
+
+1800
+
+Figure 3: Objective gaps (left) and mean-square gradient-estimation errors (right) for logistic
+regression.
+Batch size=64
+
+100
+
+SHANG (Projected)
+Adam-SHANG-s
+Adam (ℓ0 = 0.1)
+STORM (c = 1.12352)
+
+10−2
+
+10
+
+SHANG (Projected)
+Adam-SHANG-s
+Ours (scalar)
+Ours (diagonal)
+
+10−2
+
+‖g − ∇f(xquery )‖2
+
+f(x) − f(xref )
+
+10−1
+
+Batch size=64
+μ 2 -ExtraSGD (θ = 1)
+Ours (scalar)
+Ours (diagonal)
+
+10−3
+10−4
+10−5
+
+−3
+
+10−6
+
+0
+
+1
+
+2
+
+Sample-gradient evaluations
+
+3
+
+×105
+
+0
+
+600
+
+1200
+
+Iterations
+
+1800
+
+Figure 4: Objective gaps (left, clipped above 1) and mean-square gradient-estimation errors (right)
+for CIFAR-10.
+
+(60) with the same λ = 10−4 , without an intercept, augmentation, or learned features. The
+resulting problem√is convex.
+We use R = 2 3072 ≈ 110.851 for scalar methods and R = 2 for diagonal methods. A
+global smoothness bound is L ≈ 0.200314, and STORM uses σ 2 = 1/B.
+Figure 4 shows lower mean terminal gaps for both versions than for all baselines, with
+the diagonal version attaining the lowest gap. Their mean-square gradient-estimation errors
+also decrease under recursion.
+
+5
+
+Conclusion
+
+We developed scalar and diagonal versions of VR-Adam-SHANG by combining recursive
+gradient estimation with Hessian-driven acceleration and scalar or coordinatewise Adamstyle preconditioning. By refining the gradient estimates rather than relying on adaptive
+scaling alone, both versions address noise-limited late-stage accuracy while preserving the
+accelerated adaptive structure. A unified Lyapunov analysis handles the dependence between
+the recursive estimate and its synchronous preconditioner. With the prescribed polynomial
+steps, gradient-estimation errors diminish, and the objective bounds retain accelerated
+21
+
+initial-error decay alongside a vanishing stochastic contribution. The same analysis also
+establishes convergence of projected nonrecursive Adam-SHANG-s under polynomial steps,
+filling a gap in its original theory.
+Future directions include extending the framework to nonconvex objectives, exploring
+projection-free variants for greater flexibility, and further studying the stochastic behavior
+of preconditioner-based spectral steps. Incorporating the directional ratio qk into step
+selection may also enable less conservative updates and sharper convergence guarantees for
+coordinatewise adaptation.
+
+References
+[1] H. Robbins, S. Monro, A stochastic approximation method, The Annals of Mathematical
+Statistics 22 (3) (1951) 400–407.
+[2] Y. E. Nesterov, A method of solving a convex programming problem with convergence
+rate O(1/k 2 ), Doklady Akademii Nauk SSSR 269 (3) (1983) 543–547.
+[3] R. Kidambi, P. Netrapalli, P. Jain, S. M. Kakade, On the insufficiency of existing momentum schemes for stochastic optimization, in: International Conference on Learning
+Representations, 2018.
+[4] C. Liu, M. Belkin, Accelerating SGD with momentum for over-parameterized learning,
+in: International Conference on Learning Representations, 2020.
+[5] C. Hu, J. T. Kwok, W. Pan, Accelerated gradient methods for stochastic optimization
+and online learning, in: Advances in Neural Information Processing Systems, Vol. 22,
+2009, pp. 781–789.
+[6] G. Lan, An optimal method for stochastic composite optimization, Mathematical
+Programming 133 (2012) 365–397. doi:10.1007/s10107-010-0434-y.
+[7] P. Jain, S. M. Kakade, R. Kidambi, P. Netrapalli, A. Sidford, Accelerating stochastic
+gradient descent for least squares regression, in: Proceedings of the 31st Conference
+on Learning Theory, Vol. 75 of Proceedings of Machine Learning Research, 2018, pp.
+545–604.
+[8] S. Vaswani, F. Bach, M. Schmidt, Fast and faster convergence of SGD for overparameterized models and an accelerated perceptron, in: Proceedings of the TwentySecond International Conference on Artificial Intelligence and Statistics, Vol. 89 of
+Proceedings of Machine Learning Research, 2019, pp. 1195–1204.
+[9] K. Gupta, J. W. Siegel, S. Wojtowytsch, Nesterov acceleration despite very noisy
+gradients, in: Advances in Neural Information Processing Systems, Vol. 37, 2024, pp.
+20694–20744. doi:10.52202/079017-0653.
+[10] J. Hermant, M. Renaud, J.-F. Aujol, C. Dossal, A. Rondepierre, Gradient correlation is
+a key ingredient to accelerate SGD with momentum, in: International Conference on
+Learning Representations, 2025.
+22
+
+[11] L. Chen, H. Luo, First order optimization methods based on Hessian-driven Nesterov
+accelerated gradient flow, arXiv preprint arXiv:1912.09276 (2019). arXiv:1912.09276.
+[12] Y. Yu, L. Chen, M. Feng, SHANG++: Robust stochastic acceleration under multiplicative noise, Computers & Mathematics with Applications 220 (2026) 386–402.
+doi:10.1016/j.camwa.2026.07.033.
+[13] J. Duchi, E. Hazan, Y. Singer, Adaptive subgradient methods for online learning
+and stochastic optimization, Journal of Machine Learning Research 12 (61) (2011)
+2121–2159.
+[14] D. P. Kingma, J. Ba, Adam: A method for stochastic optimization, in: International
+Conference on Learning Representations, 2015.
+[15] S. J. Reddi, S. Kale, S. Kumar, On the convergence of Adam and beyond, in: International Conference on Learning Representations, 2018.
+[16] V. Gupta, T. Koren, Y. Singer, Shampoo: Preconditioned stochastic tensor optimization,
+in: Proceedings of the 35th International Conference on Machine Learning, Vol. 80 of
+Proceedings of Machine Learning Research, 2018, pp. 1842–1850.
+[17] K. Y. Levy, A. Yurtsever, V. Cevher, Online adaptive methods, universality and
+acceleration, in: Advances in Neural Information Processing Systems, Vol. 31, 2018.
+[18] Q. Deng, Y. Cheng, G. Lan, Optimal adaptive and accelerated stochastic gradient
+descent, arXiv preprint arXiv:1810.00553 (2018). arXiv:1810.00553.
+[19] A. Ene, H. L. Nguyen, A. Vladu, Adaptive gradient methods for constrained convex
+optimization and variational inequalities, in: Proceedings of the AAAI Conference on
+Artificial Intelligence, Vol. 35, 2021, pp. 7314–7321. doi:10.1609/aaai.v35i8.16898.
+[20] Y. Yu, L. Chen, Z. Xu, Deterministic Adam-inspired methods with accelerated convergence rate, arXiv preprint arXiv:2604.08742 (2026). arXiv:2604.08742.
+[21] Y. Yu, L. Chen, M. Feng, Adam-SHANG: A convergent Adam-type method for stochastic
+smooth convex optimization, arXiv preprint arXiv:2605.12878 (2026). arXiv:2605.128
+78.
+[22] R. Johnson, T. Zhang, Accelerating stochastic gradient descent using predictive variance
+reduction, in: Advances in Neural Information Processing Systems, Vol. 26, 2013.
+[23] A. Defazio, F. Bach, S. Lacoste-Julien, SAGA: A fast incremental gradient method
+with support for non-strongly convex composite objectives, in: Advances in Neural
+Information Processing Systems, Vol. 27, 2014.
+[24] L. M. Nguyen, J. Liu, K. Scheinberg, M. Takáč, SARAH: A novel method for machine
+learning problems using stochastic recursive gradient, in: Proceedings of the 34th
+International Conference on Machine Learning, Vol. 70 of Proceedings of Machine
+Learning Research, 2017, pp. 2613–2621.
+
+23
+
+[25] C. Fang, C. J. Li, Z. Lin, T. Zhang, SPIDER: Near-optimal non-convex optimization
+via stochastic path-integrated differential estimator, in: Advances in Neural Information
+Processing Systems, Vol. 31, 2018.
+[26] A. Cutkosky, F. Orabona, Momentum-based variance reduction in non-convex SGD, in:
+Advances in Neural Information Processing Systems, Vol. 32, 2019.
+[27] T. Hastie, R. Tibshirani, J. Friedman, The Elements of Statistical Learning: Data
+Mining, Inference, and Prediction, 2nd Edition, Springer, 2009. doi:10.1007/978-0-3
+87-84858-7.
+[28] Z. Allen-Zhu, Katyusha: The first direct acceleration of stochastic gradient methods,
+Journal of Machine Learning Research 18 (221) (2018) 1–51.
+[29] G. Lan, Z. Li, Y. Zhou, A unified variance-reduced accelerated gradient method for
+convex optimization, in: Advances in Neural Information Processing Systems, Vol. 32,
+2019.
+[30] D. Driggs, M. J. Ehrhardt, C.-B. Schönlieb, Accelerating variance-reduced stochastic
+gradient methods, Mathematical Programming 191 (2022) 671–715. doi:10.1007/s1
+0107-020-01566-2.
+[31] Z. Liu, T. D. Nguyen, A. Ene, H. L. Nguyen, Adaptive accelerated (extra-)gradient
+methods with variance reduction, in: Proceedings of the 39th International Conference
+on Machine Learning, Vol. 162 of Proceedings of Machine Learning Research, 2022, pp.
+13947–13994.
+[32] F. Huang, J. Li, H. Huang, SUPER-ADAM: Faster and universal framework of adaptive
+gradients, in: Advances in Neural Information Processing Systems, Vol. 34, 2021, pp.
+9074–9085.
+[33] H. Li, A. Rakhlin, A. Jadbabaie, Convergence of Adam under relaxed assumptions, in:
+Advances in Neural Information Processing Systems, Vol. 36, 2023, pp. 52166–52196.
+doi:10.52202/075280-2272.
+[34] H. Yuan, Y. Liu, S. Wu, X. Zhou, Q. Gu, MARS: Unleashing the power of variance
+reduction for training large models, in: Proceedings of the 42nd International Conference
+on Machine Learning, Vol. 267 of Proceedings of Machine Learning Research, 2025, pp.
+73553–73587.
+[35] T. Dahan, K. Y. Levy, Do stochastic, feel noiseless: Stable stochastic optimization via
+a double momentum mechanism, in: International Conference on Learning Representations, 2025.
+[36] D. I. Shuman, S. K. Narang, P. Frossard, A. Ortega, P. Vandergheynst, The emerging
+field of signal processing on graphs: Extending high-dimensional data analysis to
+networks and other irregular domains, IEEE Signal Processing Magazine 30 (3) (2013)
+83–98. doi:10.1109/MSP.2012.2235192.
+
+24
+
+[37] A. Krizhevsky, Learning multiple layers of features from tiny images, Tech. rep.,
+University of Toronto (2009).
+
+A
+
+Details of the convex experiments
+
+A.1
+
+Tuning details
+
+The grids for Adam, STORM, and µ2 -ExtraSGD are
+ℓ0 ∈ {5, 1, 0.5, 0.1, 0.05, 0.01, 0.005, 0.001, 0.0005, 0.0001},
+c/L2 ∈ {28.00001, 28.0001, 28.001, 28.01, 28.1, 29, 32, 64, 128},
+θ ∈ {0.001, 0.005, 0.01, 0.05, 0.1, 0.5, 1}.
+For STORM, the problem-specific minibatch-variance bound σ 2 sets
+1/3
+
+
+ cκ 3 
+σ2
+3
+2
+κ=
+,
+w = max (4Lκ) , 2σ ,
+.
+7L(c − 28L2 )
+4L
+Here w is an offset, not weight decay.
+All experiments use pilot seeds 100, 101, 102 for tuning and evaluation seeds 5000, . . . , 5009
+for the reported curves. Candidates are ranked by their mean terminal objective over the
+three pilot runs, evaluated exactly for logistic regression and using an independent observation
+batch for denoising. Logistic minibatches are sampled uniformly with replacement; recursive
+gradient differences reuse the same samples at both queries. Adaptive SHANG implementations share an independent initialization minibatch and set η0 = 0; its B sample-gradient
+evaluations are included in each method’s budget.
+
+A.2
+
+Graph-signal denoising
+
+In (59), D weights data fit and unit-weight four-neighbor edges penalize neighboring differences. For r, j = 0, . . . , 11, set
+P
+ℓ/11 ,
+Dii = 12 · 1000j/11 / 11
+i = 12r + j + 1.
+ℓ=0 1000
+For (u, v) = (j/11, r/11), set
+
+
+(u − 0.7)2 + (v − 0.3)2
+b(u, v) = 0.45 cos(πu) cos(πv) + 0.25 sin(2πu) sin(πv) + 0.2 exp −
+.
+0.03
+The graph, D, and b are fixed across noise levels. Larger weights mean greater observation
+precision: Var(zi − bi ) = ν 2 /Dii . We sample Gaussian minibatch means directly as z̄ =
+b + νB −1/2 D−1/2 ζ, ζ ∼ N (0, I), and use
+∇f (x; z̄) = D(x − z̄) + LG x.
+
+(61)
+
+Each evaluation counts as B sample gradients. The noise D(b − z̄) has variances
+σi2 = ν 2 Dii /B,
+
+σ 2 = E∥∇f (x; z̄) − ∇f (x)∥2 = ν 2 d/B.
+
+(62)
+
+H = D + LG is the common Hessian, with L = λmax (H) ≈ 11.072 and condition number
+171.023. Exact gaps are 21 (x − x⋆ )⊤ H(x − x⋆ ), where Hx⋆ = Db.
+25
+
+A.3
+
+Logistic regression on synthetic data
+
+The feature-frequency profile is
+πj = 6 · 100(j−1)/59 /
+
+P59
+
+ℓ=0 100
+
+ℓ/59 ,
+
+j = 1, . . . , 60.
+
+The imbalance concerns feature frequencies, not class proportions. Column supports are
+sampled uniformly without replacement, with counts preserving the prescribed total sparsity.
+Labels follow
+1
+Pr(bi = 1 | ai ) =
+,
+1 + exp(−a⊤
+i θ)
+where θ is drawn once with independent entries in {−0.25, 0.25}
+and then fixed. The stated
+1 PN
+2
+L bounds every sample Hessian. STORM uses σ 2 = BN
+i=1 ∥ai ∥ = 6/B, since each
+sample logistic gradient has norm at most ∥ai ∥ and the regularizer is deterministic.
+
+A.4
+
+Posterior radius verification
+
+References for evaluation and verification are computed after optimization by a linear solve
+(denoising), Newton’s method (synthetic logistic regression), or L-BFGS (CIFAR-10 logistic
+regression); they do not determine parameters. Strong convexity gives ∥xref − x⋆ ∥ ≤ εref ,
+with
+(
+∥Hxref − Db∥/λmin (H), denoising,
+εref =
+∥∇f (xref )∥/λ,
+logistic regression.
+
+Ours (scalar)
+
+Ours (diagonal)
+
+Noise scale ν = 1
+Bound = 1
+
+Normalized distance
+
+Adam-SHANG-s
+
+0.75
+0.50
+0.25
+0.00
+
+0
+
+600
+
+1200
+
+Iterations
+
+1800
+
+Imbalanced logistic regression
+
+1.00
+
+Adam-SHANG-s
+
+Ours (scalar)
+
+Ours (diagonal)
+
+Bound = 1
+
+Normalized distance
+
+Normalized distance
+
+Normalized distance
+
+Noise scale ν = 0.1
+1.00
+
+0.75
+0.50
+0.25
+0.00
+
+0
+
+600
+
+1200
+
+Iterations
+
+1800
+
+1.00
+
+Adam-SHANG-s
+
+Ours (scalar)
+
+Ours (diagonal)
+
+Bound = 1
+
+0.75
+0.50
+0.25
+0.00
+
+0
+
+600
+
+1200
+
+Iterations
+
+1800
+
+CIFAR-10 logistic regression
+
+1.00
+
+Adam-SHANG-s
+
+Ours (scalar)
+
+Ours (diagonal)
+
+Bound = 1
+
+0.75
+0.50
+0.25
+0.00
+
+0
+
+600
+
+1200
+
+Iterations
+
+1800
+
+Figure 5: Posterior boundedness for graph-signal denoising (top), synthetic logistic regression (bottom
+left), and CIFAR-10 logistic regression (bottom right). All reported ratios remain below 1.
+
+For the prescribed radii, the reference norms (rounded below) and residual bounds certify
+∥xref ∥ + εref ≤ R/2 (scalar) and ∥xref ∥∞ + εref ≤ R/2 (diagonal).
+Problem
+Denoising
+Synthetic logistic
+CIFAR-10 logistic
+
+∥xref ∥
+1.950
+2.266
+11.517
+26
+
+∥xref ∥∞
+0.442
+0.888
+0.674
+
+Bound on εref
+5 × 10−14
+2 × 10−13
+2 × 10−5
+
+Projection then gives ∥yk − x⋆ ∥ ≤ R (scalar) and ∥yk − x⋆ ∥∞ ≤ R (diagonal). Figure 5 plots
+the maximum over runs during the first K = 2048 iterations of
+∥yk − xref ∥ + εref
+R
+
+(scalar),
+
+∥yk − xref ∥∞ + εref
+R
+
+27
+
+(diagonal).
+
+(63)
+
+

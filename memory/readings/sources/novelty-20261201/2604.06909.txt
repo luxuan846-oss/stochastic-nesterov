@@ -1,0 +1,1843 @@
+Noname manuscript No.
+(will be inserted by the editor)
+
+Mini-Batch Stochastic Krasnosel’skiı̆-Mann
+Algorithm for Nonexpansive Fixed Point Problems
+
+arXiv:2604.06909v1 [math.OC] 8 Apr 2026
+
+Hideaki Iiduka
+
+Received: date / Accepted: date
+
+Abstract The Krasnosel’skiı̆-Mann algorithm is a well-known method for
+finding fixed points of a nonexpansive mapping with strong theoretical guarantees. However, there are practical large-scale problems to which this algorithm
+cannot be applied. Here, to resolve the issue caused by the computational difficulty of the mapping, we define a computable mini-batch stochastic mapping,
+which is a unbiased estimator of the nonexpansive mapping, and implement
+it in the Krasnosel’skiı̆-Mann algorithm. We show that the algorithm with increasing batch sizes converges almost surely to a fixed point of the nonexpansive mapping. We also perform a convergence rate analysis on the algorithm.
+Keywords Krasnosel’skiı̆-Mann algorithm · Mini-batch stochastic Krasnosel’skiı̆-Mann algorithm · Nonexpansive fixed point problem
+Mathematics Subject Classification (2000) 47J26 · 65K05 · 90C15
+1 Introduction
+1.1 Nonexpansive fixed point problem
+Fixed point problems [5,13,14,21] constitute a fundamental class of mathematical problems with wide-ranging applications. In particular, the nonexpansive
+fixed point problem is generally one of finding the fixed points of a nonexpansive mapping, and it includes significant problems, such as convex feasibility
+problems, monotone variational inequality problems, and convex minimization
+problems.
+Many iterative algorithms for solving nonexpansive fixed point problems
+have been developed (see, e.g., [6] for fixed point approximation algorithms);
+Hideaki Iiduka
+Meiji University
+1-1-1 Higashimita, Tama-ku, Kawasaki-shi, Kanagawa 214-8571 Japan
+iiduka@cs.meiji.ac.jp
+
+2
+
+Hideaki Iiduka
+
+one especially useful method is the Krasnosel’skiı̆-Mann algorithm [17, 18].
+Here, let T : Rd → Rd be nonexpansive (see Assumption 2.1(A1) for the definition of nonexpansivity). When the current point is the k-th approximate
+point xk , the Krasnosel’skiı̆-Mann algorithm updates its iterates in the direction: dk = T (xk ) − xk with a step size αk ∈ (0, 1), i.e.,
+xk+1 = xk + αk dk = xk + αk (T (xk ) − xk ) = (1 − αk )xk + αk T (xk ).
+
+(1)
+
+In theory, convergence of the Krasnosel’skiı̆-Mann
+algorithm (1) to a fixed
+P+∞
+point of T is guaranteed if αk satisfies
+α
+(1
+− αk ) = +∞ [5, Theok
+k=0
+rem 5.15], [15, Corollaries
+1-3].
+Moreover,
+the
+algorithm
+satisfies that ∥xK −
+qP
+K−1
+T (xK )∥ = O(1/
+k=0 αk (1 − αk )) [10, Theorem 1]. Hence, by using a constant step size√αk = α ∈ (0, 1), the Krasnosel’skiı̆-Mann algorithm converges
+with an O(1/ K) convergence rate more quickly than when using a diminishing step size (see also Section 3.2.1).
+Meanwhile, in practice, the computation of the Krasnosel’skiı̆-Mann algorithm (1) strongly depends on the computability of T . For example, let us
+consider a minimization problem that is to find
+Pn a global minimizer of the sum
+of many convex functions, denoted by f := i=1 fi . Algorithm (1) with
+T (x) := x − β∇f (x) = x −
+
+n
+n
+1X
+βX
+∇fi (x) =
+(x − β∇fi (x))
+{z
+}
+n i=1
+n i=1 |
+
+(2)
+
+Ti (x)
+
+converges to a global minimizer of f under sufficient conditions of β for the
+nonexpansivity of T (see Example 2.1(iii)). However, since practical convex
+minimization problems have large n and d, the computation of T is expensive.
+Accordingly, it is not necessarily true that the Krasnosel’skiı̆-Mann algorithm
+(1) can be applied to practical problems.
+
+1.2 Stochastic Krasnosel’skiı̆-Mann algorithms
+Here, we suppose that T consists of a finite number of T1 , · · · , Tn (see also T in
+the above subsection). When T cannot be used at each iteration, the following
+stochastic nonexpansive mapping can be defined for all x ∈ Rd :
+
+T (x) + ξ
+(noisy observation)
+
+
+
+b
+Tξ (x) := 1 X
+
+Tξi (x) (mini-batch estimation),
+
+b
+i=1
+
+where, in the “noisy observation” case, the noise ξ of T (x) is a random
+variable such that the expectation of ξ is 0, i.e., Eξ [ξ] = 0, in the “minibatch estimation” case, b (≤ n) is the batch size (the number of samples),
+ξ = (ξ1 , · · · , ξb )⊤ comprises b independent and identically distributed (i.i.d.)
+
+Title Suppressed Due to Excessive Length
+
+3
+
+variables, and Tξi (x) is a unbiased estimator of T , i.e., Eξi [Tξi (x)] = T (x).
+Since
+
+T (x) + Eξ [ξ] = T (x)
+(noisy observation)
+
+
+
+#
+" b
+Eξ [Tξ (x)] =
+1X
+
+Tξi (x) = T (x) (mini-batch estimation),
+
+Eξi b
+i=1
+
+we expect that upon replacing T with Tξ , algorithm (1) will converge to a fixed
+point of T . In fact, [8, Theorem 2.5] and [9, Corollary 2.7] showed that the
+stochastic Krasnoselskiı̆-Mann algorithm in the noisy observation case defined
+for all k ∈ {0} ∪ N by
+xk+1 = (1 − αk )xk + αk Tξk (xk ) = (1 − αk )xk + αk (T (xk ) + ξk )
+converges almost surely to a fixed point of T under certain conditions.
+Mini-batch estimation is often used in practice. For example, let us consider empirical risk minimization in machine learning. Let x ∈ Rd be a parameter of a deep neural network, S = {(d1 , y1 ), . . . , (dn , yn )} be the training
+set, where each data point di is associated with a label yi , and let fi (·) :=
+f (·; (di , yi )) : Rd → R be the loss function corresponding to the i-th labeled
+training data (di , yi ). Empirical risk minimization
+minimizes the empirical risk
+Pn
+defined for all x ∈ Rd as f (x) := (1/n) i=1 fi (x). In general, the number n
+of training data and the number of dimensions d of P
+the deep neural network
+n
+are very large, and we cannot use ∇f (x) = (1/n) i=1 ∇fi (x) directly to
+minimize f (see also (2)). Here, instead of ∇f (x), we can use the mini-batch
+stochastic gradient of f defined by
+b
+
+∇fξ (x) :=
+
+1X
+∇fξi (x).
+b i=1
+
+Many optimizers using the mini-batch stochastic gradient have been presented
+to minimize f . For example, mini-batch stochastic gradient descent (SGD)
+defined by
+
+xk+1 = xk − η∇fξk (xk ) = xk −
+
+b
+b
+
+ηX
+1X
+∇fξk,i (xk ) =
+xk − η∇fξk,i (xk )
+b i=1
+b i=1 |
+{z
+}
+Tξk,i (xk )
+
+can minimize f under certain conditions [12, Section 5], where η > 0 and ξk,i
+is a random variable generated by the i-th sampling in the k-th iteration. The
+motivation behind this work is thus to show that the stochastic Krasnoselskiı̆Mann algorithm converges in the mini-batch estimation case.
+
+4
+
+Hideaki Iiduka
+
+1.3 Mini-batch stochastic Krasnosel’skiı̆-Mann algorithm
+This paper considers algorithm (1) in the setting that replaces T with the
+Pbk
+mini-batch stochastic mapping Tξk := (1/bk ) i=1
+Tξk,i , i.e.,
+bk
+αk X
+xk+1 = (1 − αk )xk + αk Tξk (xk ) = (1 − αk )xk +
+Tξ (xk ),
+bk i=1 k,i
+
+(3)
+
+where bk is the batch size at the k-th iteration. We show that, under certain
+conditions (see Assumption 2.1 and its Example 2.1), algorithm (3) with (αk )
+and (bk ) satisfying
++∞
+X
+t=0
+
+αk (1 − αk ) = +∞ and
+
++∞
+X
+1
+√ < +∞
+bk
+t=0
+
+(4)
+
+converges almost surely to a fixed point of T (Theorem 3.1). The condition
+on bk in (4) implies that increasing batch sizes are essential for guaranteeing
+almost-sure convergence of the algorithm (3). In sampling with replacement,
+even if the batch size bk exceeds n, Tξk ̸= T holds in general. Hence, to examine
+the convergence of mini-batch algorithms under sampling with replacement,
+we can use bk → +∞ (k → +∞). Intuitively, when the batch size (the number
+Pbk
+of samples) bk is large enough, Tξk = (1/bk ) i=1
+Tξk,i is approximately T .
+Hence, for large enough k, algorithm (3) is approximately algorithm (1). As a
+result, the convergence of algorithm (1) implies the convergence of the algorithm (3). Below, we theoretically prove almost-sure convergence of algorithm
+(3) through Proposition 2.1 and Lemmas 3.1 and 3.2 (Subsection 3.1).
+We also show that algorithm (3) with (4) has the following convergence
+rate (Theorem 3.2):
+
+
+1
+,
+min E [∥xk − T (xk )∥] = O  qP
+t∈[0:K−1]
+K−1
+α
+(1
+−
+α
+)
+k
+k
+k=0
+which, together with αk = α ∈ (0, 1), implies that mint∈[0:K−1] E[∥xk −
+√
+T (xk )∥] = O(1/ K), where [0 : K − 1] := {0, 1, · · · , K − 1} for K ∈ N.
+Condition (4) implies that algorithm (3) with a constant batch size bk = b
+would not be applicable to nonexpansive fixed point problems. To emphasize
+our claim, we reconsider the empirical risk minimization in the above subsection. Theorems 3.1 and 3.2 in [22] show that mini-batch SGD with a constant
+step size αk = α and a constant batch size bk = b satisfies
+!
+r
+
+
+1
+1
+1
+min E [∥∇f (xk )∥] = O
++
+→O √
+̸= 0 (K → +∞),
+K
+b
+k∈[0:K−1]
+b
+while mini-batch SGD with a constant step size αk = α and an increasing
+batch size bk (e.g., bk doubly increases every epoch) satisfies
+
+
+1
+min E [∥∇f (xk )∥] = O √
+→ 0 (K → +∞),
+k∈[0:K−1]
+K
+
+Title Suppressed Due to Excessive Length
+
+5
+
+where the √
+notation O is used in distinction from the Landau√symbol O and
+C = O(1/ b) implies there exists M > 0 such that C ≤ M/ b ̸= 0. Hence,
+the use of increasing batch sizes is needed to guarantee theoretical convergence
+of algorithm (3).
+Nevertheless, when using an increasing batch size bk , there exists k0 ∈ N
+such that, for all kP≥ k0 , bk ≥ n. This implies that, for all k ≥ k0 , computing
+bk
+Tξk (xk ) = (1/bk ) i=1
+Tξk,i (xk ) would be difficult in practice. However, the
+previous numerical results in [22] showed that increasing the batch size a
+finite number of times (e.g., for training ResNet-34 on ImageNet with n =
+1, 281, 167, b0 = 25 , b1 = 26 , b2 = 27 , b3 = 28 , and b4 = 29 were used in Section
+A.5 in [22]) accelerates mini-batch SGD. From a practical standpoint, finitely
+increasing the batch size within a computable range leads to faster convergence
+of algorithm (3).
+
+Notation and definitions
+Let N be the set of all natural numbers and let [n] := {1, 2, · · · , n} for n ∈ N.
+Furthermore, let Rd be a d-dimensional Euclidean space with inner product
+⟨·, ·⟩ and norm ∥ · ∥ and Rd+ := {x = (xi )di=1 ∈ Rd : xi ≥ 0 (i ∈ [n])}. The
+identity mapping on Rd is denoted by Id (i.e., Id(x) := x for all x ∈ Rd ). A
+closed ball at center x ∈ Rd with radius r > 0 is denoted by Br (x) := {y ∈
+Rd : ∥y − x∥ ≤ r}.
+For a mapping T : Rd → Rd , the set of all fixed points of T is defined by
+Fix(T ) := {x ∈ Rd : x = T (x)}. We call it the fixed point set of T . T is said
+to be nonexpansive if ∥T (x) − T (y)∥ ≤ ∥x − y∥ for all x, y ∈ Rd . The fixed
+point set of a nonexpansive mapping is closed and convex [13, Proposition
+5.3]. The metric projection PC onto a nonempty, closed convex set C (⊂ Rd )
+is defined for all x ∈ Rd by PC (x) ∈ C and ∥x − PC (x)∥ = inf y∈Rd ∥x − y∥.
+PC is nonexpansive with Fix(PC ) = C [21, Theorem 3.1.4(i)], [4, p.371], [20,
+Theorem 2.4-3].
+For an operator A : Rd → Rd , the set of all zero points of A is defined by
+−1
+A (0) := {x ∈ Rd : A(x) = 0}. We call it the zero point set of A. Let γ > 0. A
+is said to be γ-inverse-strongly monotone (γ-cocoercive) [5, Definition 4.10] if
+⟨x−y, A(x)−A(y)⟩ ≥ γ∥A(x)−A(y)∥2 for all x, y ∈ Rd . Let β ∈ (0, 2γ]. When
+A is γ-inverse-strongly monotone, a mapping T := Id − βA is nonexpansive
+with Fix(T ) = A−1 (0) [16, Proposition 2.3].
+For a function f : Rd → R, the set of all minimizers of f is denoted by
+argminx∈Rd f (x). The gradient of a differentiable function f is denoted by
+∇f . Let L > 0, and let f : Rd → R be differentiable. ∇f is said to be 1/LLipschitz continuous (i.e., f is said to be 1/L-smooth) if ∥∇f (x) − ∇f (y)∥ ≤
+(1/L)∥x − y∥ for all x, y ∈ Rd . When f is convex with a 1/L-Lipschitz continuous gradient, ∇f is L-inverse-strongly monotone [2, Théorème 5]. Hence,
+from [16, Proposition 2.3], a mapping T := Id − η∇f , where η ∈ (0, 2L], is
+nonexpansive with Fix(T ) = argminx∈Rd f (x).
+
+6
+
+Hideaki Iiduka
+
+P(A) denotes the probability of event A. Eξ [X(ξ)] denotes the expectation
+of a random variable X(ξ) with respect to a random variable ξ. The variance
+of X(ξ) with respect to ξ is defined by Vξ [X(ξ)] := Eξ [∥X(ξ) − Eξ [X(ξ)]∥2 ].
+Eξ [X(ξ)|Y ] (resp. Vξ [X(ξ)|Y ]) denotes the expectation (resp. the variance)
+of X(ξ) conditioned on Y . In the case of the independence of ξ0 , ξ1 , · · · , ξk ,
+we define the total expectation E by E := Eξ0 Eξ1 · · · Eξk . In particular, we
+write ξ ∼ DU(n) when ξ follows a discrete uniform distribution on [n].
+
+2 Stochastic Nonexpansive Fixed Point Problem
+2.1 Stochastic fixed point problem and examples
+Let us consider the following problem.
+Problem 2.1 Let n ∈ N and Ti : Rd → Rd (i ∈ [n]). Furthermore, let ξ be
+a random variable taking values in [n]. A stochastic mapping Tξ : Rd → Rd
+is randomly chosen in {Ti }ni=1 and a mapping T : Rd → Rd is defined for all
+x ∈ Rd by
+T (x) := Eξ [Tξ (x)],
+
+(5)
+
+where ξ is independent of x. Here, we would like to find a fixed point x⋆ of T ,
+i.e.,
+x⋆ = T (x⋆ ) = Eξ [Tξ (x⋆ )].
+This paper considers Problem 2.1 under the following assumptions:
+Assumption 2.1 Let n and T be as in Problem 2.1.
+(A1) [Nonexpansivity] Ti (i ∈ [n]) is nonexpansive, i.e., ∥Ti (x) − Ti (y)∥ ≤ ∥x −
+y∥ (x, y ∈ Rd );
+(A2) [Boundedness of variance of stochastic mapping] There exists σ ≥ 0 such
+that, for all x ∈ Rd ,
+Vξ [Tξ (x)] := Eξ [∥Tξ (x) − Eξ [Tξ (x)] ∥2 ] ≤ σ 2 ,
+| {z }
+T (x)
+
+where ξ is independent of x.
+We give some examples of Problem 2.1 under Assumption 2.1.
+Example 2.1 Let n ∈ N and γi > 0 (i ∈ [n]), γ := mini∈[n] γi , and β ∈ (0, 2γ].
+Furthermore, let Li > 0 (i ∈ [n]), L := mini∈[n] Li , and η ∈ (0, 2L]. Let
+Tn
+Ci ⊂ Rd (i ∈ [n]) be nonempty, closed, and convex with C := i=1 Ci ̸= ∅,
+d
+d
+and let
+TnPCi := Pi . Let Ai : R → R (i ∈ d[n]) be γi -inverse-strongly monotone
+with i=1 A−1
+Finally, let fi : R → R (i ∈ [n]) be convex and 1/Li i (0) ̸= ∅. P
+n
+smooth and f := (1/n) i=1 fi .
+
+Title Suppressed Due to Excessive Length
+
+7
+
+(i) [Convex feasibility problem] Problem 2.1 for a mapping T defined for all
+x ∈ Rd by
+n
+
+T (x) = Eξ∼DU(n) [Pξ (x)] =
+
+1X
+Pi (x)
+n i=1
+
+(6)
+
+is a convex feasibility problem for C (that is, the problem of finding a point
+in C). Moreover, the following hold.
+(A1) Ti = Pi is nonexpansive.
+(A2) for all x⋆ ∈ C and all x ∈ Br (x⋆ ), Vξ∼DU(n) [Pξ (x)] ≤ (r + ∥x⋆ ∥)2 .
+(ii) [Zero point problem] Problem 2.1 for a mapping T defined for all x ∈ Rd
+by
+n
+
+T (x) = Eξ∼DU(n) [(Id − βAξ )(x)] = x −
+
+βX
+Ai (x)
+n i=1
+
+(7)
+
+Tn
+is a zero point problem (that is, the problem of finding x⋆ ∈ i=1 A−1
+i (0)).
+Moreover, the following hold.
+(A1) Ti = Id − βA
+Tin is nonexpansive.
+⋆
+(A2) for all x⋆ ∈ i=1 A−1
+i (0) and all x ∈ Br (x ), Vξ∼DU(n) [x−βAξ (x)] ≤
+r2 (β(2γ − β))−1 .
+(iii) [Convex minimization
+problem] Let ∇fξ : Rd → Rd be a stochastic gradient
+Pn
+of f = n1 i=1 fi such that
+(C1) [Unbiasedness of stochastic gradient] For all x ∈ Rd , Eξ∼DU(n) [∇fξ (x)] =
+∇f (x);
+(C2) [Boundedness of variance of stochastic gradient] There exists σg ≥ 0
+such that, for all x ∈ Rd , Vξ∼DU(n) [∇fξ (x)] ≤ σg2 .
+Problem 2.1 for a mapping T defined for all x ∈ Rd by
+T (x) = Eξ∼DU(n) [(Id − η∇fξ )(x)] = x − η∇f (x)
+
+(8)
+
+is a convex minimization problem for f . Moreover, the following hold.
+(A1) Ti = Id − η∇fi is nonexpansive.
+(A2) for all x ∈ Rd , Vpξ∼DU(n) [x − η∇fξ (x)] ≤ (ησg )2 .
+q
+Pn
+In particular, σg = (2/n) i=1 (fi⋆⋆ − fi⋆ )L−1
+on {x ∈ Rd : − ∞ < fi⋆ ≤
+i
+⋆⋆
+fi (x) ≤ fi < +∞ (i ∈ [n])}.
+Tn
+Tn
+Proof (i) We define Ti := Pi (i ∈ [n]). Under C := i=1 Ci = i=1 Fix(Ti ) ̸= ∅,
+Proposition 4.47 in [5] and (6) ensure that
+!
+!
+n
+n
+n
+n
+\
+\
+1X
+1X
+Pi = Fix
+Ti =
+Fix(Ti ) =
+Ci = C,
+Fix(T ) = Fix
+n i=1
+n i=1
+i=1
+i=1
+which implies that Problem 2.1 for T defined by (6) is a convex feasibility
+problem. Since Pi is nonexpansive (see, e.g., [21, Theorem 3.1.4]), (A1) holds.
+
+8
+
+Hideaki Iiduka
+
+We prove that (A2) holds. The triangle inequality and the nonexpansivity
+of Pi (i ∈ [n]) imply that, for all x⋆ ∈ C and all x ∈ Br (x⋆ ),
+∥Pi (x)∥ ≤ ∥Pi (x) − Pi (x⋆ )∥ + ∥x⋆ ∥ ≤ ∥x − x⋆ ∥ + ∥x⋆ ∥ ≤ r + ∥x⋆ ∥.
+
+(9)
+
+Using (9) leads to the finding that
+n
+
+ X
+2
+Vξ∼DU(n) [Pξ (x)] ≤ Eξ∼DU(n) ∥Pξ (x)∥2 =
+∥Pi (x)∥2 P(ξ = i) = (r + ∥x⋆ ∥) .
+i=1
+
+Tn
+Tn
+(ii) We define Ti := Id−βAi (i ∈ [n]). Under i=1 A−1
+i (0) =
+i=1 Fix(Ti ) ̸=
+∅, Proposition 4.47 in [5] and (7) ensure that
+!
+!
+n
+n
+n
+n
+\
+\
+1X
+1X
+Fix(T ) = Fix
+(Id − βAi ) = Fix
+Ti =
+Fix(Ti ) =
+A−1
+i (0),
+n i=1
+n i=1
+i=1
+i=1
+which implies that Problem 2.1 for T defined by (7) is a zero point problem.
+From β ≤ 2γ ≤ 2γi (i ∈ [n]) and [16, Proposition 2.3], Id−βAi is nonexpansive,
+which implies that (A1) holds.
+We prove that (A2) holds. The γi -inverse-strong monotonicity of Ai (i ∈
+[n]) and the relation
+− y∥2 = ∥x∥2 − 2⟨x, y⟩ + ∥y∥2 (x, y ∈ Rd ) ensure
+Tn ∥x −1
+⋆
+that, for all x ∈ i=1 Ai (0) and all x ∈ Br (x⋆ ),
+0 ≤ ∥(x − βAi (x)) − (x⋆ − βAi (x⋆ ))∥2 = ∥(x − x⋆ ) − β(Ai (x) − Ai (x⋆ ))∥2
+= ∥x − x⋆ ∥2 − 2β⟨x − x⋆ , Ai (x) − Ai (x⋆ )⟩ + β 2 ∥Ai (x) − Ai (x⋆ )∥2
+≤ ∥x − x⋆ ∥2 − 2βγi ∥Ai (x) − Ai (x⋆ )∥2 + β 2 ∥Ai (x) − Ai (x⋆ )∥2
+= ∥x − x⋆ ∥2 + β(β − 2γi )∥Ai (x) − Ai (x⋆ )∥2 ,
+which, together with γ = mini∈[n] γi , β ∈ (0, 2γ], x ∈ Br (x⋆ ), and Ai (x⋆ ) = 0,
+implies that
+∥Ai (x)∥2 ≤
+
+r2
+.
+β(2γ − β)
+
+(10)
+
+From (10), we have
+n
+
+ X
+Vξ∼DU(n) [Aξ (x)] ≤ Eξ∼DU(n) ∥Aξ (x)∥2 =
+∥Ai (x)∥2 P(ξ = i) =
+i=1
+
+r2
+.
+β(2γ − β)
+
+(iii) We define Ti := Id − η∇fi (i ∈ [n]). From (8) and the convexity of f ,
+we have
+Fix(T ) = (∇f )−1 (0) = argmin f (x),
+x∈Rd
+
+which implies that Problem 2.1 for T defined by (8) is a convex minimization
+problem. ∇fi is Li -inverse-strongly monotone [2, Théorème 5]. From η ≤ 2L ≤
+
+Title Suppressed Due to Excessive Length
+
+9
+
+2Li (i ∈ [n]) and [16, Proposition 2.3], Id−η∇fi is nonexpansive, which implies
+that (A1) holds.
+Finally, we prove that (A2) holds. Using (C1) and (C2) leads to
+Vξ∼DU(n) [x − η∇fξ (x)] = Eξ∼DU(n) [∥(x − η∇fξ (x)) − (x − η∇f (x))∥2 ]
+= η 2 Eξ∼DU(n) [∥∇fξ (x) − ∇f (x)∥2 ]
+= η 2 Vξ∼DU(n) [∇fξ (x)] ≤ (ησg )2 .
+Let x satisfy −∞ < fi⋆ ≤ fi (x) ≤ fi⋆⋆ < +∞ and y := x − Li ∇fi (x). The
+descent lemma for the 1/Li -smoothness of fi ensures that
+fi⋆ ≤ fi (y) ≤ fi (x) + ⟨∇fi (x), y − x⟩ +
+
+Li
+∥∇fi (x)∥2
+2
+
+= fi (x) − Li ∥∇fi (x)∥2 +
+= fi (x) −
+
+1
+∥y − x∥2
+2Li
+
+Li
+∥∇fi (x)∥2 ,
+2
+
+which, together with fi⋆⋆ ∈ R, implies that
+∥∇fi (x)∥2 ≤
+
+2 ⋆⋆
+(f − fi⋆ ).
+Li i
+
+(11)
+
+Using (11) implies
+n
+
+ X
+∥∇fi (x)∥2 P(ξ = i)
+Vξ∼DU(n) [∇fξ (x)] ≤ Eξ∼DU(n) ∥∇fξ (x)∥2 =
+i=1
+
+=
+
+n
+2 X f ⋆⋆ − f ⋆
+i
+
+n i=1
+
+i
+
+Li
+
+,
+⊔
+⊓
+
+which complete the proof.
+
+2.2 Mini-batch stochastic mapping
+Let b ∈ N be the batch size (number of samples), and let ξ = (ξ1 , ξ2 , · · · , ξb )⊤
+comprise b i.i.d. variables. Here, we define the mini-batch stochastic mapping
+of T obeying (5) for any x ∈ Rd as follows:
+b
+
+Tξ (x) :=
+
+1X
+Tξ (x),
+b i=1 i
+
+(12)
+
+where x is independent of ξ. The following proposition demonstrates that the
+mini-batch stochastic mapping Tξ inherits useful properties of the stochastic
+mapping Tξ , such as unbiasedness ((5) in Problem 2.1) and boundedness of
+variance (Assumption 2.1(A2)).
+
+10
+
+Hideaki Iiduka
+
+Proposition 2.1 Consider Problem 2.1 under Assumption 2.1 and let Tξ be
+the mini-batch stochastic mapping defined by (12). Further, let x, y ∈ Rd be
+independent of ξ. Then, the following hold.
+(i) [Unbiasedness of mini-batch stochastic mapping] Eξ [Tξ (x)] = T (x);
+(ii) [Boundedness of variance of mini-batch stochastic mapping] Vξ [Tξ (x)] ≤
+
+σ2
+.
+b
+
+Moreover, (i) and (ii) lead to the finding that
+
+
+σ2
+,
+Eξ ∥Tξ (x) − T (y)∥2 ≤ ∥x − y∥2 +
+b
+
+
+σ2
+∥x − T (x)∥2 ≤ Eξ ∥x − Tξ (x)∥2 ≤ ∥x − T (x)∥2 +
+.
+b
+
+(13)
+(14)
+
+Proof (i) From the property of Eξ and the definitions of Tξ and T , we have
+"
+Eξ [Tξ (x)] = Eξ
+
+#
+b
+b
+b
+1X
+1X
+1X
+Tξi (x) =
+Eξi [Tξi (x)] =
+T (x) = T (x).
+b i=1
+b i=1
+b i=1
+
+(ii) The property of Vξ and the independence of ξi s ensure that
+"
+Vξ [Tξ (x)] = Vξ
+
+" b
+#
+#
+b
+b
+X
+1X
+1
+1 X
+Tξi (x) = 2 Vξ
+Tξi (x) = 2
+Vξ [Tξ (x)] ,
+b i=1
+b
+b i=1 i i
+i=1
+
+which, together with Assumption 2.1(A2), implies that
+b
+
+Vξ [Tξ (x)] ≤
+
+σ2
+1 X 2
+σ
+=
+.
+b2 i=1
+b
+
+Next, we prove that (13) holds. The definition (5) of T and the property
+of Eξ ensure that
+∥T (x) − T (y)∥ = ∥Eξ [Tξ (x)] − Eξ [Tξ (y)]∥ = ∥Eξ [Tξ (x) − Tξ (y)]∥
+=
+
+n
+X
+
+(Ti (x) − Ti (y))P(ξ = i) ,
+
+i=1
+
+which, together with the triangle inequality and Assumption 2.1(A1), implies
+that
+∥T (x) − T (y)∥ ≤
+
+n
+X
+i=1
+
+∥Ti (x) − Ti (y)∥P(ξ = i) ≤ ∥x − y∥.
+
+(15)
+
+Title Suppressed Due to Excessive Length
+
+11
+
+That is, T defined by (5) is nonexpansive. From the equation ∥x + y∥2 =
+∥x∥2 + 2⟨x, y⟩ + ∥y∥2 (x, y ∈ Rd ) and the property of Eξ ,
+
+
+Eξ ∥Tξ (x) − T (y)∥2
+
+
+= Eξ ∥(Tξ (x) − T (x)) + (T (x) − T (y))∥2
+
+
+= Eξ ∥Tξ (x) − T (x)∥2 + 2Eξ [⟨Tξ (x) − T (x), T (x) − T (y)⟩]
+
+
++ Eξ ∥T (x) − T (y)∥2
+(16)
+
+
+2
+= Eξ ∥Tξ (x) − T (x)∥ +2⟨Eξ [Tξ (x)] −T (x), T (x) − T (y)⟩
+| {z }
+{z
+}
+|
+2
+
+T (x)
+
+Vξ [Tξ (x)]≤ σb
+
+2
+
++ ∥T (x) − T (y)∥ ,
+which, together with the nonexpansivity of T and Proposition 2.1(i) and (ii),
+implies that (13) holds.
+Finally, we prove that (14) holds. A similar argument to the one above for
+(16) leads to the finding that
+
+
+Eξ ∥x − Tξ (x)∥2
+
+
+= Eξ ∥(x − T (x)) + (T (x) − Tξ (x))∥2
+
+
+= Eξ ∥x − T (x)∥2 + 2Eξ [⟨x − T (x), T (x) − Tξ (x)⟩]
+
+
++ Eξ ∥T (x) − Tξ (x)∥2
+
+
+= ∥x − T (x)∥2 + 2⟨x − T (x), T (x) − Eξ [Tξ (x)]⟩ + Eξ ∥T (x) − Tξ (x)∥2 .
+| {z }
+|
+{z
+}
+T (x)
+
+2
+
+0≤Vξ [Tξ (x)]≤ σb
+
+This completes the proof.
+
+⊔
+⊓
+
+Let us check the properties of (13) and (14). Inequality (13) implies that,
+when the batch size b is large enough,
+
+
+σ2
+Eξ ∥Tξ (x) − T (x)∥2 ≤ ∥x − x∥2 +
+≈ 0,
+b
+
+
+σ2
+Eξ ∥Tξ (x) − T (y)∥2 ≤ ∥x − y∥2 +
+≈ ∥x − y∥2 ,
+b
+which implies that Tξ with a large b approximates a nonexpansive mapping T
+(see (15) for the nonexpansivity of T ). Inequality (14) implies that, when the
+batch size b is large enough,
+
+
+σ2
+∥x − T (x)∥2 ≤ Eξ ∥x − Tξ (x)∥2 ≤ ∥x − T (x)∥2 +
+≈ ∥x − T (x)∥2 .
+b
+In particular, setting x = x⋆ ∈ Fix(T ) leads to
+
+
+Eξ ∥x⋆ − Tξ (x⋆ )∥2 ≈ ∥x⋆ − T (x⋆ )∥2 = 0,
+which implies that a fixed point of T can be approximately a fixed point of Tξ
+with a large b.
+
+12
+
+Hideaki Iiduka
+
+3 Mini-Batch Stochastic Krasnosel’kiı̆-Mann Algorithm
+Let ξk,i be a random variable generated by the i-th sampling in the k-th iteration. Since the k-th iterate xk is computed before ξk = (ξk,1 , ξk,2 , · · · , ξk,bk )⊤
+is sampled, xk is independent of ξk . Hence, by referring to (12), we can define
+the mini-batch stochastic mapping of T at the k-th iteration by
+b
+
+Tξk (xk ) :=
+
+k
+1 X
+Tξ (xk ).
+bk i=1 k,i
+
+(17)
+
+The pseudo-code of the mini-batch stochastic Krasnosel’kiı̆-Mann Algorithm
+is listed below.
+Algorithm 1 Mini-Batch Stochastic Krasnosel’kiı̆-Mann Algorithm
+Require: x0 ∈ Rd (initial point), αk ∈ (0, 1) (step size), bk ∈ N (batch size), K ∈ N (steps).
+Ensure: xK
+1: for k = 0, 1, · · · , K − 1 do
+2:
+ξk = (ξk,1 , ξk,2 , · · · , ξk,bk )⊤
+
+Pb
+
+k
+(xk )
+T
+3:
+Tξk (xk ) := b1
+i=1 ξk,i
+k
+4:
+xk+1 := xk + αk (Tξk (xk ) − xk ) = (1 − αk )xk + αk Tξk (xk )
+5:
+k ←k+1
+6: end for
+
+We may in theory assume sampling with replacement. In sampling with
+replacement, even if the batch size bk exceeds n, Tξk ̸= T holds in general.
+Hence, to examine the convergence of mini-batch algorithms under sampling
+with replacement, we can use bk → +∞ (k → +∞).
+3.1 Convergence
+Two lemmas, Lemmas 3.1 and 3.2, are needed to show almost-sure convergence
+of Algorithm 1 (Theorem 3.1). Lemma 3.1 indicates that, under Assumption
+2.1, the inferior limit of ∥xk − T (xk )∥ is 0 almost surely.
+Lemma 3.1 Under Assumption 2.1, the sequence (xk ) generated by Algorithm
+1 satisfies that, for all k ∈ {0} ∪ N and all x⋆ ∈ Fix(T ),
+
+
+σ 2 αk
+Eξk ∥xk+1 − x⋆ ∥2 ξ[k−1] ≤ ∥xk − x⋆ ∥2 +
+− αk (1 − αk )∥xk − T (xk )∥2 ,
+bk
+where ξ[k−1] := {ξ0 , ξ1 , · · · , ξk−1 }, which implies
+
+∃ lim ∥xk − x⋆ ∥ a.s.
+
+
++∞
+ k→+∞
+X αk
++∞
+< +∞ ⇒ X
+
+bk
+
+αk (1 − αk )∥xk − T (xk )∥2 < +∞ a.s..
+k=0
+
+k=0
+
+Title Suppressed Due to Excessive Length
+
+13
+
+Moreover,
++∞
+X
+
+αk (1 − αk ) = +∞ ⇒ lim inf ∥xk − T (xk )∥ = 0 a.s..
+k→+∞
+
+k=0
+
+Proof The equation ∥αx+(1−α)y∥2 = α∥x∥2 +(1−α)∥y∥2 −α(1−α)∥x−y∥2
+(x, y ∈ Rd , α ∈ R) and the definition of xk+1 (Step 4 of Algorithm 1) imply
+that
+
+
+Eξk ∥xk+1 − x⋆ ∥2 ξ[k−1]
+
+
+= Eξk ∥(1 − αk )(xk − x⋆ ) + αk (Tξk (xk ) − x⋆ )∥2 ξ[k−1]
+
+
+
+
+= (1 − αk )Eξk ∥xk − x⋆ ∥2 ξ[k−1] + αk Eξk ∥Tξk (xk ) − x⋆ ∥2 ξ[k−1]
+
+
+− αk (1 − αk )Eξk ∥xk − Tξk (xk )∥2 ξ[k−1] .
+Meanwhile, Proposition 2.1 with y = x⋆ = T (x⋆ ) ensures that
+
+
+σ2
+,
+Eξk ∥Tξk (xk ) − x⋆ ∥2 ξ[k−1] ≤ ∥xk − x⋆ ∥2 +
+bk
+(18)
+
+
+σ2
+2
+2
+2
+.
+∥xk − T (xk )∥ ≤ Eξk ∥xk − Tξk (xk )∥ ξ[k−1] ≤ ∥xk − T (xk )∥ +
+bk
+αk ∈ (0, 1) and (18) lead to the finding that
+
+
+Eξk ∥xk+1 − x⋆ ∥2 ξ[k−1]
+
+
+σ2
+⋆ 2
+≤ (1 − αk )∥xk − x ∥ + αk ∥xk − x ∥ +
+− αk (1 − αk )∥xk − T (xk )∥2
+bk
+σ 2 αk
+= ∥xk − x⋆ ∥2 +
+− αk (1 − αk )∥xk − T (xk )∥2 .
+bk
+⋆ 2
+
+P+∞
+The super martingale convergence theorem [7, Proposition 8.2.10] with k=0 αk /bk <
+P+∞
++∞ ensures the existence of the limit of ∥xk − x⋆ ∥ and k=0 αk (1 − αk )∥xk −
+P+∞
+T (xk )∥2 < +∞ with probability 1. Finally, we prove that, under k=0 αk (1 −
+P+∞
+αk ) = +∞ and k=0 αk (1−αk )∥xk −T (xk )∥2 < +∞ a.s., lim inf k→+∞ ∥xk −
+T (xk )∥ = 0 a.s. by contradiction. Assuming lim inf k→+∞ ∥xk − T (xk )∥ > 0
+a.s. implies that there exist r > 0 and k0 ∈ N such that, for all k ≥ k0 ,
+∥xk − T (xk )∥ ≥ r a.s.. Then,
++∞ = r2
+
++∞
+X
+k=0
+
+αk (1 − αk ) ≤
+
++∞
+X
+
+αk (1 − αk )∥xk − T (xk )∥2 < +∞,
+
+k=0
+
+which is a contradiction. This completes the proof.
+
+⊓
+⊔
+
+Lemma 3.2 asserts the almost-sure existence of the limit of ∥xk − T (xk )∥.
+
+14
+
+Hideaki Iiduka
+
+Lemma 3.2 Under Assumption 2.1, the sequence (xk ) generated by Algorithm
+1 satisfies that, for all k ∈ {0} ∪ N,
+
+
+2σ
+Eξk ∥xk+1 − T (xk+1 )∥ ξ[k−1] ≤ ∥xk − T (xk )∥ + √ ,
+bk
+which implies
++∞
+X
+1
+√ < +∞ ⇒ ∃ lim ∥xk − T (xk )∥ a.s..
+k→+∞
+bk
+k=0
+
+Proof The triangle inequality implies that
+
+
+Eξk ∥xk+1 − T (xk+1 )∥ ξ[k−1]
+
+
+= Eξk ∥(1 − αk )(xk − T (xk+1 )) + αk (Tξk (xk ) − T (xk+1 ))∥ ξ[k−1]
+
+
+
+
+≤ (1 − αk )Eξk ∥xk − T (xk+1 )∥ ξ[k−1] + αk Eξk ∥Tξk (xk ) − T (xk+1 )∥ ξ[k−1]
+
+
+
+
+≤ (1 − αk )Eξk ∥xk − T (xk+1 )∥ ξ[k−1] + αk Eξk ∥Tξk (xk ) − T (xk )∥ ξ[k−1]
+|
+{z
+}
+√
+≤
+
+Vξk [Tξk (xk )|ξ[k−1] ]
+
+
+
++ αk Eξk ∥T (xk ) − T (xk+1 )∥ ξ[k−1] ,
+|
+{z
+}
+Xk
+
+where
+
+2
+
+
+≤ Eξk ∥Tξk (xk ) − T (xk )∥2 ξ[k−1]
+Eξk ∥Tξk (xk ) − T (xk )∥ ξ[k−1]
+(19)
+
+
+= Vξk Tξk (xk ) ξ[k−1]
+comes from Jensen’s inequality and Proposition 2.1(i). From the nonexpansivity (15) of T and the definition of xk+1 (Step 4 of Algorithm 1),
+
+
+
+
+Xk ≤ Eξk ∥xk − xk+1 ∥ ξ[k−1] = αk Eξk ∥xk − Tξk (xk )∥ ξ[k−1] .
+Hence, we have
+
+
+Eξk ∥xk+1 − T (xk+1 )∥ ξ[k−1]
+q
+
+
+
+
+≤ (1 − αk ) Eξk ∥xk − T (xk+1 )∥ ξ[k−1] +αk Vξk Tξk (xk ) ξ[k−1]
+|
+{z
+}
+Yk
+
+
+
++ αk Eξk ∥xk − xk+1 ∥ ξ[k−1] .
+Moreover, the triangle inequality implies that
+
+
+
+
+Yk ≤ Eξk ∥xk − xk+1 ∥ ξ[k−1] + Eξk ∥xk+1 − T (xk+1 )∥ ξ[k−1] .
+Accordingly, we have
+
+
+Eξk ∥xk+1 − T (xk+1 )∥ ξ[k−1]
+
+
+
+
+
+≤ (1 − αk ) Eξk ∥xk − xk+1 ∥ ξ[k−1] + Eξk ∥xk+1 − T (xk+1 )∥ ξ[k−1]
+
+Title Suppressed Due to Excessive Length
+
+15
+
+q
+
+
+
+
+
+Vξk Tξk (xk ) ξ[k−1] + αk Eξk ∥xk − xk+1 ∥ ξ[k−1]
+q
+
+
+
+
+= (1 − αk )Eξk ∥xk+1 − T (xk+1 )∥ ξ[k−1] + αk Vξk Tξk (xk ) ξ[k−1]
+
+
++ αk Eξk ∥xk − Tξk (xk )∥ ξ[k−1] ,
++ αk
+
+which implies
+
+
+Eξk ∥xk+1 − T (xk+1 )∥ ξ[k−1]
+q
+
+
+
+
+≤ Vξk Tξk (xk ) ξ[k−1] + Eξk ∥xk − Tξk (xk )∥ ξ[k−1] .
+{z
+}
+|
+Zk
+
+The triangle inequality and (19) thus ensure that
+
+
+
+
+Zk ≤ Eξk ∥xk − T (xk )∥ ξ[k−1] + Eξk ∥T (xk ) − Tξk (xk )∥ ξ[k−1]
+q
+
+
+= ∥xk − T (xk )∥ + Vξk Tξk (xk ) ξ[k−1] .
+Therefore, from Proposition 2.1(ii),
+q
+
+
+
+
+Eξk ∥xk+1 − T (xk+1 )∥ ξ[k−1] ≤ ∥xk − T (xk )∥ + 2 Vξk Tξk (xk ) ξ[k−1]
+2σ
+≤ ∥xk − T (xk )∥ + √ .
+bk
+P+∞ √
+The super martingale convergence theorem [7, Proposition 8.2.10] with k=0 1/ bk <
++∞ ensures the existence of the limit of ∥xk −T (xk )∥ with probability 1. This
+completes the proof.
+⊔
+⊓
+Lemmas 3.1 and 3.2 lead to the following.
+Theorem 3.1 Under Assumption 2.1, the sequence (xk ) generated by Algorithm 1 with (αk ) and (bk ) satisfying
++∞
+X
+
++∞
+X
+1
+√ < +∞
+αk (1 − αk ) = +∞ and
+bk
+k=0
+k=0
+
+(20)
+
+converges almost surely to a fixed point of T .
+P+∞
+P+∞ √
+Proof Let x⋆ ∈ Fix(T ). From k=0 αk /bk ≤ k=0 1/ bk < +∞, Lemma 3.1
+(the almost-sure existence of limk→+∞ ∥xk − x⋆ ∥) provides the almost-sure
+boundedness of (xk ). Hence, there exists a subsequence (xki ) of (xk ) such
+that (xki ) converges almost surely. Meanwhile, Lemmas 3.1 and 3.2 imply
+that
+lim ∥xk − T (xk )∥ = 0 a.s..
+
+k→+∞
+
+Accordingly, by letting x̄ be a convergent random variable of (xki ), the continuity of T ensures that x̄ ∈ Fix(T ) a.s.. In addition, Lemma 3.1 leads to the
+
+16
+
+Hideaki Iiduka
+
+almost-sure existence of limk→+∞ ∥xk − x̄∥. We also have another subsequence
+(xkj ) of (xk ) such that (xkj ) converges almost surely to a random variable
+x̂. A similar argument to the one above for obtaining x̄ ∈ Fix(T ) and the
+almost-sure existence of limk→+∞ ∥xk − x̄∥ implies that x̂ ∈ Fix(T ) and the
+almost-sure existence of limk→+∞ ∥xk − x̂∥. Therefore, we have
+lim ∥xk − x̄∥ = lim ∥xki − x̄∥ = 0 a.s.,
+i→+∞
+
+k→+∞
+
+lim ∥xk − x̂∥ = lim ∥xkj − x̂∥ = 0 a.s..
+j→+∞
+
+k→+∞
+
+Since the triangle inequality ensures that ∥x̄ − x̂∥ ≤ ∥x̄ − xk ∥ + ∥xk − x̂∥, we
+have that x̄ = x̂ a.s.. That is, (xk ) converges almost surely to x̄ ∈ Fix(T ),
+which completes the proof.
+⊓
+⊔
+Let us examine some examples that satisfy (20). A practically used step
+size is
+[Constant step size] αk = α ∈ (0, 1),
+which satisfies
+
+(21)
+
+P+∞
+
+k=0 αk (1 − αk ) = +∞ from
+
+K−1
+X
+
+αk (1 − αk ) =
+
+k=0
+
+K−1
+X
+
+α(1 − α) = α(1 − α)K.
+
+(22)
+
+1
+∈ (0, 1],
+(k + 1)a
+
+(23)
+
+k=0
+
+Another step size is
+[Diminishing step size] αk =
+where a ∈ (0, 1], which satisfies
+
+P+∞
+
+k=0 αk (1 − αk ) = +∞, from
+
+
+(K + 1)1−a − 1 K 1−2a
+
+
+−
+
+
+
+1−a
+1 − 2a
+
+
+
+
+√
+
+K−1
+2 K + 1 − log K − 3
+X
+αk (1 − αk ) ≥
+
+
+k=0
+
+2a
+(K + 1)1−a − 1
+
+
+−
+
+
+1−a
+2a − 1
+
+
+
+
+log(K + 1) − 2
+
+
+
+
+
+1
+a ∈ 0,
+2
+
+
+1
+a=
+2
+
+
+
+1
+a∈
+,1
+2
+
+(24)
+
+(a = 1) .
+
+An increasing batch size bk such as
+[Polynomial increasing batch size] bk = (ak + b0 )c , or
+[Exponential increasing batch size] bk = b0 δ k ,
+
+(25)
+
+Title Suppressed Due to Excessive Length
+
+17
+
+P+∞ √
+where a > 0, c > 1, and δ > 1, satisfies k=0 1/ bk < +∞, from
+
+2c − 1
+
+
+K−1
+ (c − 1) min{a, b } (Polynomial increasing batch size)
+X 1
+0
+√ ≤ B :=
+δ
+
+b
+k
+
+k=0
+
+(Exponential increasing batch size).
+(δ − 1)b0
+(26)
+P+∞ √
+However, a constant batch size bk = b does not satisfy k=0 1/ bk < +∞.
+Hence, Theorem 3.1 says that the use of increasing batch sizes is essential for
+guaranteeing the convergence of Algorithm 1. This claim also appears in the
+convergence analysis of mini-batch SGD [22].
+3.2 Convergence rate
+Lemma 3.1 is used here to prove the following theorem on the rate of convergence of Algorithm 1.
+Theorem 3.2 Under Assumption 2.1 and (20), the sequence (xk ) generated
+by Algorithm 1 satisfies that, for all K ∈ N,
+
+
+1
+
+min E [∥xk − T (xk )∥] = O  qP
+k∈[0:K−1]
+K−1
+k=0 αk (1 − αk )
+v
+u
++∞
+X αk
+u
+1
+t∥x0 − x⋆ ∥2 + σ 2
+.
+≤ qP
+bk
+K−1
+k=0
+k=0 αk (1 − αk )
+Proof Let x⋆ ∈ Fix(T ). Lemma 3.1 ensures that, for all k ∈ {0} ∪ N,
+
+
+
+ σ 2 αk
+
+
+E ∥xk+1 − x⋆ ∥2 ≤ E ∥xk − x⋆ ∥2 +
+− αk (1 − αk )E ∥xk − T (xk )∥2 .
+bk
+Let K ∈ N. Summing the above inequality from k = 0 to k = K − 1 leads to
+the finding that
+min
+k∈[0:K−1]
+
+≤
+
+K−1
+X
+k=0
+
+K−1
+X
+X
+
+
+
+ K−1
+2
+αk (1 − αk )E ∥xk − T (xk )∥2
+αk (1 − αk ) ≤
+E ∥xk − T (xk )∥
+k=0
+
+k=0
+
+K−1
+X αk
+ 
+
+
+
+E ∥xk − x⋆ ∥2 − E ∥xk+1 − x⋆ ∥2 + σ 2
+bk
+k=0
+
+
+
+
+
+= E ∥x0 − x⋆ ∥2 − E ∥xK − x⋆ ∥2 + σ 2
+
+K−1
+X
+k=0
+
+≤ ∥x0 − x⋆ ∥2 + σ 2
+
+K−1
+X
+k=0
+
+αk
+,
+bk
+
+αk
+bk
+
+18
+
+Hideaki Iiduka
+
+which implies that
+
+
+1
+min E ∥xk − T (xk )∥2 ≤ PK−1
+k∈[0:K−1]
+k=0 αk (1 − αk )
+
+⋆ 2
+
+∥x0 − x ∥ + σ
+
+2
+
+K−1
+X
+k=0
+
+αk
+bk
+
+!
+.
+
+The assertion of Theorem 3.2 follows from Jensen’s inequality, which ensures
+that (E[∥xk − T (xk )∥])2 ≤ E[∥xk − T (xk )∥2 ].
+⊓
+⊔
+3.2.1 Concrete convergence rates
+Theorem 3.2 with (22) and (26) indicates that Algorithm 1 using a constant
+step size defined by (21) and an increasing batch size defined by (25) has the
+following convergence rate:
+
+min
+k∈[0:K−1]
+
+E [∥xk − T (xk )∥] = O
+
+1
+√
+K
+
+s
+
+
+≤
+
+∥x0 − x⋆ ∥2 + σ 2 αB
+,
+α(1 − α)K
+
+(27)
+
+where B is defined as in (26). Meanwhile, Theorem 3.2 with (24) and (26)
+indicates that Algorithm 1 using a diminishing step size defined by (23) and
+an increasing batch size defined by (25) has the following convergence rate:
+
+ 
+1
+
+
+O √
+
+
+
+K 1−2a
+
+
+
+
+
+
+
+
+1
+
+
+
+
+
+O q √
+K
+−
+log
+K
+min E [∥xk − T (xk )∥] =
+
+
+
+k∈[0:K−1]
+
+
+1
+
+
+√
+O
+
+
+
+K 1−a
+
+
+
+
+
+
+1
+
+
+O √
+log K
+
+
+
+
+a∈
+
+
+a=
+
+a∈
+
+1
+2
+
+
+1
+0,
+2
+
+
+
+
+
+1
+,1
+2
+
+(a = 1) .
+
+Hence, Theorem 3.2 with (27)√ says that constant step sizes are essential for
+guaranteeing a fast rate O(1/ K) of convergence of Algorithm 1.
+Theorem 3.2 further ensures that, even if a constant batch size b is used,
+we have
+
+
+1
+min E ∥xk − T (xk )∥2 ≤ PK−1
+k∈[0:K−1]
+α
+k (1 − αk )
+k=0
+
+K−1
+
+σ2 X
+∥x0 − x ∥ +
+αk
+b
+
+!
+
+⋆ 2
+
+k=0
+
+PK−1
+PK−1
+However, from 1 ≤ k=0 αk / k=0 αk (1 − αk ), the use of constant batch
+sizes does not guarantee convergence of mink∈[0:K−1] E[∥xk − T (xk )∥] to 0, as
+is evident as well from Theorem 3.1.
+
+.
+
+Title Suppressed Due to Excessive Length
+
+19
+
+3.3 Applying Theorems 3.1 and 3.2 to Example 2.1
+Let us apply our results, Theorems 3.1 and 3.2 and (27), in the case of a
+constant step size α defined by (22) and an increasing batch size bk defined by
+(25) to the problems in Example 2.1.
+Example 2.1(i) [Convex feasibility problem] The sequence (xk ) generated
+for all k ∈ {0} ∪ N by
+b
+
+k
+α X
+Pξ (xk )
+bk i=1 k,i
+Tn
+converges almost surely to a point in C = i=1 Ci (i.e., a fixed point of T
+defined by (6)) with the following convergence rate:
+"
+#
+
+
+n
+1X
+1
+min E
+(xk − Pi (xk )) = O √
+n i=1
+k∈[0:K−1]
+K
+s
+∥x0 − x⋆ ∥2 + (r + ∥x⋆ ∥)2 αB
+≤
+.
+α(1 − α)K
+
+xk+1 = (1 − α)xk +
+
+Example 2.1(ii) [Zero point problem] The sequence (xk ) generated for all
+k ∈ {0} ∪ N by
+b
+
+k
+αβ X
+Aξ (xk )
+bk i=1 k,i
+Tn
+converges almost surely to a point in i=1 A−1
+i (0) (i.e., a fixed point of T
+defined by (7)) with the following convergence rate:
+#
+"
+
+
+n
+1
+1X
+Ai (xk ) = O √
+min E
+n i=1
+k∈[0:K−1]
+K
+s
+∥x0 − x⋆ ∥2 + r2 β −1 (2γ − β)−1 αB
+.
+≤
+α(1 − α)βK
+
+xk+1 = xk −
+
+Example 2.1(iii) [Convex minimization problem] The sequence (xk ) generated for all k ∈ {0} ∪ N by
+b
+
+xk+1 = xk −
+
+k
+αη X
+∇fξk,i (xk )
+bk i=1
+
+Pn
+converges almost surely to a global minimizer of f := n1 i=1 fi (i.e., a fixed
+point of T defined by (8)) with the following convergence rate:
+
+ s
+∥x0 − x⋆ ∥2 + η 2 σg2 αB
+1
+min E [∥∇f (xk )∥] = O √
+≤
+.
+α(1 − α)ηK
+k∈[0:K−1]
+K
+This result
+√ coincides with [22, Theorem 3.2] showing that mini-batch SGD has
+an O(1/ K) convergence rate.
+
+20
+
+Hideaki Iiduka
+
+4 Conclusion and Future Work
+This paper considered a stochastic fixed point problem for nonexpansive mappings and presented a convergence analysis of the mini-batch stochastic Krasnosel’skiı̆-Mann algorithm for solving it. The analysis showed that the algorithm using an increasing batch size converges almost surely to a fixed point
+of the expectation of stochastic nonexpansive mappings. This paper also presented a convergence rate analysis demonstrating that the use of a constant
+step size leads to faster convergence of the algorithm compared with the use
+of diminishing step sizes.
+The Halpern algorithm is a useful fixed point algorithm for nonexpansive
+mappings. Hence, in the future, we should verify whether this algorithm, defined by
+xk+1 = αk x0 + (1 − αk )Tξk (xk ),
+can be applied to the stochastic fixed point problem. While this paper assumed the boundedness of the variance of a stochastic mapping (Assumption
+2.1(A2)), the previously reported results in [1,3,11,19] showed that stochastic
+noise in practical machine learning may exhibit heavy-tailed behavior, violating the bounded-variance assumption. Hence, we should also verify whether the
+mini-batch stochastic Krasnosel’skiı̆-Mann algorithm converges under heavytailed noise.
+
+Compliance with Ethical Standards
+The author declares that there is no conflict of interest. This article does not
+contain any studies with human participants or animals performed by the
+author.
+Acknowledgements This work was supported by JSPS KAKENHI Grant Number 24K14846.
+The author declares no conflict of interest.
+
+References
+1. Ahn, K., Cheng, X., Song, M., Yun, C., Jadbabaie, A., Sra, S.: Linear attention is
+(maybe) all you need (to understand transformer optimization). In: The Twelfth International Conference on Learning Representations (2024). URL https://openreview.
+net/forum?id=0uI5415ry7
+2. Baillon, J.B., Haddad, G.: Quelques propriétés des opérateurs angle-bornés et ncycliquement monotones. Israel Journal of Mathematics 26, 137–150 (1977)
+3. Battash, B., Wolf, L., Lindenbaum, O.: Revisiting the noise model of stochastic gradient
+descent. In: S. Dasgupta, S. Mandt, Y. Li (eds.) Proceedings of The 27th International
+Conference on Artificial Intelligence and Statistics, Proceedings of Machine Learning
+Research, vol. 238, pp. 4780–4788. PMLR (2024). URL https://proceedings.mlr.
+press/v238/battash24a.html
+4. Bauschke, H.H., Borwein, J.M.: On projection algorithms for solving convex feasibility
+problems. SIAM Review 38(3), 367–426 (1996)
+
+Title Suppressed Due to Excessive Length
+
+21
+
+5. Bauschke, H.H., Combettes, P.L.: Convex Analysis and Monotone Operator Theory in
+Hilbert Spaces, 2nd edn. Springer, New York (2017)
+6. Berinde, V.: Iterative Approximation of Fixed Points. Springer, Berlin (2007)
+7. Bertsekas, D.P., Nedić, A., Ozdaglar, A.E.: Convex Analysis and Optimization. Athena
+Scientific, Cambridge, MA (2003)
+8. Bravo, M., Cominetti, R.: Stochastic fixed-point iterations for nonexpansive maps: Convergence and error bounds. SIAM Journal on Control and Optimization 62(1), 191–219
+(2024). DOI 10.1137/22M1515550. URL https://doi.org/10.1137/22M1515550
+9. Combettes, P.L., Pesquet, J.C.: Stochastic quasi-Fejér block-coordinate fixed point iterations with random sweeping. SIAM Journal on Optimization 25(2), 1221–1248 (2015).
+DOI 10.1137/140971233. URL https://doi.org/10.1137/140971233
+10. Cominetti, R., Soto, J.A., Vaisman, J.: On the rate of convergence of Krasnosel’skiı̆Mann iterations and their connection with sums of Bernoullis. Israel Journal of
+Mathematics 199(2), 757–772 (2014). DOI 10.1007/s11856-013-0045-4. URL https:
+//doi.org/10.1007/s11856-013-0045-4
+11. Garg, S., Zhanson, J., Parisotto, E., Prasad, A., Kolter, Z., Lipton, Z., Balakrishnan,
+S., Salakhutdinov, R., Ravikumar, P.: On proximal policy optimization’s heavy-tailed
+gradients. In: M. Meila, T. Zhang (eds.) Proceedings of the 38th International Conference on Machine Learning, Proceedings of Machine Learning Research, vol. 139, pp.
+3610–3619. PMLR (2021). URL https://proceedings.mlr.press/v139/garg21b.html
+12. Garrigos, G., Gower, R.M.: Handbook of convergence theorems for (stochastic) gradient
+methods (2024). URL https://arxiv.org/abs/2301.11235
+13. Goebel, K., Kirk, W.A.: Topics in Metric Fixed Point Theory. Cambridge Studies in
+Advanced Mathematics. Cambridge University Press, New York (1990)
+14. Goebel, K., Reich, S.: Uniform Convexity, Hyperbolic Geometry, and Nonexpansive
+Mappings. Dekker, New York and Basel (1984)
+15. Groetsch, C.: A note on segmenting Mann iterates.
+Journal of Mathematical
+Analysis and Applications 40(2), 369–372 (1972). DOI https://doi.org/10.1016/
+0022-247X(72)90056-X.
+URL https://www.sciencedirect.com/science/article/
+pii/0022247X7290056X
+16. Iiduka, H.: Iterative algorithm for solving triple-hierarchical constrained optimization
+problem. Journal of Optimization Theory and Applications 148, 580–592 (2011)
+17. Krasnosel’skiı̆, M.A.: Two remarks on the method of successive approximations. Uspekhi
+Matematicheskikh Nauk 10, 123–127 (1955)
+18. Mann, W.R.: Mean value methods in iteration. Proceedings of American Mathematical
+Society 4, 506–510 (1953)
+19. Simsekli, U., Sagun, L., Gurbuzbalaban, M.: A tail-index analysis of stochastic gradient
+noise in deep neural networks. In: K. Chaudhuri, R. Salakhutdinov (eds.) Proceedings
+of the 36th International Conference on Machine Learning, Proceedings of Machine
+Learning Research, vol. 97, pp. 5827–5837. PMLR (2019). URL https://proceedings.
+mlr.press/v97/simsekli19a.html
+20. Stark, H., Yang, Y.: Vector Space Projections: A Numerical Approach to Signal and
+Image Processing. John Wiley & Sons Inc (1998)
+21. Takahashi, W.: Nonlinear Functional Analysis. Yokohama Publishers, Yokohama (2000)
+22. Umeda, H., Iiduka, H.: Increasing both batch size and learning rate accelerates stochastic gradient descent. Transactions on Machine Learning Research (2025). URL
+https://openreview.net/forum?id=sbmp55k6iE
+
+

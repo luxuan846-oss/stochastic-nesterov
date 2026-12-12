@@ -1,0 +1,4507 @@
+When Extragradient Meets PAGE:
+Bridging Two Giants to Boost Variational Inequalities
+
+Gleb Molodtsov1,2
+
+Valery Parfenov1
+
+Egor Petrov1
+
+Evseev Grigoriy1
+
+Daniil Medyakov1,2
+
+Aleksandr
+
+2,1,3
+
+Beznosikov
+1
+
+2
+
+Moscow Institute of Physics and Technology
+Ivannikov Institute for System Programming of the RAS
+3
+Innopolis University
+
+Abstract
+
+a solution z ∗ ∈ Z that satisfies the following condition:
+∀z ∈ Z ,→ ⟨F (z ∗ ), z − z ∗ ⟩ ⩾ 0,
+
+Variational inequalities (VIs) have emerged as
+a universal framework for solving a wide range
+of problems. A broad spectrum of applications
+includes optimization, equilibrium analysis, reinforcement learning, and the rapidly evolving
+field of generative adversarial networks (GANs).
+Stochastic methods have proven to be powerful
+tools for addressing such problems, but they often suffer from irreducible variance, necessitating
+the development of variance reduction techniques.
+Among these, SARAH-based algorithms have
+demonstrated remarkable practical effectiveness.
+In this work, we propose a new stochastic variance reduced algorithm for solving stochastic variational inequalities. We push the boundaries of existing methodologies by leveraging PAGE method
+to solve VIs. Unlike prior studies that lacked theoretical guarantees under general assumptions, we
+establish rigorous convergence rates, thus closing
+a crucial gap in the literature. Our contributions
+extend both theoretical understanding and practical
+advancements in solving variational inequalities.
+To substantiate our claims, we conduct extensive
+experiments across diverse benchmarks, including
+a widely studied denoising task. The results consistently showcase the superior efficiency of our
+approach, underscoring its potential for real-world
+applications.
+
+1
+
+INTRODUCTION
+
+Variational inequalities (VIs) have been a cornerstone of
+mathematical research for a long time, offering an approach
+to solving a wide range of problems. With the pioneering
+work [Browder, 1965], and since then, they have become an
+indispensable tool. We consider the VI problem by seeking
+
+(1)
+
+where F is a monotone operator. Variational inequalities offer a versatile framework for tackling various mathematical
+challenges, including minimization problems, saddle and
+fixed point problems [Stampacchia, 1964, Facchinei and
+Pang, 2003, Kinderlehrer and Stampacchia, 2000]. To build
+intuition, we present several illustrative examples.
+Example 1 (Convex optimization). Consider the optimization problem:
+min [f (z)] .
+(2)
+z∈Rd
+
+Here, f represents a smooth data fitting term. In this scenario, let F (z) = ∇f (z). Thus, if f is convex, the optimization problem (2) can be reformulated within the variational
+inequality framework.
+One of the main reasons for the widespread use of VIs is
+that many non-smooth optimization problems can be reformulated as saddle point problems, significantly improving solution efficiency [Nesterov, 2005, Nemirovski, 2004,
+Chambolle and Pock, 2011, Esser et al., 2010].
+Example 2 (Convex-concave saddle points). Now, consider
+the convex-concave saddle point problem:
+min max [f (x, y)] .
+
+x∈Rdx y∈Rdy
+
+(3)
+
+In this setting, f serves the same role as in Example 1. Define F (z) = F (x, y) = [∇x f (x, y), −∇y f (x, y)]. Thus, if
+f is smooth and convex-concave, this establishes the connection between the saddle point formulation (3) and variational inequalities.
+The investigation of minimization problems is frequently
+conducted independently of VIs. However, the study of saddle point problems is closely intertwined with VIs, as these
+two areas share a strong theoretical and practical connection.
+
+Proceedings of the 41st Conference on Uncertainty in Artificial Intelligence (UAI 2025), PMLR 244:3093–3122.
+
+Example 3. (Fixed points). Consider the fixed point problem:
+Find z ∗ ∈ Rd such that T (z ∗ ) = z ∗ ,
+(4)
+
+where each fi (z) := Eξ∼D [fξ (z)] corresponds to the expected loss over a local mini-batch or a single sample, assuming access to identical distributions across nodes.
+
+where T : Rd → Rd is an operator. With F (z) = z − T (z),
+it can be proved that z ∗ ∈ Rd is a solution for (1) if and
+only if F (z ∗ ) = 0, i.e. z ∗ ∈ Rd is a solution for (4).
+
+Moreover, this finite-sum function can be reformulated as
+an adversarial training problem:
+"
+2
+1 XN
+min max
+wT (xi + ri ) − yi
+i=1
+w∈Rd ∥ri ∥⩽D N
+# (7)
+λ
+β
+2
+2
++ ∥w∥ − ∥r∥ ,
+2
+2
+
+Additionally, recent research has established important connections between VIs and fields such as reinforcement learning [Omidshafiei et al., 2017, Jin and Sidford, 2020], adversarial training [Madry et al., 2017], and generative adversarial networks (GANs) [Goodfellow et al., 2014]. In particular,
+in-depth analysis of variational inequalities provides theoretical insights and practical guidance for improving GAN
+training methods [Daskalakis et al., 2017, Gidel et al., 2018,
+Mertikopoulos et al., 2018, Chavdarova et al., 2019, Liang
+and Stokes, 2019, Peng et al., 2020].
+Beyond these modern applications, VIs also play a crucial
+role in classical problems such as clustering [Xu et al., 2004],
+matrix factorization [Bach et al., 2008], image denoising
+[Esser et al., 2010, Chambolle and Pock, 2011], robust optimization [Ben-Tal et al., 2009], economic modeling, game
+theory [Von Neumann and Morgenstern, 1953], and optimal
+control [Facchinei and Pang, 2003].
+Despite their broad applicability, solving variational inequalities presents significant challenges. Traditional optimization techniques, such as the gradient method, often fail in
+this context, both in terms of efficiency and theoretical convergence guarantees [Harker and Pang, 1990, Beznosikov
+et al., 2023]. Among the many approaches developed for
+solving VIs, the E XTRAGRADIENT method [Korpelevich,
+1976, Mokhtari et al., 2020] has proven to be one of the
+most effective.
+Recent advances in machine learning and data science introduce additional complexities. The growing size of datasets
+and increasing model complexity demand computationally
+efficient algorithms [Bottou, 2010, Dean et al., 2012]. A
+fundamental optimization problem underlying many machine learning tasks is Empirical Risk Minimization (ERM).
+In the context of distributed systems, where data is spread
+across multiple devices, the ERM problem is commonly
+formulated as:
+"
+#
+n
+1X
+min f (z) =
+Eξ ∼D [fξ (z)] ,
+(5)
+n i=1 i i i
+z∈Rd
+where Di is an unknown distribution of the training sample
+data on the i-th device. A particularly important and widely
+studied case arises when all nodes share the same underlying
+data distribution, i.e., Di = D for all i. In this setting, the
+objective (5) reduces to a finite-sum optimization problem:
+n
+
+1X
+f (z) =
+fi (z),
+n i=1
+
+(6)
+
+where the samples correspond to features xi and targets
+yi . This reformulation enables efficient large-scale problem
+solving.
+Stochastic algorithms are particularly well-suited for handling such problems as (6). Instead of computing the full
+operator value at each iteration, stochastic methods randomly sample Fi . The stochastic E XTRAGRADIENT method
+[Juditsky et al., 2011] follows this principle by selecting independent random indices it , jt at iteration t and performing
+the following updates:
+1
+
+z t+ 2 = z t − γFit (z t ),
+1
+
+z t+1 = z t − γFjt (z t+ 2 ).
+
+(8)
+
+This method extends the classical SGD approach [Robbins
+and Monro, 1951] by incorporating an additional step to
+improve stability. However, it suffers from high variance
+in stochastic operator estimates, limiting its convergence
+to a neighborhood of the optimal solution rather than the
+exact solution itself [Juditsky et al., 2011, Mishchenko et al.,
+2020]. This issue also affects classical SGD [Bottou, 2009,
+Moulines and Bach, 2011, Gower et al., 2020]. The intuition behind this problem can be easily extracted from the
+example with a setup involving heterogeneous
+data, where
+Pn
+near the optimal point ∇f (z ∗ ) = n1 i=1 ∇fi (z ∗ ) → 0,
+while some ∇fi (z ∗ ) can retain finite values. As a result, in
+the optimum region, SGD will take large steps, preventing
+it from reaching the optimum.
+A major breakthrough in addressing this limitation was the
+introduction of variance reduction (VR) techniques, originally developed for finite-sum minimization [Johnson and
+Zhang, 2013]. At each iteration, an index it is selected along
+with a reference point ω t , which is periodically updated or
+chosen probabilistically [Kovalev et al., 2020]. In the context of convex optimization, the variance-reduced gradient
+1
+at z t+ 2 is given by:
+1
+
+g(z t ) = ∇fit (z t+ 2 ) − ∇fit (ω t ) + ∇f (ω t ).
+
+(9)
+
+Variance reduction techniques construct more accurate gradient estimators over time, enabling the use of larger step
+sizes and accelerating convergence.
+
+3094
+
+In addition to the widely used SVRG [Johnson and Zhang,
+2013], related methods include SAG [Roux et al., 2012,
+Schmidt et al., 2017], SAGA [Defazio et al., 2014a, Qian
+et al., 2019], and F INITO [Defazio et al., 2014b]. However,
+for both convex and non-convex smooth minimization problems, the best guarantees of convergence are given by other
+variance-reduced technique SARAH [Nguyen et al., 2017,
+Hu et al., 2019] (and its modifications: SPIDER [Fang
+et al., 2018], STORM [Cutkosky and Orabona, 2019]). Notably, loopless version PAGE [Li et al., 2021] has garnered
+significant interest due to its ability to provide improved convergence guarantees through probabilistic reference point
+updates.
+SARAH technique rejects memorizing all components of
+the reference gradient and deals with the biased gradient
+estimator in the inner loop:
+1
+
+1
+
+g t = ∇fit (z t+ 2 ) − ∇fit (z t− 2 ) + g t−1 .
+
+(10)
+
+Biasedness complicates the theoretical analysis. At the same
+time, such an update rule leads to smoother changes in the
+gradient estimator g from iteration to iteration, lower memory costs, and demonstrates better practical performance.
+Returning to the example with heterogeneous data, this time
+the difference ∇fit (z t ) − ∇fit (z t−1 ) is going to be small
+for small steps. This fact allows remain the scale of g t after its initialization with original gradient in the outer loop.
+Therefore, the issue with large gradient estimators near the
+optimum is resolved. Additionally, provided demonstration
+outlines the practical difference of the (10) and (9) update
+rules. Indeed, (10) utilizes the gradient difference in consecutive points, while (9) considers the difference between
+the current and reference points. This provides an additional
+boost to (10).
+The probabilistic approach simplifies the theoretical analysis
+achieving the best convergence guarantees. Particularly, we
+draw attention to the iteration of PAGE, which provides the
+intuition behind our algorithm:
+(
+∇f (z t )
+, with prob. p
+gt =
+t
+t−1
+t−1
+∇fit (z ) − ∇fit (z ) + g
+, with prob. 1 − p.
+Meanwhile, current research continues to explore the application of variance reduction techniques for solving variational inequalities. Although most methods in this area are
+based on SVRG [Alacaoglu and Malitsky, 2021, Medyakov
+et al., 2024], the more practically beneficial SARAH
+method has received limited attention, with only a few studies examining its application [Beznosikov and Gasnikov,
+2023]. Our work bridges this gap by proposing the use of
+such variance reduction technique in the loopless version
+for variational inequalities under broader assumptions of
+Lipschitz continuity and monotonicity.
+
+BRIEF LITERATURE REVIEW
+• Deterministic approaches for solving VIs. As previously noted, the E XTRAGRADIENT method [Korpelevich,
+1976] is a classical deterministic approach for solving the
+problem (1) in the Euclidean setting. Building on this,
+the M IRROR - PROX method [Nemirovski, 2004] was introduced, incorporating Bregman divergence to extend the
+framework to non-Euclidean geometries. In addition to
+these, several other deterministic methods have been proposed for solving VIs, including FORWARD - BACKWARD FORWARD (FBF) [Tseng, 2000], D UAL EXTRAPOLATION
+[Nesterov, 2007], REFLECTED GRADIENT [Malitsky, 2015],
+and FORWARD - REFLECTED - BACKWARD (F O RB) [Malitsky and Tam, 2020].
+• Stochastic methods for VIs. The application of various
+stochastic methods for solving variational inequalities and
+saddle point problems has been the subject of extensive
+research. The first stochastic versions of algorithms for solving variational inequalities were proposed by [Juditsky et al.,
+2011]. The idea was further developed in [Gidel et al., 2018,
+Hsieh et al., 2019, Mishchenko et al., 2020, Hsieh et al.,
+2020, Gorbunov et al., 2022, Beznosikov et al., 2023, 2024,
+Solodkin et al., 2024]. Subsequently, researchers employed
+variance reduction techniques to mitigate the inherent variance in these stochastic methods. Specifically, [Palaniappan
+and Bach, 2016] explored a stochastic GRADIENT METHOD
+with VR, combining SVRG with Catalyst acceleration.
+The combination of these techniques with methods traditionally used for variational inequalities appeared in [Chavdarova et al., 2019] who integrated E XTRAGRADIENT with
+SVRG, leveraging variance reduction to achieve improved
+convergence rates. The aforementioned variance reduction
+technique has also been explored later [Alacaoglu et al.,
+2021, Alacaoglu and Malitsky, 2021, Kovalev et al., 2022,
+Beznosikov et al., 2022].
+Although most of the methods were based on the SVRG
+approach, some studies focused on analyzing the SARAH
+method, which is more appealing from a practical standpoint for minimization problems. Thus, [Chen et al., 2022]
+proposed SPIDER-GDA, achieving
+first-order
+
+
+√ a stochastic
+oracle complexity of O n + nκx κ2y log(1/ϵ) under
+two-sided conditions (κx = L/µx , κy = L/µy ). The given
+estimate has a significant drawback: it depends cubically
+on L/µ. In reality, while batch size parameters n can be
+dynamically adjusted to influence convergence speed, the
+problem parameters remain fixed. Consequently, despite
+potential gains from adjusting n, the overall estimate typically presents a much worse scenario on average. Later,
+[Beznosikov and Gasnikov, 2023] presented results for the
+SARAH method with objective functions under a cocoercivity condition on the operator. However, the given assumption is a more stringent analogue of the Lipschitz continuity
+condition and does not hold even for training a neural net-
+
+3095
+
+work with two convolutional layers [Cybenko, 1989]. A
+comparison of these assumptions for variational inequalities
+is provided in [Loizou et al., 2021]. In contrast, our study
+offers an analysis based on more general assumptions.
+CONTRIBUTIONS
+Our main contributions are highlighted here.
+• Adaptation of PAGE for Variational Inequalities. We
+present an application of the PAGE method, leveraging
+its practically beneficial variance reduction technique
+for solving variational inequalities.
+• Convergence Estimates under General Assumptions.
+We provide theoretical convergence estimates for our
+method under more general assumptions on the operator and problem conditions (Lipschitz constant),
+surpassing previous studies in this area.
+• Comprehensive Experimental Validation. Extensive
+experiments demonstrate the superiority of applying
+PAGE to E XTRAGRADIENT methods over their vanilla
+versions or its previous combinations with variance
+reduction technique. To validate our approach, we conducted the following experiments:
+
+Note
+Pn that F can be expressed as a finite sum, F =
+1
+i=1 Fi , where each component Fi is Li -Lipschitz conn
+tinuous, and the full operator F is LF -Lipschitz. By applying the
+inequality, it naturally follows
+Ptriangle
+Pn that
+n
+LF ⩽ n1 i=1 Li . On the one hand, the sum n1 i=1 Li
+can be significantly larger than LF . On the other hand, while
+computing each individual Li may be straightforward, determining the exact value of LF might not be feasible. In
+such cases, the inequality provides a practical upper bound
+for LF .
+Even in the general form, the problem demonstrates potential issues caused by suboptimal stochastic oracles. If the
+Lipschitz constant L of our stochastic oracle is significantly
+worse (i.e., larger) than LF , it can negate the benefits of
+using inexpensive stochastic oracles. In what follows, for
+finite-sum problems, we assume that Lipschitz constants are
+similar for two arbitrary oracles from this sum.
+Assumption 2. (Monotonicity conditions.) We need two
+cases of monotonicity:
+(a) Strong monotonicity: Operator F is µ-strongly monotone, i.e.,
+⟨F (z1 ) − F (z2 ), z1 − z2 ⟩ ⩾ µ∥z1 − z2 ∥2
+for any z1 , z2 ∈ Z.
+
+1. Training ResNet-18 on CIFAR-10 for a multi-class
+classification task.
+
+(b) Monotonicity: Operator F is monotone, i.e.,
+
+2. Image denoising as a practical application of saddlepoint methods.
+
+⟨F (z1 ) − F (z2 ), z1 − z2 ⟩ ⩾ 0
+for any z1 , z2 ∈ Z.
+
+3. Solving toy bilinear tasks to analyze performance in
+controlled settings.
+4. Adversarial training to highlight robustness and efficiency.
+SETUP
+Pn
+Notation. In this paper, we use ⟨x, y⟩ :=
+i=1 xi yi to
+denote the standard inner product of x, y ∈ Rd , where xi
+corresponds to the i-th component of x in the standard basis
+of Rd . It inducespthe ℓ2 -norm in Rd in the following way:
+∥x∥ := ∥x∥2 = ⟨x, x⟩.
+
+For minimization problems, Assumption 2(a) means strong
+convexity, and for saddle point problems, strong convexity–
+strong concavity. At the same time, variance reduction methods are usually considered under Assumption (1) or its analogues, such as L-smoothness in the worst-case scenario.
+In light of these facts, our assumptions are classic for such
+problems.
+
+2
+
+ALGORITHMS AND CONVERGENCE
+ANALYSIS
+
+Recall that we consider the problem (1), where the operator F has the form (6). Additionally, we present a list of
+assumptions within which we obtain the main statements.
+
+Having established the necessary background, we can now
+proceed to the main theoretical contribution of our paper.
+Let us start with our Algorithm 1 (E XTRA PAGE).
+
+Assumption 1. (Lipschitzness.) The operator F has a
+stochastic oracle Fi that is unbiased F (z1 ) = E [Fi (z1 )]
+and is L-Lipschitz in mean:
+
+Line 5 demonstrates that E XTRA PAGE encapsulates PAGE
+update rule principle. In particular, the oracle uses information about the operator from previous iterations in order to
+reach a variance reduction effect. At the same time, it does
+not apply reference point concept, instead of this we use
+probabilistic approach, defining
+
+h
+i
+2
+Ei ∥Fi (z1 ) − Fi (z2 )∥ ⩽ L2 ∥z1 − z2 ∥2
+
+Gt = F (z t+ /2 )
+1
+
+for any z1 , z2 ∈ Z.
+3096
+
+Algorithm 1 E XTRA PAGE
+−1/2
+
+0
+
+d
+
+= z ∈ R ; Initial gradient
+G−1 = F (z −1/2 )
+2: Parameter: Stepsize γ > 0, probability p ∈ (0, 1]
+3: for t = 0, 1, 2, . . . , T − 1 do
+1
+t
+t−1
+4:
+z t+ 2 =
+( z − γG
+t+1/2
+F (z
+),
+p
+5:
+Gt =
+1/2
+1/2
+t−1
+t+
+t−
+G
++ Fit (z
+) − Fit (z
+), 1 − p
+6:
+z t+1 = z t − γGt
+7: end for
+8: Output: z T
+1: Input: Initial points z
+
+with probability p and
+
+variance reduction methods is to collect information from
+previous iterations and use it to improve the quality of the
+gradient estimation at the current point. Subsequently, controlling the difference between the original gradient and its
+estimator is a key consideration in the development of an
+effective stochastic method. Our algorithm enables a recursive analysis of the squared norm of this difference, which
+is formalized in Lemma 1. This lemma is pivotal not only
+for deriving convergence guarantees but also for gaining
+fundamental insights into variance reduction techniques.
+Lemma 1. For iterations of Algorithm 1 the following inequality holds:
+2
+
+Eit EGt−1 F (z t+ /2 ) − Gt =
+
+
+
+
+ 2
+1
+1
+(1 − p) Eit Fit z t+ /2 − Fit z t− /2
+1
+
+Gt = Gt−1 + Fit (z t+ /2 ) − Fit (z t− /2 )
+1
+
+1
+
+with probability 1 − p. It means, we compute full gradient
+every p1 iterations in average. Therefore, using p ∼ n1 significantly reduces oracle complexity compared to classical
+GD, loosing to SGD in computational iteration cost only
+by a constant factor.
+Let us now recall the classical E XTRAG RADIENT step (8)
+and pay special attention on how we adapt it to our case.
+As in the vanilla E XTRAG RADIENT method, we use z t+1/2 ,
+computed in Line 4. One can note that we use a new computed reduced gradient to perform the main step of the
+method, and the previous one to find an extrapolation point.
+In this way, we accurately adapt the variance reduction idea
+to the E XTRAGRADIENT technique. However, in contrast to
+vanilla Stochastic E XTRAG RADIENT, our algorithm updates
+the gradient estimator only once per iteration. The theoretical analysis has revealed that the second gradient estimator
+update makes the recursion formulation more complex without yielding better convergence guarantees.
+It is worth noting that SARAH lacks an essential feature
+of unbiasedness in stochastic operators compared to the
+SVRG algorithm:
+n
+
+
+1X
+Eit Git (z t ) ̸=
+Fi (z t ) = F (z t ).
+n i=1
+
+This limitation results in a more complex analysis and requires non-standard techniques to establish convergence.
+More particularly, the only remaining tool for theoretical
+analysis is evaluation of terms under the expectation, with
+explicit use of algorithm iterations.
+Now we turn to the formal analysis. First, we would like to
+provide a brief discussion. In stochastic optimization, computational cheap gradient estimators are used instead of gradients. This way, stochastic algorithms reach acceleration in
+terms of iteration cost, but to remain its iterations effective,
+we strive to minimize the difference between the estimator
+and original gradient. As mentioned earlier, the concept of
+
++ F (z
+
+t−1/2
+
+If F = n1
+
+n
+P
+
+t−1
+
+)−G
+
+2
+
+
+
+− F z
+
+t+1/2
+
+
+
+
+
+−F z
+
+t−1/2
+
+ 2
+.
+
+Fi represents the loss of the model on homo-
+
+i=1
+
+geneous data, the first term in brackets tends to be small,
+which means remaining the estimation quality during the
+executing of the algorithm. In our setting, Assumption 1
+provides a further estimate:
+E F (z t+ /2 ) − Gt
+1
+
+2
+
+⩽ (1 − p)E F (z t− /2 ) − Gt−1
+1
+
+2
+
+2
+
++ (1 − p)L2 E z t+ /2 − z t− /2 .
+1
+
+1
+
+At this point, we introduce our main theoretical result. Biasedness not only complicates the analysis but also affects
+the convergence criteria. Theorem 1 provides convergence
+guarantees for the E XTRA PAGE algorithm based on a
+specifically constructed function that ensures the stability
+of the method:
+h
+2
+2
+1
+V t = E z t − z ∗ + γ 2 H F (z t− /2 ) − Gt−1
+D
+E
+1
+1
++ 2γM F (z t− /2 ) − Gt−1 , z t− /2 − z ∗
+i
+2
++ γ 2 Gt − Gt−1
+,
+1−p
+where M = p−γµ
+and H = 70n3 . Taking into account the
+choice of the stepsize γ and probability p in Theorem 1, M
+can be estimated as M ∼ n. We outline the third term in the
+Lyapunov function V t , which represents a scalar product.
+Such a term can be negative and is unusual for Lyapunov
+functions in variational inequality problems.
+
+Theorem 1. Under Assumptions 1, 2(a), after T iterations
+1
+1
+of Algorithm 1 with γ ⩽ 30Ln
+3/2 , p = n , the following
+holds:
+
+3097
+
+T
+
+V T ⩽ (1 − γµ)
+
+z0 − z∗
+
+2
+
+.
+
+Thus, we established the linear convergence of Algorithm 1
+with respect to the function V . It is important to outline that
+V includes terms containing the difference F (z t+1/2 ) − Gt ,
+which imposes tight restrictions on F (z t+1/2 ) − Gt .This
+suggests that Gt provides a sufficiently accurate approximation of F (z t+1/2 ), thereby validating the effectiveness of
+our choice for the update rule of Gt .
+Corollary 1 reflects the superiority of the obtained guarantees based on the function V t over the usual criterion
+2
+∥z t − z ∗ ∥ , which is not obvious due to the possible negativity of the scalar product F (z t−1/2 ) − Gt−1 , z t−1/2 − z ∗ .
+Corollary 1. In settings of Theorem 1, after T iterations
+1
+1
+of Algorithm 1 with γ ⩽ 30Ln
+3/2 and p = n , the following
+holds:
+i
+h
+2
+2
+E 12 ∥z T − z ∗ ∥2 + γ 2H F (z T −1/2 ) − GT −1
+T
+
+⩽ (1 − γµ)
+
+z0 − z∗
+
+2
+
+.
+
+As a final point of our theoretical analysis, we introduce
+Corollary 2.
+Corollary 2. Suppose Assumptions 1, 2(a) hold. Then Algo1
+1
+rithm 1 with γ = 30Ln
+3/2 and p = n , to reach ε-accuracy,
+T
+where ε ∼ V , needs
+ 3/2
+
+Ln
+1
+O
+log
+iterations and oracle calls.
+µ
+ε
+Let us briefly discuss the result. Comparing our result
+with other estimates in this class, under Assumptions 1
+and 2(a), our algorithm has a worse dependence on n.
+Nevertheless, this phenomenon is explainable. The convergence analysis of variance reduction methods that are
+not unbiased, particularly in the extragradient setting, inherently introduces an inner product term of the form
+F (z t−1/2 ) − Gt−1 , z t−1/2 − z ∗ in the function governing
+the convergence rate. This inner product significantly complicates the analysis. Placing this term in the recursion leads
+1
+to the emergence of an additional degree of n 2 . However,
+this can be seen as a trade-off – a chance to obtain superior
+practical convergence at the cost of gradient bias.
+Remark 1. We can transform the obtained estimation for
+the case of monotone stochastic operators 2(b) acting on a
+bounded domain of diameter D. To do this, we use a regularization trick with µ ∼ Dε2 . Thus, solving the problem
+with the operator F̂ (z) = F (z) + µ(z − z 0 ) with the accuracy 2ε , we
+ solve
+the problem (1) with the accuracy ε and
+3/2
+Ln
+e
+obtain O
+iteration and oracle complexity. This is
+ε
+
+convergence in argument, it differs from the classical form.
+
+3
+
+EXPERIMENTS
+
+Our experimental evaluation spans a diverse set of tasks,
+illustrating the effectiveness of E XTRA PAGE in various
+practical settings. The structure of this section is as follows:
+
+- Analysis on Toy Bilinear Problems (Section 3.1): We
+begin with an evaluation of E XTRA PAGE’s performance on
+synthetic bilinear problems. These controlled experiments
+serve as a baseline for comparison with existing approaches.
+- Deep Learning Scalability (Section 3.2): We assess the
+scalability and adaptability of E XTRA PAGE by training a
+ResNet-18 model on the CIFAR-10 image classification.
+- Practical Utility in Denoising (Section 3.3): We then
+apply our method to image denoising — a canonical application of saddle-point optimization.
+- Performance on GAN Training (Section 3.4): To further
+validate the robustness and convergence properties of E X TRA PAGE, we compare it against established baselines in
+the challenging setting of GAN training.
+We compare Algorithm 1 E XTRA PAGE to those in the literature. Therefore, we take E XTRAGRADIENT [Juditsky et al.,
+2011], E XTRAGRADIENT WITH VARIANCE R EDUCTION
+(EGVR) [Alacaoglu and Malitsky, 2022], Stochastic Gradient Descent Ascent (SGDA) [Nemirovski et al., 2009]
+with and without clipping and SPIDER-GDA [Chen et al.,
+2022] algorithms as a reference. Additional experiments,
+including adversarial training and extended formulations
+discussed above, are provided in Appendix A.
+3.1
+
+BILINEAR SADDLE POINT PROBLEM
+
+We start our experiments with a distributed bilinear problem
+min max xT Ay+aT x+bT y+
+
+x∈Rdx
+
+dy
+
+y∈R
+
+λ2
+λ2
+∥x∥2 − ∥y∥2 , (11)
+2
+2
+
+where A ∈ Rd×d , a, b ∈ Rd . This problem is λ-strongly
+convex–strongly-concave and, moreover, it is ∥A∥2 -smooth.
+Therefore, this distributed problem is well suited for the
+primary comparison of our methods. We take d = 100, and
+in order to apply stochastic methods, we generate a set of
+positive definite matrices Ai and vectors ai , bi randomly.
+We represent
+Pn matrix A as the sum of matrices Ai , that is,
+A =
+i=1 Ai , where n = 100, the same operation is
+performed for vectors a and b.
+The experiments are carried out for matrices with the ratio
+L
+4
+2
+of eigenvalues L
+µ = 10 and µ = 10 , where L, µ are
+the maximum and minimum eigenvalues of the matrix A,
+respectively. The results are presented in Figures 1, 2.
+The empirical findings reveal that E XTRA PAGE showcases
+enhanced convergence when contrasted with the aforementioned algorithms. Of particular note is the performance of
+our methodology at huge L/µ ratios. Although the conver3
+gence rate of L /µ3 was formerly derived by [Chen et al.,
+2022], this bound fails to precisely depict the real-world behavior witnessed with substantial condition number. Despite
+the fast convergence of the algorithm under such conditions,
+
+3098
+
+Training Loss
+
+100
+
+10−1
+
+10−2
+
+EG
+EGVR
+SGDA
+SGDA clipped
+SPIDER
+ExtraPAGE (our)
+
+10−3
+
+0
+
+2000
+
+6000
+
+8000
+
+10000
+
+4 × 100
+
+10−1
+
+3 × 100
+10−2
+
+EG
+EGVR
+SGDA
+SGDA clipped
+SPIDER
+ExtraPAGE (our)
+
+10−3
+
+4000
+
+Test Loss
+
+2 × 101
+
+Loss
+
+‖zN − z * ‖2/‖z0 − z * ‖2
+
+‖zN − z * ‖2/‖z0 − z * ‖2
+
+100
+
+0
+
+Epochs
+
+2000
+
+101
+2 × 100
+
+6 × 100
+4000
+
+6000
+
+8000
+
+10000
+
+Epochs
+
+0
+
+20
+
+40
+
+60
+
+80
+
+100
+
+0
+
+20
+
+Training Accuracy
+
+60
+
+60
+
+30
+
+30
+
+0
+
+a considerable gap persisted between the theoretical prediction and the observed empirical outcomes. This paper
+bridges this shortcoming by establishing a refined, more
+accurate convergence rate. This rate faithfully reflects the
+actual performance, specifically with such large condition
+number, which are common in real-world scenarios.
+3.2
+
+n
+
+1X
+λ
+β
+f (w, xi + r, yi ) + ∥w∥2 − ∥r∥2 ,
+d
+2
+2
+w∈R w ∥ri ∥⩽D n
+i=1
+max
+
+where f is the cross-entropy loss function, r represents
+adversarial noise introduced to model data perturbations,
+and λ, β are regularization parameters. The formulation can
+be expressed as a variational inequality:
+ 
+
+
+w
+∇w f (w, xi + r, yi ) + λw
+z=
+, Fi (z) =
+.
+r
+−∇r f (w, xi + r, yi ) + βr
+
+80
+
+100
+
+20
+
+40
+
+EGVR
+
+Epochs
+
+60
+
+SGDA
+
+80
+
+100
+
+0
+
+SGDA clipped
+
+20
+
+40
+
+Epochs
+SpiderGDA
+
+60
+
+80
+
+100
+
+ExtraPAGE (ours)
+
+Figure 3: E XTRA PAGE compared to different baselines on
+CIFAR dataset. We choose n = 100, p = n1 .
+Table 1: Runtime comparison of our algorithms with n =
+100, p = n1 .
+
+IMAGE CLASSIFICATION
+
+We investigate the performance of our method compared
+to the baselines on an image classification problem. We
+consider the ResNet-18 model [He et al., 2016] with the
+provided in this paper weight optimizers and the public
+CIFAR-10 [Krizhevsky et al., 2009] image dataset. To explore the robustness of the optimizers, we reformulate the
+standard minimization problem into the min-max optimization framework. Specifically, let f (w, x, y) denote the loss
+function, where w ∈ Rdw represents the model parameters,
+x ∈ Rdx is the input, and y ∈ R is the corresponding label.
+We consider the following optimization problem:
+min
+
+EG
+
+60
+
+90
+
+90
+
+Figure 2: E XTRA PAGE
+compared to different
+baselines on the problem 11
+2
+with L
+µ = 10 .
+
+Accuracy
+
+Figure 1: E XTRA PAGE
+compared to different
+baselines on the problem 11
+4
+with L
+µ = 10 .
+
+40
+
+Test Accuracy
+
+Algorithm
+
+Total Time
+
+Round Time
+
+EG
+EGVR
+SGDA
+SGDA clipped
+SPIDER
+ExtraPAGE
+
+467.447
+618.560
+433.672
+438.911
+841.750
+634.692
+
+4.674 ± 0.020
+6.186 ± 0.009
+4.337 ± 0.043
+4.389 ± 0.252
+8.417 ± 0.761
+6.347 ± 0.010
+
+in the corresponding learning curves. This suggests that
+its computational overhead is justified by improved convergence behavior. In Appendix A.3 we further investigate the
+convergence and runtime values of ExtraPAGE and other
+baselines at different values of n and p.
+3.3
+
+IMAGE DENOISING
+
+To formulate the image denoising problem [Chambolle and
+Pock, 2011], we consider the classic saddle point problem
+as we demonstrate in Example 2:
+min max [⟨Kx, y⟩ + G1 (x) − G2 (y)] ,
+
+x∈X y∈Y
+
+The results are presented in Figure 3.
+E XTRA PAGE exhibits stronger fluctuations in both accuracy and loss, yet this dynamic behavior enables it to achieve
+higher peak and average accuracy compared to other baselines. While the trajectory is more volatile, the algorithm
+consistently outperforms the alternatives, demonstrating its
+effectiveness for the applied image classification task. We
+also compare the running times for all methods in Table 1.
+
+where regularizers G1 and G2 are proper convex lower semicontinuous functions, and K is a continuous linear operator.
+To proceed with image denoising, we consider g as a given
+noisy image and u as the solution we seek. We use the Cartesian grid with the step h : {(i · h, j · h)}. Thus, specifically
+for the image denoising, we consider:
+
+
+min max ⟨∇u, p⟩Y + λ/2∥u − g∥22 − δP (p) ,
+u∈X p∈Y
+
+Despite being slower than the fastest baselines, E XTRA PAGE demonstrates a reasonable epoch time while delivering superior performance in terms of accuracy, as observed
+
+where p is a dual variable, δP (p) is the indicator function
+of the set P defined as: P = {p ∈ Y : ∥p(x)∥ ⩽ 1}.
+
+3099
+
+‖z t − z * ‖2
+
+batch size=4
+
+EG result
+
+EGVR result
+
+ExtraPAGE result
+
+SGDA clipped result
+
+SpiderGDA result
+
+Original Image
+
+10−3
+EG
+EGVR
+SGDA
+SGDA clipped
+SpiderGDA
+ExtraPAGE (ours)
+
+0
+
+200
+
+400
+
+600
+
+800
+
+1000
+
+Epochs
+SGDA result
+
+Figure 4: E XTRA PAGE and other baselines convergence on image with σ = 0.1 on the problem 12
+The indicator function δP (p) is defined as zero if p belongs
+to the set P , and infinity otherwise. We define operator
+∇u as the difference between neighboring pixels in the
+grid horizontally and vertically, normalizing by the step
+of the grid h. This formulation represents a saddle point
+problem, where we seek to minimize the first term with
+respect to u while simultaneously maximizing the second
+term with respect to p. Using duality, we can write the final
+formulation of considering problem as
+
+
+min max −⟨u, div p⟩X + λ/2∥u − g∥22 − δP (p) . (12)
+
+training, the convergence rate of our algorithm surpasses
+superiority. Besides, while both E XTRA PAGE and EGVR
+converge well, E XTRA PAGE shows a smoother and more
+stable decline in error. In contrast, other methods struggle
+significantly with the problem, failing to reduce noise effectively. This can be attributed to its inherent limitations
+in handling variance-reduced stochastic updates, which are
+crucial for image denoising. Finally, compared to the original noisy image, all tested methods achieved significant
+noise reduction.
+
+u∈X p∈Y
+
+We divide images into batches – equal squares. We consider two options: batches of size 4 and 8 according to the
+grid. Since the images are black and white, they are singlechannel, which means that each batch is a square matrix
+with non-negative integers. It is also important to note that
+when calculating the gradient, the edges of the batch are
+processed according to the rule of adding a number equal to
+that of the nearest neighbor.
+We select two images with different levels of additive zeromean Gaussian noise: σ = 0.05 and σ = 0.1. Figure 4
+provides a comparison of the proposed methods on the image with σ = 0.1. Additional results for all methods on
+another image are presented in Figure 7 in Appendix A.2.
+Comparing the images, it can be observed that EGVR
+demonstrates strong practical performance, with results that
+are nearly indistinguishable to the human eye from those of
+E XTRA PAGE. The slight difference lies in the loss behavior. We notice that EGVR performs slightly better than our
+algorithm during first epochs. Nonetheless, with continued
+
+3.4
+
+GAN TRAINING
+
+Generative Adversarial Networks (GANs) represent a powerful class of models widely applied in image generation
+tasks. StyleGAN [Karras, 2019] standing out for its ability
+to produce high-quality synthetic images. The adversarial
+nature of GAN training poses an min max optimization
+problem, which can be effectively framed as a Variational Inequality. Thus, we explore the application of E XTRA PAGE
+in training a StyleGAN model for style translation.
+We utilize the I’ M SOMETHING OF A PAINTER MYSELF
+dataset, which consists of two distinct domains: a set of 300
+Monet paintings and a set of 7028 photographs. Each image
+is resized to 256×256 pixels. We train the generator with an
+extrapolation step for both discriminators. We configure the
+training with a fixed learning rate γ = 5 × 10−5 and a batch
+size of 5, consistent across both domains. The probability
+parameter p = n1 is set based on the effective dataset size,
+though for computational efficiency, we adapt it to the minibatch context. Training is conducted for multiple random
+
+3100
+
+initializations, specifically with random states 50 and 57.
+The results are presented in Figure 5.
+Validation Loss (GEN)
+
+Ahmet Alacaoglu and Yura Malitsky. Stochastic variance reduction for variational inequality methods. arXiv preprint
+arXiv:2102.08352, 2021.
+
+Validation Loss (DIS X)
+EG
+EGVR
+SGDA
+SGDA clipped
+SPIDER
+ExtraPAGE (our)
+
+EG
+EGVR
+SGDA
+SGDA clipped
+SPIDER
+ExtraPAGE (our)
+
+3 × 10 1
+
+Loss
+
+Loss
+
+5 × 100
+
+REFERENCES
+
+2 × 10 1
+
+4 × 100
+
+0.0
+
+2.5
+
+5.0
+
+7.5
+
+10.0
+
+Epochs
+
+12.5
+
+15.0
+
+17.5
+
+20.0
+
+Generator Loss
+
+0.0
+
+2.5
+
+5.0
+
+7.5
+
+10.0
+
+Epochs
+
+12.5
+
+15.0
+
+17.5
+
+Ahmet Alacaoglu and Yura Malitsky. Stochastic variance reduction for variational inequality methods. In Conference
+on Learning Theory, pages 778–816. PMLR, 2022.
+
+20.0
+
+Discriminator X Loss
+
+Ahmet Alacaoglu, Yura Malitsky, and Volkan Cevher.
+Forward-reflected-backward method with variance reduction. Computational Optimization and Applications, 80,
+11 2021. doi:10.1007/s10589-021-00305-3.
+Francis Bach, Julien Mairal, and Jean Ponce. Convex sparse
+matrix factorizations. arXiv preprint arXiv:0812.1869,
+2008.
+Aharon Ben-Tal, Laurent El Ghaoui, and Arkadi Nemirovski. Robust optimization, volume 28. Princeton
+university press, 2009.
+
+Generated Images
+Figure 5: All components use E XTRA PAGE with γ = 5 ×
+10−5 and batch size 5, random state 50
+We provide additional results in Appendix A.4. As GANs
+represent one of the most prominent applications of VI algorithms in modern machine learning, E XTRA PAGE proves
+its applicability to a wide range of tasks.
+
+4
+
+A. Beznosikov, A. Gasnikov, K. Zainulina, A. Maslovskiy,
+and D. Pasechnyuk. A unified analysis of variational inequality methods: Variance reduction, sampling,
+quantization andcoordinate descent. arXiv preprint
+arXiv:2201.12206, 2022.
+Aleksandr Beznosikov and Alexander Gasnikov. Sarahbased variance-reduced algorithm for stochastic finitesum cocoercive variational inequalities. In Data Analysis
+and Optimization: In Honor of Boris Mirkin’s 80th Birthday, pages 47–57. Springer, 2023.
+
+DISCUSSION
+
+In this paper, we present E XTRA PAGE, a novel algorithm
+for solving variational inequalities (VIs) and saddle point
+problems (SPPs). Our method is built upon variance-reduced
+algorithm PAGE and leads to superior theoretical convergence properties compared to baselines and slightly outperform them in practice. Additionally, our work closes an
+important gap in the theoretical understanding of SARAHbased methods applied to VIs and SPPs. Specifically, we
+derive a complexity bound with a linear dependence on
+the condition number of the problem under the assumption
+of Lipschitzness. Future research should refine theoretical
+bounds to establish the optimality of our method. What is
+more, further investigation into adaptive stepsize strategies
+could enhance the applicability of the method.
+
+ACKNOWLEDGMENTS
+The work was done in the Laboratory of Federated Learning
+Problems of the ISP RAS (Supported by Grant App. No. 2
+to Agreement No. 075-03-2024-214).
+
+Aleksandr Beznosikov, Boris Polyak, Eduard Gorbunov,
+Dmitry Kovalev, and Alexander Gasnikov. Smooth monotone stochastic variational inequalities and saddle point
+problems: A survey. European Mathematical Society
+Magazine, (127):15–28, 2023.
+Aleksandr Beznosikov, Sergey Samsonov, Marina
+Sheshukova, Alexander Gasnikov, Alexey Naumov, and
+Eric Moulines. First order methods with markovian noise:
+from acceleration to variational inequalities. Advances in
+Neural Information Processing Systems, 36, 2024.
+Léon Bottou. Curiously fast convergence of some stochastic
+gradient descent algorithms. In Proceedings of the symposium on learning and data science, Paris, volume 8,
+pages 2624–2633. Citeseer, 2009.
+Léon Bottou. Large-scale machine learning with stochastic
+gradient descent. In Proceedings of COMPSTAT’2010:
+19th International Conference on Computational StatisticsParis France, August 22-27, 2010 Keynote, Invited
+and Contributed Papers, pages 177–186. Springer, 2010.
+
+3101
+
+Felix E Browder. Nonexpansive nonlinear operators in a
+banach space. Proceedings of the National Academy of
+Sciences, 54(4):1041–1044, 1965.
+Antonin Chambolle and Thomas Pock. A first-order primaldual algorithm for convex problems with applications to
+imaging. Journal of mathematical imaging and vision,
+40:120–145, 2011.
+Chih-Chung Chang and Chih-Jen Lin. Libsvm: a library for
+support vector machines. ACM transactions on intelligent
+systems and technology (TIST), 2(3):1–27, 2011.
+Tatjana Chavdarova, Gauthier Gidel, François Fleuret, and
+Simon Lacoste-Julien. Reducing noise in gan training
+with variance reduced extragradient. Advances in Neural
+Information Processing Systems, 32, 2019.
+Lesi Chen, Boyuan Yao, and Luo Luo. Faster stochastic
+algorithms for minimax optimization under polyak-{\L}
+ojasiewicz condition. Advances in Neural Information
+Processing Systems, 35:13921–13932, 2022.
+Ashok Cutkosky and Francesco Orabona. Momentum-based
+variance reduction in non-convex sgd. arXiv preprint
+arXiv:1905.10018, 2019.
+George Cybenko. Approximation by superpositions of a
+sigmoidal function. Mathematics of control, signals and
+systems, 2(4):303–314, 1989.
+Constantinos Daskalakis, Andrew Ilyas, Vasilis Syrgkanis,
+and Haoyang Zeng. Training gans with optimism. arXiv
+preprint arXiv:1711.00141, 2017.
+Jeffrey Dean, Greg Corrado, Rajat Monga, Kai Chen,
+Matthieu Devin, Mark Mao, Marc’aurelio Ranzato, Andrew Senior, Paul Tucker, Ke Yang, et al. Large scale
+distributed deep networks. Advances in neural information processing systems, 25, 2012.
+Aaron Defazio, Francis Bach, and Simon Lacoste-Julien.
+Saga: A fast incremental gradient method with support
+for non-strongly convex composite objectives. Advances
+in neural information processing systems, 27, 2014a.
+Aaron Defazio, Justin Domke, et al. Finito: A faster, permutable incremental gradient method for big data problems. In International Conference on Machine Learning,
+pages 1125–1133. PMLR, 2014b.
+
+Cong Fang, Chris Junchi Li, Zhouchen Lin, and Tong
+Zhang. Spider: Near-optimal non-convex optimization
+via stochastic path-integrated differential estimator. Advances in neural information processing systems, 31,
+2018.
+Gauthier Gidel, Hugo Berard, Gaëtan Vignoud, Pascal Vincent, and Simon Lacoste-Julien. A variational inequality
+perspective on generative adversarial networks. arXiv
+preprint arXiv:1802.10551, 2018.
+Ian Goodfellow, Jean Pouget-Abadie, Mehdi Mirza, Bing
+Xu, David Warde-Farley, Sherjil Ozair, Aaron Courville,
+and Yoshua Bengio. Generative adversarial nets. Advances in neural information processing systems, 27,
+2014.
+Eduard Gorbunov, Hugo Berard, Gauthier Gidel, and Nicolas Loizou. Stochastic extragradient: General analysis
+and improved rates. In International Conference on Artificial Intelligence and Statistics, pages 7865–7901. PMLR,
+2022.
+Robert M Gower, Mark Schmidt, Francis Bach, and Peter
+Richtárik. Variance-reduced methods for machine learning. Proceedings of the IEEE, 108(11):1968–1983, 2020.
+Patrick T Harker and Jong-Shi Pang. Finite-dimensional
+variational inequality and nonlinear complementarity
+problems: a survey of theory, algorithms and applications.
+Mathematical programming, 48(1):161–220, 1990.
+Kaiming He, Xiangyu Zhang, Shaoqing Ren, and Jian Sun.
+Deep residual learning for image recognition. In Proceedings of the IEEE conference on computer vision and
+pattern recognition, pages 770–778, 2016.
+Yu-Guan Hsieh, Franck Iutzeler, Jérôme Malick, and Panayotis Mertikopoulos. On the convergence of single-call
+stochastic extra-gradient methods. In Advances in Neural Information Processing Systems, volume 32, pages
+6938–6948. Curran Associates, Inc., 2019.
+Yu-Guan Hsieh, Franck Iutzeler, Jérôme Malick, and Panayotis Mertikopoulos. Explore aggressively, update conservatively: Stochastic extragradient methods with variable
+stepsize scaling. volume 33, pages 16223–16234, 2020.
+
+Ernie Esser, Xiaoqun Zhang, and Tony F Chan. A general
+framework for a class of first order primal-dual algorithms for convex optimization in imaging science. SIAM
+Journal on Imaging Sciences, 3(4):1015–1046, 2010.
+
+Wenqing Hu, Chris Junchi Li, Xiangru Lian, Ji Liu, and
+Huizhuo Yuan. Efficient smooth non-convex stochastic
+compositional optimization via stochastic recursive gradient descent. Advances in Neural Information Processing
+Systems, 32, 2019.
+
+Francisco Facchinei and Jong-Shi Pang. Finite-dimensional
+variational inequalities and complementarity problems.
+Springer, 2003.
+
+Yujia Jin and Aaron Sidford. Efficiently solving mdps with
+stochastic mirror descent. In International Conference on
+Machine Learning, pages 4890–4900. PMLR, 2020.
+
+3102
+
+Rie Johnson and Tong Zhang. Accelerating stochastic gradient descent using predictive variance reduction. Advances
+in neural information processing systems, 26, 2013.
+Anatoli Juditsky, Arkadi Nemirovski, and Claire Tauvel.
+Solving variational inequalities with stochastic mirrorprox algorithm. Stochastic Systems, 1(1):17–58, 2011.
+Tero Karras.
+A style-based generator architecture
+for generative adversarial networks. arXiv preprint
+arXiv:1812.04948, 2019.
+David Kinderlehrer and Guido Stampacchia. An introduction to variational inequalities and their applications.
+SIAM, 2000.
+Galina M Korpelevich. The extragradient method for finding
+saddle points and other problems. Matecon, 12:747–756,
+1976.
+
+Yura Malitsky and Matthew K Tam. A forward-backward
+splitting method for monotone inclusions without cocoercivity. SIAM Journal on Optimization, 30(2):1451–1472,
+2020.
+Daniil Medyakov, Gleb Molodtsov, Evseev Grigoriy, Egor
+Petrov, and Aleksandr Beznosikov. Shuffling heuristic
+in variational inequalities: Establishing new convergence
+guarantees. In International Conference on Computational Optimization, 2024.
+Panayotis Mertikopoulos, Bruno Lecouat, Houssam Zenati,
+Chuan-Sheng Foo, Vijay Chandrasekhar, and Georgios
+Piliouras. Optimistic mirror descent in saddle-point problems: Going the extra (gradient) mile. arXiv preprint
+arXiv:1807.02629, 2018.
+
+Dmitry Kovalev, Samuel Horváth, and Peter Richtárik.
+Don’t jump through hoops and remove those loops: Svrg
+and katyusha are better without the outer loop. In Algorithmic Learning Theory, pages 451–467. PMLR, 2020.
+
+Konstantin Mishchenko, Dmitry Kovalev, Egor Shulgin,
+Peter Richtárik, and Yura Malitsky. Revisiting stochastic extragradient. In International Conference on Artificial Intelligence and Statistics, pages 4573–4582. PMLR,
+2020.
+
+Dmitry Kovalev, Aleksandr Beznosikov, Abdurakhmon
+Sadiev, Michael Persiianov, Peter Richtárik, and Alexander Gasnikov. Optimal algorithms for decentralized
+stochastic variational inequalities. Advances in Neural
+Information Processing Systems, 35:31073–31088, 2022.
+
+Aryan Mokhtari, Asuman Ozdaglar, and Sarath Pattathil.
+A unified analysis of extra-gradient and optimistic gradient methods for saddle point problems: Proximal point
+approach. In International Conference on Artificial Intelligence and Statistics, pages 1497–1507. PMLR, 2020.
+
+Alex Krizhevsky, Geoffrey Hinton, et al. Learning multiple
+layers of features from tiny images. 2009.
+Zhize Li, Hongyan Bao, Xiangliang Zhang, and Peter
+Richtárik. Page: A simple and optimal probabilistic gradient estimator for nonconvex optimization. In International Conference on Machine Learning, pages 6286–
+6295. PMLR, 2021.
+Tengyuan Liang and James Stokes. Interaction matters:
+A note on non-asymptotic local convergence of generative adversarial networks. In The 22nd International
+Conference on Artificial Intelligence and Statistics, pages
+907–915. PMLR, 2019.
+Nicolas Loizou, Hugo Berard, Gauthier Gidel, Ioannis
+Mitliagkas, and Simon Lacoste-Julien. Stochastic gradient descent-ascent and consensus optimization for
+smooth games: Convergence analysis under expected cocoercivity. Advances in Neural Information Processing
+Systems, 34:19095–19108, 2021.
+Aleksander Madry, Aleksandar Makelov, Ludwig Schmidt,
+Dimitris Tsipras, and Adrian Vladu. Towards deep learning models resistant to adversarial attacks. arXiv preprint
+arXiv:1706.06083, 2017.
+Yu Malitsky. Projected reflected gradient methods for monotone variational inequalities. SIAM Journal on Optimization, 25(1):502–520, 2015.
+
+Eric Moulines and Francis Bach. Non-asymptotic analysis
+of stochastic approximation algorithms for machine learning. Advances in neural information processing systems,
+24, 2011.
+Arkadi Nemirovski. Prox-method with rate of convergence o
+(1/t) for variational inequalities with lipschitz continuous
+monotone operators and smooth convex-concave saddle
+point problems. SIAM Journal on Optimization, 15(1):
+229–251, 2004.
+Arkadi Nemirovski, Anatoli Juditsky, Guanghui Lan, and
+Alexander Shapiro. Robust stochastic approximation
+approach to stochastic programming. SIAM Journal on
+optimization, 19(4):1574–1609, 2009.
+Yu Nesterov. Smooth minimization of non-smooth functions.
+Mathematical programming, 103:127–152, 2005.
+Yurii Nesterov. Dual extrapolation and its applications
+to solving variational inequalities and related problems.
+Mathematical Programming, 109(2):319–344, 2007.
+Lam M Nguyen, Jie Liu, Katya Scheinberg, and Martin
+Takáč. Sarah: A novel method for machine learning
+problems using stochastic recursive gradient. In International conference on machine learning, pages 2613–2621.
+PMLR, 2017.
+
+3103
+
+Shayegan Omidshafiei, Jason Pazis, Christopher Amato,
+Jonathan P How, and John Vian. Deep decentralized
+multi-task multi-agent reinforcement learning under partial observability. In International Conference on Machine Learning, pages 2681–2690. PMLR, 2017.
+Balamurugan Palaniappan and Francis Bach. Stochastic
+variance reduction methods for saddle-point problems.
+Advances in Neural Information Processing Systems, 29,
+2016.
+Adam Paszke, Sam Gross, Francisco Massa, Adam Lerer,
+James Bradbury, Gregory Chanan, Trevor Killeen, Zeming Lin, Natalia Gimelshein, Luca Antiga, et al. Pytorch:
+An imperative style, high-performance deep learning library. Advances in neural information processing systems,
+32, 2019.
+Wei Peng, Yu-Hong Dai, Hui Zhang, and Lizhi Cheng.
+Training gans with centripetal acceleration. Optimization Methods and Software, 35(5):955–973, 2020.
+Xun Qian, Zheng Qu, and Peter Richtárik. Saga with arbitrary sampling. In International Conference on Machine
+Learning, pages 5190–5199. PMLR, 2019.
+Herbert Robbins and Sutton Monro. A stochastic approximation method. The annals of mathematical statistics,
+pages 400–407, 1951.
+Nicolas Roux, Mark Schmidt, and Francis Bach. A stochastic gradient method with an exponential convergence
+_rate for finite training sets. Advances in neural information processing systems, 25, 2012.
+Mark Schmidt, Nicolas Le Roux, and Francis Bach. Minimizing finite sums with the stochastic average gradient.
+Mathematical Programming, 162(1-2):83–112, 2017.
+Vladimir Solodkin, Andrew Veprikov, and Aleksandr
+Beznosikov. Methods for optimization problems with
+markovian stochasticity and non-euclidean geometry.
+arXiv preprint arXiv:2408.01848, 2024.
+Guido Stampacchia. Formes bilineaires coercitives sur les
+ensembles convexes. Comptes Rendus Hebdomadaires
+Des Seances De L Academie Des Sciences, 258(18):4413,
+1964.
+Paul Tseng. A modified forward-backward splitting method
+for maximal monotone mappings. SIAM Journal on Control and Optimization, 38(2):431–446, 2000.
+John Von Neumann and Oskar Morgenstern. Theory of
+games and economic behavior: by J. Von Neumann and
+O. Morgenstern. Princeton university press, 1953.
+Linli Xu, James Neufeld, Bryce Larson, and Dale Schuurmans. Maximum margin clustering. Advances in neural
+information processing systems, 17, 2004.
+3104
+
+When Extragradient Meets PAGE:
+Bridging Two Giants to Boost Variational Inequalities
+(Supplementary Material)
+
+Gleb Molodtsov1,2
+
+Valery Parfenov1
+
+Egor Petrov1
+
+Evseev Grigoriy1
+
+Daniil Medyakov1,2
+
+Aleksandr
+
+2,1,3
+
+Beznosikov
+1
+
+2
+
+Moscow Institute of Physics and Technology
+Ivannikov Institute for System Programming of the RAS
+3
+Innopolis University
+
+CONTENTS
+1
+
+Introduction
+
+1
+
+2 Algorithms and convergence analysis
+
+4
+
+3
+
+Experiments
+
+6
+
+3.1
+
+Bilinear Saddle Point Problem . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+6
+
+3.2
+
+Image Classification . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+7
+
+3.3
+
+Image denoising . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+7
+
+3.4
+
+GAN Training . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+8
+
+4
+
+Discussion
+
+9
+
+References
+
+12
+
+A Additional experiments
+
+13
+
+A.1 Adversarial Training . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+14
+
+A.2 Image denoising . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+15
+
+A.3 Image Classification . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+16
+
+A.4 GAN Training . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+
+21
+
+B General Inequalities
+
+22
+
+C Proof
+
+22
+
+A
+
+ADDITIONAL EXPERIMENTS
+
+In this section, we present additional experiments that have been performed as well as the technical details for them.
+3105
+
+A.1
+
+ADVERSARIAL TRAINING
+
+We address an adversarial training problem. We can formulate it the way as in (7).
+We evaluate this issue across several datasets: mushrooms, a9a, w8a, and ijcnn1, sourced from the LIBSVM library
+[Chang and Lin, 2011]. A brief description of these datasets is provided in Table 2. The results are presented in Figure 6.
+
+mushrooms
+
+10 1
+
+a9a
+
+z N z * 2/ z 0 z * 2
+
+10 2
+
+10 2
+10 3
+
+10 3
+
+10 4
+
+0
+
+200
+
+400
+
+w8a
+
+600
+
+800
+
+1000
+
+0
+
+200
+
+400
+
+0
+
+200
+
+400
+
+ijcnn1
+
+600
+
+800
+
+1000
+
+600
+
+800
+
+1000
+
+z N z * 2/ z 0 z * 2
+
+10 2
+
+10 2
+
+10 3
+
+10 3
+10 4
+
+0
+
+EG
+
+200
+
+400
+
+EGVR
+
+Epochs
+
+600
+
+800
+
+1000
+
+SGDA
+
+SGDA clipped
+
+Epochs
+
+SpiderGDA
+
+ExtraPAGE (ours)
+
+Figure 6: E XTRA PAGE compared to different baselines on mushrooms, a9a, w8a, and ijcnn1 datasets on the problem
+(7).
+As shown on plots, E XTRA PAGE consistently outperforms other methods across all datasets (mushrooms, a9a, w8a,
+ijcnn1). These datasets vary in size and complexity, providing a comprehensive evaluation of our proposed algorithms in
+the context of adversarial training.
+Table 2: Summary of Datasets
+Name
+
+Number of
+Instances
+
+Number of
+Features
+
+Number of
+Classes
+
+mushrooms
+a9a
+w8a
+ijcnn1
+
+8,124
+32,561
+49,749
+49,990
+
+112
+123
+300
+22
+
+2
+2
+2
+2
+
+3106
+
+A.2
+
+IMAGE DENOISING
+
+In this section, we present additional experiments conducted on image denoising. Consistent with our previous findings, a
+notable pattern emerges: although EGVR initially converges faster, E XTRA PAGE exhibits more stable convergence over
+time, ultimately reaching a more precise minimum. Both methods significantly outperform the vanilla E XTRAGRADIENT
+approach on this task. These results further reinforce the effectiveness of variance reduction techniques when applied to
+another image with noise level σ = 0.05, underscoring their utility in solving denoising problems.
+
+batch size=4
+
+EG result
+
+EGVR result
+
+ExtraPAGE result
+
+SGDA result
+
+SGDA clipped result
+
+SpiderGDA result
+
+Original Image
+
+batch size=8
+
+EG result
+
+EGVR result
+
+ExtraPAGE result
+
+SGDA clipped result
+
+SpiderGDA result
+
+Original Image
+
+10−7
+
+‖z t − z * ‖2
+
+10−8
+
+10−9
+
+10−10
+EG
+EGVR
+SGDA
+SGDA clipped
+SpiderGDA
+ExtraPAGE (our)
+
+10−11
+
+10−12
+0
+
+200
+
+400
+
+600
+
+800
+
+1000
+
+Epochs
+
+10−7
+
+‖z t − z * ‖2
+
+10−8
+
+10−9
+EG
+EGVR
+SGDA
+SGDA clipped
+SpiderGDA
+ExtraPAGE (our)
+
+10−10
+0
+
+200
+
+400
+
+600
+
+800
+
+1000
+
+Epochs
+SGDA result
+
+Figure 7: E XTRA PAGE and other baselines convergence on image with σ = 0.05 on the problem 12 with batch sizes
+∈ {4, 8}
+
+3107
+
+batch size=8
+6 × 10
+
+EG result
+
+EGVR result
+
+ExtraPAGE result
+
+SGDA clipped result
+
+SpiderGDA result
+
+Original Image
+
+−3
+
+‖z t − z * ‖2
+
+4 × 10−3
+
+3 × 10−3
+
+EG
+EGVR
+SGDA
+SGDA clipped
+SpiderGDA
+ExtraPAGE (ours)
+
+2 × 10−3
+
+0
+
+200
+
+400
+
+600
+
+800
+
+1000
+
+Epochs
+SGDA result
+
+Figure 8: E XTRA PAGE and other baselines convergence on image with σ = 0.1 on the problem 12
+A.3
+
+IMAGE CLASSIFICATION
+
+This experiment was conducted on the CIFAR-10 dataset [Krizhevsky et al., 2009], widely used as a benchmark in
+optimization community, consisting of 50,000 training and 10,000 test samples. Each sample is a 32 × 32 RGB image
+associated with one of ten class labels. The experiments were implemented in Python using the PyTorch library [Paszke
+et al., 2019], leveraging both a single CPU (Intel Xeon 2.20 GHz) and a single GPU (NVIDIA Tesla P100) for computation.
+The experiments are conducted with the following setup:
+• learning rate γ = 0.01 for all optimizers;
+• regularization parameters λ = β = 0.0005.
+Below, we present a series of convergence plots and corresponding runtime tables that illustrate the performance of
+E XTRA PAGE under different distributed settings. Each figure shows the optimization trajectory for E XTRA PAGE compared
+to baseline methods when varying the number of workers n and the update probability p. The tables summarize total training
+time and per-round timing statistics for each configuration, allowing a clear comparison of efficiency and stability across all
+tested scenarios.
+
+3108
+
+Training Loss
+
+Test Loss
+
+Loss
+
+2 × 101
+
+4 × 100
+
+3 × 100
+101
+
+2 × 100
+6 × 100
+
+0
+
+20
+
+40
+
+60
+
+80
+
+100
+
+0
+
+20
+
+40
+
+Training Accuracy
+
+60
+
+80
+
+100
+
+80
+
+100
+
+Test Accuracy
+90
+
+90
+
+60
+
+30
+
+30
+
+Accuracy
+
+60
+
+0
+
+EG
+
+20
+
+40
+
+EGVR
+
+Epochs
+
+60
+
+80
+
+SGDA
+
+100
+
+0
+
+SGDA clipped
+
+20
+
+40
+
+Epochs
+SpiderGDA
+
+60
+
+ExtraPAGE (ours)
+
+1
+Figure 9: E XTRA PAGE compared to different baselines on CIFAR dataset. We choose n = 100, p = 2n
+.
+
+Algorithm
+
+Total Time
+
+Round Time
+
+EG
+EGVR
+SGDA
+SGDA clipped
+SPIDER
+ExtraPAGE
+
+467.447
+618.560
+433.672
+438.911
+841.750
+633.366
+
+4.674 ± 0.020
+6.186 ± 0.009
+4.337 ± 0.043
+4.389 ± 0.252
+8.417 ± 0.761
+6.334 ± 0.009
+
+1
+.
+Table 3: Runtime comparison of our algorithms with n = 100, p = 2n
+
+3109
+
+Training Loss
+
+Test Loss
+
+Loss
+
+2 × 101
+
+4 × 100
+
+3 × 100
+101
+
+2 × 100
+6 × 100
+
+0
+
+20
+
+40
+
+60
+
+80
+
+100
+
+0
+
+20
+
+40
+
+Training Accuracy
+
+60
+
+80
+
+100
+
+80
+
+100
+
+Test Accuracy
+90
+
+90
+
+60
+
+30
+
+30
+
+Accuracy
+
+60
+
+0
+
+EG
+
+20
+
+40
+
+EGVR
+
+Epochs
+
+60
+
+80
+
+SGDA
+
+100
+
+0
+
+SGDA clipped
+
+20
+
+40
+
+Epochs
+SpiderGDA
+
+60
+
+ExtraPAGE (ours)
+
+Figure 10: E XTRA PAGE compared to different baselines on CIFAR dataset. We choose n = 100, p = n2 .
+Algorithm
+
+Total Time
+
+Round Time
+
+EG
+EGVR
+SGDA
+SGDA clipped
+SPIDER
+ExtraPAGE
+
+467.447
+618.560
+433.672
+438.911
+841.750
+634.688
+
+4.674 ± 0.020
+6.186 ± 0.009
+4.337 ± 0.043
+4.389 ± 0.252
+8.417 ± 0.761
+6.347 ± 0.011
+
+Table 4: Runtime comparison of our algorithms with n = 100, p = n2 .
+
+3110
+
+Training Loss
+
+102
+
+Test Loss
+
+2 × 101
+
+Loss
+
+6 × 101
+
+101
+
+4 × 101
+
+3 × 101
+
+6 × 100
+2 × 101
+0
+
+20
+
+40
+
+60
+
+80
+
+100
+
+0
+
+20
+
+40
+
+Training Accuracy
+
+60
+
+80
+
+100
+
+80
+
+100
+
+Test Accuracy
+90
+
+90
+
+60
+
+30
+
+30
+
+Accuracy
+
+60
+
+0
+
+EG
+
+20
+
+40
+
+EGVR
+
+Epochs
+
+60
+
+80
+
+SGDA
+
+100
+
+0
+
+SGDA clipped
+
+20
+
+40
+
+Epochs
+SpiderGDA
+
+60
+
+ExtraPAGE (ours)
+
+Figure 11: E XTRA PAGE compared to different baselines on CIFAR dataset. We choose n = 390, p = n1 .
+Algorithm
+
+Total Time
+
+Round Time
+
+EG
+EGVR
+SGDA
+SGDA clipped
+SPIDER
+ExtraPAGE
+
+692.169
+1129.090
+526.992
+516.918
+1133.076
+1178.660
+
+6.922 ± 0.292
+11.291 ± 0.013
+5.270 ± 1.162
+5.169 ± 1.154
+11.331 ± 4.043
+11.787 ± 0.028
+
+Table 5: Runtime comparison of our algorithms with n = 390, p = n1 .
+
+3111
+
+Training Loss
+
+102
+
+Test Loss
+2 × 101
+
+Loss
+
+6 × 101
+
+101
+
+4 × 101
+
+3 × 101
+6 × 100
+2 × 101
+0
+
+20
+
+40
+
+60
+
+80
+
+100
+
+0
+
+20
+
+40
+
+Training Accuracy
+
+60
+
+80
+
+100
+
+80
+
+100
+
+Test Accuracy
+90
+
+90
+
+60
+
+30
+
+30
+
+Accuracy
+
+60
+
+0
+
+EG
+
+20
+
+40
+
+EGVR
+
+Epochs
+
+60
+
+80
+
+SGDA
+
+100
+
+0
+
+SGDA clipped
+
+20
+
+40
+
+Epochs
+SpiderGDA
+
+60
+
+ExtraPAGE (ours)
+
+1
+Figure 12: E XTRA PAGE compared to different baselines on CIFAR dataset. We choose n = 390, p = 2n
+.
+
+Algorithm
+
+Total Time
+
+Round Time
+
+EG
+EGVR
+SGDA
+SGDA clipped
+SPIDER
+ExtraPAGE
+
+692.169
+1129.090
+526.992
+516.918
+1133.076
+1177.751
+
+6.922 ± 0.292
+11.291 ± 0.013
+5.270 ± 1.162
+5.169 ± 1.154
+11.331 ± 4.043
+11.778 ± 0.152
+
+1
+.
+Table 6: Runtime comparison of our algorithms with n = 390, p = 2n
+
+3112
+
+Training Loss
+
+102
+
+Test Loss
+2 × 101
+
+Loss
+
+6 × 101
+
+101
+
+4 × 101
+
+3 × 101
+
+6 × 100
+2 × 101
+0
+
+20
+
+40
+
+60
+
+80
+
+100
+
+0
+
+20
+
+40
+
+Training Accuracy
+
+60
+
+80
+
+100
+
+80
+
+100
+
+Test Accuracy
+90
+
+90
+
+Accuracy
+
+60
+
+60
+
+30
+
+30
+
+0
+
+EG
+
+20
+
+40
+
+EGVR
+
+Epochs
+
+60
+
+80
+
+SGDA
+
+100
+
+0
+
+SGDA clipped
+
+20
+
+40
+
+Epochs
+SpiderGDA
+
+60
+
+ExtraPAGE (ours)
+
+Figure 13: E XTRA PAGE compared to different baselines on CIFAR dataset. We choose n = 390, p = n2 .
+Algorithm
+
+Total Time
+
+Round Time
+
+EG
+EGVR
+SGDA
+SGDA clipped
+SPIDER
+ExtraPAGE
+
+692.169
+1129.090
+526.992
+516.918
+1133.076
+1173.841
+
+6.922 ± 0.292
+11.291 ± 0.013
+5.270 ± 1.162
+5.169 ± 1.154
+11.331 ± 4.043
+11.738 ± 0.023
+
+Table 7: Runtime comparison of our algorithms with n = 390, p = n2 .
+Based on the conducted experiments, E XTRA PAGE consistently demonstrates robust and stable convergence regardless of
+the number of workers n or the update probability p. Through experiments with varying n, we confirm that E XTRA PAGE
+outperforms existing benchmarks in ill-conditioned problems and high condition number scenarios relative to batch count,
+while spending comparable time for each iteration. Parameter analysis further shows minimal sensitivity to p, indicating that
+E XTRA PAGE effectively balances computation and communication overhead without degradation in efficiency. Overall,
+these results highlight E XTRA PAGE’s stability and insensitivity to both n and p.
+A.4
+
+GAN TRAINING
+
+In this section, we provide additional experiments with random state 57. The experiments were held on a single GPU
+(NVIDIA A100). The results are presented in Figure 14.
+3113
+
+Validation Loss (DIS X)
+
+Validation Loss (GEN)
+EG
+EGVR
+SGDA
+SGDA clipped
+SPIDER
+ExtraPAGE (our)
+
+4.3 × 100
+
+2.6 × 10 1
+2.5 × 10 1
+
+Loss
+
+Loss
+
+4.25 × 100
+4.2 × 100
+
+2.4 × 10 1
+
+EG
+EGVR
+SGDA
+SGDA clipped
+SPIDER
+ExtraPAGE (our)
+
+2.7 × 10 1
+
+2.6 × 10 1
+
+2.5 × 10 1
+
+2.3 × 10 1
+
+4.15 × 100
+
+2.4 × 10 1
+2.2 × 10 1
+
+4.1 × 100
+4.05 × 100
+
+Validation Loss (DIS Y)
+EG
+EGVR
+SGDA
+SGDA clipped
+SPIDER
+ExtraPAGE (our)
+
+2.7 × 10 1
+
+Loss
+
+4.35 × 100
+
+2.3 × 10 1
+
+2.1 × 10 1
+
+0.0
+
+2.5
+
+5.0
+
+7.5
+
+10.0
+
+Epochs
+
+12.5
+
+15.0
+
+17.5
+
+20.0
+
+0.0
+
+Generator Loss
+
+2.5
+
+5.0
+
+7.5
+
+10.0
+
+Epochs
+
+12.5
+
+15.0
+
+17.5
+
+20.0
+
+Discriminator X Loss
+
+0.0
+
+2.5
+
+5.0
+
+7.5
+
+10.0
+
+Epochs
+
+12.5
+
+15.0
+
+17.5
+
+20.0
+
+Discriminator Y Loss
+
+Figure 14: All components use E XTRA PAGE with γ = 5 × 10−5 and batch size 5, random state 57
+
+B
+
+GENERAL INEQUALITIES
+
+First, we mention important inequalities that are used in further proofs. Consider a function f satisfying Assumption 1.
+Then for any n in the real numbers and for all vectors x, y, xi in Rn with a positive scalar c, the following inequalities hold.
+
+|⟨x, y⟩|
+
+⩽
+
+∥x∥2
+c∥y∥2
++
+2c
+2
+
+(Young)
+
+− ⟨x, y⟩
+
+=
+
+−
+
+(Norm)
+
+∥x + y∥2
+
+=
+
+∥x∥2
+∥y∥2
+∥x − y∥2
+−
++
+2
+2
+2
+∥x∥2 + ∥y∥2 + 2 ⟨x, y⟩
+
+∥∇f (x) − ∇f (y)∥
+
+2
+
+⩽
+
+L2 ∥x − y∥2
+
+f (x)
+
+⩽
+
+f (y) + ⟨∇f (y), x − y⟩ +
+
+f (x)
+
+⩽
+
+n
+X
+
+2
+
+xi
+
+⩽
+
+i=1
+
+n
+
+n
+X
+
+∥x + y∥
+
+⩽
+
+(Lip)
+
+∥xi ∥2
+(CS)
+
+i=1
+2
+
+C
+
+L
+∥x − y∥2
+2
+1
+f (y) − ⟨∇f (x), y − x⟩ −
+∥∇f (x) − ∇f (y)∥2
+2L
+
+
+
+1
+∥y∥2
+(1 + c)∥x∥ + 1 +
+c
+2
+
+PROOF
+
+In this section, we provide all the necessary proofs. First, we prove Lemmas 1, 2 and 3. Then, we use them to establish the
+main Theorem 1, which guarantees the convergence of our algorithm. Finally, we derive Corollaries 1 and 2.
+We begin with Lemma 1, which reflects the change in the quality of the gradient estimation from one iteration to the next.
+This lemma is crucial not only for the subsequent analysis but also has independent significance in developing intuition
+about variance reduction methods.
+3114
+
+Lemma 1. For iterations of Algorithm 1 the following equation holds:
+
+ 2
+
+
+
+2
+2
+1
+1
+1
+t+1/2
+t
+= (1 − p) F (z t− /2 ) − Gt−1 +Eit Fit z t+ /2 − Fit z t− /2
+Eit EGt−1 F (z
+)−G
+
+
+ 2
+
+t+1/2
+t−1/2
+.
+−F z
+− F z
+Proof. We examine the following term using the update rule (Line 5). We take the expectation over Gt−1 :
+EGt−1 F (z t+ /2 ) − Gt
+1
+
+2
+
+2
+
+=
+
+(1 − p) F (z t+ /2 ) − Fit (z t+ /2 ) + Fit (z t− /2 ) − Gt−1
+
+=
+
+(1 − p) F (z t+ /2 ) − Fit (z t+ /2 ) + Fit (z t− /2 ) − F (z t− /2 ) + F (z t− /2 ) − Gt−1
+
+=
+
+(1 − p) F (z t+ /2 ) − Fit (z t+ /2 ) + Fit (z t− /2 ) − F (z t− /2 )
+
+1
+
+1
+
+1
+
+1
+
+1
+
+1
+
+1
+
+1
+
+1
+
+1
+
+1
+
+2
+
+1
+
+2
+
+2
+
++ (1 − p) F (z t− /2 ) − Gt−1
+D
+E
+1
+1
+1
+1
+1
++ 2(1 − p) F (z t+ /2 ) − Fit (z t+ /2 ) + Fit (z t− /2 ) − F (z t− /2 ), F (z t− /2 ) − Gt−1 .
+1
+
+Taking the expectation over it and utilizing Eit [Fit (z)] = F (z), we derive that the scalar product is equal to zero. We
+continue the equation:
+Eit EGt−1 F (z t+ /2 ) − Gt
+1
+
+2
+
+=
+
+(1 − p)Eit F (z t+ /2 ) − Fit (z t+ /2 ) + Fit (z t− /2 ) − F (z t− /2 )
+1
+
+1
+
+1
+
+2
+
+2
+
++ (1 − p) F (z t− /2 ) − Gt−1
+1
+
+=
+
+1
+
+2
+
+(1 − p) F (z t+ /2 ) − F (z t− /2 ) + (1 − p)Eit Fit (z t+ /2 ) − Fit (z t− /2 )
+D
+E
+1
+1
+1
+1
+− 2(1 − p)Eit F (z t+ /2 ) − F (z t− /2 ), Fit (z t+ /2 ) − Fit (z t− /2 )
+1
+
+1
+
+1
+
+= −(1 − p) F (z t+ /2 ) − F (z t− /2 )
+1
+
+2
+
+2
+
++ (1 − p)Eit Fit (z t+ /2 ) − Fit (z t− /2 )
+1
+
+1
+
+2
+
++ (1 − p) F (z t− /2 ) − Gt−1
+1
+
+1
+
+1
+
+2
+
++ (1 − p) F (z t− /2 ) − Gt−1
+1
+
+2
+
+.
+
+This finishes the proof of the lemma.
+We emphasize that Lemma 1 is formulated as an equation without any assumptions on the operator F , making it an exact
+and general estimate. Now, we proceed to the proof of Lemma 2 which is a general statement of Euclidean geometry and
+serves as the first step in deriving the recursion.
+Lemma 2. Let z, y ∈ Rd , z + = z − y. Then for all u ∈ Rd the following equation holds:
+∥z + − u∥2 = ∥z − u∥2 − 2⟨y, z + − u⟩ − ∥z + − z∥2 .
+Proof. We transform the left part as follows:
+∥z + − u∥2
+
+=
+
+∥z + − z + z − u∥2
+
+=
+=
+
+∥z − u∥2 + 2⟨z + − z, z − u⟩ + ∥z + − z∥2
+∥z − u∥2 + 2⟨z + − z, z + − u⟩ − ∥z + − z∥2
+
+=
+
+∥z − u∥2 − 2⟨y, z + − u⟩ − ∥z + − z∥2 .
+
+This finishes the proof of the lemma.
+3115
+
+Lemma 3 serves as the final prerequisite for the main analysis in Theorem 1 and relies on the assumption of the strong
+2
+monotonicity of the operator F to derive a recursion for the term ∥z t − z ∗ ∥ .
+Lemma 3 (Descent lemma). Under Assumption 2(a), after T iterations of Algorithm 1 the following equation holds:
+z t+1 − z ∗
+
+2
+
+=
+
+2
+
+2
+
+(1 − γµ) z t − z ∗ − (1 − 2γµ)) z t+ /2 − z t
+D
+E
+2
+1
+1
++ 2γ F (z t+ /2 ) − Gt , z t+ /2 − z ∗ + γ 2 Gt − Gt−1 .
+1
+
+Proof. We substitute z = z t , y = γGt , z + = z t+1 , u = z ∗ , and z = z t , y = γGt−1 , z + = z t+1/2 , u = z t+1 into Lemma 2
+and summing the obtained equations. It yields
+z t+1 − z ∗
+
+2
+
++ z t+ /2 − z t+1
+1
+
+2
+
+=
+
+zt − z∗
+
+2
+
+− z t+ /2 − z t
+1
+
+2
+
+D
+E
+1
+− 2γ Gt , z t+1 − z ∗ − 2γ Gt−1 , z t+ /2 − z t+1
+=
+
+2
+
+2
+
+z t − z ∗ − z t+ /2 − z t
+D
+E
+D
+E
+1
+1
+− 2γ Gt , z t+ /2 − z ∗ − 2γ Gt−1 − Gt , z t+ /2 − z t+1 .
+1
+
+(13)
+
+Now we examine the first scalar product:
+D
+E
+D
+E
+D
+E
+1
+1
+1
+1
+1
+−2γ Gt , z t+ /2 − z ∗ = 2γ F (z t+ /2 ) − Gt , z t+ /2 − z ∗ − 2γ F (z t+ /2 ), z t+ /2 − z ∗ .
+Under the setting (1) and the strong monotonicity (Assumption 2(a)), the last term transforms into
+D
+E
+D
+E
+D
+E
+1
+1
+1
+1
+1
+−2γ F (z t+ /2 ), z t+ /2 − z ∗
+= −2γ F (z t+ /2 ) − F (z ∗ ), z t+ /2 − z ∗ − 2γ F (z ∗ ), z t+ 2 − z ∗
+⩽ −2γµ z t+ /2 − z ∗
+1
+
+2
+
+⩽ −γµ z t − z ∗
+
+2
+
++ 2γµ z t+ /2 − z t
+1
+
+2
+
+,
+
+where the last inequality utilizes (CS). Finally, we obtain
+D
+E
+D
+E
+2
+2
+1
+1
+1
+1
+−2γ Gt , z t+ /2 − z ∗ ⩽ 2γ F (z t+ /2 ) − Gt , z t+ /2 − z ∗ − γµ z t − z ∗ + 2γµ z t+ /2 − z t .
+
+(14)
+
+Now it is sufficient to note that according to Lines 6 and 4, γ(Gt−1 − Gt ) = z t+1 − z t+1/2 , which transforms the second
+scalar product in (13) into
+D
+E
+2
+1
+−2γ Gt−1 − Gt , z t+ /2 − z t+1 = 2γ 2 Gt − Gt−1 .
+(15)
+Substituting (15) and (14) into (13) finishes the proof of the lemma.
+Now, we are fully prepared to present the main analysis in Theorem 1. We begin with Lemma 3, deriving recursive relations
+for its terms, including those representing scalar products. Such terms can be negative and impose significant constraints.
+1
+1
+Theorem 1. Under Assumptions 1, 2(a), after T iterations of Algorithm 1 with γ ⩽ 30Ln
+3/2 , p = n , the following inequality
+holds:
+h
+D
+E
+2
+2
+1
+1
+E z T − z ∗ +γ 2 GT −1 − GT −2 + 2γM F (z T − /2 ) − GT −1 , z T − /2 − z ∗
+
+2
+2
+1
+T
++γ 2 H F (z T − /2 ) − GT −1
+⩽ (1 − γµ) z 0 − z ∗ ,
+1−p
+where M = p−γµ
+and H = 70n3 .
+
+Proof. We start with the result provided by Lemma 3:
+z t+1 − z ∗
+
+2
+
+=
+
+(1 − γµ) z t − z ∗
+
+2
+
+− (1 − 2γµ) z t+ /2 − z t
+
+3116
+
+1
+
+2
+
+D
+E
+2
+1
+1
++2γ F (z t+ /2 ) − Gt , z t+ /2 − z ∗ + 2γ 2 Gt − Gt−1 .
+Taking the expectation over Gt−1 and it from the both sides of the inequality,
+Eit EGt−1 z t+1 − z ∗
+
+2
+
+2
+
+2
+
+(1 − γµ) z t − z ∗ − (1 − 2γµ) z t+ /2 − z t
+(16)
+E
+D
+2
+1
+1
++2γEit EGt−1 F (z t+ /2 ) − Gt , z t+ /2 − z ∗ + 2γ 2 Eit EGt−1 Gt − Gt−1 .
+
+=
+
+1
+
+There let us consider the obtained in (16) terms separately. First,
+E
+E
+D
+D
+1
+1
+1
+1
+1
+= p F (z t+ /2 ) − F (z t+ /2 ), z t+ /2 − z ∗
+Eit EGt−1 F (z t+ /2 ) − Gt , z t+ /2 − z ∗
+E
+D
+1
+1
++ (1 − p) F (z t+ /2 ) − Gt−1 , z t+ /2 − z ∗
+E
+D
+1
+1
+1
++ (1 − p)Eit −Fit (z t+ /2 ) + Fit (z t− /2 ), z t+ /2 − z ∗
+E
+D
+1
+1
+= (1 − p) F (z t− /2 ) − Gt−1 , z t+ /2 − z ∗
+E
+D
+1
+1
+= (1 − p) F (z t− /2 ) − Gt−1 , z t− /2 − z ∗
+D
+E
+1
+1
+1
++ (1 − p) F (z t− /2 ) − Gt−1 , z t+ /2 − z t− /2 .
+Using the (Young)’s inequality, we get
+D
+E
+D
+E 1−p
+2
+1
+1
+1
+1
+1
+1
+2γEit EGt−1 F (z t+ /2 ) − Gt , z t+ /2 − z ∗ ⩽2γ(1 − p)E F (z t− /2 ) − Gt−1 , z t− /2 − z ∗ +
+z t+ /2 − z t− /2
+c
+2
+
++ c(1 − p)γ 2 F (z t− /2 ) − Gt−1
+1
+
+,
+
+(17)
+
+where c we define later. Now we focuse on the last term of (17). Lemma 1 provides:
+Eit EGt−1 F (z t+ /2 ) − Gt
+1
+
+2
+
+2
+
+⩽ (1 − p)Eit Fit (z t+ /2 ) − Fit (z t− /2 )
+1
+
+1
+
+2
+
++ (1 − p) F (z t− /2 ) − Gt−1
+1
+
+.
+
+Using Assumption 1,
+2
+
+Eit EGt−1 F (z t+ /2 ) − Gt
+1
+
+⩽ (1 − p)L2 z t+ /2 − z t− /2
+1
+
+1
+
+2
+
++ (1 − p) F (z t− /2 ) − Gt−1
+1
+
+2
+
+.
+
+(18)
+
+Then we reflect on the last term in (16) and, making similar transformations, obtain
+Eit EGt−1 Gt − Gt−1
+
+2
+
+(1 − p)Eit Fit (z t+ /2 ) − Fit (z t− /2 )
+1
+
+=
+Ass. 1
+
+⩽
+
+(CS),Ass. 1
+
+⩽
+
+1
+
+(1 − p)L2 z t+ /2 − z t− /2
+1
+
+1
+
+(1 − p)L2 z t+ /2 − z t− /2
+1
+
+1
+
++ 2pE F (z t− /2 ) − Gt−1
+1
+
+(1 + p)L2 z t+ /2 − z t− /2
+1
+
+=
+
+1
+
+2
+
+2
+
+2
+
++ p F (z t+ /2 ) − Gt−1
+1
+
+2
+
++ p F (z t+ /2 ) − F (z t− /2 ) + F (z t− /2 ) − Gt−1
+1
+
+1
+
++ 2pL2 z t+ /2 − z t− /2
+1
+
+1
+
+1
+
+2
+
+2
+
+2
+
++ 2p F (z t− /2 ) − Gt−1
+1
+
+2
+
+.
+
+(19)
+
+Note that the first term frequently appears in convergence analysis. Let us expand it in detail:
+
+
+2
+2
+2 (CS)
+1
+1
+1
+1
+1
+z t+ /2 − z t + (1 + a) z t − z t− /2
+z t+ /2 − z t− /2
+⩽
+1+
+a
+
+
+2
+1
+2
+1
+z t+ /2 − z t + (1 + a) γ 2 Gt−1 − Gt−2 .
+=
+1+
+a
+Taking expectations and applying (19),
+Eit−1 EGt−2 z
+
+t+1/2
+
+−z
+
+t−1/2
+
+2
+
+⩽
+
+
+
+2
+2
+1
+3
+1
+1+
+Eit−1 EGt−2 z t+ /2 − z t + 2p (1 + a) γ 2 F (z t− /2 ) − Gt−2
+a
+3117
+
+2
+
++ (1 + p) (1 + a) L2 γ 2 z t− /2 − z t− /2
+1
+
+3
+
+2
+
+.
+
+We now enter the recursion, considering that
+
+
+1
+1
+1
+1/2
+−1/2 2
+∥z − z
+∥ ⩽ 1+
+∥z /2 − z 0 ∥2 + (1 + a)∥z 0 − z − /2 ∥2 .
+a
+Putting z −1 = z −1/2 = z 0 , as well as G−1 = F (z −1/2 ), we derive the estimate:
+2
+
+Ei0 EG−1 . . . Eit−1 EGt−2 z t+ /2 − z t− /2
+ t
+
+2
+t−k
+1 X
+1
+⩽ 1+
+Eik EGk−1 . . . Eit−1 EGt−2 z k+ /2 − z k
+(1 + p) (1 + a) L2 γ 2
+a
+1
+
+1
+
+k=0
+
++2p (1 + a) γ 2
+
+t
+X
+
+(1 + p) (1 + a) L2 γ 2
+
+t−k
+
+Eik EGk−1 . . . Eit−1 EGt−2 F (z k− /2 ) − Gk−1
+1
+
+2
+
+.
+
+k=0
+
+If we choose γ ⩽ √
+L
+
+1
+, we get that
+2(1+p)(1+a)
+2
+
+Ei0 EG−1 . . . Eit−1 EGt−2 z t+ /2 − z t− /2
+
+ t  t−k
+2
+1 X 1
+1
+⩽ 1+
+Eik EGk−1 . . . Eit−1 EGt−2 z k+ /2 − z k
+a
+2
+k=0
+t  t−k
+X
+2
+1
+1
+2
++2p (1 + a) γ
+Eik EGk−1 . . . Eit−1 EGt−2 F (z k− /2 ) − Gk−1 .
+2
+1
+
+1
+
+(20)
+
+k=0
+
+For the sake of clarity, let us redefine the terms important for analysis:
+
+t
+t
+∗ 2
+
+δ = ∥z − z ∥ ,
+St =
+F (z t−1/2 ) − Gt−1 , z t−1/2 − z ∗ ,
+
+2
+ t
+F (z t−1/2 ) − Gt−1 .
+g =
+We sum (16), (17) and 2γ 2 ·(19), and take additional expectations. We get
+2
+
+Ei0 EG−1 . . . Eit EGt−1 δ t+1 + 2γ 2 Ei0 EG−1 . . . Eit EGt−1 Gt − Gt−1
+
+2
+1
+⩽ Ei0 EG−1 . . . Eit−1 EGt−2 (1 − γµ)δ t − (1 − 2γµ)) z t+ /2 − z t + (1 − p)2γS t
+
+
+
+2
+1−p
+2 2
+t+1/2
+t−1/2
+2 t
++
++ 2(1 + p)L γ
+z
+−z
++ (c(1 − p) + 4p) γ g .
+c
+
+(21)
+
+
+
+t
+t
+2
+t
+2
+t
+t−1 2
+We proceed to analyze the convergence of the sum V = E δ + 2γM S + γ Hg + 2γ G − G
+. At this stage,
+t
+
+(21) + M · (17) + γ 2 H · (18) reveals:
+
+
+t+1
+t+1
+2
+t+1
+2
+t+1
+t 2
+Ei0 EG−1 . . . Eit−1 EGt−2 δ
++ 2γM S
++ γ Hg
++ 2γ G
+−G
+"
+⩽ Ei0 EG−1 . . . Eit−1 EGt−2 (1 − γµ)δ t − (1 − 2γµ)E z t+ /2 − z t
+1
+
+
++
+
+2
+
++ (1 − p)(M + 1)2γS t
+
+
+(1 − p)(M + 1)
+2
+1
+1
++ 2(1 + p)L2 γ 2 + (1 − p)L2 γ 2 H E z t+ /2 − z t− /2
+c
+#
+
++ ((1 − p)(H + cM ) + c(1 − p) + 4p) γ 2 g t .
+
+3118
+
+Using (20) and taking the full expectation,
+V t+1
+
+2
+
+⩽ (1 − γµ)Eδ t − (1 − 2γµ)E z t+ /2 − z t + (1 − p)(M + 1)2γES t
+
+
+(1 − p)(M + 1)
+2 2
+2 2
++
++ 2(1 + p)L γ + (1 − p)L γ H
+c
+"
+ t  t−k
+2
+1 X 1
+1
+E z k+ /2 − z k
+· 1+
+a
+2
+k=0
+#
+t  t−k
+X
+1
+2
+k
++ 2p (1 + a) γ
+Eg
+2
+1
+
+k=0
+
++ ((1 − p)(H + cM ) + c(1 − p) + 4p) γ 2 Eg t .
+Now we sum this over all iterations with positive coefficients q t :
+T
+−1
+X
+
+t
+
+qV
+
+t+1
+
+⩽
+
+(1 − γµ)
+
+t=0
+
+T
+−1
+X
+
+t
+
+t
+
+q Eδ − (1 − 2γµ)
+
+t=0
+
+T
+−1
+X
+
+q t E z t+ /2 − z t
+1
+
+2
+
+(22)
+
+t=0
+
++ (1 − p)(M + 1)2γ
+
+T
+−1
+X
+
+q t ES t
+
+t=0
+
+
+
+(1 − p)(M + 1)
++
++ 2(1 + p)L2 γ 2 + (1 − p)L2 γ 2 H
+c
+"
+ T −1
+t  t−k
+2
+1 X tX 1
+1
+· 1+
+q
+E z k+ /2 − z k
+a t=0
+2
+k=0
+#
+T
+−1
+t  t−k
+X
+X
+1
+2
+t
+k
++ 2p (1 + a) γ
+q
+Eg
+2
+t=0
+
+
+
+k=0
+
++ ((1 − p)(H + cM ) + c(1 − p) + 4p) γ
+
+2
+
+T
+−1
+X
+
+q t Eg t .
+
+t=0
+
+At this stage, our task is to choose the constants q t , M, H such that the factors of identical terms in (22) cancel out. We
+commence with choosing q t = (1 − γµ)−t .
+• We proceed with taking a look at S t . Our objective is to reduce terms involving S t , t ∈ {1, 2, ..., T − 1} by equating
+their coefficients on the RHS and LHS:
+2γM q t−1
+
+=
+
+M
+
+=
+
+(1 − p)(M + 1)2γq t ,
+1−p
+.
+p − γµ
+
+(23)
+
+For clarity, we define
+D
+
+=
+
+(1 − p)(M + 1)
++ 2(1 + p)L2 γ 2 + (1 − p)L2 γ 2 H.
+c
+
+(24)
+
+• Then we consider the coefficient at g t .
+LHS : γ 2 H
+
+T
+−1
+X
+
+q t g t+1 .
+
+t=0
+
+RHS : 2p (1 + a) Dγ
+
+2
+
+T
+−1
+X
+t=0
+
+q
+
+t
+
+t  t−k
+X
+1
+k=0
+
+2
+
+k
+
+g + ((1 − p)(H + cM ) + c(1 − p) + 4p) γ
+
+2
+
+T
+−1
+X
+t=0
+
+3119
+
+qt gt .
+
+Equating the coefficients of g t , yields
+t 2
+
+qγ H
+
+⩾ q
+
+t+1 2
+
+γ ((1 − p)c + 4p + (1 − p)(H + cM )) + 2p(1 + a)Dγ
+
+T
+−1 
+X
+
+2
+
+k=t
+
+|
+qt
+
+k−t !
+1
+qk .
+2
+{z
+}
+!
+
+T P
+−1−t
+k=0
+
+k
+
+( 21 ) qk
+
+After that, we can divide the left and right sides by q t γ 2 :
+H
+
+q ((1 − p)c + 4p + (1 − p)(H + cM )) + 2p(1 + a)D ·
+
+⩾
+
+1
+.
+1 − 2q
+
+Choosing q ⩽ 34 , we obtain 1−1 q ⩽ 3. In that way, recalling the definition of D (24), we want
+2
+
+H 1 − q(1 − p) − 6p(1 + a)(1 − p)L2 γ 2
+
+
+
+⩾ q (4p + (1 − p) (M + 1) c)
+
+
+(1 − p)(1 + M )
+2 2
++ 2(1 + p)L γ .
++ 6p(1 + a)
+c
+
+(25)
+
+Which enable us to omit the terms containing g t , t ∈ {1, 2, ..., T − 1} in inequality (22).
+t+1/2
+• Let
+the
+coefficient with
+− z t ∥2 to eliminate this terms from (22). Here we use
+
+T −1−t
+ ∥z
+T −1us lastly dissect
+
+
+P 1 k k
+P 1 k−t k
+q
+= qt
+q
+⩽ 3q t again:
+2
+2
+k=t
+
+k=0
+
+
+ T −1  k−t
+1 X k 1
+D 1+
+q
+− q t (1 − 2γµ) ⩽ 0,
+a
+2
+k=t
+
+
+
+1
+⩽ 1 − 2γµ.
+3D 1 +
+a
+Substituting D from the definition (24) we obtain:
+
+
+
+(1 − p)(M + 1)
+1
+⩽
+3
++ 2(1 + p)L2 γ 2 + (1 − p)L2 γ 2 H
+1+
+c
+a
+
+1 − 2γµ.
+
+Which pose further restriction on H:
+
+
+
+
+
+1
+(1 − p)(M + 1)
+1
+3H(1 − p)L2 γ 2 1 +
+⩽ 1 − 2γµ − 3
++ 2(1 + p)L2 γ 2
+1+
+.
+a
+c
+a
+
+(26)
+
+For the proper H to exist, that satisfy both (26) and (25), the following inequality should hold:
+
+
+
+1
+(1 − p)(1 + M )
+2 2
++
+2(1
++
+p)L
+γ
+q
+(4p
++
+(1
+−
+p)(M
++
+1)c)
++
+6p(1
++
+a)
+1 − q(1 − p) − 6p(1 + a)(1 − p)L2 γ 2
+c
+
+
+
+
+1
+(1 − p)(1 + M )
+1
+
+⩽
+1 − 2γµ − 3
++ 2(1 + p)L2 γ 2
+1+
+.
+(27)
+c
+a
+3(1 − p) 1 + a1 L2 γ 2
+We evaluate (27) assuming a = 1, γ = bLn13/2 , b ⩾ 1, n ⩾ 4, p = n1 . First of all, we recall (23) and derive a useful upper
+bound for M + 1:
+M +1=
+
+1 − γµ
+1
+2
+=
+⩽ = 2n.
+p − γµ
+p − p Lbµ√n
+p
+
+Now our strategy is to obtain the upper bound for the LHS and lower for the RHS of (27). Let us start with the RHS:
+
+
+
+b2 n 3
+2µ
+2n
+4
+RHS ⩾
+1 − 3/2 − 6
++ 2 3
+.
+6
+c
+b n
+bn L
+3120
+
+(28)
+
+Here we encountered with the necessity to set c > 12n. For further analysis we will use c = 24n:
+
+
+
+
+24
+b2 n 3 1
+b2 n 3 1
+2
+1
+3
+− 2 3 ⩾
+.
+RHS ⩾
+−
+−
+−
+6
+2 bn3/2
+b n
+6
+2 2b 8b2
+
+(29)
+
+Then, we start evaluation of the LHS, using our choice of q, γ, c, a and derived upper bound for M + 1:
+1 − γµ
+(1 − γµ) − (1 − p) − (1 − γµ)2p(1 − p) b21n3
+
+ 
+
+
+4
+2
+(1 − p) 2
+1
+·
+4p + (1 − p)c
++ 12p
++ 2(1 + p) 2 3 )
+3
+p
+c
+p
+b n
+ 
+
+
+4
+1
+4
+48p
+1
+
+
+⩽
+4p + 48 2 + p + 2
+12
+1
+3
+p
+b
+p 1 − b√n − b2 n2
+
+
+n3
+1
+1
+3
+⩽
+.
+64 +
++
++
+1
+12 64 256b2
+1 − 2b
+− 4b32
+
+LHS
+
+⩽
+
+(30)
+
+(31)
+
+Combining (29) and (30) we reach a sufficient condition for the existence of a solution to inequality (27):
+
+
+
+
+1
+1
+1
+3
+1
+3
+b2 1
+64 +
++
++
+−
+−
+⩽
+.
+1
+12 64 256b2
+6 2 2b 8b2
+1 − 2b
+− 4b32
+Straight forward evaluation shows b ⩾ 28.6 is sufficient. Which means that under assumption b ⩾ 30 lower bound of H less
+then upper one. To select the appropriate value for H with a compact notation, we observe that b = 30 implies:
+
+
+n 3 b2 1
+1
+3
+1159 3
+RHS ⩾
+−
+− 2 =
+n ⩾ 72n3 ,
+6
+2 2b 8b
+16
+
+
+n3
+1
+1
+3
+4922801 3
+LHS ⩽
+64
++
++
++
+=
+n ⩽ 66n3 .
+1
+12 64 256b2
+75456
+1 − 2b
+− 4b32
+1
+3
+And an increase in b expands these boundaries. Therefore for all γ ⩽ 30Ln
+3/2 we can set H = 70n . Finally, we claim that
+1
+γ ⩽ 30Ln
+3/2 satisfies all the previous constrains. After these preparations we can derive the necessary result from (22):
+
+h
+E
+
+2
+
+zT − z∗
+
++ γ 2 GT −1 − GT −2
+
+2
+2
+T −1/2
+T −1
++γ H F (z
+)−G
+
+⩽ z0 − z∗
+
+2
+
+2
+
+D
+E
+1
+1
++ 2γM F (z T − /2 ) − GT −1 , z T − /2 − z ∗
+
+D
+E
+2
+2
+1
+1
+1
++ 2γM F (z − /2 ) − G−1 , z − /2 − z ∗ + γ 2 H F (z − /2 ) − G−1 = z 0 − z ∗ .
+
+This finishes the proof of the theorem.
+Corollary 1 highlights the advantage of the obtained guarantees based on the function V t over the conventional cri2
+terion ∥z t − z ∗ ∥ . This superiority is not immediately apparent due to the potential negativity of the scalar product
+1
+F (z t− /2 ) − Gt−1 , z t−1/2 − z ∗ .
+1
+1
+Corollary 1. In settings of Theorem 1, after T iterations of Algorithm 1 with γ ⩽ 30Ln
+3/2 and p = n , the following
+inequality holds:
+
+
+2
+1 T
+γ2H
+2
+2
+1
+T
+E
+z − z∗ +
+F (z T − /2 ) − GT −1
+⩽ (1 − γµ) z 0 − z ∗ .
+2
+2
+
+Proof. First of all, due to the (Young) inequality, we get
+D
+E
+2
+2
+γ2H
+2M 2 T −1/2
+1
+1
+1
+F (z T − /2 ) − GT −1 −
+z
+− z∗ .
+2γM F (z T − /2 ) − GT −1 , z T − /2 − z ∗ ⩾ −
+2
+H
+3121
+
+(32)
+
+Then, we apply (CS) to derive
+− z T − /2 − z ∗
+1
+
+2
+
+⩾ −2 z T − /2 − z T
+1
+
+2
+
+− 2 zT − z∗
+
+2
+
+.
+
+(33)
+
+Recalling estimate (28) we conclude M ⩽ 2n. Combining it with (32), (33) and chosen H = 70n3 we obtain
+D
+E
+1
+1
+2γM F (z T − /2 ) − GT −1 , z T − /2 − z ∗
+
+After that, we examine GT −1 − GT −2
+γ 2 GT −1 − GT −2
+
+2
+
+2
+
+⩾
+
+2
+4
+γ2H
+2
+1
+F (z T − /2 ) − GT −1 −
+zT − z∗
+2
+35n
+2
+4
+1
+z T − z T − /2 .
+−
+35n
+
+−
+
+(34)
+
+using Lines 4 and 6 of Algorithm 1:
+
+= (z T −1 − z T ) − (z T −1 − z T − /2 )
+1
+
+2
+
+= z T − z T − /2
+1
+
+2
+
+.
+
+(35)
+
+Finally, we plug (35) and (34) into the Lyapunov function V t in the result of Theorem 1:
+h
+D
+E
+2
+2
+2
+1
+1
+T
+⩾ E z T − z ∗ + γ 2 GT −1 − GT −2 + 2γM F (z T − /2 ) − GT −1 , z T − /2 − z ∗
+(1 − γµ) z 0 − z ∗
+2i
+1
++γ 2 H F (z T − /2 ) − GT −1
+
+
+
+ γ2H
+2
+4
+T
+∗ 2
+2
+T −1
+T −2 2
+T −1/2
+T −1
+⩾ E 1−
+z −z
++γ G
+−G
++
+F (z
+)−G
+.
+35n
+2
+This finishes the proof of the corollary.
+Now we are ready to present the final convergence estimate for our method.
+1
+1
+Corollary 2. Suppose Assumptions 1, 2(a) hold. Then Algorithm 1 with γ = 30Ln
+3/2 and p = n , to reach ε-accuracy, where
+ε ∼ V T , needs
+ 3/2
+
+e Ln log 1
+O
+iterations and oracle calls.
+µ
+ε
+
+ 1
+e log ε iterations. Setting γ with
+Proof. Theorem 1 guarantees that Algorithm 1 converges to ε-accuracy within O
+γµ
+ 3/2
+
+1
+Ln
+1
+e
+the upper bound 30Ln3/2 we reach O
+log ε iteration complexity. Then, we note that average iteration cost is
+µ
+ 3
+
+e Ln /2 log 1 for the oracle complexity.
+2(1 − p) + pn = 3 − 2p, which implies the same bound O
+µ
+ε
+
+3122
+
+

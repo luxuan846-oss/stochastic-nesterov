@@ -1,0 +1,4753 @@
+1
+
+Accelerated Stochastic Min-Max Optimization
+Based on Bias-corrected Momentum
+
+arXiv:2406.13041v3 [cs.LG] 22 Jun 2026
+
+Haoyuan Cai, Sulaiman A. Alghunaim, and Ali H.Sayed
+
+Abstract—Lower-bound analyses for nonconvex stronglyconcave minimax optimization problems have shown that stochastic first-order algorithms require at least O(ε−4 ) sample complexity to find an ε-stationary point. Some works indicate that
+this complexity can be improved to O(ε−3 ) when the stochastic
+loss gradient is Lipschitz continuous. The question of achieving
+enhanced convergence rates under distinct conditions, remains
+open. In this work, we address this question for optimization
+problems that are nonconvex in the minimization variable and
+strongly concave or Polyak-Lojasiewicz (PL) in the maximization
+variable. We introduce novel bias-corrected momentum algorithms utilizing efficient Hessian-vector products. We establish
+convergence conditions and demonstrate a lower iteration complexity of O(ε−3 ) for the proposed algorithms. The effectiveness
+of the proposed method is validated through applications to
+robust logistic regression and robust adaptive cruise control.
+Index Terms—Stochastic minimax optimization, Polyak–
+Lojasiewicz conditions, Hessian-vector product, bias-corrected
+momentum
+
+of this problem. A common case is when J(x, y) is nonconvex in x but strongly concave in y. In this context, [6]
+showed that the two-time-scale stochastic gradient descentascent (SGDA) algorithm can find an ε-stationary point. This
+formulation is applicable to a wide range of applications, such
+as regularized Wasserstein GANs [7] and robust regression
+[8], among others. For these reasons, we will study the
+stochastic minimax problem under a similar setting and aim to
+develop provably faster algorithms. Accelerated algorithms are
+important because they can improve iteration complexity and
+reduce training time. Several strategies have been explored in
+the literature to achieve this goal, with momentum methods
+and variance reduction techniques emerging as particularly
+prominent. For instance, momentum-based techniques such
+as Adam [9], [10] have become the de facto workhorse for
+training deep neural networks. This fact motivates us to focus
+on momentum acceleration. We next review the most closely
+related works.
+
+I. I NTRODUCTION
+
+T
+
+HE study of minimization problems involves identifying
+a model w that minimizes a risk function J(w) using
+only stochastic oracles:
+min J(w),
+
+w∈RK
+
+where J(w) = Eζ Q(w; ζ).
+
+(1)
+
+Here, ζ represents the training samples or streaming data
+in online learning, and Q(w; ζ) denotes the stochastic loss
+function. While this formulation is widely applicable, many
+real-world scenarios involves minimizing over some variables
+while maximizing over other variables. For example, such
+scenarios appear in robust model predictive control [1], [2],
+AUC maximization [3], and reinforcement learning [4], [5].
+To better address these cases, we study the stochastic minimax
+optimization problem given by
+min max J(x, y),
+
+(2a)
+
+where J(x, y) = Eξ Q(x, y; ξ).
+
+(2b)
+
+x∈RM1 y∈RM2
+
+Here, ξ represents the stochastic sample, J(x, y) is the
+risk function, and Q(x, y; ξ) is the stochastic loss function,
+with the x and y denoting the optimization variables. This
+formulation broadens the application scope of optimization
+methods. However, solving a general minimax problem can
+be challenging. Existing works focus on solving a subclass
+Haoyuan Cai and Ali H. Sayed are with the École Polytechnique Fédérale
+de Lausanne, Switzerland (mails: haoyuan.cai@epfl.ch, ali.sayed@epfl.ch)
+Sulaiman A. Alghunaim is with the Kuwait University, Kuwait (email:
+sulaiman.alghunaim@ku.edu.kw)
+
+A. Related works
+For the minimization problem (1), earlier studies have
+introduced accelerated methods such as Polyak’s heavy ball
+(PHB) [11] and Nesterov’s accelerated gradient (NAG) [12]
+to enhance convergence rates in convex environments. These
+methods have been widely investigated for smooth convex objectives [10], [12]. Empirical evidence shows that momentum
+can improve deep learning performance; for example, RNNs
+trained with PHB or NAG outperform those using standard
+SGD [13]. The success of momentum techniques has inspired
+extensive research into more effective methods. This has led
+to the development of adaptive momentum methods, such as
+Adam [9], [10], AdamW [14], AMSgrad [10], [15], Adan
+[16]. Other studies examined the convergence of momentum
+methods under various scenarios (see [10], [17], [18] and
+references therein).
+Despite the strong empirical performance of momentum
+methods, it has been shown that, for nonconvex objectives,
+stochastic first-order algorithms require at least O(ε−4 ) oracle
+complexity to find an ε-stationary point under a Lipschitz riskgradient condition [19]. Both SGD and stochastic momentum
+methods are known to achieve this rate of convergence [20],
+[21]. Several works [21]–[24] have demonstrated that the
+standard momentum methods do not necessarily yield theoretical improvements over standard SGD. These observations
+have motivated further investigation into whether more efficient approaches exist. For example, the work [25] proposed
+STORM, which achieves a lower oracle complexity of O(ε−3 )
+
+2
+
+under stronger Lipschitz assumptions. Adaptive extensions of
+STORM are subsequently explored in [17], [26]. Nevertheless,
+STORM may not improve the convergence rate once its key
+Lipschitz assumption is relaxed. In particular, it critically relies
+on the Lipschitz continuity of the stochastic loss gradient
+∇w Q(w; ζ), an assumption that is not imposed in our analysis.
+On the other hand, the works [16], [27] have shown that
+an oracle complexity of O(ε−3.5 ) can be attained under a
+Lipschitz continuous Hessian. This result can be further improved to O(ε−3 ) using a second-order momentum approach
+[28]. Note that vanilla momentum does not benefit from these
+improvements, even under more relaxed Lipschitz conditions.
+Instead, techniques such as those in [25], [28], restarting
+schemes [16], and past-gradient transport mechanisms [27] are
+crucial for achieving enhanced performance.
+Many earlier works have focused on the minimization problem (1). In recent years, however, increasing attention has been
+devoted to understanding its role in minimax optimization,
+which is fundamentally more challenging than single-variable
+minimization settings. Indeed, solving a general minimax
+problem can be intractable [29], and convergence analyses
+are therefore typically conducted under specific structural
+assumptions on the risk function. Moreover, SGDA may
+suffer from large-batch requirements [6], which motivates
+the incorporation of momentum techniques to alleviate these
+theoretical limitations [30]. The work [31] proposed a unified framework that integrates extragradient and momentum
+strategies for solving stochastic strongly monotone variational
+inequalities, achieving the optimal convergence rate. Other
+works [32], [33] proposed Adam-type algorithms for solving
+a class of nonmonotone minimax problems that satisfy the
+Minty variational inequality, obtaining a complexity of O(ε−4 )
+with a batch size of O(ε−2 ). Another work [34] integrated the
+STORM momentum into gradient descent ascent (GDA) to
+address nonconvex strongly-concave (SC) minimax problems,
+establishing an oracle complexity of O(ε−3 ) with a mini-batch
+initialization. Likewise, the work [35] relaxed the one-sided
+strong-concavity assumption to the Polyak-Lojasiewicz (PL)
+setting, demonstrating an oracle complexity of Õ(ε−3 ) with
+a batch size of O(1). While similar convergence rates can be
+achieved using variance reduction techniques [36], [37], these
+methods can face challenges due to the need for periodically
+computing excessively large batch gradients.
+To the best of our knowledge, under alternative assumptions
+such as Lipschitz continuous Hessians, an O(ε−3 ) convergence rate has not yet been established for stochastic nonconvex SC/PL minimax problems. This naturally leads to the
+following question:
+Q1: Can we design efficient stochastic minimax algorithms
+under a Lipschitz Hessian condition, and can such algorithms
+achieve a reduced convergence rate O(ε−3 ) with improved
+batch efficiency?
+In this work, we answer this question by introducing new
+bias-corrected momentum strategies. Our approach is inspired
+by [28], which leverages Hessian–vector products to construct
+a variance-reduced momentum estimator for minimization
+(rather than minimax) problems, leading to reduced variance
+and improved convergence rates. Related ideas have also been
+
+explored in stochastic compositional optimization [38]. However, these works focus exclusively on minimization setting
+and do not account for the coupling between primal and
+dual variables inherent in minimax optimization, which limits
+their applicability to several robust control and optimization
+applications considered in this work. In contrast, our method
+explicitly addresses this issue, requiring a substantial redesign
+of the algorithm to accommodate the new setting.
+Unlike existing minimax analysis frameworks, our proposed
+algorithm poses substantial theoretical challenges due to several key factors. First, nonlinearity – to achieve an improved
+convergence rate, we incorporate momentum clipping (or
+normalization) to control the error moments. This introduces
+nonlinearity into the effective learning rates, resulting in a
+mismatch error caused by nonlinear distortion. To address
+the challenge, we establish Lemma 3 to carefully connect
+the error between the clipped momentum and the unclipped
+one. Second, error moments – as a consequence of momentum
+normalization, the standard second-order moment analysis tool
+is no longer directly applicable. To address this challenge,
+we develop a distinct analytical tool based on a first-order
+error moment analysis. Third, hyperparameter selection –
+selecting hyperparameters to close the analysis is nontrivial.
+We address this challenge through a step-by-step construction
+of the hyperparameters in steps (80)–(95), ensuring that all
+required inequalities are satisfied simultaneously. Fourth, the
+PL condition – to the best of our knowledge, the PL condition
+has not been investigated in conjunction with the nonlinear
+momentum method of this work, thereby necessitating new
+theoretical techniques. To overcome this difficulty, Lemma 13
+establishes a new bound on the optimality gap of the maximization variable.
+B. Contributions
+The contributions of our work are summarized as follows:
+1) We propose a novel momentum method for accelerating
+stochastic nonconvex-SC/PL minimax optimization under a
+Lipschitz Hessian condition. To the best of our knowledge,
+this momentum-based approach has not previously been investigated in the minimax optimization setting, unlike existing
+results for single-variable optimization. While inspired by the
+bias-correction techniques similar to [28], [38], our approach
+introduces a critical new feature to address the coupling
+between optimization variables in minimax settings. Compared
+with these minimization settings, our analysis is more challenging because it must simultaneously track the optimality
+gaps of both variables. The proposed minimax algorithms are
+particularly well-suited for applications with inherent robust or
+adversarial components, such as adversarial control [1], where
+traditional stochastic minimization algorithms are not directly
+applicable.
+2) We develop new analyses by constructing a novel potential function and introducing a first-order moment analysis to
+handle the theoretical challenges. We show that the proposed
+algorithm achieves a reduced convergence rate O(ε−3 ). To
+highlight our contributions, we provide a comparison with
+existing methods in Table I. As shown in Table I, compared
+with accelerated algorithms (e.g., [34]–[36]), our methods rely
+
+3
+
+TABLE I: Oracle complexity comparison of relevant stochastic minimax algorithms. Here, ε denotes the target solution accuracy,
+n is the number of samples in the finite-sum setting, and κ represents the ratio between the Lipschitz constant and the strong
+e
+concavity/PL parameter. The order notation O(·)
+suppresses logarithmic factors. We note that the Lipschitz risk gradient
+assumption is weaker than the (expected) Lipschitz loss gradient assumption.
+Algorithm
+[31] Extra-Momentum
+[37] VR-AGDA
+[6] SGDA
+[36] SREDA
+[34] DM-HSGD
+[7] Stoc-Smoothed-AGDA
+[35] MSGDA
+HCMM-1 (This Work)
+HCMM-2 (This Work)
+
+Cost Structure
+
+Lipschitz Condition
+
+Strongly Monotone
+
+Lipschitz risk gradient
+
+Constant
+
+Sample Complexity
+
+O κ log 1ε
+
+PL-PL
+Nonconvex–SC
+Nonconvex-SC
+Nonconvex-SC
+Nonconvex–PL
+Nonconvex–PL
+Nonconvex–PL
+Nonconvex–PL
+
+Lipschitz loss gradient
+Lipschitz risk gradient
+Expected Lipschitz loss gradient
+Lipschitz loss gradient
+Lipschitz risk gradient
+Lipschitz loss gradient
+Lipschitz risk gradient and Hessian
+Lipschitz risk gradient and Hessian
+
+Constant
+Constant
+Constant
+Constant
+Constant
+Diminishing
+Nonlinear via clipping
+Nonlinear via normalization
+
+O(max{(n + κ9 ), n + n 3 κ3 } log( 1ε ))
+O(ε−4 )
+O(ε−3 )
+O(ε−3 )
+O(ε−4 )
+e −3 )
+O(ε
+O(ε−3 )
+O(ε−3 )
+
+on a distinct set of assumptions and achieve the best-known
+convergence rate, demonstrating a unique advantage. In contrast to non-momentum methods, such as SGDA [6] and stocsmoothed-AGDA [7], our approach improves the complexity
+by an order of O(ε−1 ), which provides a significant speedup
+when seeking a high-accuracy solution.
+3) To demonstrate the practical value of the proposed methods, we evaluate them on two practically relevant applications:
+robust logistic regression and robust adaptive cruise control
+for a driving system. The results show that the proposed
+algorithms achieve superior empirical performance, further
+highlighting their practical effectiveness.
+Notation and preliminary assumptions: Lowercase letters
+(e.g., x) denote deterministic scalars or vectors, while boldface
+letters (e.g., x) denote random variables. The notation ∥ · ∥
+represents the ℓ2 -norm for vectors or the spectral norm for matrices, and ⟨·, ·⟩ represents the inner product. For convenience,
+we denote the concatenated vector z = cat{x, y} ∈ RM ,
+where M = M1 + M2 and x ∈ RM1 , y ∈ RM2 . Moreover, the
+notation
+∇z J(x, y) = [∇x J(x, y); ∇y J(x, y)] ∈ RM
+
+ 2
+∇xx J(x, y), ∇2xy J(x, y)
+2
+∈ RM ×M
+∇zz J(x, y) =
+∇2yx J(x, y), ∇2yy J(x, y)
+denotes the true gradient and Hessian of the risk function
+J(x, y) relative to the concatenated variable z, respectively.
+Their stochastic realizations are denoted by ∇z Q(x, y; ξ)
+and ∇2zz Q(x, y; ξ). Since the true gradient and Hessian are
+unavailable, we use stochastic approximations based on the
+loss value. They are assumed to be unbiased with bounded
+variance in expectation, which is standard in the stochastic
+optimization literature [20].
+Assumption 1 (Unbiased and bounded-variance constructions). We denote the σ-algebra generated by the random processes as F i = {zj | j = 0, . . . , i}. We assume the stochastic
+gradient evaluated at the block variable zi = cat{xi , yi } is
+unbiased with bounded variance conditioned on F i , i.e.,
+n
+o
+E ∇z Q(xi , yi ; ξi ) | F i = ∇z J(xi , yi ),
+n
+o
+E ∥∇z Q(xi , yi ; ξi ) − ∇z J(xi , yi )∥2 | F i ≤ σ 2 .
+
+(3)
+
+Learning Rates
+
+2
+
+for some nonnegative constant σ 2 . Likewise, the stochastic
+Hessian at location zi is unbiased with bounded variance
+conditioned on F i , i.e.,
+n
+o
+E ∇2zz Q(xi , yi ; ξi ) | F i = ∇2zz J(xi , yi ),
+n
+o
+E ∥∇2zz Q(xi , yi ; ξi ) − ∇2zz J(xi , yi )∥2 | F i ≤ σh2 . (4)
+where σh2 is a nonnegative constant. Moreover, we assume the
+data samples ξi are independent of each other for all i.
+II. A LGORITHM D EVELOPMENT
+As shown in nonconvex optimization studies (e.g., [20]),
+the performance bound of stochastic algorithms includes a
+deterministic term (from initialization) and a noisy term (from
+gradient variance). The step size affects both terms—large
+values reduce the deterministic part but amplify noise, and
+vice versa. An optimal step size needs to balance these
+components. Reducing the noise term enables using a larger
+step size and achieving faster convergence. Typical strategies
+to achieve this include variance reduction techniques that
+rely on large batch sizes to reduce variance, such as [39].
+Another approach is the use of variance-reduced momentum,
+which allows for obtaining a noise-reduced momentum with a
+batch size of O(1) [25], [28]. To motivate our bias-corrected
+momentum, we first show that stochastic PHB is a biased
+gradient estimator, then introduce the correction technique to
+reduce this bias.
+A. Bias-corrected momentum
+The PHB method modifies gradient descent by using exponentially weighted averages of past gradients, helping stabilize
+the algorithm against sudden gradient fluctuations. In practice,
+the PHB method employs a stochastic implementation [10],
+[13], which admits the following form at each iteration i:
+mi = (1 − β)mi−1 + β∇w Q(wi ; ζi )
+wi+1 = wi − µmi
+
+(5a)
+(5b)
+
+Here, mi represents the momentum vector, ζi denotes the
+stochastic sample, µ is the learning rate and β is the smoothing
+factor. As previously discussed, the convergence rate of a
+stochastic algorithm is generally influenced by two components. When the risk value J(x, y) is directly accessible,
+the gradient noise component vanishes, allowing the recovery
+
+4
+
+of a rapidly decaying bound. Otherwise, a variance-reducing
+technique is important to improve the convergence rate. Therefore, mi is expected to estimate the risk gradient ∇w J(wi )
+at point wi as accurately as possible, to approximate the
+performance of its deterministic counterpart. To achieve this,
+mi should be designed to be as accurate an estimator for the
+true gradient at that moment as possible. The PHB momentum
+vector, which leverages a great number of past samples, is
+conceptually similar to variance reduction methods that utilize
+large-batch samples for computing the update direction. This
+similarity suggests that PHB momentum may help mitigate
+gradient noise. However, through mathematical induction, we
+can verify that the momentum vectors mi , mi−1 at any
+successive moments can not be unbiased simultaneously in
+the transient regime. Intuitively, if the expected momentum
+term mi−1 exactly matches ∇w J(wi−1 ), such that Emi−1 =
+E∇w J(wi−1 ), then it follows that
+= (1 − β)E∇w J(wi−1 ) + βE∇w J(wi )
+(6)
+
+Equation (6) indicates that an unbiased mi−1 always results
+in a biased estimator mi . On the other hand, the residual of
+this momentum term
+fi ≜ mi − ∇w J(wi )
+m
+
+(7)
+
+could suffer from large variance. Subtracting ∇w J(wi ) from
+both sides of (5a) to get
+
+Ef
+mi = (1 − β)Ef
+mi−1 + (1 − β)E ∇w J(wi−1 ) − ∇w J(wi )
+
++ βE ∇w Q(wi ; ζi ) − ∇w J(wi )
+(8)
+Assume that mi−1 has zero variance so that f
+mi−1 = 0. Then,
+f
+mi will be influenced by the last two terms, one of which can
+be controlled by selecting an appropriately small β. However,
+f
+mi still suffers from the deviation ∇w J(wi−1 ) − ∇w J(wi )
+that is accumulated over iterations.
+These bias effects prevent the stochastic momentum (5a)(5b) from consistently achieving an accurate estimator for
+the true gradient. To improve the quality of the momentum
+estimation, the works [25], [28] use a bias-correction approach.
+Assuming mi−1 is an unbiased estimator for ∇w J(wi−1 ),
+they propose subtracting the momentum term mi−1 from
+∇w J(wi−1 ) and compensating by adding the true gradient
+∇w J(wi ) to ensure mi remains unbiased and close to the
+risk gradient. This idea is described as follows:
+mi =(1 − β)[mi−1 − ∇w J(wi−1 ) + ∇w J(wi )]
++ β∇w Q(wi ; ζi )
+
+∇w J(wi−1 ) − ∇w J(wi )
+= ∇2w J(wi )(wi−1 − wi ) + O(∥wi − wi−1 ∥2 )
+
+(9)
+
+By doing so and repeating the above argument, we have
+Emi = E∇w J(wi )
+
+(10)
+
+Ef
+mi = (1 − β)Ef
+mi−1 + βE ∇w Q(wi ; ζi ) − ∇w J(wi )
+(11)
+Here, we observe that the large deviation terms have been
+removed in (11), making the momentum term mi more
+
+(12)
+
+The remainder can typically be managed by selecting an
+appropriate step size. Therefore, omitting the higher-order
+terms, expression (9) can be approximated by using
+mi =(1 − β)[mi−1 + ∇2w J(wi )(wi − wi−1 )]
++ β∇w Q(wi ; ζi )
+
+(13)
+
+In a noisy environment, we use the stochastic realization of
+∇2w J(wi ) to approximate the true Hessian. Hence, relation
+(13) inspires the following recursion used in [28]:
+mi =(1 − β)[mi−1 + ∇2w Q(wi ; ζi )(wi − wi−1 )]
++ β∇w Q(wi ; ζi )
+
+Emi = (1 − β)Emi−1 + βE∇w Q(wi ; ζi )
+̸= E∇w J(wi )
+
+accurate, provided the preceding momentum mi−1 is accurate.
+Note that the bias-correction term satisfies
+
+(14)
+
+Using (14) can improve the convergence rate of SGD from
+O(ε−4 ) to O(ε−3 ) with a Lipschitz Hessian [28].
+In this work, we focus on solving stochastic minimax
+optimization problems. A natural question arises: can we
+leverage the benefits of (14) to achieve a faster convergence
+rate in the minimax optimization setting? In the context of
+minimax optimization, we need to determine update directions
+for both x and y. A natural approach is to apply the same
+momentum recursion to both variables simultaneously, say
+mx,i =(1 − βx )[mx,i−1 + ∇2xx Q(xi , yi ; ξi )(xi − xi−1 )]
++ βx ∇x Q(xi , yi ; ξi )
+
+(15a)
+
+my,i =(1 − βy )[my,i−1 + ∇2yy Q(xi , yi ; ξi )(yi − yi−1 )]
++ βy ∇y Q(xi , yi ; ξi )
+
+(15b)
+
+Here, mx,i , my,i are momentum vectors, βx , βy are smoothing factors relative to each variable. While (15a)–(15b) are
+straightforward for use, they serve as an inaccurate approximation for the true gradient due to the missing information
+that couples x and y. To demonstrate this, we can use Taylor’s
+expansion for the block variable z = cat{x, y} of J(x, y),
+yielding
+ 2
+
+
+∇xx J(xi , yi ), ∇2xy J(xi , yi ) xi−1 − xi
+(16)
+∇2yx J(xi , yi ), ∇2yy J(xi , yi ) yi−1 − yi
+= ∇z J(xi−1 , yi−1 ) − ∇z J(xi , yi ) + O(∥zi − zi−1 ∥2 )
+It is clear that the cross-correlation terms have to be taken
+into consideration to obtain a more accurate approximation for
+∇z J(xi , yi ) − ∇z J(xi−1 , yi−1 ). Inspired by this observation,
+we propose the following stochastic recursion to update the
+momentum vectors:
+mx,i =(1 − βx )[mx,i−1 + ∇2xx Q(xi , yi ; ξi )(xi − xi−1 )
++∇2xy Q(xi , yi ; ξi )(yi − yi−1 )] + βx ∇x Q(xi , yi ; ξi )
+(17a)
+my,i =(1 − βy )[my,i−1 + ∇2yy Q(xi , yi ; ξi )(yi − yi−1 )
++∇2yx Q(xi , yi ; ξi )(xi − xi−1 )] + βy ∇y Q(xi , yi ; ξi )
+(17b)
+
+5
+
+Algorithm 1 : Hessian Corrected Momentum Method
+Initialize: x0 , mcx,0 ∈ RM1 , y0 , mcy,0 ∈ RM2 , step sizes µx , µy ,
+x1 = x0 − µx mcx,0 , xy = y0 + µy mcy,0 for HCMM-1 or
+x1 = x0 − µx mcx,0 /∥mcx,0 ∥, xy = y0 + µy mcy,0 /∥mcy,0 ∥ for
+HCMM-2, smoothing factors βx , βy , clipping threshold N and clipping
+factor N1 .
+1: for i = 1, . . . do
+2:
+Momentum update using random sample ξi :
+h
+mx,i = (1 − βx ) mcx,i−1 + ∇2xx Q(xi , yi ; ξi )(xi − xi−1 )
+i
++ ∇2xy Q(xi , yi ; ξi )(yi − yi−1 ) + βx ∇x Q(xi , yi ; ξi )
+h
+my,i = (1 − βy ) mcy,i−1 + ∇2yy Q(xi , yi ; ξi )(yi − yi−1 )
+i
++ ∇2yx Q(xi , yi ; ξi )(xi − xi−1 ) + βy ∇y Q(xi , yi ; ξi )
+3:
+
+Choose one of the following options:
+Gradient Clipping (HCMM-1):
+m
+if ∥mx,i ∥ ≥ N =⇒ mcx,i = N1 ∥mx,i ∥ otherwise mcx,i = mx,i
+m
+
+x,i
+
+if ∥my,i ∥ ≥ N =⇒ mcy,i = N1 ∥my,i ∥ otherwise mcy,i = my,i
+y,i
+
+xi+1 = xi − µx mcx,i ,
+
+yi+1 = yi + µy mcy,i
+
+Normalization (HCMM-2):
+xi+1 = xi − µx mx,i /∥mx,i ∥,
+mcx,i = mx,i ,
+
+yi+1 = yi + µy my,i /∥my,i ∥
+mcy,i = my,i
+
+4: end for
+
+The Hessian-vector products involved in these relations can
+be efficiently computed using a fast numerical approach such
+as [40], without directly forming and storing the Hessian.
+Moreover, this approach has linear complexity in time and
+space similar to that in querying a stochastic gradient.
+Note that the bias-correction term ∇w J(wi−1 ) − ∇w J(wi )
+in (9) can also be approximated by their stochastic realizations, resulting in the STORM momentum [25]. This strategy
+relies on the condition ∥∇w Q(w1 ; ζ) − ∇w Q(w2 ; ζ)∥ ≤
+Lw ∥w1 − w2 ∥ for some constant Lw to demonstrate enhanced
+convergence. As this condition is not the focus of our work,
+we refer readers to [25] for a detailed comparison.
+In the next subsection, we introduce strategies based on
+(17a)–(17b) for solving the stochastic minimax problem.
+
+options, we employ a two-time-scale scheme, similar to SGDA
+[6], to update the model parameters.
+III. C ONVERGENCE ANALYSIS
+In this section, we present convergence results for the
+proposed algorithms, demonstrating their rates of convergence
+and the necessary conditions to convergence toward an εstationary point of the function P (x), to be defined in (19).
+We consider two important cases for the risk function. We
+begin with a basic setting of the nonconvex strongly-concave
+formulation and then address a more relaxed scenario of
+nonconvex-PL risk functions. The key assumptions supporting
+the proofs are listed below.
+A. Assumptions
+The convergence analysis of minimax optimization problems has been pursued in the literature under conditions similar
+in spirit to those we list below. The main difference is that
+we will be relying on the Hessian condition and applying it
+to establish a better convergence of HCMM-1 and HCMM2. To begin with, the convergence results for the proposed
+algorithms are presented under the following two assumptions
+on the risk function.
+Assumption 2.1 (Nonconvex strongly-concave). The risk
+function J(x, y) is nonconvex in x and ν-strongly concave
+in y, where ν is a strictly positive constant.
+Assumption 2.2 (Nonconvex-PL). The risk function J(x, y)
+is nonconvex in x while −J(x, y) is ν-PL in y, i.e., ∀x ∈
+RM1 , y ∈ RM2 , it holds that
+∥∇y J(x, y)∥2 ≥ 2ν(max J(x, y) − J(x, y))
+y
+
+(18)
+
+where ν is a strictly positive constant.
+It is worth noting that the PL condition holds in certain overparameterized neural network settings [42], [43]. We further
+introduce the following objective:
+P (x) = max J(x, y)
+y
+
+(19)
+
+To avoid solving a trivial problem, we impose a condition on
+P (x) similar to [6], [7]
+B. Hessian corrected momentum methods
+We present our algorithm, namely Hessian Corrected
+Momentum Method in Algorithm 1. The algorithm first
+initializes some appropriate quantities. At each iteration i ≥ 1,
+we draw a random sample ξi to update the momentum vectors.
+In step 2, we need to compute accelerated momentum vectors
+using the Hessian-vector product. For small-scale problems,
+this can be done directly. For large-scale problems, we can
+use automatic differentiation techniques, such as [41], without
+explicitly forming the full Hessian. To stabilize the momentum
+vector, we next consider two clipping strategies: gradient
+clipping based on a predefined threshold (corresponding to
+HCMM-1) and consistent normalization (corresponding to
+HCMM-2). Note that these two clipping operators introduce
+nonlinearity into the effective learning rates; they are essential
+for achieving faster convergence rates. In the final step of both
+
+Assumption 3 (Lower-boundedness). The objective P (x) is
+lower bounded, i.e., P ⋆ = inf x P (x) > −∞.
+We also assume the risk gradient and Hessian are Lipschitz
+continuous.
+Assumption 4 (Lipschitz condition). The gradient vector of
+the risk function is Lf -Lipschitz, i.e.,
+
+
+x1 − x 2
+∥∇z J(x1 , y1 ) − ∇z J(x2 , y2 )∥ ≤ Lf
+(20)
+y2 − y2
+while the Hessian matrix is Lh -Lipschitz, i.e.,
+
+
+x1 − x 2
+∥∇2z J(x1 , y1 ) − ∇2z J(x2 , y2 )∥ ≤ Lh
+y2 − y 2
+
+(21)
+
+Condition (21) is essential for establishing a stronger convergence rate, as indicated by various works [27], [28].
+
+6
+
+The following assumption may be stringent but is only
+needed for the analysis of HCMM-1 to handle fourth-order error moments. Assumptions of this type are used in nonconvex
+optimization problems (see, e.g., [16], [32], [44], [45]). Moreover, it may hold locally along the optimization trajectory, as
+the gradient clipping helps stabilize the algorithm.
+Assumption 5 (Bounded gradient norm). The norm of the
+gradient vector is bounded, i.e.,
+∥∇z J(x, y)∥ ≤ G
+
+(22)
+
+We will only use this result to show that the deviation
+between the clipped momentum and the true gradient is
+smaller than that of the nonclipped momentum in HCMM1 (see Lemma 3).
+B. Convergence Metrics
+Similar to the minimax works [6], [34], [46], [47], we focus
+on finding an ε-stationary point x⋆ such that
+E∥∇P (x⋆ )∥ ≤ ε.
+
+(23)
+
+This convergence criterion is suitable to the robust regression
+application considered in this work, where the value function
+P (x) represents some worst-case construction and x⋆ is a
+robust model that minimizes the worst-case cost. Note that
+we can also translate the above stationary point into a gamestationary point by fixing the found x⋆ and applying gradient
+ascent to the inner maximization problem [48].
+C. Main Results
+The following theorem gives the convergence results of
+HCMM-1 (see Appendix C for proof).
+Theorem 1 (HCMM-1 convergence). Let Assumptions 1, 2.1
+and 3–5 hold. The stability condition for the hyperparameters
+in HCMM-1 is given by
+1
+2
+n σ p2β r Cβ r Cβ 2
+o
+h
+y
+y
+y
+µy ≤ min
+,
+,
+,
+,
+π
+,
+1
+Lh N1
+2
+30κ2 ν
+n
+o
+1
+1
+µy ,
+µx ≤ min µy ,
+4
+480κ
+2L1
+βx = βy ≤
+
+where κ =
+given by
+C = min
+
+(24a)
+(24b)
+(24c)
+
+Lf
+ν , L1 = Lf + κLf , while C, π1 are constants
+
+n 5π1 L2
+
+1 o
+4σ 2
+1
+f
+, 2 h2 ,
+, π1 =
+2
+8νσh N1 Lh 128σh2
+2Lf + ν
+
+(25)
+
+1
+We choose the smoothing
+p factors as βx = βy = O( T 2/3 ), and
+√
+µx = c1 βx , µy = c2 βy for some small constants c1 < c2 .
+Then, for sufficiently large T , the convergence rate of HCMM1 is given by
+T −1
+
+ 1 
+1 X
+E∥∇P (xi )∥ ≤ O 1/3
+T i=0
+T
+
+(26)
+
+That is, HCMM-1 outputs an ε-stationary point x⋆ after T =
+O(ε−3 ) iterations and oracle complexity.
+
+The convergence of HCMM-1 is guaranteed by choosing
+the smoothing factors and step sizes from the stability ranges
+defined by (24a)–(24c). However, to achieve a theoretically
+optimal bound, the smoothing factors and step sizes are set
+1
+), with the
+based on T , specifically as βx = βy = p
+O( T 2/3
+√
+step sizes set as µx = c1 βx , µy = c2 βy . Such a step
+size policy is similar to those used in [6], [7], [34], [35].
+Note that the stability condition is easily satisfied when T
+is large enough and the constants c1 and c2 are properly
+tuned. The condition (24c) theoretically requires c1 < c2 ,
+and we can tune them empirically. Theorem 1 further implies
+that the convergence of HCMM-1 relies on a two-time-scale
+step size policy. This reflects the unbalanced structure of the
+risk function and necessitates asymmetric step sizes to ensure
+convergence, as also discussed in [6].
+Corollary 1. Let Assumptions 1, 2.2√and 3–5 hold.√Choose
+1
+) and µx = c1 βx , µy = c2 β y , for
+βx = βy = O( T 2/3
+some small constant c1 < c2 . Then, the convergence rate of
+HCMM-1 is given by O(1/T 1/3 ). See Appendix D for proof.
+The above corollary shows that the strong convergence rate
+(O(1/T 1/3 )) also holds under weaker assumptions on the risk
+functions. Therefore, we focus on this weaker setting below.
+The following theorem gives the convergence results of
+HCMM-2 (see Appendix E for proof.)
+Theorem 2 (HCMM-2 convergence). Let Assumptions 1, 2.2
+and 3–4 hold. The stability condition for the hyperparameters
+in HCMM-2 is given by
+βx = βy ≤ 1
+(27a)
+n
+µy o
+µx ≤ min µy ,
+(27b)
+6κ
+where κ = Lf /ν represents the condition 
+number.
+ We choose
+1
+the smoothing factors as βx = βy = O T 2/3 and µy =
+
+
+1
+O T 2/3
+, µx = c3 µy for a small constant c3 < 1. Then, the
+convergence rate of HCMM-2 is given by
+T −1
+
+ 1 
+1
+ 1 
+1 X
+E∥∇P (xi )∥ ≤ O 1/3 + O
++ O 2/3
+T i=0
+T
+T
+T
+(28)
+That is, HCMM-2 outputs an ε-stationary point x⋆ after T =
+O(ε−3 ) iterations and oracle complexity.
+Note that the stability condition for HCMM-2 is simpler
+compared to HCMM-1 with a constant normalization step.
+To ensure the convergence of HCMM-2, we only need to
+satisfy the two-time-scale step size policy indicated by (27b).
+However, to achieve the optimal convergence rate, the step
+sizes µx , µy need to be selected with a smaller order in T
+than those used in HCMM-1, following a similar order of
+smoothing factors. This is understandable because a small
+momentum norm in the steady-state regime can result in a
+large learning rate, which leads to reduced solution accuracy.
+Remark 1. We remark that the proof of Theorem 2 does not
+rely on the bounded gradient condition due to the consistent
+normalization step introduced in HCMM-2. This normalization facilitates the analysis by ensuring that the actual update
+
+7
+
+vector at each iteration has unit norm, thereby effectively
+controlling the weight increment throughout the analysis.
+D. Proof Outline
+Our convergence analysis for HCMM-1 relies on constructing a potential function, whereas the analysis for HCMM-2
+involves analyzing Euclidean norms of some terms. We first
+examine the performance of HCMM-1 under the nonconvex–strongly concave and nonconvex–PL settings. We then
+focus on a weaker setting for HCMM-2.
+To prove the convergence of HCMM-1 under Assumption 2.1, the following potential function is introduced:
+h
+Ωi = E P (xi ) + η∥y o (xi ) − yi ∥2 + γ∥mcx,i
+i
+− ∇x J(xi , yi )∥2 + γ∥mcy,i − ∇y J(xi , yi )∥2
+(29)
+where Ωi is a function of xi , yi , mcx,i , mcy,i , and η, γ are
+auxiliary parameters introduced solely for the purpose of the
+analysis. The choice of these parameters and the role of Ωi
+will be clear in the proof of Theorem 1.
+We use a different approach to establish the convergence
+of HCMM-2. This is because the momentum is normalized
+over iterations, making it challenging to establish the descent
+relation for the squared terms appearing in (29). The key
+challenge in proving the convergence of HCMM-2 lies in
+finding a descent relation for the deviation between yi and
+y o (xi ), where y o (xi ) is dependent on xi and both are drifting
+over time. If we consider starting from the squared norm
+E∥y o (xi ) − yi ∥2 , we may only establish a descent relation
+that is meaningful in the asymptotic case [49]. We avoid this
+asymptotic approach because it obscures the convergence rate
+information, and practical training is usually performed over
+a finite number of iterations. To address the challenge, we
+adopt a new non-asymptotic analysis to establish a descent
+relation for the first-order error moment E∥y o (xi )−yi ∥, which
+facilitates bounding target gradient norms.
+IV. C OMPUTER S IMULATIONS
+In this section, we study two applications: robust logistic regression and robust adaptive cruise control (ACC) to illustrate
+the performance of the proposed algorithms.
+A. robust logistic regression
+We first consider the example of distributionally robust
+logistic regression [34], [36]. Suppose the dataset is given
+by {(ri , li )}ni=1 , where ri ∈ Rd is the regression vector and
+li ∈ {+1, −1} is the associated label. We aim to find a robust
+model by solving the following minimax problem:
+min max J(x, y) =
+
+x∈Rd y∈∆n
+
+n
+X
+
+yi Qi (x) − V (y) + g(x).
+
+(30)
+
+i=1
+
+where
+Qi (x) = log 1 + exp −li riT x
+g(x) = λ2
+
+d
+X
+
+ρx2i
+,
+1 + ρx2i
+i=1
+
+
+
+,
+
+(31a)
+
+V (y) =
+
+1
+λ1 ∥ny − 1n ∥2 , (31b)
+2
+
+∆n = {y ∈ Rn : 0 ≤ yi ≤ 1,
+
+n
+X
+
+yi = 1}.
+
+(31c)
+
+i=1
+
+Here, Qi (x) is the logistic loss function, g(x) is a nonconvex
+regularizer suggested by [50], V (y) is the divergence measure,
+∆n is the simplex set, and 1n is the n-dimensional vector with
+all 1. Intuitively, the objective of this task is to find a robust
+model x that minimizes the worst-case construction P (x). This
+is achieved by maximizing J(x, y) over the weight vector y
+to determine a linear combination of loss values that yields
+the worst-case risk value P (x). All our experiments were run
+on an iMac with a 4.2 GHz Intel i7 CPU, 16 GB RAM.
+We use five real-world datasets of “mushrooms”, “phishing”, “ijcnn1”, “a9a” and “w8a” that can be downloaded from
+the LIBSVM repository1 . Following the experimental setting
+in [34], we use λ1 = n12 , λ2 = 0.001, and ρ = 10. We
+compare our algorithms with STORM momentum-based GDA
+[34], [35] (STORM GDA), as well as the stochastic alternating
+GDA (SAGDA) [7]. For all algorithms, we tune the step sizes
+µx , µy from {0.1, 0.01, 0.001}, smoothing factors βx , βy from
+{0.01, 0.001}, and then plot the best simulation results. The
+other settings follow the same as in [34]. To improve the
+empirical performance, we directly update mx,i , my,i from
+the nonclipped momentum in step 2 and we tune N, N1 from
+{0.1, 0.01} as it is necessary for this algorithm to manage
+some higher-order moments.
+The simulation results of the algorithms are shown in
+Figure 1, where we plot the worst-case risk value P (x) over
+iterations. From all figures, we observe that the momentum
+methods outperform SAGDA. Specifically, both HCMM-1
+and HCMM-2 outperform the other algorithms in finitetime training. Notably, HCMM-2 significantly outperforms
+the other algorithms in terms of convergence speed. However,
+HCMM-1 can be more robust than HCMM-2, as indicated
+by the simulation results on the “ijcnn1” dataset. This can
+be attributed to the presence of outliers and the smooth
+curvature of the loss landscape. Specifically, when HCMM2 encounters outliers, its gradient direction may conflict with
+previous updates. Moreover, its amplified effective learning
+rate µx /∥mx,i ∥ in smooth regions can cause an abrupt shift
+in the weights, leading to a sharp spike in the risk value. On
+the other hand, although computing the Hessian-vector product incurs additional computation in practice, our algorithms
+require fewer iterations to achieve the risk value achieved by
+the best baselines, as shown in Table II.
+Synthesized data with outliers. Simulation results on the
+dataset “ijcnn1” exhibit a sharp spike in the worst-case risk
+value produced by running HCMM-2. We hypothesize that
+this phenomenon arises from a strong misalignment between
+the gradient direction at outlier samples and the directions
+of previous gradients. To certify this, we test the proposed
+algorithms using synthetic data under two scenarios: one with
+linearly separable data and another where a subset of the
+training samples are outliers. We randomly generate the training samples [r1⊤ ; r2⊤ ; · · · ; rn⊤ ] ∈ Rn×d , where each entry is
+independently drawn from the Gaussian distribution N (0, 20).
+1 https://www.csie.ntu.edu.tw/∼cjlin/libsvmtools/datasets/
+
+8
+
+Fig. 1: The figures, arranged from top to bottom and left to right, represent the results on the datasets ”mushrooms”, ”phishing”,
+”ijcnn1”, ”a9a”, and ”w8a”, respectively. These figures illustrate the worst-case risk value P (x) versus the number of iterations.
+
+Dataset
+mushroom
+phishing
+ijcnn1
+a9a
+w8a
+
+STORM GDA
+#Gradients
+Time (s)
+403.92k
+6.16
+403.92k
+7.03
+403.92k
+16.93
+403.92k
+26.82
+403.92k
+34.76
+
+HCMM-1
+#Gradients
+Time (s)
+55.54k
+1.16
+18.34k
+0.40
+99.94k
+5.38
+18.34k
+1.16
+65.14k
+6.64
+
+HCMM-2
+#Gradients
+Time (s)
+49.54k
+1.09
+18.34k
+0.40
+41.14k
+1.89
+18.34k
+1.21
+63.94k
+7.56
+
+TABLE II: Comparison of stochastic oracle calls and runtime of the momentum algorithms at the reference risk value within a
+finite-time horizon T = 5000. Each cell reports stochastic oracle calls (in thousands) / time (in seconds) of a specific algorithm
+when it reaches the reference value within the simulated time horizon.
+
+Fig. 2: Comparison of algorithms HCMM-1 and HCMM-2 under synthesized data in the presence of outliers. In the left
+figure, the algorithms are trained on linearly separable data. In the right figure, 10% of the training data is comprised of the
+synthesized outliers.
+
+9
+
+TABLE III: Derivation of the stochastic ACC dynamics. Notation: vtℓ : velocity of lead vehicle. veℓ : velocity of ego vehicle.
+ut : acceleration command of the ego car. wt : acceleration
+command of the lead car. h: time step length. dmin : distance
+at standstill. dt : actual following distance of the ego vehicle.
+et : spacing error.
+Quantity
+
+Derivation
+
+Distance
+
+dt+1 = dt + h(vtℓ − vte ).
+
+Velocities
+
+e
+ℓ
+vt+1
+= vte + hut , vt+1
+= vtℓ + hwt ,
+
+Spacing error
+
+Using et = dt − ds − τ vte , we have
+e
+et+1 = dt+1 − ds − τ vt+1
+
+
+= dt + h(vtℓ − vte ) − ds − τ vte + hut
+
+= dt − ds − τ vte + h(vtℓ − vte ) − τ hut
+= et + h∆vt − τ hut .
+
+Relative velocity
+Dynamics
+
+Using ∆vt = vtℓ − vte , we have ∆vt+1 =
+ℓ
+e
+vt+1
+− vt+1
+= ∆vt + h(wt − ut ).
+Adding random perturbations
+et+1 = et + h∆vt − τ hut + σe ξte ,
+∆vt+1 = ∆vt + h(wt − ut ) + σv ξtv ,
+e
+vt+1
+= vte + hut + σu ξtu .
+
+The desired following distance is ddes,t = ds + τ vte , where
+ds > 0 is the standstill distance and τ > 0 is the time-headway
+parameter, controlling how much extra distance needs to be
+added when the ego vehicle moves faster. We define the
+spacing error and relative velocity as et = dt −ds −τ vte , ∆vt =
+vtℓ − vte , and obtain the state vector xt = [et , ∆vt , vte ]⊤ . The
+ego acceleration is generated by a saturated linear feedback
+controller, i.e., ut = umax tanh (−Kxt /umax ) , where K is
+the learnable controller gain and umax is the bound of the
+acceleration command. The adversary chooses a finite-horizon
+lead-vehicle acceleration sequence w = (w0 , . . . , wT −1 ) to
+generate challenging lead-vehicle behaviors that increase the
+closed-loop cost of the ego vehicle. The resulting stochastic
+min–max ACC problem can be formulated as
+min max J(K, w) := Eξ [Q(K, w; ξ)] ,
+K
+
+w
+
+Q(K, w; ξ) =
+
+T
+−1 
+X
+
+qe e2t + qv (∆vt )2 + qu u2t
+
+(33)
+(34)
+
+t=0
+
+µ 2
+w ,
+2 t
+subject to the stochastic ACC dynamics (see Table III for
+derivation)
++ qs [softplus(dmin − dt )]2 −
+
+et+1 = et + h∆vt − τ hut + σe ξte ,
+∆vt+1 = ∆vt + h(wt − ut ) + σv ξtv ,
+e
+vt+1
+= vte + hut + σu ξtu ,
+
+The entries of the ground truth weight vector x⋆ is drawn from
+the Gaussian distribution N (0, 1). Given the feature vector ri ,
+the associated label li ∈ {−1, +1} is generated according to
+the sign of the inner product, i.e.,
+li = sign(ri⊤ x⋆ ), ∀i = 1, . . . , n.
+
+(32)
+
+Furthermore, we generate a cluster of concentrated outlier
+features whose entries are independently
+drawn from the
+
+1000x⋆
+i
+Gaussian distribution N ∥x⋆ ∥ , 0.1 ∀i ∈ {1, . . . , d}. They
+are located in a region that is distant from the high-density
+area of the clean data. The simulation setups are set as
+n = 30000, d = 50. For other hyperparameters, we tune
+them similarly as real-world dataset scenarios. For the outlier
+scenario, we consider a setting where 10% of the training data
+consists of outlier samples. The simulation results are shown in
+Fig. 2. It can be seen that HCMM-2 is more susceptible to the
+influence of outliers compared to HCMM-1. This suggests that
+HCMM-1 is a more robust approach in scenarios involving
+strong outliers.
+B. Stochastic robust adaptive cruise control
+To further evaluate the practical performance of the proposed algorithm, we consider a stochastic robust ACC problem
+motivated by [1], [51]. In this problem, the ego vehicle aims
+to maintain a safe and smooth following distance from the
+lead vehicle, while an adversary selects the lead-vehicle acceleration to create difficult scenarios such as sudden braking.
+We provide Figure 4 to illustrate this example. Let dt be the
+distance between the lead and ego vehicles, and let vte and
+vtℓ be the velocities of the ego and lead vehicles, respectively.
+
+where h > 0 is the time step and ξt = [ξte , ξtv , ξtu ]⊤ is
+sampled independently from a standard Gaussian distribution.
+The terms qe e2t , qv (∆vt )2 , and qu u2t penalize spacing error,
+velocity mismatch, and aggressive behaviour, respectively. The
+term qs [softplus(dmin − dt )]2 = qs [ln(1 + e(dmin −dt ) )]2 is
+a smooth safety penalty that increases when the following
+distance is below the safety threshold dmin . The term − µ2 wt2
+prevents the adversary from using unrealistically large accelerations.
+We simulate a 10-second driving episode with h = 0.1s
+and T = 100. The initial conditions are sampled as d0 ∼
+45 + 3N (0, 1), v0e ∼ 20 + N (0, 1), v0ℓ ∼ 18 + N (0, 1), with
+x0 = [d0 − ds − τ v0e , v0ℓ − v0e , v0e ]⊤ . We use ds = 5, τ = 1.5,
+dmin = 10, umax = 5, wt ∈ [−5, 5], (qe , qv , qu , qs , µ) =
+(1, 0.5, 0.05, 30, 50), and σe = σv = σu = 0.1. All
+methods use minibatch size 16. We tune the stepsizes over
+{0.1, 0.01, 0.001}, smoothing parameters over {0.9, 0.5, 0.1},
+and clipping thresholds over {1.0, 0.5, 0.1}. For each itera−1
+tion, we obtain the full trajectory {xt }Tt=0
+by unrolling the
+stochastic ACC dynamics. After training, we freeze the learned
+controller K and solve the inner maximization problem to
+obtain a worst-case adversarial sequence w⋆ for evaluation.
+Figure 2 reports the performance of the learned ACC
+controllers. The left panel shows that SAGDA has difficulty
+tracking the desired following distance, while the proposed
+methods reduce the spacing error more rapidly and smoothly.
+The right panel shows that the best-performing algorithm
+HCMM-1 closely tracks the desired following distance while
+staying above the safety threshold for the ego car. These results
+highlight the practical value of the proposed stochastic min–
+max algorithms in real-world control applications.
+
+10
+
+Fig. 3: Robust ACC performance under adversarial lead-vehicle acceleration. Left: spacing error et , where values closer to
+zero indicate better tracking of the desired following distance. Right: actual following distance, desired following distance, and
+minimum safe distance for HCMM-1.
+
+Fig. 4: Illustration of the robust ACC experiment. In this application, the ego car aims to safely follow a lead vehicle that may
+exhibit aggressive behavior, such as sudden braking. The goal is to learn a controller gain K that maps the observed state
+vector xt to an acceleration command, allowing the ego vehicle to speed up or slow down as needed to maintain a safe and
+comfortable following distance dt .
+V. C ONCLUSION
+We proposed bias-corrected momentum methods for
+stochastic nonconvex strongly-concave/PL minimax problems,
+achieving O(ε−3 ) complexity under a Lipschitz Hessian and
+using O(1) batch size. Experiments on real-world problems
+demonstrate strong performance. Future work includes adaptive variants and applications to larger-scale problems.
+VI. ACKNOWLEDGEMENT
+To enhance readability, some text in this article has undergone revision using ChatGPT 4.0.
+
+Lemma 1. ( [6, Lemma 4.3]) Under Assumptions 2.1 and 4, if
+−J(x, y) is Lf -smooth over the block variable z = cat{x, y}
+and J(x, y) is ν-strongly concave in y for any fixed x, then:
+• P (x) is L1 ≜ (Lf + κLf )-smooth and
+∇P (x) = ∇x J(x, y o (x))
+
+(1)
+
+L
+
+where κ = νf is the condition number and y o (x) is the
+maximum point of J(x, y) for a fixed x, i.e, y o (x) =
+argmaxy J(x, y).
+o
+• Furthermore, y (x) is κ-Lipschitz, i.e.,
+∥y o (x1 ) − y o (x2 )∥ ≤ κ∥x1 − x2 ∥
+
+(2)
+
+A PPENDIX A
+BASIC L EMMAS FOR N ONCONVEX S TRONGLY-C ONCAVE
+R ISK F UNCTIONS
+
+Lemma 2. Under Assumptions 2.1 and 4, the following result
+holds when running HCMM-1:
+
+We present the theoretical analysis hereafter. The structure
+of the proofs is organized as follows: the main technical lemmas for the nonconvex strongly-concave and nonconvex-PL
+setups are provided in Appendices A and B, respectively. The
+convergence proofs for HCMM-1 are deferred to Appendices
+C and D. The convergence proofs for HCMM-2 are deferred
+to E.
+
+≤ Lf ∥yio (xi ) − yi ∥ + ∥∇x J(xi , yi ) − mcx,i ∥ + ∥mcx,i ∥
+
+∥∇P (xi )∥
+
+(3)
+
+Proof: Inserting mcx,i and ∇x J(xi , yi ) into ∥∇P (xi )∥ sequentially and using the triangle inequality, we can deduce
+∥∇P (xi )∥
+≤ ∥∇P (xi ) − mcx,i ∥ + ∥mcx,i ∥
+
+(4)
+
+11
+
+≤ ∥∇P (xi ) − ∇x J(xi , yi )∥ + ∥∇x J(xi , yi ) − mcx,i ∥
+
+Lemma 3 implies that the deviation between the clipped
+stochastic momentum and the true gradient is smaller than
+that of the nonclipped one by choosing appropriate N, N1 .
+
++ ∥mcx,i ∥
+(a)
+
+= ∥∇x J(xi , y o (xi )) − ∇x J(xi , yi )∥
+
+Lemma 4. Under Assumptions 2.1 and 4, choosing µx ≤ 2L1 1 ,
+the following result holds for HCMM-1:
+
++ ∥∇x J(xi , yi ) − mcx,i ∥ + ∥mcx,i ∥
+(b)
+
+≤ Lf ∥yio (xi ) − yi ∥ + ∥∇x J(xi , yi ) − mcx,i ∥ + ∥mcx,i ∥
+
+where (a) follows from Lemma 1, (b) is derived by using the
+Lf -smooth assumption.
+Lemma 3. Under Assumption 5, choosing N ≥ N1 ≥ G, the
+following result holds for HCMM-1:
+∥mcu,i − ∇u J(xi , yi )∥2 ≤ ∥mu,i − ∇u J(xi , yi )∥2
+
+(5)
+
+E[P (xi+1 ) − P (xi )]
+≤ µx L2f E∥y o (xi ) − yi ∥2 + µx E∥∇x J(xi , yi ) − mcx,i ∥2
+µx
+−
+E∥mcx,i ∥2
+(10)
+4
+Proof: From Lemma 1, P (x) is L1 -smooth, so we have
+P (xi+1 )
+L1
+∥xi+1 − xi ∥2
+2
+L1 µ2x
+≤ P (xi ) − µx ⟨∇P (xi ), mcx,i ⟩ +
+∥mcx,i ∥2
+2
+µx
+µx
+µx
+≤ P (xi ) − ∥∇P (xi )∥2 − ∥mcx,i ∥2 +
+∥∇P (xi )
+2
+| 2 {z
+} 2
+≤ P (xi ) + ⟨∇P (xi ), xi+1 − xi ⟩ +
+
+where u = x or y.
+Proof: The proof for u = x or u = y is similar. If no gradient
+clipping happens, i.e., ∥mx,i ∥ ≤ N , we always have
+∥mcx,i − ∇x J(xi , yi )∥2 = ∥mx,i − ∇x J(xi , yi )∥2
+
+(6)
+
+≤0
+
+Let us then consider ∥mx,i ∥ ≥ N . Expanding the squared
+norm in (5), we notice that proving (5) is equivalent to proving
+2⟨mx,i − mcx,i , ∇x J(xi , yi )⟩ ≤ ∥mx,i ∥2 − ∥mcx,i ∥2
+
+(7)
+
+For the term ∥mx,i ∥2 − ∥mcx,i ∥2 ≥ 0, where ∥mx,i ∥2 ≥ N ≥
+N1 = ∥mcx,i ∥, we can deduce that
+∥mx,i ∥2 − ∥mcx,i ∥2
+= (∥mx,i ∥ + ∥mcx,i ∥) (∥mx,i ∥ − ∥mcx,i ∥)
+{z
+}
+|
+≥0
+
+(a)
+
+≥0
+
+
+= 2N1 ∥mx,i ∥ −
+
+(b)
+
+(8)
+
+(d)
+
+≥ 2N1 ∥mx,i − mcx,i ∥
+
+(a)
+
+µx
+∥mcx,i ∥2 + µx ∥∇P (xi ) − ∇x J(xi , yi )∥2
+2
+L1 µ2x
++ µx ∥∇x J(xi , yi ) − mcx,i ∥2 +
+∥mcx,i ∥2
+2
+(b)
+µx
+≤ P (xi ) −
+∥mcx,i ∥2 + µx L2f ∥y o (xi ) − yi ∥2
+2
+L1 µ2x
++ µx ∥∇x J(xi , yi ) − mcx,i ∥2 +
+∥mcx,i ∥2
+(11)
+2
+≤ P (xi ) −
+
+Lemma 5. Under Assumption 4, for either algorithm, the
+following result holds:
+
+
+x − x2
+∇z J(x2 , y2 ) − ∇z J(x1 , y1 ) + ∇2z J(x1 , y1 ) 1
+y1 − y2
+Lh
+∥z1 − z2 ∥2
+(12)
+2
+Proof: Using the mean value theorem for the concatenated
+variable z = cat{x, y}, we obtain
+≤
+
+(e)
+
+N1
+≥ 2 ∥∇x J(xi , yi )∥∥mx,i − mcx,i ∥
+G
+
+(f )
+
+≥ 2∥∇x J(xi , yi )∥∥mx,i − mcx,i ∥
+
+(g)
+
+≥ 2⟨∇x J(xi , yi ), mx,i − mcx,i ⟩
+
+L1 µ2x
+∥mcx,i ∥2
+2
+
+where (a) follows by adding and subtracting ∇x J(xi , yi )
+and using Jensen’s inequality; (b) is due to Lf -Lipschitz
+assumption. Moving P (xi ) to the left-hand side (LHS) of (11),
+L µ2
+taking expectations and choosing µx ≤ 2L1 1 =⇒ 12 x ≤ µ4x ,
+we arrive at (10).
+
+≥ 2N1 (∥mx,i ∥ − ∥mcx,i ∥)
+|
+{z
+}
+
+
+N1
+∥mx,i ∥
+∥mx,i ∥
+
+N1 
+∥mx,i ∥
+= 2N1 1 −
+∥mx,i ∥
+
+N1 
+(c)
+= 2N1 1 −
+mx,i
+∥mx,i ∥
+
+− mcx,i ∥2 +
+
+(9)
+
+where (a) follows from ∥mx,i ∥2 ≥ N ≥ N1 = ∥mcx,i ∥; (b)
+1
+follows from the gradient clipping step mcx,i = ∥mNx,i
+∥ mx,i
+N1
+and the fact that ∥mx,i ∥ is positive; (c) follows from
+1
+(1 − ∥mNx,i
+∥ ) ≥ 0; (d) follows from the gradient clipping
+c
+1
+step mx,i = ∥mNx,i
+∥ mx,i ; (e) follows from the fact that
+∥∇x J(xi , yi )∥ ≤ G; (f ) follows from N1 ≥ G; (g) follows
+from the Cauchy-Schwarz inequality. Thus, (7) is satisfied by
+choosing appropriate N1 .
+
+∇z J(x2 , y2 ) − ∇z J(x1 , y1 )
+Z 1
+
+ x − x 
+2
+1
+2
+=
+∇z J x1 + t(x2 − x1 ), y1 + t(y2 − y1 )
+dt
+y
+−
+y
+2
+1
+0
+(13)
+
+
+x − x2
+Adding ∇2z J(x1 , y1 ) 1
+into both sides of (13) and
+y1 − y 2
+taking the ℓ2 -norm, we have
+
+
+x − x2
+∇z J(x2 , y2 ) − ∇z J(x1 , y1 ) + ∇2z J(x1 , y1 ) 1
+y1 − y 2
+
+12
+
+h
+i 2
++ βx ∇x Q(xi , yi ; ξi ) − ∇x J(xi , yi )
+
+Z 1h
+∇2z J(x1 , y1 )
+=
+0
+
+0
+
+− ∇2z J
+(b)
+
+Z 1
+
+≤
+
+
+
+i 
+x1 − x 2
+dt
+x1 + t(x1 − x2 ), y1 + t(y1 − y2 )
+y1 − y2
+∇2z J(x1 , y1 )
+
+0
+
+− ∇2z J
+(c)
+
+
+
+
+x1 + t(x1 − x2 ), y1 + t(y1 − y2 )
+
+Z 1
+
+≤
+
+tLh
+0
+
+D
+= (1 − βx )2 ∥mcx,i−1 − ∇x J(xi−1 , yi−1 )∥2 + 2 (1 − βx )
+h
+× [mcx,i−1 − ∇x J(xi−1 , yi−1 )], (1 − βx ) ∇x J(xi−1 , yi−1 )
+
+(a)
+
+
+i 
+x1 − x 2
+− ∇2z J x1 + t(x2 − x1 ), y1 + t(y2 − y1 )
+dt
+y1 − y2
+Z 1 h
+(a)
+∇2z J(x1 , y1 )
+≤
+
+
+
+
+x1 − x 2
+y1 − y2
+
+
+
+x1 − x 2
+dt
+y1 − y2
+
+2
+
+dt
+
+Lh
+∥z1 − z2 ∥2
+(14)
+2
+where (a) follows from the triangle inequality of the ℓ2 -norm,
+(b) follows from the sub-multiplicative property of norms, and
+(c) follows from Assumption 4.
+≤
+
+Lemma 6. Under Assumptions 1 and 4, choosing βu ≤ 21
+(u = x or y), the following result holds for HCMM-1:
+h
+i
+E ∥mcu,i+1 − ∇u J(xi+1 , yi+1 )∥2 − ∥mcu,i − ∇u J(xi , yi )∥2
+
+ 4
+L2h
+xi+1 − xi
+c
+2
+≤ −βu E∥mu,i − ∇u J(xi , yi )∥ +
+E
+yi+1 − yi
+2βu
+
+
+xi+1 − xi
+yi+1 − yi
+
++ 2(1 − β)2 σh2 E
+
+− ∇x J(xi , yi ) + ∇2xx Q(xi , yi ; ξi )(xi − xi−1 )
+i
+h
++ ∇2xy Q(xi , yi ; ξi )(yi − yi−1 ) + βx ∇x Q(xi , yi ; ξi )
+h
+iE
+− ∇x J(xi , yi ) + (1 − βx ) ∇x J(xi−1 , yi−1 )
+− ∇x J(xi , yi ) + ∇2xx Q(xi , yi ; ξi )(xi − xi−1 )
+i
+h
++ ∇2xy Q(xi , yi ; ξi )(yi − yi−1 ) + βx ∇x Q(xi , yi ; ξi )
+i 2
+− ∇x J(xi , yi )
+(18)
+where (a) follows from expanding the squared term ∥a+b∥2 =
+∥a∥2 + 2⟨a, b⟩ + ∥b∥2 . Taking expectations of (18) over the
+sample ξi conditioned on F i and using Assumption 1, we
+obtain
+E[∥mcx,i − ∇x J(xi , yi )∥2 | F i ]
+≤ (1 − βx )2 ∥mcx,i−1 − ∇x J(xi−1 , yi−1 )∥2 +
+D
+2(1 − βx )2 mcx,i−1 − ∇x J(xi−1 , yi−1 ), ∇x J(xi−1 , yi−1 )
+− ∇x J(xi , yi ) + ∇2xx J(xi , yi )(xi − xi−1 )+
+E
+h
+h
+∇2xy J(xi , yi )(yi − yi−1 ) + E (1 − βx ) ∇x J(xi−1
+, yi−1 ) − ∇x J(xi , yi ) + ∇2xx Q(xi , yi ; ξi )(xi − xi−1 )
+i
+h
++ ∇2xy Q(xi , yi ; ξi )(yi − yi−1 ) + βx ∇x Q(xi , yi ; ξi )
+i 2
+i
+− ∇x J(xi , yi )
+| Fi
+(19)
+
+2
+
++ 2βu2 σ 2
+
+(15)
+
+Proof: The proof is similar for x and y. We focus on the xvariable. It is noted that if ∥mx,i ∥ ≤ N , we have mcx,i =
+mx,i , which leads to
+∥mcx,i − ∇x J(xi , yi )∥2 = ∥mx,i − ∇x J(xi , yi )∥2
+
+(16)
+
+(a)
+
+≤ ∥mcx,i−1 − ∇x J(xi−1 , yi−1 )∥ ∇x J(xi−1 , yi−1 )−
+
+On the other hand, if ∥mx,i ∥ ≥ N , we can show that
+∥mcx,i − ∇x J(xi , yi )∥2 ≤ ∥mx,i − ∇x J(xi , yi )∥2
+
+In the following, we will establish the bounds for the crossterm and the last squared-term, respectively. For the crossterm, we have
+D
+mcx,i−1 − ∇x J(xi−1 , yi−1 ), ∇x J(xi−1 , yi−1 ) − ∇x J(xi ,
+E
+yi ) + ∇2xx J(xi , yi )(xi − xi−1 ) + ∇2xy J(xi , yi )(yi − yi−1 )
+
+(17)
+
+using the argument from Lemma 3. Inserting the recursion of
+mx,i into ∥mx,i − ∇x J(xi , yi )∥2 , we get
+∥mcx,i − ∇x J(xi , yi )∥2
+≤ ∥mx,i − ∇x J(xi , yi )∥2
+h
+= (1 − βx ) mcx,i−1 + ∇2xx Q(xi , yi ; ξi )(xi − xi−1 )
+i
++ ∇2xy Q(xi , yi ; ξi )(yi − yi−1 ) + βx ∇x Q(xi , yi ; ξi )
+2
+
+− ∇x J(xi , yi )
+= (1 − βx )[mcx,i−1 − ∇x J(xi−1 , yi−1 )] + (1 − βx )
+h
+× ∇x J(xi−1 , yi−1 ) − ∇x J(xi , yi ) + ∇2xx Q(xi , yi ; ξi )
+i
+× (xi − xi−1 ) + ∇2xy Q(xi , yi ; ξi )(yi − yi−1 )
+
+∇x J(xi , yi ) + ∇2xx J(xi , yi )(xi − xi−1 ) + ∇2xy J(xi , yi )
+× (yi − yi−1 )
+
+(20)
+
+where (a) follows from the Cauchy–Schwarz inequality. From
+Lemma 5, we deduce that
+∇x J(xi−1 , yi−1 ) − ∇x J(xi , yi ) + ∇2xx J(xi , yi )(xi − xi−1 )
+2
+
++ ∇2xy J(xi , yi )(yi − yi−1 )
+
+ 
+
+∇x J(xi−1 , yi−1 )
+∇x J(xi , yi )
+=
+−
+0M2
+0M2
+ 2
+
+
+∇xx J(xi , yi ) ∇2xy J(xi , yi ) xi − xi−1
++
+yi − yi−1
+0M2 ×M1
+0M2 ×M2
+
+ 
+
+∇x J(xi−1 , yi−1 )
+∇x J(xi , yi )
+≤
+−
+∇y J(xi−1 , yi−1 )
+∇y J(xi , yi )
+
+2
+
+13
+
++
+
+ 2
+∇xx J(xi , yi )
+∇2yx J(xi , yi )
+
+
+
+∇2xy J(xi , yi ) xi − xi−1
+∇2yy J(xi , yi ) yi − yi−1
+
+2
+
+= ∇z J(xi−1 , yi−1 ) − ∇z J(xi , yi ) + ∇2z J(xi , yi )
+
+
+x − xi−1 2
+× i
+yi − yi−1
+
+
+L2h xi − xi−1 4
+≤
+yi − yi−1
+4
+
+(21)
+
+Therefore, the cross-term in (19) can be bounded as follows:
+D
+2(1 − βx )2 mcx,i−1 − ∇x J(xi−1 , yi−1 ), ∇x J(xi−1 , yi−1 )
+− ∇x J(xi , yi ) + ∇2xx J(xi , yi )(xi − xi−1 ) + ∇2xy J(xi , yi )
+E
+× (yi − yi−1 )
+≤ Lh (1 − βx )2 ∥mcx,i−1 − ∇x J(xi−1 , yi−1 )∥
+
+
+xi − xi−1 2
+×
+yi − yi−1
+(a)
+
+≤ βx (1 − βx )2 ∥mcx,i−1 − ∇x J(xi−1 , yi−1 )∥2
+
+
+L2h (1 − βx )2 xi − xi−1 4
++
+yi − yi−1
+4βx
+(22)
+2
+
+2
+
+where (a) follows from u⊤ v ≤ τ ∥u∥
++ ∥v∥
+2
+2τ and we choose
+τ = 2βx . On the other hand, for the squared term, we can
+bound it as follows:
+h
+h
+E (1 − βx ) ∇x J(xi−1 , yi−1 ) − ∇x J(xi , yi ) + ∇2xx Q(xi ,
+i
+yi ; ξi )(xi − xi−1 ) + ∇2xy Q(xi , yi ; ξi )(yi − yi−1 )
+h
+i 2
+i
++ βx ∇x Q(xi , yi ; ξi ) − ∇x J(xi , yi )
+| Fi
+h
+(a)
+≤ 2(1 − βx )2 E ∇x J(xi−1 , yi−1 ) − ∇x J(xi , yi )
++ ∇2xx Q(xi , yi ; ξi )(xi − xi−1 ) + ∇2xy Q(xi , yi ; ξi )
+i
+2
+× (yi − yi−1 ) | F i + 2βx2 E[∥∇x Q(xi , yi ; ξi )
+
+where (a) follows from the submultiplicative property of
+norms, and (b) follows from Assumption 1. Combining the
+results of (23) and (24), we obtain
+h
+h
+E (1 − βx ) ∇x J(xi−1 , yi−1 ) − ∇x J(xi , yi ) + ∇2xx Q(xi ,
+i
+yi ; ξi )(xi − xi−1 ) + ∇2xy Q(xi , yi ; ξi )(yi − yi−1 ) + βx
+h
+i 2
+i
+× ∇x Q(xi , yi ; ξi ) − ∇x J(xi , yi )
+| F i−1
+h
+≤2(1 − βx )2 E ∇x J(xi−1 , yi−1 ) − ∇x J(xi , yi )+
+2
+
+∇2xx J(xi , yi )(xi − xi−1 ) + ∇2xy J(xi , yi )(yi − yi−1 )
+
+
+i
+xi − xi−1 2
+| F i−1 + 2(1 − βx )2 σh2
++ 2βx2 σ 2
+yi − yi−1
+
+
+(a) (1 − β )2 L2
+xi − xi−1 4
+x
+h
++ 2(1 − βx )2 σh2
+≤
+yi − yi−1
+2
+
+
+xi − xi−1 2
+×
++ 2βx2 σ 2
+(25)
+yi − yi−1
+where (a) follows from (21). Finally, combining the results of
+(19), (22), (25), and taking expectation again, we obtain
+E∥mcx,i − ∇x J(xi , yi )∥2
+
+− ∇x J(xi , yi )∥2 | F i ]
+h
+(b)
+≤ 2(1 − βx )2 E ∇x J(xi−1 , yi−1 ) − ∇x J(xi , yi )
+
+≤(1 − βx )2 E∥mcx,i−1 − ∇x J(xi−1 , yi−1 )∥2 + βx (1 − βx )2
+L2 (1 − βx )2
+× E∥mcx,i−1 − ∇x J(xi−1 , yi−1 )∥2 + h
+4β
+
+ x
+
+
+xi − xi−1 4 (1 − βx )2 L2h
+xi − xi−1 4
+×E
+E
++
+yi − yi−1
+yi − yi−1
+2
+
+
+2
+xi − xi−1
++ 2(1 − βx )2 σh2 E
++ 2βx2 σ 2
+yi − yi−1
+
++ ∇2xx Q(xi , yi ; ξi )(xi − xi−1 ) + ∇2xy Q(xi , yi ; ξi )
+i
+2
+× (yi − yi−1 ) | F i + 2βx2 σ 2
+h
+(c)
+≤ 2(1 − βx )2 E ∇x J(xi−1 , yi−1 ) − ∇x J(xi , yi )+
+∇2xx J(xi , yi )(xi − xi−1 ) + ∇2xy J(xi , yi )(yi − yi−1 )
+
+and use Assumption 1. Similar to (21), we get
+h 
+
+∇2xx Q(xi , yi ; ξi ) − ∇2xx J(xi , yi ) (xi − xi−1 )+
+E
+i
+
+
+2
+∇2xy Q(xi , yi ; ξi ) − ∇2xy J(xi , yi ) (yi − yi−1 ) | F i
+
+
+h 
+xi − xi−1 2
+2
+2
+∇z Q(xi , yi ; ξi ) − ∇z J(xi , yi )
+≤E
+yi − yi−1
+i
+| Fi
+
+ 2 x − x  2
+h
+(a)
+i
+i−1
+2
+2
+∇z Q(xi , yi ; ξi ) − ∇z J(xi , yi )
+≤E
+yi − yi−1
+i
+| Fi
+
+
+(b)
+xi − xi−1 2
+≤σh2
+(24)
+yi − yi−1
+
+2
+
+i
+h 
+| F i + 2(1 − βx )2 E
+∇2xx Q(xi , yi ; ξi ) − ∇2xx J(xi ,
+
+
+
+yi ) (xi − xi−1 ) + ∇2xy Q(xi , yi ; ξi ) − ∇2xy J(xi , yi )
+i
+2
+× (yi − yi−1 ) | F i + 2βx2 σ 2
+(23)
+where (a) follows from Jensen’s inequality, (b) follows from
+Assumption 1, and in (c) we add and subtract the true Hessian
+
+L2
+≤ (1 − βx )E∥mcx,i−1 − ∇x J(xi−1 , yi−1 )∥2 + h
+2βx
+
+
+
+
+4
+xi − xi−1
+xi − xi−1
+×E
++ 2(1 − βx )2 σh2 E
+yi − yi−1
+yi − yi−1
+
+(a)
+
++ 2βx2 σ 2
+
+2
+
+(26)
+
+where (a) follows from (1 + βx )(1 − βx )2 ≤ 1 − βx and
+(1−βx )2 L2h
+L2
+≤ 4βhx . Moving
+parameter choice βx ≤ 12 such that
+2
+the E∥mcx,i−1 − ∇x J(xi−1 , yi−1 )∥2 to the LHS of (26), we
+arrive at (15).
+
+14
+
+Lf α2
+∥mcy,i ∥2
+2
+Adding the results (30)-(31) together and using the fact that
+J(xi , y o (xi )) ≥ J(xi , yi + αmcy,i ), we obtain
+≤ −J(xi , yi ) − ⟨∇y J(xi , yi ), αmcy,i ⟩ +
+
+Lemma 7. Under Assumptions 2.1 and 4, choosing the step
+size µy ≤ min{π1 , ν2 }, the following result holds for HCMM1:
+i
+h
+E ∥yi+1 − y o (xi+1 )∥2 − ∥yi − y o (xi )∥2
+νµy
+6µy
+E∥yi − y o (xi )∥2 − π1 µy E∥mcy,i ∥2 +
+4
+ν
+6κ2 µ2x
+c
+2
+c
+× E∥∇y J(xi , yi ) − my,i ∥ +
+E∥mx,i ∥2 (27)
+νµy
+
+≤−
+
+where π1 = 2Lf1+ν is a constant.
+Proof: Adding and subtracting y o (xi ) in ∥yi+1 −y o (xi+1 )∥2 ,
+we have
+∥yi+1 − y o (xi+1 )∥2
+
+(28)
+
+(a)
+
+4
+νµy
+)∥yi+1 − y o (xi )∥2 + (1 +
+)∥y o (xi+1 )
+4
+νµy
+− y o (xi )∥2
+
+≤ (1 +
+
+4
+νµy
+)∥yi+1 − y o (xi )∥2 + (1 +
+)µ2 κ2 ∥mcx,i ∥2
+4
+νµy x
+
+where (a) follows from the inequality ∥u + v∥2 ≤ (1 +
+τ )∥u∥2 + (1 + τ1 )∥v∥2 , and (b) follows from Lemma 1. For
+the term ∥yi+1 − y o (xi )∥2 , using the recursion for yi+1 , we
+deduce that
+∥yi+1 − y o (xi )∥2
+o
+
+2
+
+= ∥yi − y (xi )∥
+
+(29)
++ 2⟨yi − y (xi ), µy mcy,i ⟩ + µ2y ∥mcy,i ∥2
+
+o
+
+We proceed to bound the cross-term ⟨yi −y o (xi ), mcy,i ⟩. Note
+that J(x, y) is ν-strongly concave in y, thus we have
+J(xi , y o (xi ))
+ν
+≤ J(xi , yi ) + ⟨∇y J(xi , yi ), y (xi ) − yi ⟩ − ∥y o (xi ) − yi ∥2
+2
+o
+
+(a)
+
+≤ J(xi , yi ) + ⟨∇y J(xi , yi ) − mcy,i , y o (xi ) − yi − αmcy,i ⟩
+
++ ⟨mcy,i , y o (xi ) − yi − αmcy,i ⟩ + ⟨∇y J(xi , yi ), αmcy,i ⟩
+ν
+− ∥y o (xi ) − yi ∥2
+2
+(b)
+ν
+2
+≤ J(xi , yi ) + ∥∇y J(xi , yi ) − mcy,i ∥2 + ∥yi − y o (xi )
+ν
+8
+− αmcy,i ∥2 − α∥mcy,i ∥2 + ⟨mcy,i , y o (xi ) − yi ⟩
+ν
++ ⟨∇y J(xi , yi ), αmcy,i ⟩ − ∥yi − y o (xi )∥2
+2
+(c)
+2
+ν
+≤ J(xi , yi ) + ∥∇y J(xi , yi ) − mcy,i ∥2 + ∥yi − y o (xi )∥2
+ν
+4
+να2
+c
+2
+c
+2
+c
+o
++
+∥my,i ∥ − α∥my,i ∥ + ⟨my,i , y (xi ) − yi ⟩
+4
+ν
++ ⟨∇y J(xi , yi ), αmcy,i ⟩ − ∥yi − y o (xi )∥2
+(30)
+2
+where in (a) we add and subtract mcy,i , αmcy,i (α is a constant)
+1
+into the cross-term, (b) follows from u⊤ v ≤ τ2 ∥u∥2 + 2τ
+∥v∥2
+and we choose τ = ν4 for the first cross-term, and in (c) we use
+Jensen’s inequality. By Assumption 4, −J(x, y) in Lf -smooth
+in y for a given x, therefore we have
+− J(xi , yi + αmcy,i )
+
+2
+Lf α2
++ να4 = − 2Lf1+ν ≜ −π1 . For the coefficient −α +
+2
+Lf α2
+να2
+2 + 4 , we can verify that it is is negative in the interval
+α ∈ (0, 2Lf4+ν ). Inserting the results of (32) and (29) into
+
+(28), we obtain
+
+≤ (1 +
+
+(b)
+
+⟨mcy,i , yi − y o (xi )⟩
+(32)
+2
+ν
+≤ ∥∇y J(xi , yi ) − mcy,i ∥2 − ∥yi − y o (xi )∥2 + (−α
+ν
+4
+να2
+Lf α2
+c
+2
++
+)∥my,i ∥
++
+2
+4
+ν
+(a) 2
+= ∥∇y J(xi , yi ) − mcy,i ∥2 − ∥yi − y o (xi )∥2 − π1 ∥mcy,i ∥2
+ν
+4
+where (a) is obtained by setting α = 2Lf2+ν to get −α +
+
+(31)
+
+∥yi+1 − y o (xi+1 )∥2
+νµy
+νµy h
+) (1 −
+)∥yi − y o (xi )∥2 + µ2y ∥mcy,i ∥2
+≤ (1 +
+4
+2
+i
+4µy
+∥∇y J(xi , yi ) − mcy,i ∥2 − 2π1 µy ∥mcy,i ∥2 + (1
++
+ν
+4
+)µ2 κ2 ∥mcx,i ∥2
++
+νµy x
+νµy
+νµy
+≤ (1 −
+)∥yi − y o (xi )∥2 + (1 +
+)(−2π1 µy + µ2y )
+4
+4
+νµy 4µy
+)
+∥∇y J(xi , yi ) − mcy,i ∥2
+× ∥mcy,i ∥2 + (1 +
+4
+ν
+4
++ (1 +
+)µ2 κ2 ∥mcx,i ∥2
+(33)
+νµy x
+We choose the step size µy such that
+νµy
+1
+2
+≤ =⇒ µy ≤
+4
+2
+ν
+(s1) − 2π1 µy + µ2y ≤ −π1 µy =⇒ µy ≤ π1
+2
+2
+(s3) 1 ≤
+=⇒ µy ≤
+νµy
+ν
+(s1)
+
+where (s3) implies 1 + νµ4 y ≤ νµ6 y . Then, relation (33) can
+be simplified into
+∥yi+1 − y o (xi+1 )∥2
+6µy
+νµy
+)∥yi − y o (xi )∥2 − π1 µy ∥mcy,i ∥2 +
+≤ (1 −
+4
+ν
+6µ2x κ2
+c
+2
+c
+2
+× ∥∇y J(xi , yi ) − my,i ∥ +
+∥mx,i ∥
+(34)
+νµy
+Moving ∥yi − y o (xi )∥2 to the LHS of (34) and taking
+expectations, we arrive at (27).
+In Lemmas 6 and 7, we established the descent relation
+for certain incremental terms. These relations are useful for
+establishing the descent relation for Ωi .
+A PPENDIX B
+BASIC L EMMAS FOR N ONCONVEX -PL R ISK F UNCTIONS
+Lemma 8 ( [52]). Under Assumptions 2.2 and 4, if −J(x, y)
+is Lf -smooth over the block variable z = cat{x, y} and ν-PL
+in y for any fixed x, then:
+
+15
+
+The primal objective P (x) is L2 ≜ (Lf + κL2 f )-smooth
+and
+∇P (x) = ∇x J(x, y o (x))
+(35)
+
+•
+
+L
+
+where κ ≜ νf is the condition number and y o (x) is a
+maximum point of J(x, y) for a fixed x, i.e, y o (x) ∈
+argmaxy J(x, y).
+• J(x, y) satisfies the quadratic growth property in y for
+any fixed x, i.e.,
+ν
+max J(x, y) − J(x, y) ≥ ∥y − y o (x)∥2 , ∀ y (36)
+y
+2
+Lemma 9. Under Assumptions 2.2 and 4, the following result
+holds for HCMM-1:
+E[P (xi+1 ) − P (xi )]
+µx
+µx
+(1 − L2 µx )E∥mcx,i ∥2
+≤ − E∥∇P (xi )∥2 −
+2
+2
+2µx L2f
++
+E∆i + µx E∥∇x J(xi , yi ) − mcx,i ∥2
+ν
+
+(a)
+
+µy
+µy
+≤ −J(xi+1 , yi ) −
+∥∇y J(xi+1 , yi )∥2 −
+∥mcy,i ∥2
+2
+2
+µy
++
+∥∇y J(xi+1 , yi ) − ∇y J(xi , yi ) + ∇y J(xi , yi )
+2
+Lf µ2y
+∥mcy,i ∥2
+− mcy,i ∥2 +
+2
+(b)
+µy
+≤ −J(xi+1 , yi ) −
+∥∇y J(xi+1 , yi )∥2
+2
+µy
+(1 − Lf µy )∥mcy,i ∥2 + µy µ2x L2f ∥mcx,i ∥2
+−
+2
++ µy ∥∇y J(xi , yi ) − mcy,i ∥2
+(40)
+where (a) is derived by rewriting the cross-term into squared
+terms; (b) follows from Jensen’s inequality and Lf -smooth
+assumption. By the definition of ν-PL function, we have
+−∥∇y J(xi+1 , yi )∥2 ≤ −2ν(P (xi+1 ) − J(xi+1 , yi )) (41)
+Adding P (xi+1 ) on both sides of (40), we can deduce that
+
+(37)
+
+where ∆i ≜ P (xi ) − J(xi , yi ) is the optimality gap for the
+y-variable for a fixed xi .
+Proof: Because P (x) is L2 -smooth, we get
+
+P (xi+1 ) − J(xi+1 , yi+1 )
+≤ (1 − νµy )(P (xi+1 ) − J(xi+1 , yi ))
+µy
+−
+(1 − Lf µy )∥mcy,i ∥2 + µy µ2x L2f ∥mcx,i ∥2
+2
++ µy ∥∇y J(xi , yi ) − mcy,i ∥2
+≤ (1 − νµy )(P (xi+1 ) − P (xi ) + P (xi ) − J(xi , yi )
+
+P (xi+1 )
+
++ J(xi , yi ) − J(xi+1 , yi ))
+µy
+(1 − Lf µy )∥mcy,i ∥2 + µy µ2x L2f ∥mcx,i ∥2
+−
+2
++ µy ∥∇y J(xi , yi ) − mcy,i ∥2
+
+L2 µ2x
+∥mcx,i ∥2
+≤ P (xi ) − µx ⟨∇P (xi ), mcx,i ⟩ +
+
+2
+µx
+µx
+∥∇P (xi )∥2 −
+∥mcx,i ∥2
+2
+2
+L2 µ2x
+µx
+c
+2
+∥∇P (xi ) − mx,i ∥ +
+∥mcx,i ∥2
++
+2
+2
+µx
+µx
+≤ P (xi ) −
+∥∇P (xi )∥2 −
+(1 − L2 µx )∥mcx,i ∥2
+2
+2
++ µx L2f ∥yi − y o (xi )∥2 + µx ∥∇x J(xi , yi ) − mcx,i ∥2
+
+≤ P (xi ) −
+
+(a)
+
+≤ P (xi ) −
++
+
+µx
+µx
+∥∇P (xi )∥2 −
+(1 − L2 µx )∥mcx,i ∥2
+2
+2
+
+2µx L2f
+(P (xi ) − J(xi , yi )) + µx ∥∇x J(xi , yi ) − mcx,i ∥2
+ν
+(38)
+
+where (a) follows from the quadratic growth property of ν-PL
+function. Taking expectation, moving P (xi ) into the left hand
+side and denoting ∆i ≜ P (xi ) − J(xi , yi ), we get (37).
+Lemma 10. Under Assumptions 2.2 and 4, choosing step size
+2
+1
+µy ≤ min{ (Lf2κ
++L2 ) , ν }, the optimality gap ∆i ≜ P (xi ) −
+J(xi , yi ) produced by running HCMM-1 satisfies
+E[∆i+1 − ∆i ]
+νµy
+2κ2 µ2x
+µy
+≤−
+E∆i +
+E∥mcx,i ∥2 −
+(1 − Lf µy )E∥mcy,i ∥2
+2
+µy
+2
++ µy µ2x L2f E∥mcx,i ∥2 + µy E∥∇y J(xi , yi ) − mcy,i ∥2
+(39)
+
+(42)
+
+Note that −J(·, yi ) is Lf -smooth and P (x) is L2 -smooth,
+adding their associated inequality together, we get
+P (xi+1 ) − J(xi+1 , yi )
+≤ P (xi ) − J(xi , yi ) + ⟨∇P (xi ) − ∇x J(xi , yi ), xi+1 − xi ⟩
+(Lf + L2 )µ2x
++
+∥mcx,i ∥2
+2
+(a)
+µy L2f
+≤ P (xi ) − J(xi , yi ) +
+∥yi − y o (xi )∥2
+4κ2
+κ2 µ2x
+(Lf + L2 )µ2x
++
+∥mcx,i ∥2 +
+∥mcx,i ∥2
+(43)
+µy
+2
+2
+
+2
+
+where (a) follows from u⊤ v ≤ τ ∥u∥
++ ∥v∥
+2
+2τ and we choose
+2
+(Lf +L2 )µ2x
+κ2 µ2x
+µy
+τ = 2κ2 . Choosing
+≤
+⇒
+µy ≤ (L22κ
+2
+µy
++Lf ) and
+using the quadratic growth property of the ν-PL function, we
+get
+P (xi+1 ) − P (xi ) + J(xi , yi ) − J(xi+1 , yi )
+µy L2f
+2κ2 µ2x
+≤
+∆
++
+∥mcx,i ∥2
+i
+2κ2 ν
+µy
+µy ν
+2κ2 µ2x
+≤
+∆i +
+∥mcx,i ∥2 (κ = Lf /ν)
+2
+µy
+
+(44)
+
+Proof: Because −J(xi+1 , ·) is Lf -smooth, we have
+
+where we denote ∆i ≜ P (xi ) − J(xi , yi ). Combining above
+results with (42), we have
+
+− J(xi+1 , yi+1 )
+
+∆i+1
+
+≤ −J(xi+1 , yi ) − µy ⟨∇y J(xi+1 , yi ), mcy,i ⟩ +
+
+Lf µ2y
+2
+
+∥mcy,i ∥2
+
+
+
+µy ν
+2κ2 µ2x
+≤ (1 − νµy ) (1 +
+)∆i +
+∥mcx,i ∥2
+2
+µy
+
+16
+
+µy
+(1 − Lf µy )∥mcy,i ∥2 + µy µ2x L2f ∥mcx,i ∥2
+2
++ µy ∥∇y J(xi , yi ) − mcy,i ∥2
+
+−
+
+νµy
+2κ2 µ2x
+µy
+)∆i +
+∥mcx,i ∥2 −
+(1 − Lf µy )∥mcy,i ∥2
+2
+µy
+2
++ µy µ2x L2f ∥mcx,i ∥2 + µy ∥∇y J(xi , yi ) − mcy,i ∥2
+(45)
+
+(a)
+
+≤ (1 −
+
+µ ν
+
+µ ν
+
+∥∇P (xi )∥ 8∥mx,i − ∇P (xi )∥
++
+3
+3
+(a)
+∥∇P (xi )∥ 8∥mx,i − ∇x J(xi , yi )∥
+≤ −
++
+3
+3
+8∥∇x J(xi , yi ) − ∇P (xi )∥
++
+3
+(b)
+∥∇P (xi )∥
+≤−
++ 3∥mx,i − ∇x J(xi , yi )∥
+3
++ 3Lf ∥yi − y o (xi )∥
+≤−
+
+µ2 ν 2
+
+where (a) follows from (1−νµy )(1+ 2y ) = 1− 2y − y2 ≤
+µ ν
+1 − 2y and µy ≤ ν1 . Moving ∆i to the left-hand side and
+taking expectations, the proof is completed.
+Lemma 11. Under Assumptions 2.2, and 4, the following
+result holds for HCMM-2:
+
+(50)
+
+where (a) follows from triangle inequality and (b) follows
+from Lf -smooth property of J(x, y). Putting these results
+together, we arrive at (46).
+
+P (xi+1 )
+µx ∥∇P (xi )∥
++ 3µx ∥mx,i − ∇x J(xi , yi )∥
+3
+L2 µ2x
++ 3µx Lf ∥yi − y o (xi )∥ +
+(46)
+2
+Proof: P (x) is L2 -smooth, thus
+≤ P (xi ) −
+
+Lemma 12. Under Assumptions 1 and 4, choosing βu ≤
+1(u = x or y) and µx ≤ µy , the following result holds for
+HCMM-2:
+T −1
+
+1 X
+E∥mu,i − ∇u J(xi , yi )∥
+T i=0
+
+P (xi+1 )
+L2
+∥xi+1 − xi ∥2
+2
+L2 µ2x
+mx,i
+⟩+
+(47)
+≤ P (xi ) − µx ⟨∇P (xi ),
+∥mx,i ∥
+2
+
+≤
+
+≤ P (xi ) + ⟨∇P (xi ), xi+1 − xi ⟩ +
+
+For the cross-term, we can bound it by considering two cases:
+Case 1: ∥∇P (xi )∥ ≤ 2∥mx,i − ∇P (xi )∥
+mx,i
+− ⟨∇P (xi ),
+⟩
+∥mx,i ∥
+(a)
+
+≤ ∥∇P (xi )∥
+∥∇P (xi )∥ 4∥∇P (xi )∥
+≤−
++
+3
+3
+∥∇P (xi )∥ 8∥mx,i − ∇P (xi )∥
+≤−
++
+(48)
+3
+3
+where (a) follows from the Cauchy-Schwarz inequality.
+Case 2: ∥∇P (xi )∥ ≥ 2∥mx,i − ∇P (xi )∥
+mx,i
+− ⟨∇P (xi ),
+⟩
+∥mx,i ∥
+D
+mx,i − ∇P (xi ) + ∇P (xi ) E
+= − ∇P (xi ),
+∥mx,i ∥
+∥P (xi )∥2 D
+mx,i − ∇P (xi ) E
+=−
+− ∇P (xi ),
+∥mx,i ∥
+∥mx,i ∥
+(a)
+∥∇P (xi )∥2
+∥∇P (xi )∥∥mx,i − ∇P (xi )∥
+≤ −
++
+∥mx,i ∥
+∥mx,i ∥
+(b)
+∥∇P (xi )∥2
+≤−
+2∥mx,i ∥
+(c)
+∥∇P (xi )∥
+≤−
+(49)
+3
+where (a) follows from the Cauchy-Schwarz inequality, (b)
+follows from ∥∇P (xi )∥ ≥ 2∥mx,i − ∇P (xi )∥ and (c)
+follows from ∥mx,i ∥ ≤ ∥mx,i − ∇P (xi )∥ + ∥∇P (xi )∥ ≤
+3
+2 ∥∇P (xi )∥. In both cases, we have
+mx,i
+− ⟨∇P (xi ),
+⟩
+∥mx,i ∥
+
+p
+Lh µ2y
+σ
+2µy σh
++
++ √
++ σ βu
+T βu
+βu
+βu
+
+(51)
+
+Proof: Inserting the expression of mx,i into mx,i −
+∇x J(xi , yi ), we get the following expression:
+mx,i − ∇x J(xi , yi )
+(52)
+h
+=(1 − βx ) mx,i−1 − ∇x J(xi−1 , yi−1 ) + ∇x J(xi−1 , yi−1 )
+− ∇x J(xi , yi ) + ∇2xx J(xi , yi )(xi − xi−1 ) + ∇2xy J(xi , yi )
+
+
+× (yi − yi−1 ) + ∇2xx Q(xi , yi ; ξi ) − ∇2xx J(xi , yi )
+
+
+× (xi − xi−1 ) + ∇2xy Q(xi , yi ; ξi ) − ∇2xy J(xi , yi )
+i
+
+
+× (yi − yi−1 ) + βx ∇x Q(xi , yi ; ξi ) − ∇x J(xi , yi )
+For notational convenience, we define
+f
+mx,i ≜ mx,i − ∇x J(xi , yi )
+Zx,i ≜ ∇x J(xi−1 , yi−1 ) − ∇x J(xi , yi ) + ∇2xx J(xi , yi )
+× (xi − xi−1 ) + ∇2xy J(xi , yi )(yi − yi−1 )
+
+
+Wx,i ≜ ∇2xx Q(xi , yi ; ξi ) − ∇2xx J(xi , yi ) (xi − xi−1 )
+
+
++ ∇2xy Q(xi , yi ; ξi ) − ∇2xy J(xi , yi ) (yi − yi−1 )
+sx,i ≜ ∇x Q(xi , yi ; ξi ) − ∇x J(xi , yi )
+Then we can rewrite the expression (52) as
+f
+mx,i = (1 − βx )(f
+mx,i−1 + Zx,i + Wx,i ) + βx sx,i
+
+(53)
+
+Iterating (53) from i to 0, we get
+fx,i =(1 − βx )i f
+m
+mx,0 +
+
+i
+X
+
+(1 − βx )j Zx,i−j+1
+
+j=1
+
++
+
+i
+X
+j=1
+
+(1 − βx )j Wx,i−j+1 + βx
+
+i−1
+X
+(1 − βx )j sx,i−j
+j=0
+
+(54)
+
+17
+
+Taking the ℓ2 -norm of (54) and using the triangle inequality,
+we get
+i
+X
+(1 − βx )j Zx,i−j+1
+
+∥f
+mx,i ∥ = (1 − βx )i ∥f
+mx,0 ∥ +
+|
+{z
+}
+|
+i
+X
+
+ED
+s
+
+j=1
+
+A
+
++
+
+{z
+
+j=1
+
+i−1
+X
+
+≤ βx σ
+
+}
+
+B
+
+(1 − βx )j Wx,i−j+1 + βx
+{z
+
+}
+
+C
+
+|
+
+{z
+
+E∥f
+mx,i ∥ ≤ (1 − βx )i σ +
+
+}
+
+D
+
+(55)
+Setting mx,0
+=
+∇x Q(x0 , y0 ; ξ0 ) and
+∇y Q(x0 , y0 ; ξ0 ), we can bound EA as
+√
+EA = E A2
+q
+(a)
+≤ (1 − βx )i E∥mx,0 − ∇x J(x0 , y0 )∥2
+
+my,0
+
+j=1
+
+Lh µ2y
+βx
+
+(58)
+
+EC
+≤ E∥
+
+(1 − βx ) Wx,i−j+1 ∥
+
+≤
+
+(63)
+
+2∥y0 − y o (x0 )∥
+6∆0
++
+T
+µy νT
+T
+−1
+X
+18
+30L2
++
+∥∇y J(xi , yi ) − my,i ∥ + (
++ 2)µy
+νT i=0
+ν
+
+(1 − βx )2j E∥Wx,i−j+1 ∥2
+
+j=1
+
+v
+u
+X
+(c) u i
+≤ t (1 − βx )2j 2µ2y σh2
+j=1
+
+s
+≤ 2µy σh
+(d) 2µ σ
+y h
+
+Lf µ2y
+my,i
+⟩+
+∥my,i ∥
+2
+(a)
+µy ∥∇y J(xi+1 , yi )∥
+≤ −J(xi+1 , yi ) −
+3
+8µy ∥∇y J(xi+1 , yi ) − my,i ∥ Lf µ2y
++
++
+3
+2
+(b)
+µy ν∥yi − y o (xi+1 )∥
+≤ −J(xi+1 , yi ) −
+3
+8µy ∥∇y J(xi+1 , yi ) − ∇y J(xi , yi )∥
++
+3
+8µy ∥∇y J(xi , yi ) − my,i ∥ Lf µ2y
++
++
+3
+2
+o
+(c)
+µy ν∥yi − y (xi+1 )∥ 8Lf µy µx
+≤ −J(xi+1 , yi ) −
++
+3
+3
+2
+8µy ∥∇y J(xi , yi ) − my,i ∥ Lf µy
++
++
+(64)
+3
+2
+≤ −J(xi+1 , yi ) − ⟨∇y J(xi+1 , yi ), µy
+
+v
+
+βx
+
+T −1
+
+− J(xi+1 , yi+1 )
+
+j=1
+
+≤ √
+
+Lemma 13. Under Assumptions 2.2 and 4, choosing µx ≤
+µ
+min{µy , 6κy }, the following result holds for HCMM-2:
+
+Proof: Because −J(x, y) is Lf -smooth, we have
+
+v
+u
+i
+X
+(a) u
+(1 − βx )j Wx,i−j+1 ∥2
+≤ tE∥
+
+≤t
+
+≤
+
+where ∆0 = P (x0 ) − J(x0 , y0 ).
+j
+
+j=1
+
+u i
+(b) uX
+
+p
+Lh µ2y
+σ
+2µy σh
++ σ βx
+(62)
++
++ √
+T βx
+βx
+βx
+PT −1
+where (a) follows from i=0 (1 − βx )i = (1 − βx )0 (1 − (1 −
+))/(1 − (1 − βx )) ≤ 1/βx The result holds similarly for
+βxTP
+T −1
+1
+my,i ∥.
+i=0 E∥f
+T
+(a)
+
+1 X
+∥yi − y o (xi )∥
+T i=0
+
+For EC, we have
+
+i
+X
+
+T −1
+
+T −1
+
+We then bound B as
+(1 − βx )j ∥Zx,i−j+1 ∥ ≤
+
+(61)
+
+p
+Lh µ2y
+2µy σh
+1 X
+(1 − βx )i σ +
++ √
++ σ βx
+≤
+T i=0
+βx
+βx
+
+where (a) follows from Jensen’s inequality for concave function. Using (21) and µx ≤ µy , we have
+
+
+Lh xi−j+1 − xi−j 2
+∥Zx,i−j+1 ∥ ≤
+≤ Lh µ2y
+(57)
+yi−j+1 − yi−j
+2
+
+B≤
+
+p
+Lh µ2y
+2µy σh
++ √
++ σ βx
+βx
+βx
+
+1 X
+E∥f
+mx,i ∥
+T i=0
+
+(56)
+
+i
+X
+
+(60)
+
+Averaging (61) over iterations, we get
+
+=
+
+≤ (1 − βx )i
+q
+× E(∥mx,0 − ∇x J(x0 , y0 )∥2 + ∥my,0 − ∇y J(x0 , y0 )∥2 )
+≤ (1 − βx )i σ
+
+p
+1
+≤ σ βx
+2
+1 − (1 − βx )
+
+Finally, it holds that ∀i ≥ 0
+
+(1 − βx )j sx,i−j
+
+j=0
+
+|
+
+and use Assumption 1, and in (d) we choose βx ≤ 1. Similarly,
+we can bound ED as
+
+1
+1 − (1 − βx )2
+(59)
+
+where (a) is due to Jensen’s inequality, in (b) we expand the
+squared norm and eliminate the cross-term using the fact that
+{ξi } is independent over iterations, in (c) we choose µx ≤ µy
+
+18
+
+where (a) is derived using a similar analysis to Lemma 11,
+(b) is due to the triangle inequality, and
+∥∇y J(xi+1 , yi )∥
+q
+≥ 2ν(max J(xi+1 , y) − J(xi+1 , yi )) (PL definition)
+y
+p
+2
+≥ ν ∥yi − y o (xi+1 )∥2 (Quadratic growth)
+≥ ν∥yi − y o (xi+1 )∥
+
+(65)
+
+(c) of (64) is due to Lf -smooth assumption. For simplicity,
+we denote ∆i ≜ P (xi ) − J(xi , yi ). Adding P (xi+1 ) to both
+sides of (64) and choosing µx ≤ µy , we deduce that
+∆i+1
+
+9∥∇y J(xi , yi ) − my,i ∥ 15L2
++
+µy
+ν
+ν
+Furthermore, we have
++
+
+(69)
+
+∥yi+1 − y o (xi+1 )∥
+µy my,i
+= ∥yi +
+− y o (xi+1 )∥
+∥my,i ∥
+≤ ∥yi − y o (xi+1 )∥ + µy
+3(∆i − ∆i+1 ) 3µx κ
++
+∥yi − y o (xi )∥
+≤
+µy ν
+µy
+9∥∇y J(xi , yi ) − my,i ∥
+15L2
++
++(
++ 1)µy
+ν
+ν
+
+(70)
+
+µ
+
+µy ν∥yi − y o (xi+1 )∥
+≤ P (xi+1 ) − J(xi+1 , yi ) −
+3
+8µy ∥∇y J(xi , yi ) − my,i ∥
++
++ 4Lf µ2y
+3
+
+(a)
+
+(b)
+
+≤ P (xi+1 ) − J(xi , yi ) + J(xi , yi ) − J(xi+1 , yi ) + P (xi )
+µy ν∥yi − y o (xi+1 )∥
+− P (xi ) −
+3
+8µy ∥∇y J(xi , yi ) − my,i ∥
++
++ 4Lf µ2y
+3
+≤ ∆i + P (xi+1 ) − P (xi ) + J(xi , yi ) − J(xi+1 , yi )
+µy ν∥yi − y o (xi+1 )∥ 8µy ∥∇y J(xi , yi ) − my,i ∥
+−
++
+3
+3
++ 4Lf µ2y
+(66)
+where (a) is due to µx ≤ µy , in (b) we add and subtract J(xi , yi ) and P (xi ). Because P (x) is L2 -smooth and
+−J(·, yi ) is L2 -smooth, for P (xi+1 ) − P (xi ) + J(xi , yi ) −
+J(xi+1 , yi ), we can bound it as follows
+P (xi+1 ) − J(xi+1 , yi )
+≤ P (xi ) − J(xi , yi ) + ⟨∇P (xi ) − ∇x J(xi , yi ), xi+1 − xi ⟩
+(L2 + Lf )µ2x
++
+2
+(a)
+
+≤ P (xi ) − J(xi , yi ) + ∥∇P (xi ) − ∇x J(xi , yi )∥∥xi+1 − xi ∥
+(L2 + Lf )µ2x
++
+2
+(b)
+(L2 + Lf )µ2x
+≤ P (xi ) − J(xi , yi ) + Lf µx ∥yi − y o (xi )∥ +
+2
+(67)
+where (a) and (b) follows from Cauchy-Schwarz inequality
+and Lf -smooth property, respectively. Combining the above
+results with (66), and using the fact that L2 > Lf , µy ≥ µx
+we get
+∆i+1
+µy ν∥yi − y o (xi+1 )∥
+3
++ 3µy ∥∇y J(xi , yi ) − my,i ∥ + 5L2 µ2y
+(68)
+
+≤ ∆i + µx Lf ∥yi − y o (xi )∥ −
+
+Therefore,
+∥yi − y o (xi+1 )∥
+3(∆i − ∆i+1 ) 3µx κ
+≤
++
+∥yi − y o (xi )∥
+µy ν
+µy
+
+Choosing 3µµxy κ ≤ 12 → µx ≤ 6κy , we have
+∥yi+1 − y o (xi+1 )∥
+≤ ∥yi − y o (xi )∥ − ∥yi+1 − y o (xi+1 )∥ +
+
+6(∆i − ∆i+1 )
+µy ν
+
+30L2
+18∥∇y J(xi , yi ) − my,i ∥
++(
++ 2)µy
+(71)
+ν
+ν
+Averaging the above inequality over iterations and telescoping
+the terms regarding ∥yi − y o (xi )∥ and ∆i , we arrive at (63).
++
+
+A PPENDIX C
+PROOF OF THEOREM 1 FOR HCMM-1
+Subtracting Ωi from Ωi+1 , we get
+Ωi+1 − Ωi
+h
+
+
+=E P (xi+1 ) − P (xi ) + η ∥y o (xi+1 ) − yi+1 ∥2 − ∥y o (xi )
+
+
+− yi ∥2 + γ ∥mcx,i+1 − ∇x J(xi+1 , yi+1 )∥2 − ∥mcx,i
+
+
+− ∇x J(xi , yi )∥2 + γ ∥mcy,i+1 − ∇y J(xi+1 , yi+1 )∥2
+i
+− ∥mcy,i − ∇y J(xi , yi )∥2
+"
+
+(a)
+≤ E µx L2f ∥y o (xi ) − yi ∥2 + µx ∥∇x J(xi , yi ) − mcx,i ∥2
+
+ νµ
+µx
+y
+∥mcx,i ∥2 + η −
+∥yi − y o (xi )∥2
+4
+4
+6µy
+− π1 µy ∥mcy,i ∥2 +
+∥∇y J(xi , yi ) − mcy,i ∥2
+ν
+
+
+6κ2 µ2x
++
+∥mcx,i ∥2 + γ − βx ∥mcx,i − ∇x J(xi , yi )∥2
+νµy
+L2
+L2
+− βy ∥mcy,i − ∇y J(xi , yi )∥2 + ( h + h )
+2βx
+2βy
+
+
+4
+xi+1 − xi
+×
++ 2((1 − βx )2 + (1 − βy )2 )σh2
+yi+1 − yi
+#
+
+
+
+xi+1 − xi 2
+×
++ 2(βx2 + βy2 )σ 2
+(72)
+yi+1 − yi
+−
+
+where (a) follows from Lemmas 4-7. For brevity, we choose
+βx = βy = β and denote
+e
+bi ≜ ∥y o (xi ) − yi ∥2
+
+(κ = Lf /ν)
+
+f
+mcx,i ≜ ∥∇x J(xi , yi ) − mcx,i ∥2
+f
+mcy,i ≜ ∥∇y J(xi , yi ) − mcy,i ∥2
+
+(73)
+(74)
+(75)
+
+19
+
+Thus, relation (72) can be rewritten as
+
+µx
+µ2
+4Cσh2 µ2x
+2CL2h N12 µ4x 
++ 30κ4 x +
++
+∥mcx,i ∥2
+4
+µy
+µy
+βµy
+5π1 µy L2f
+2CL2h N12 µ3y
++ (−
++ 4Cσh2 µy +
+)∥mcy,i ∥2
+ν
+β
+i
++ 4γβ 2 σ 2
+(82)
++
+
+Ωi+1 − Ωi
+h
+
+
+ 6ηµ
+ηµy ν e
+y
+=E µx L2f −
+bi + µx − γβ f
+mcx,i +
+4
+ν
+
+ µ
+6κ2 ηµ2x 
+x
+∥mcx,i ∥2 − π1 ηµy
+− γβ f
+mcy,i + −
++
+4
+νµy
+
+ 4
+L2h γ xi+1 − xi
+c
+2
++ 4(1 − β)2 γσh2
+× ∥my,i ∥ +
+yi+1 − yi
+β
+#
+
+ 2
+xi+1 − xi
+2 2
++ 4γβ σ
+(76)
+×
+yi+1 − yi
+where
+
+
+
+−
+
+We further choose
+(s3)
+(s4)
+(s5)
+
+
+
+xi+1 − xi
+yi+1 − yi
+
+
+xi+1 − xi
+yi+1 − yi
+
+2
+
+= µ2x ∥mcx,i ∥2 + µ2y ∥mcy,i ∥2
+4
+
+(s6)
+
+(83)
+(84)
+(85)
+(86)
+
+so that (82) can be written as
+
+2
+
+= µ2x ∥mcx,i ∥2 + µ2y ∥mcy,i ∥2
+≤ 2µ4x ∥mcx,i ∥4 + 2µ4y ∥mcy,i ∥4
+
+√
+2CL2h N12 µ3y
+σh 2β
+≤ 4Cσh2 µy =⇒ µy ≤
+β
+Lh N1
+2
+5π1 µy L2f
+5π
+L
+1
+f
+≥ 8Cσh2 µy =⇒ C ≤
+ν
+8νσh2
+r
+Cβ
+Cβ
+µy −
+≤ −µy =⇒ µy ≤
+µy
+2
+r
+Cβ
+Cβ
+30µy κ2 ≤
+=⇒ µy ≤
+µy
+30κ2
+
+(77)
+
+Therefore, choosing β < 1, relation (76) can be rewritten as
+Ωi+1 − Ωi
+
+
+ 6ηµ
+
+(a) h
+ηµy ν e
+y
+≤ E µx L2f −
+bi + µx − γβ f
+mcx,i +
+− γβ
+4
+ν
+ µ
+
+6κ2 ηµ2x
+x
+c
+2 2
+c
+fy,i + −
+×m
++
++ 4σh µx γ ∥mx,i ∥2
+4
+νµy
+2L2h γµ4x
+∥mcx,i ∥4
++ (−π1 ηµy + 4σh2 µ2y γ)∥mcy,i ∥2 +
+β
+i
+2L2h γµ4y
+∥mcy,i ∥4 + 4γβ 2 σ 2
++
+(78)
+β
+Due to the clipping procedure, we have ∥mcx,i ∥ ≤ N1 =⇒
+∥mcx,i ∥4 ≤ N12 ∥mcx,i ∥2 . Choosing µx ≤ µy , we obtain
+Ωi+1 − Ωi
+
+
+
+ 6ηµ
+h
+ηµy ν e
+y
+fcx,i +
+bi + µy − γβ m
+− γβ
+≤E µy L2f −
+4
+ν
+ µ
+6κ2 ηµ2x
+2L2h N12 γµ4x 
+x
+c
+2 2
+fy,i + −
+×m
++
++ 4σh µx γ +
+4
+νµy
+β
+4
+2 2
+γµ
+2L
+N
+y
+h 1
+)∥mcy,i ∥2
+× ∥mcx,i ∥2 + (−π1 µy η + 4σh2 µ2y γ +
+β
+i
++ 4γβ 2 σ 2
+(79)
+
+Ωi+1 − Ωi
+h µy L2
+µ
+µ2
+x
+fe
+fcx,i −
+bi − µ y m
+− 30κ4 x −
+≤E −
+4
+4
+µy
+i
+2CL2h N12 µ4x 
+4Cσh2 µ2x
+∥mcx,i ∥2 + 4γβ 2 σ 2
+−
+µy
+βµy
+
+where C is a constant to be determined. Substituting the
+expressions of η, γ into (79), we obtain
+Ωi+1 − Ωi
+
+
+h µy L2
+Cβ  c
+Cβ  c
+fe
+fx,i + 30µy κ2 −
+fy,i
+≤E −
+bi + µy −
+m
+m
+4
+µy
+µy
+
+(88)
+
+Next, we deduce a step size condition to ensure that
+µx
+µ2
+4Cσh2 µ2x
+2CL2h N12 µ4x
+µx
+− 30κ4 x −
+−
+≥
+4
+µy
+µy
+βµy
+8
+
+(89)
+
+Equation (89) is equivalent to
+1
+µx
+4Cσh2 µx
+2CL2h N12 µ3x
+≥ 30κ4
++
++
+8
+µy
+µy
+βµy
+Since we always choose µy so that (s5) holds, using
+β, then condition (90) can be guaranteed by letting
+1
+µx
+4Cσh2 µx
+C 2 L2h N12 µ3x
+≥ 30κ4
++
++
+8
+µy
+µy
+µ3y
+
+(90)
+2µ2y
+C ≤
+
+(91)
+
+The right-hand side (RHS) of (91) is an upper bound for the
+RHS of (90). It is observed that (91) is easily satisfied by
+choosing µx ≪ µy . To move forward, we let
+(s7)
+(s8)
+
+In the following, we will link (79) with Lemma 2. To do this,
+we choose
+µy L2f
+5L2f
+ηµy ν
+(s1) µy L2f −
+=−
+=⇒ η =
+(80)
+4
+4
+ν
+C
+(s2) γ =
+(81)
+µy
+
+(87)
+
+C 2 L2h N12 µ3x
+4Cσh2 µ2x
+4σh2 µy
+≤
+=⇒
+C
+≤
+µ3y
+µ2y
+N12 L2h µx
+µx
+1
+µy
+30κ4
+≤
+=⇒ µx ≤
+µy
+16
+480κ4
+
+(92)
+(93)
+4σ 2
+
+Since µy ≥ µx , (s7) can be guaranteed by having C ≤ M 2 Lh 2 .
+h
+Therefore, (91) can be guaranteed by letting
+(s9)
+
+1
+8Cσh2 µx
+µy
+≥
+=⇒ C ≤
+16
+µy
+128σh2 µx
+
+(94)
+
+Since µy ≥ µx , condition (94) is guaranteed by having C ≤
+1
+2 . In order to guarantee the aforementioned conditions,
+128σh
+we choose the constant C as follows:
+n 5π1 L2 4σ 2
+1 o
+f
+(s10) C = min
+, 2 h2 ,
+(95)
+2
+8νσh N1 Lh 128σh2
+
+20
+
+Note that C can be chosen smaller than the values specified
+above; however, the stability range of µy explicitly depends on
+C, as shown in conditions (s5)–(s6). Therefore, to maximize
+the allowable range of step sizes, it is preferable to set C as
+large as possible. Using (s8) and (s10) and −µy ≤ −µx ,
+relation (87) becomes
+Ωi+1 − Ωi
+i
+h µx L2
+µx
+fe
+≤E −
+bi − µ x f
+mcx,i −
+∥mcx,i ∥2 + 4γβ 2 σ 2 (96)
+4
+8
+Now we have established the descent relation for the potential
+function Ωi+1 . Averaging the above inequality over time we
+deduce that
+
+≤
+
+T µx
+
+4γβ 2 σ 2
++
+µx
+
+(97)
+
+where (a) follows from Assumption 3 and telescoping results
+of the potential function and −ΩT ≤ −P (xT ) ≤ −P ⋆ .
+Finally, we have
+
+s
+
+96γβ 2 σ 2
+µx
+
+(98)
+
+where (a) follows from Lemma 2, (b), (c) and (d) follow from
+Jensen’s inequality and convexity of the quadratic function, (e)
+follows from (97). To summarize, the stability condition for
+the hyperparameters in HCMM-1 is given by
+1
+2
+n σ p2β r Cβ r Cβ 2
+o
+y
+h
+y
+y
+, , π1 ,
+µy ≤ min
+,
+,
+2
+Lh N1
+2
+30κ ν
+n
+1 o
+1
+µy ,
+µx ≤ min µy ,
+480κ4
+2L1
+βx = βy ≤
+
+(99)
+(100)
+(101)
+
+Lf
+ν , L1 = Lf + κLf , while C, π1 are constants
+
+C = min
+
+2 2
+
+1
+4γβ σ
+≤
+(Ωi − Ωi+1 ) +
+T µx i=0
+µx
+(a) Ω − P ⋆
+0
+
+≤
+
+24(Ω0 − P ⋆ )
++
+T µx
+
+where κ =
+given by
+
+T −1
+i
+1 X h L2f e
+1
+E
+bi + f
+mcx,i + ∥mcx,i ∥2
+T i=0
+4
+8
+T
+−1
+X
+
+s
+
+n 5π1 L2
+
+4σ 2
+1 o
+f
+, 2 h2 ,
+,
+2
+8νσh N1 Lh 128σh2
+
+π1 =
+
+1
+2Lf + ν
+
+We further choose the √
+smoothing factors
+p as βx = βy =
+1
+), and µx = c1 βx , µy = c2 βy for some small
+O( T 2/3
+constants c1 < c2 . Accordingly, all the aforementioned conditions can be satisfied for sufficiently large T . Initializing mcx,0
+using a minibatch such that Ω0 = O(1) and the convergence
+rate of HCMM-1 is given by
+T −1
+
+T
+−1
+X
+
+1
+E∥∇P (xi )∥
+T i=0
+−1
+X
+(a) 1 T
+
+≤
+
+T i=0
+
+E[Lf ∥y o (xi ) − yi ∥ + ∥∇x J(xi , yi ) − mcx,i ∥
+
++ ∥mcx,i ∥]
+v
+u T −1
+u 1 X
+≤t
+E[Lf ∥y o (xi ) − yi ∥ + ∥∇x J(xi , yi ) − mcx,i ∥
+T i=0
+2
++∥mcx,i ∥]
+v
+u
+−1  h
+X
+(b)u 1 T
+≤t
+E Lf ∥y o (xi ) − yi ∥ + ∥∇x J(xi , yi ) − mcx,i ∥
+T i=0
+i2
++∥mcx,i ∥
+v
+u
+−1
+X
+(c)u 1 T
+3(ELf ∥y o (xi ) − yi ∥)2
+≤t
+T i=0
++3(E∥∇x J(xi , yi ) − mcx,i ∥)2 + 3(E∥mcx,i ∥)2
+v
+u
+−1
+X
+(d)u 3 T
+≤t
+E[L2f e
+bi + f
+mcx,i + ∥mcx,i ∥2 ]
+T i=0
+v
+u T −1
+u1 X
+≤t
+E[6L2f e
+bi + 24f
+mcx,i + 3∥mcx,i ∥2 ]
+T i=0
+s
+(e)
+24(Ω0 − P ⋆ ) 96γβ 2 σ 2
+≤
++
+T µx
+µx
+
+ 1 
+1 X
+E∥∇P (xi )∥ ≤ O 1/3
+T i=0
+T
+
+(102)
+
+A PPENDIX D
+PROOF OF COROLLARY 1 FOR HCMM-1
+Similar to the proof of Theorem 1, we construct a new
+potential function as follows:
+h
+Ωi = E P (xi ) + η∆i + γ∥mcx,i − ∇x J(xi , yi )∥2
+i
++ γ∥mcy,i − ∇y J(xi , yi )∥2
+(103)
+where ∆i ≜ P (xi ) − J(xi , yi ) ≥ 0. Subtracting Ωi from
+fcy,i ,
+Ωi+1 and recall the definitions (74), (75) for f
+mcx,i and m
+we get
+Ωi+1 − Ωi
+h
+= E (P (xi+1 ) − P (xi )) + η(∆i+1 − ∆i )
+i
+fcy,i )
++ γ(f
+mcx,i+1 − f
+mcx,i ) + γ(f
+mcy,i+1 − m
+(a) h
+µx
+µx
+∥∇P (xi )∥2 −
+(1 − L2 µx )∥mcx,i ∥2
+≤ E −
+2
+2
+ νµ
+2µx L2f
+2κ2 µ2x
+y
++
+∆i + µ x f
+mcx,i + η −
+∆i +
+∥mcx,i ∥2
+ν
+2
+µy
+
+µy
+−
+(1 − Lf µy )∥mcy,i ∥2 + µy µ2x L2f ∥mcx,i ∥2 + µy f
+mcy,i
+2
+
+L2
+L2
++ γ − βx f
+mcx,i − βy f
+mcy,i + ( h + h )
+2βx
+2βy
+
+
+4
+xi+1 − xi
+×
++ 2((1 − βx )2 + (1 − βy )2 )σh2
+yi+1 − yi
+
+21
+
+×
+
+
+
+xi+1 − xi
+yi+1 − yi
+
+2
+
++ 2(βx2 + βy2 )σ 2
+
+i
+
+(104)
+
+where (a) follows from Lemma 6, 9, and 10. Setting βx =
+βy = β and using the relation (77), we can simplify the above
+inequality as
+
+Moreover, we choose
+(s2)
+
+γ=
+
+C
+µy
+
+(109)
+
+where C is a constant to be determined later. To cancel out
+f
+mcx,i and f
+mcy,i , the step size µx needs to satisfy
+
+Ωi+1 − Ωi
+p
+Cβ
+h µ
+µx
+x
+≤ 0 =⇒ µy ≤ Cβ
+(110)
+(s3) µy −
+2
+c
+2
+≤E −
+∥∇P (xi )∥ −
+(1 − L2 µx )∥mx,i ∥
+µy
+2
+2
+√
+ νµ
+Cβ
+Cβ
+2µx L2f
+2κ2 µ2x
+y
+(s4) 4µy κ2 −
+≤ 0 =⇒ µy ≤
+(111)
++
+∆i + µ x f
+mcx,i + η −
+∆i +
+∥mcx,i ∥2
+µ
+2κ
+y
+ν
+2
+µy
+
+µy
+We then get
+−
+(1 − Lf µy )∥mcy,i ∥2 + µy µ2x L2f ∥mcx,i ∥2 + µy f
+mcy,i
+2
+
+Ωi+1 − Ωi
+L2
++ γ − βf
+mcx,i − βf
+mcy,i + h (2µ4x ∥mcx,i ∥4 + 2µ4y ∥mcy,i ∥4 )
+µ
+h µ
+L2 µ2x
+8κ4 µ2x
+β
+x
+x
+i
+∥∇P (xi )∥2 −
+−
+−
+≤E −
+2
+2
+2
+µy
++ 4(1 − β)2 σh2 (µ2x ∥mcx,i ∥2 + µ2y ∥mcy,i ∥2 ) + 4β 2 σ 2
+2
+4 2
+2 2
+2L
+Cµ
+N
+4Cµ
+σ
+x 1
+x h
+h
+ 2µx L2
+h µ
+− 4µy µ2x κ2 L2f −
+−
+∥mcx,i ∥2
+ηνµy 
+x
+f
+βµy
+µy
+∥∇P (xi )∥2 +
+−
+∆i
+≤E −
+2
+ν
+2
+
+
+2L2h Cµ3y N12
++ (µx − γβ)f
+mcx,i + (ηµy − γβ)f
+mcy,i
+− 2µy κ2 (1 − Lf µy ) −
+− 4Cµy σh2 ∥mcy,i ∥2
+β
+µ
+i
+L2 µ2x
+2ηκ2 µ2x
+2L2h γµ4x N12
+x
+2
+2
+−
+−
+− ηµy µ2x L2f −
+−
++ 4β γσ
+(112)
+2
+2
+µy
+β
+2
+4 2
+
+ ηµ
+2Lh γµy N1
+y
+Furthermore, we need to choose step sizes µx and µy such
+− 4γµ2x σh2 ∥mcx,i ∥2 −
+(1 − Lf µy ) −
+2
+β
+that
+
+i
+2 2
+c
+2
+2
+2
+− 4γµy σh ∥my,i ∥ + 4β γσ
+(105)
+L2 µ2x
+8κ4 µ2x
+µx
+−
+−
+2
+2
+µy
+In the following, we choose appropriate coefficients η, γ to
+2L2h Cµ4x N12
+4Cµ2x σh2
+cancel out these stochastic quantities. First, choosing µx ≤ µy
+− 4µy µ2x κ2 L2f −
+−
+≥0
+(113)
+βµy
+µy
+fc , m
+fc are nonnegative, we
+and knowing the fact that ∆i , m
+x,i
+
+y,i
+
+get
+
+and
+
+Ωi+1 − Ωi
+h µ
+ 2µy L2
+ηνµy 
+x
+f
+≤E −
+∥∇P (xi )∥2 +
+−
+∆i
+2
+ν
+2
+c
+c
++ (µy − γβ)f
+mx,i + (ηµy − γβ)f
+my,i
+µ
+2
+2 2
+L2 µx
+2ηκ µx
+2L2h γµ4x N12
+x
+−
+−
+−
+− ηµy µ2x L2f −
+2
+2
+µy
+β
+2
+
+ ηµ
+2Lh γµ4y N12
+y
+− 4γµ2x σh2 ∥mcx,i ∥2 −
+(1 − Lf µy ) −
+2
+β
+
+i
+2 2
+c
+2
+2
+2
+− 4γµy σh ∥my,i ∥ + 4β γσ
+(106)
+
+2µy L2f
+ηνµy
+−
+= 0 =⇒ η = 4κ2
+ν
+2
+The above inequality becomes
+
+(107)
+
+2L2h Cµ3y N12
+− 4Cµy σh2 ≥ 0
+β
+
+(114)
+
+It is evident that the above two inequalities can be satisfied
+by choosing sufficiently small step sizes µx , µy and a small
+enough constant C. We first establish the first inequality by
+choosing appropriate step sizes to upper bound the terms that
+appear after µ2x
+(s5)
+(s7)
+
+We proceed by choosing
+(s1)
+
+2κ2 µy − 2Lf κ2 µ2y −
+
+(s8)
+(s9)
+
+µx
+1
+L2 µ2x
+≤
+=⇒ µx ≤
+2
+8
+4L2
+8κ4 µ2x
+µx
+µx
+1
+≤
+=⇒
+≤
+µy
+8
+µy
+64κ4
+µx
+1
+4µy µ2x κ2 L2f ≤
+=⇒ µy ≤
+16
+8κLf
+p
+2βσh2
+2L2h Cµ4x N12
+4Cµ2x σh2
+≤
+=⇒ µx ≤
+βµy
+µy
+L h N1
+
+(115)
+(116)
+(117)
+(118)
+
+Ωi+1 − Ωi
+Therefore, the first inequality is satisfied when µ2x is greater
+h µ
+x
+2
+c
+2
+than the upper bound of the subtrahend, i.e.,
+∥∇P (xi )∥ + (µy − γβ)f
+mx,i + (4µy κ − γβ)
+≤E −
+2
+µ
+µx
+5µx
+8Cµ2x σh2
+L2 µ2x
+8κ4 µ2x
+2L2h γµ4x N12
+x
+≥
++
+(119)
+fcy,i −
+×m
+−
+−
+− 4µy µ2x κ2 L2f −
+2
+16
+µy
+2
+2
+µy
+β
+
+
+2L2h γµ4y N12
+the above relation is satisfies when
+− 4γµ2x σh2 ∥mcx,i ∥2 − 2µy κ2 (1 − Lf µy ) −
+β
+3µy
+
+i
+C≤
+(120)
+128µx σh2
+− 4γµ2y σh2 ∥mcy,i ∥2 + 4β 2 γσ 2
+(108)
+
+22
+
+since µy ≥ µx , the above condition is guaranteed by letting
+(s10)
+
+C≤
+
+3
+128σh2
+
+using a minibatch such that Ω0 = O(1) and the convergence
+rate of HCMM-1 is given by
+
+(121)
+
+T −1
+
+ 1 
+1 X
+E∥∇P (xi )∥ ≤ O 1/3
+T i=0
+T
+
+We proceed to establish the second inequality. To upper bound
+the subtrahend appear in (114), we choose
+(s11)
+
+2Lf κ2 µ2y ≤
+
+κ2 µy
+1
+=⇒ µy ≤
+2
+4Lf
+
+(122)
+
+(s12)
+
+p
+2L2h Cµ3y N12
+2βσh2
+2
+≤ 4Cµy σh =⇒ µy ≤
+β
+Lh N1
+
+(123)
+
+2κ2 µy ≥
+
+3κ2
+κ2 µy
++ 8Cµy σh2 =⇒ C ≤
+2
+16σh2
+
+Finally, C can be chosen as
+n 3κ2
+3 o
+C = min
+,
+16σh2 128σh2
+
+(P (xi ) − P (xi+1 ))
++ 9∥mx,i − ∇x J(xi , yi )∥
+3µx
+3L2 µx
++ 9Lf ∥yi − y o (xi )∥ +
+(132)
+2
+Averaging the above inequality over iterations and taking
+expectation, we get
+∥∇P (xi )∥ ≤
+
+(124)
+
+T −1
+
+(125)
+
+1 X
+E∥∇P (xi )∥
+T i=0
+≤
+
+we then obtain
+Ωi+1 − Ωi
+h µ
+i
+x
+≤E −
+∥∇P (xi )∥2 + 4β 2 γσ 2
+(126)
+2
+Rearrange the above term and averaging the inequality over
+iterations, we get
+T
+−1
+X
+
+A PPENDIX E
+PROOF OF THEOREM 2 FOR HCMM-2
+From (46), we have
+
+Therefore, the second inequality is satisfied when 2κ2 µy is
+greater than the upper bound of the subtrahend, i.e.,
+(s13)
+
+⋆
+
+1
+2(Ω0 − P )
+E∥∇P (xi )∥2 ≤
++ 8β 2 γσ 2
+T i=0
+µx T
+
+(131)
+
+(127)
+
+Using Jensen’s inequality for quadratic and square root function, we get
+T −1
+
+1 X
+E∥∇P (xi )∥
+T i=0
+T −1
+T −1
+1 Xp
+1 Xp
+(E∥∇P (xi )∥)2 ≤
+E∥∇P (xi )∥2
+T i=0
+T i=0
+v
+s
+u T −1
+u1 X
+2(Ω0 − P ⋆ )
+t
+≤
++ 8β 2 γσ 2
+E∥∇P (xi )∥2 ≤
+T i=0
+µx T
+s
+2(Ω0 − P ⋆ ) p 2 2
+≤
++ 8β γσ
+(128)
+µx T
+
+=
+
+To summarize, the stability condition for the hyperparameters
+in HCMM-1 is given by and
+p
+n √Cβ
+2βσh2
+2κ2
+1
+1 1o
+µy ≤ min
+,
+,
+,
+,
+,
+,
+2κ L + Lf Lh N1 8κLf 4Lf ν
+(129)
+p
+n
+o
+2
+2βσh
+µy
+1
+µx ≤ min µy ,
+,
+,
+(130)
+64κ4 4L2 Lh N1
+We further choose the √
+smoothing factors
+p as βx = βy =
+1
+O( T 2/3
+), and µx = c1 βx , µy = c2 βy for some small
+constants c1 < c2 . Accordingly, all the aforementioned conditions can be satisfied for sufficiently large T . Initializing mcx,0
+
+T −1
+(P (x0 ) − P ⋆ )
+9 X
+E∥mx,i − ∇x J(xi , yi )∥
++
+3µx T
+T i=0
+
++
+
+T −1
+9Lf X
+3L2 µx
+E∥yi − y o (xi )∥ +
+T i=0
+2
+
+(133)
+
+Invoking Lemmas 12 and 13, we get
+T −1
+
+1 X
+E∥∇P (xi )∥
+T i=0
+≤
+
+Lh µ2y
+P (x0 ) − P ⋆
+σ
++ (162κ + 9)(
++
+3µx T
+T βx
+βx
+p
+2µy σh
+18Lf ∥y0 − y o (x0 )∥
++ σ βx ) +
++ √
+T
+βx
+54κ∆0
+3L2 µx
++
++ (270κL2 + 18Lf )µy +
+µy T
+2
+
+(134)
+
+We further
+factors as βx = βy =
+ choose the
+ smoothing
+
+1
+1
+O T 2/3 and µy = O T 2/3 , µx = c3 µy for a small constant
+c3 < 1. we get
+T −1
+
+ 1 
+1
+ 1 
+1 X
+E∥∇P (xi )∥ ≤ O 1/3 + O
++ O 2/3
+T i=0
+T
+T
+T
+(135)
+1
+Therefore, the convergence rate is dominated by O( T 1/3
+).
+
+R EFERENCES
+[1] Y. Gao and K. T. Chong, “The explicit constrained min-max model
+predictive control of a discrete-time linear system with uncertain disturbances,” IEEE Transactions on Automatic Control, vol. 57, no. 9, pp.
+2373–2378, 2012.
+[2] D. A. Copp and J. P. Hespanha, “Simultaneous nonlinear model
+predictive control and state estimation,” Automatica, vol. 77, pp. 143–
+154, 2017.
+[3] M. Liu, Z. Yuan, Y. Ying, and T. Yang, “Stochastic auc maximization
+with deep neural networks,” arXiv:1908.10831, 2019.
+[4] M. Wen and U. Topcu, “Probably approximately correct learning in
+adversarial environments with temporal logic specifications,” IEEE
+Transactions on Automatic Control, vol. 67, no. 10, pp. 5055–5070,
+2021.
+
+23
+
+[5] L. Pinto, J. Davidson, R. Sukthankar, and A. Gupta, “Robust adversarial reinforcement learning,” in International conference on machine
+learning. PMLR, 2017, pp. 2817–2826.
+[6] T. Lin, C. Jin, and M. Jordan, “On gradient descent ascent for
+nonconvex-concave minimax problems,” in International Conference
+on Machine Learning. PMLR, 2020, pp. 6083–6093.
+[7] J. Yang, A. Orvieto, A. Lucchi, and N. He, “Faster single-loop
+algorithms for minimax optimization without strong concavity,” in
+International Conference on Artificial Intelligence and Statistics. PMLR,
+2022, pp. 5485–5517.
+[8] Y. Yan, Y. Xu, Q. Lin, L. Zhang, and T. Yang, √
+“Stochastic primaldual algorithms with faster convergence than O(1/ T ) for problems
+without bilinear structure,” arXiv:1904.10112, 2019.
+[9] D. P. Kingma and J. Ba, “Adam: A method for stochastic optimization,”
+arXiv:1412.6980, 2014.
+[10] A. H. Sayed, Inference and Learning from Data, vol. 3, Cambridge
+University Press, 2022.
+[11] B. T. Polyak, “Some methods of speeding up the convergence of iteration
+methods,” Ussr computational mathematics and mathematical physics,
+vol. 4, no. 5, pp. 1–17, 1964.
+[12] Y. Nesterov, Introductory Lectures on Convex Optimization, Springer,
+2013.
+[13] I. Sutskever, J. Martens, G. Dahl, and G. Hinton, “On the importance
+of initialization and momentum in deep learning,” in International
+Conference on Machine Learning. PMLR, 2013, pp. 1139–1147.
+[14] I. Loshchilov and F. Hutter, “Decoupled weight decay regularization,” in
+International Conference on Learning Representations, 2018, pp. 1–10.
+[15] S. J. Reddi, S. Kale, and S. Kumar, “On the convergence of Adam and
+beyond,” arXiv:1904.09237, 2019.
+[16] X. Xie, P. Zhou, H. Li, Z. Lin, and S. Yan, “Adan: Adaptive
+nesterov momentum algorithm for faster optimizing deep models,”
+arXiv:2208.06677, 2022.
+[17] H. Li, A. Rakhlin, and A. Jadbabaie, “Convergence of adam under
+relaxed assumptions,” Advances in Neural Information Processing
+Systems, vol. 36, pp. 1–14, 2024.
+[18] R. Xin and U. A. Khan, “Distributed heavy-ball: A generalization
+and acceleration of first-order methods with gradient tracking,” IEEE
+Transactions on Automatic Control, vol. 65, no. 6, pp. 2627–2633, 2019.
+[19] Y. Arjevani, Y. Carmon, J. C. Duchi, D. J. Foster, N. Srebro, and
+B. Woodworth, “Lower bounds for non-convex stochastic optimization,”
+Mathematical Programming, vol. 199, no. 1-2, pp. 165–214, 2023.
+[20] S. Ghadimi and G. Lan, “Stochastic first-and zeroth-order methods for
+nonconvex stochastic programming,” SIAM Journal on Optimization,
+vol. 23, no. 4, pp. 2341–2368, 2013.
+[21] T. Yang, Q. Lin, and Z. Li, “Unified convergence analysis of stochastic momentum methods for convex and non-convex optimization,”
+arXiv:1604.03257, 2016.
+[22] K. Liu, Liu Z., and M. Ueda, “Noise and fluctuation of finite
+learning rate stochastic gradient descent,” in International Conference
+on Machine Learning. PMLR, 2021, pp. 7045–7056.
+[23] R. Kidambi, P. Netrapalli, P. Jain, and S. Kakade, “On the insufficiency
+of existing momentum schemes for stochastic optimization,” in 2018
+Information Theory and Applications Workshop (ITA). IEEE, 2018, pp.
+1–9.
+[24] C. Liu and M. Belkin, “Accelerating sgd with momentum for overparameterized learning,” arXiv preprint arXiv:1810.13395, 2018.
+[25] A. Cutkosky and F. Orabona, “Momentum-based variance reduction in
+non-convex SGD,” Advances in Neural Information Processing Systems,
+vol. 32, pp. 1–12, 2019.
+[26] K. Levy, A. Kavis, and V. Cevher, “Storm+: Fully adaptive SGD with
+recursive momentum for nonconvex optimization,” Advances in Neural
+Information Processing Systems, vol. 34, pp. 20571–20582, 2021.
+[27] A. Cutkosky and H. Mehta, “Momentum improves normalized SGD,”
+in International Conference on Machine Learning. PMLR, 2020, pp.
+2260–2268.
+[28] H. Tran and A. Cutkosky, “Better SGD using second-order momentum,”
+Advances in Neural Information Processing Systems, vol. 35, pp. 3530–
+3541, 2022.
+[29] C. Daskalakis, S. Skoulakis, and M. Zampetakis, “The complexity of
+constrained min-max optimization,” in Proc. ACM SIGACT Symposium
+on Theory of Computing, 2021, pp. 1466–1478.
+[30] P. Sharma, R. Panda, G. Joshi, and P. Varshney, “Federated minimax
+optimization: Improved convergence analyses and algorithms,” in International Conference on Machine Learning. PMLR, 2022, pp. 19683–
+19730.
+
+[31] K. Huang and S. Zhang, “New first-order algorithms for stochastic
+variational inequalities,” SIAM Journal on Optimization, vol. 32, no. 4,
+pp. 2745–2772, 2022.
+[32] Z. Dou and Y. Li,
+“On the one-sided convergence of Adamtype algorithms in non-convex non-concave min-max optimization,”
+arXiv:2109.14213, 2021.
+[33] B. Barazandeh, D. A. Tarzanagh, and G. Michailidis, “Solving a class
+of non-convex min-max games using adaptive momentum methods,”
+in IEEE International Conference on Acoustics, Speech and Signal
+Processing (ICASSP), 2021, pp. 3625–3629.
+[34] W. Xian, F. Huang, Y. Zhang, and H. Huang, “A faster decentralized
+algorithm for nonconvex minimax problems,” in Advances in Neural
+Information Processing Systems, 2021, pp. 25865–25877.
+[35] F. Huang, “Enhanced adaptive gradient algorithms for nonconvex-PL
+minimax optimization,” arXiv preprint arXiv:2303.03984, 2023.
+[36] L. Luo, H. Ye, Z. Huang, and T. Zhang, “Stochastic recursive gradient descent ascent for stochastic nonconvex-strongly-concave minimax
+problems,” in Advances in Neural Information Processing Systems,
+2020, pp. 20566–20577.
+[37] J. Yang, N. Kiyavash, and N. He, “Global convergence and variance
+reduction for a class of nonconvex-nonconcave minimax problems,” in
+Advances in Neural Information Processing Systems, 2020, pp. 1153–
+1165.
+[38] T. Chen, Y. Sun, and W. Yin, “Solving stochastic compositional
+optimization is nearly as easy as solving stochastic optimization,” IEEE
+Transactions on Signal Processing, vol. 69, pp. 4937–4948, 2021.
+[39] R. Johnson and T. Zhang, “Accelerating stochastic gradient descent
+using predictive variance reduction,” in Advances in Neural Information
+Processing Systems, vol. 26, pp. 1–9, 2013.
+[40] B. A. Pearlmutter, “Fast exact multiplication by the Hessian,” Neural
+computation, vol. 6, no. 1, pp. 147–160, 1994.
+[41] A. Paszke, S. Gross, S. Chintala, G. Chanan, E. Yang, Z. DeVito, Z. Lin,
+A. Desmaison, L. Antiga, and A. Lerer, “Automatic differentiation in
+pytorch,” NIPS 2017 Workshop on Autodiff, 2017.
+[42] C. Liu, L. Zhu, and M. Belkin, “On the linearity of large non-linear
+models: when and why the tangent kernel is constant,” Advances in
+Neural Information Processing Systems, vol. 33, pp. 15954–15964, 2020.
+[43] C. Liu, L. Zhu, and M. Belkin, “Loss landscapes and optimization in
+over-parameterized non-linear systems and neural networks,” Applied
+and Computational Harmonic Analysis, vol. 59, pp. 85–116, 2022.
+[44] B. Swenson, S. Kar, H. V. Poor, and J. Moura, “Annealing for distributed
+global optimization,” in IEEE Conference on Decision and Control
+(CDC). IEEE, 2019, pp. 3018–3025.
+[45] S. Vlaski and A. H. Sayed, “Diffusion learning in non-convex environments,” in IEEE International Conference on Acoustics, Speech and
+Signal Processing (ICASSP), 2019, pp. 5262–5266.
+[46] H. Gao, “Decentralized stochastic gradient descent ascent for finite-sum
+minimax problems,” arXiv:2212.02724, 2022.
+[47] L. Chen, H. Ye, and L. Luo, “A simple and efficient stochastic algorithm
+for decentralized nonconvex-strongly-concave minimax optimization,”
+arXiv:2212.02387, 2022.
+[48] H. Cai, S. A. Alghunaim, and A. H. Sayed, “Communication-efficient
+algorithms for distributed nonconvex minimax optimization problems,”
+arXiv:2507.21901, 2025.
+[49] V. V. Mai and M. Johansson, “Stability and convergence of stochastic
+gradient clipping: Beyond lipschitz continuity and smoothness,” in
+International Conference on Machine Learning. PMLR, 2021, pp. 7325–
+7335.
+[50] A. Antoniadis, I. Gijbels, and M. Nikolova, “Penalized likelihood
+regression for generalized linear models with non-quadratic penalties,”
+Annals of the Institute of Statistical Mathematics, vol. 63, pp. 585–615,
+2011.
+[51] S. E. Li, K. Li, R. Rajamani, and J. Wang, “Model predictive multiobjective vehicular adaptive cruise control,” IEEE Transactions on
+Control Systems Technology, vol. 19, no. 3, pp. 556–566, 2011.
+[52] M. Nouiehed, M. Sanjabi, T. Huang, J. D. Lee, and M. Razaviyayn,
+“Solving a class of non-convex min-max games using iterative first order
+methods,” in Advances in Neural Information Processing Systems, 2019,
+pp. 1–9.
+
+

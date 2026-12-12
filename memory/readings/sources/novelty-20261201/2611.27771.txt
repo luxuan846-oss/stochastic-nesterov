@@ -1,0 +1,4035 @@
+Stochastic Extragradient Methods Beyond Lipschitz Continuity
+
+arXiv:2611.27771v1 [math.OC] 20 Nov 2026
+
+Konstantinos Oikonomidis∗
+Jan Quan∗
+Mathijs Schuurmans∗
+Panagiotis Patrinos
+November 23, 2026
+
+Abstract
+Stochastic variational inequality problems have received significant attention due to
+their ability to model large-scale machine learning tasks. Typically, the operators involved
+are assumed to be globally Lipschitz, with only a handful of works extending beyond the
+standard setting to the so-called (L0 , L1 )-Lipschitz setting. In this work, we propose a
+novel stochastic past extragradient algorithm for variational inequality problems under a
+broad regularity assumption that is even less restrictive than (L0 , L1 )-Lipschitz continuity
+and provide convergence guarantees under bounded variance of the stochastic oracle. More
+precisely, we show a.s. convergence with suitable stepsize schedules and obtain convergence
+rates in expectation and in probability for fixed horizons. Finally, in numerical simulations
+we compare our proposed algorithm against standard methods.
+
+1
+
+Introduction
+
+Variational inequalities (VI) and root-finding problems (Facchinei & Pang, 2003) provide a
+common framework to address modern-day learning problems that go beyond classical unconstrained minimization, such as constrained minimization, multiplayer games, and minimax
+optimization. Typical applications include adversarial network training, distributionally robust
+optimization and optimal transport. In their simplest (unconstrained) form, VI problems
+reduce to finding the zeroes of an operator F , i.e., finding x⋆ such that F (x⋆ ) = 0.
+Some of the most well-known methods to tackle VIs are the extragradient (EG) (Korpelevich,
+1977) and the past extragradient (PEG) method (Popov, 1980). Despite their prevalence,
+these methods are typically analyzed under monotonicity and Lipschitz continuity of F , which
+can be restrictive in modern learning problems. For that reason, a large part of the recent
+literature has been devoted to lifting these assumptions.
+A prominent direction for relaxing monotonicity is based on Minty-type conditions. The
+Minty variational inequality (MVI) assumes the existence of a solution x⋆ such that
+⟨F (x), x − x⋆ ⟩ ≥ 0
+
+for all x,
+
+(1)
+
+whereas the traditional monotonicity assumption requires the same inequality between all
+pairs of points. This assumption was relaxed to the weak Minty condition in Diakonikolas
+∗
+
+Equal contribution.
+KU Leuven, Department of Electrical Engineering, STADIUS Center for Dynamical Systems, Signal Processing,
+and Data Analytics.
+E-mails: {konstantinos.oikonomidis,jan.quan,mathijs.schuurmans,panos.patrinos}@esat.kuleuven.be
+
+1
+
+et al. (2021), which allows the right-hand side of (1) to be proportional to ∥F (x)∥2 , and it
+is shown that a relaxed extragradient method, EG+, still converges under this substantially
+weaker assumption. This was then further developed by Pethick et al. (2022) for constrained
+and regularized problems; and by Pethick et al. (2023) in the stochastic setting. Multi-step
+exploration was introduced in Fan et al. (2024), and refined fixed-point analyses and schemes
+interpolating between extragradient and proximal-point methods in the weak Minty framework
+have been considered in Alacaoglu et al. (2024) and Pethick et al. (2025a), respectively.
+A complementary line of work has sought to relax the global Lipschitz continuity assumption
+instead. In particular, the (L0 , L1 )-smoothness assumption (Zhang et al., 2020b;a) was
+introduced to better describe the smoothness conditions of neural networks. Vankov et al. (2024)
+extended this framework to variational inequalities and established convergence guarantees for
+extragradient-type methods under generalized smoothness. Most recently, Choudhury & Loizou
+(2025); Quan et al. (2026) provided analyses of extragradient methods for (L0 , L1 )-Lipschitz
+root-finding problems in the deterministic setting. Nevertheless, much less attention has
+been devoted to the stochastic setting. In Vankov et al. (2025a), (L0 , L1 )-Lipschitz problems
+have been studied in the stochastic setting under a p-quasi-sharpness condition, which is
+sufficiently strong to yield convergence guarantees even for suitably clipped projection/gradient
+descent-ascent (GDA) schemes, whereas the analysis in Quan et al. (2026) requires increasing
+batch sizes.
+In this paper we aim at addressing this gap by proposing and analyzing a nonlinearly
+preconditioned stochastic past extragradient method under a regularity assumption that is in
+fact even less restrictive than (L0 , L1 )-Lipschitz continuity. Concretely, our contributions are
+the following:
+• We propose a stochastic past extragradient method for solving VI problems involving
+operators that are not Lipschitz continuous. The class of operators we consider, described
+in Definition 3.1, is larger than that of the recently introduced class of (L0 , L1 )-Lipschitz
+continuous operators (Vankov et al., 2025a; Choudhury & Loizou, 2025). Assuming
+bounded variance of the stochastic oracle, we show almost sure convergence to solutions
+of the VI in Theorem 4.8 and obtain convergence rates in expectation for a natural
+preconditioned residual in Corollary 4.6. Moreover, we get convergence guarantees for
+the standard residual in probability in Theorems 4.9 and 4.11, complementing our in
+expectation results.
+• We present various examples of operators satisfying our regularity assumptions, describing
+both theoretical constructions and potential applications. Furthermore, we compare our
+proposed Algorithm 1 against standard solvers such as the two-stepsize versions of the
+stochastic extragradient and stochastic optimistic gradient methods in various numerical
+experiments ranging from simple quartic games to neural optimal transport and GAN
+training.
+
+1.1
+
+Notation
+
+Let N = {0, 1, 2, . . . } denote the naturals including 0. We denote by ⟨·, ·⟩ the standard
+Euclidean inner product on Rn and by ∥ · ∥ the standard Euclidean norm on Rn as well
+as the spectral norm for matrices. For a closed, convex set C ⊆ Rn and x̄ ∈ C we denote
+its normal cone NC (x̄) = {y ∈ Rn | ⟨y, x − x̄⟩ ≤ 0 : ∀x ∈ C}. The squared distance to
+a set E will be denoted as dist2 (x, E) = inf x̄∈E ∥x − x̄∥2 . For T : Rn ⇒ Rn a set-valued
+2
+
+mapping, we define its graph as gph T := {(x, y) ∈ Rn × Rn | y ∈ T (x)} and its inverse as
+T −1 (y) := {x ∈ Rn | (x, y) ∈ gph T }.
+
+2
+
+Related work
+
+Generalized smoothness. Our work is closely related to works on generalized smoothness
+conditions in optimization. Starting from Zhang et al. (2020b) that introduced the notion
+of (L0 , L1 )-smoothness to better describe functions where the Hessian norm grows with the
+gradient norm, there has been a substantial body of work devoted to this topic. In Wang
+et al. (2023); Faw et al. (2023); Koloskova et al. (2023); Pethick et al. (2025b); Riabinin et al.
+(2026), the authors focused on analyzing the convergence properties of existing algorithms
+under this new condition, while Gorbunov et al. (2025); Vankov et al. (2025b) suggest new
+algorithms tailored to this smoothness condition. Our proposed method Algorithm 1 utilizes
+independent sampling for the update direction and the normalization, which has been used in
+the context of generalized smoothness in Gaash et al. (2025) and for variational inequality
+problems in Vankov et al. (2025a). Methods for (L0 , L1 )-Lipschitz variational inequalities were
+also analyzed recently in Greenberg & Loizou (2026).
+Nonlinear (dual space) preconditioning. The generalized Lipschitz continuity inequality we utilize in Definition 3.1 is influenced by the literature on dual space or nonlinear
+preconditioning for gradient descent and the corresponding anisotropic descent inequality. In
+Maddison et al. (2021) dual space preconditioning for convex optimization was introduced
+based on a notion of generalized cocoercivity. The method was extended to the nonconvex
+additive nonsmooth setting in Laude & Patrinos (2025) and was analyzed under the notion of
+anisotropic smoothness which was itself first introduced in Laude et al. (2023). The connection
+of this new descent condition with (L0 , L1 )-smoothness that we build upon in this work was
+first established in Oikonomidis et al. (2025a). Oikonomidis et al. (2025b) analyzed the method
+with Polyak momentum and under simple noise assumptions, while Bodard & Patrinos (2025)
+studied the saddle point escape properties of nonlinearly preconditioned gradient methods and
+provided various new examples of (L0 , L1 )-smooth functions. A nonlinearly preconditioned
+(anisotropic) proximal point algorithm for finding zeroes of monotone operators was extensively
+studied in Laude & Patrinos (2023). The work closest to ours is Quan et al. (2026) that studies
+root-finding and VI problems under generalized cocoercivity and preconditioned Lipschitz
+continuity conditions. We stress that the stochastic results of this paper require increasing
+batch sizes, something that we avoid in our current work.
+Stochastic methods for VI problems. In Juditsky et al. (2011) the Stochastic MirrorProx was analyzed and finite-time guarantees for monotone variational inequalities using
+stochastic prediction–correction steps were obtained. Subsequently, stochastic extragradient
+type methods have been studied under increasingly general conditions, including pseudomonotonicity, unbounded feasible sets, and nonuniform stochastic noise (Iusem et al., 2017). In
+Hsieh et al. (2020) the convergence of a two-timescale version of EG was established and in
+Bohm et al. (2022) the convergence of the stochastic forward-backward-forward method for
+convex-concave minimax problems was studied. Moreover, an extension of the stochastic EG
+method without large batch sizes to the weak Minty setting was proposed in Pethick et al.
+(2023), while Gorbunov et al. (2022a; 2024) established the convergence of clipped versions
+of EG under heavy-tailed noise. A major line of work, that is not directly related to our
+paper, focuses on variance reduction techniques for finite-sum VIs (Palaniappan & Bach,
+
+3
+
+2016; Chavdarova et al., 2019; Alacaoglu & Malitsky, 2022; Emmanouilidis et al., 2024). A
+significant part of the related literature originates from learning in games with a particular
+emphasis on training GANs (Daskalakis et al., 2018; Mertikopoulos et al., 2019; Gidel et al.,
+2019) and reinforcement learning (Daskalakis et al., 2020; Kalogiannis & Farina, 2025).
+
+3
+
+Problem statement and algorithm
+
+3.1
+
+Problem statement
+
+We study stochastic methods for tackling VI problems of the form: find x⋆ ∈ C such that
+⟨F (x⋆ ), x − x⋆ ⟩ ≥ 0
+
+∀x ∈ C,
+
+(VIP)
+
+where C ⊆ Rn is a closed, convex set. We assume that such an x⋆ always exists and denote by
+S the set of all such points. Recall that (VIP) is also equivalent to finding the zeroes of the
+operator F + NC , so that S = (F + NC )−1 (0).
+Throughout the text, the jointly measurable map G : Rn × Ξ → Rn , which satisfies
+E[∥G(x, ξ)∥] < +∞, ∀x ∈ Rn , denotes a stochastic oracle for the population operator F (x) =
+E[G(x, ξ)]. Regarding the regularity of F we do not follow the standard definition of (L0 , L1 )Lipschitz continuity of Vankov et al. (2024, Assumption 2.1) but rather the preconditioned
+Lipschitz continuity inequality of Quan et al. (2026, Assumption 3.2), which is an extension of
+Oikonomidis et al. (2025b, Assumption 2.5).
+Definition 3.1. We say that F is K-Lipschitz continuous with K(y) = L0 +Ly 1 ∥y∥ , L0 > 0, L1 ≥ 0
+if the following inequality holds for all x, x̄ ∈ Rn :
+∥K(F (x)) − K(F (x̄))∥ ≤ ∥x − x̄∥.
+
+(2)
+
+We denote T (x) := K(F (x)) and note that (2) is equivalent to the 1-Lipschitz continuity
+of T . This condition lies at the center of our analysis, since the Lipschitz continuity of T ,
+together with the fact that T and F share zeroes, allows us to design algorithms acting directly
+on T . Nevertheless, in the stochastic setting we consider, this is not trivial: applying the
+preconditioner K(G(x, ξ)) leads to a biased estimate of T (x), i.e., E[K(G(x, ξ))] ̸= T (x). We
+explore this issue in more detail in the following subsection.
+At the same time, Definition 3.1 serves another purpose: it defines an operator class that
+is larger than the class of (L0 , L1 )-Lipschitz operators. In the case where F ∈ C 1 (Rn ), this
+can be seen by the differential characterizations. Indeed, for (L0 , L1 )-Lipschitz continuity, the
+necessary and sufficient condition is that
+∥∇F (x)∥ ≤ L0 + L1 ∥F (x)∥
+
+∀x ∈ Rn ,
+
+while for Definition 3.1, ∥∇T (x)∥ ≤ 1, i.e.,
+
+
+1
+L1
+F (x)F (x)⊤
+∇F (x) ≤ 1,
+I−
+L0 + L1 ∥F (x)∥
+L0 + L1 ∥F (x)∥ ∥F (x)∥
+
+(3)
+
+(4)
+
+for x ∈ Rn \ F −1 (0), while by continuity ∇T (x) = ∇F (x)/L0 for x ∈ F −1 (0). It is straightforward to check that (3) implies (4). The reverse implication does not hold, however, with a
+standard example being from Bodard & Patrinos (2025): considering F (x) = 2x exp(x2 ), there
+4
+
+1
+|F ′ (x)|
+|T ′ (x)|
+|F (x)|
+
+x
+x
+x0
+
+x1
+
+x2
+
+x3
+
+Figure 1: Comparison between preconditioned Lipschitz continuity and (L0 , L1 )-Lipschitz
+continuity for Example 3.2. (Left) (L0 , L1 )-Lipschitz continuity fails although ∥F (x)∥ grows at
+most linearly. (Right) The gradient norm of the preconditioned operator T remains bounded
+by 1.
+cannot be any L0 , L1 such that (3) holds globally. On the other hand, for L0 = 2, L1 = 1,
+∥∇T (x)∥ ≤ 1 and thus Definition 3.1 holds. This relation between the two classes holds
+without requiring F ∈ C 1 (Rn ), as is detailed in Section A. Examples of preconditioned Lipschitz operators can be found in the related literature, with Maddison et al. (2021); Vankov
+et al. (2025b); Gorbunov et al. (2025); Oikonomidis et al. (2025a); Bodard & Patrinos (2025)
+covering the functional case F = ∇f for f : Rn → R and Vankov et al. (2024); Choudhury &
+Loizou (2025) covering the root-finding case. We provide some more interesting examples and
+applications in what follows, with more detailed derivations and further examples in Section A.
+We start with an example that satisfies Definition 3.1 but is not (L0 , L1 )-Lipschitz although it
+has at most linear growth, in contrast to 2x exp(x2 ) that we considered before.
+Example 3.2 (Failure of (L0 , L1 )-Lipschitz with at most linear growth). Let F be the gradient
+2 /2)
+2
+of the function f (x) = x2 + 1−cos(x
+, i.e.,
+2
+
+F (x) = x 1 + 21 sin(x2 /2) .
+F satisfies Definition 3.1 with constants L0 = 1 and L1 = 2. Indeed, note that |F (x)| ≥ 12 |x|,
+2
+and since F ′ (x) = 1 + 12 sin(x2 /2) + x2 cos(x2 /2), using | sin x| ≤ |x|, we have |F ′ (x)| ≤
+|F ′ (x)|
+1+x2
+1 + 34 x2 ≤ 1 + x2 . Therefore, |T ′ (x)| = (1+2|F
+≤ (1+|x|)
+2 ≤ 1. On the other hand, F is
+(x)|)2
+not (L0 , L1 )-Lipschitz for any finitepcombination of L0 and L1 . This can be seen by taking
+a sequence (xν )ν∈N of points xν = 2(2ν + 1)π. Then, sin(x2ν /2) = 0 and cos(x2ν /2) = −1,
+2
+′ (x )|
+ν
+and thus, F (xν ) = xν and |F ′ (xν )| = x2ν − 1. Therefore, |F
+|F (xν )| → ∞ and (3) cannot hold for
+finite L0 > 0 and L1 ≥ 0. A visualization of this discrepancy can be found in Figure 1.
+Another interesting example is a saddle operator where the coupling between the two
+variables is also nonlinear.
+Example 3.3 (Quartic game with nonlinear cross-player interaction). Let x ∈ Rn , y ∈ Rm
+and B ∈ Rn×m . Consider the saddle function L(x, y) = 14 ∥x∥4 − 14 ∥y∥4 + λ2 ∥x∥2 ∥y∥2 + ⟨x, By⟩
+with λ ∈ R. In this setting, the two players interact not only via the linear coupling but also
+via λ2 ∥x∥2 ∥y∥2 , leading to higher-order growth in the shared cost, rather than only in the
+player-specific terms. The corresponding saddle operator,
+
+
+(∥x∥2 + λ∥y∥2 )x + By
+F (x, y) =
+(∥y∥2 − λ∥x∥2 )y − B ⊤ x
+5
+
+Algorithm 1 Stochastic Past Extra Preconditioned Gradient (SPEPG)
+Input: Stochastic oracle G.
+Input: Initial point x0 ∈ C; L0 > 0, L1 ≥ 0.
+Input: Deterministic 0 < αk ≤ 1, γ, ωk > 0, with α0 = 1.
+1: m−1 ← 0, z 0 ← x0
+G(z 0 ,ξ 0 )
+b(z 0 ; ξ 0 , ζ 0 ) =
+2: Draw ξ 0 , ζ 0 i.i.d. and compute T
+.
+L0 +L1 ∥G(z 0 ,ζ 0 )∥
+3: for k = 0, 1, . . . , do
+4:
+mk ← (1 − αk )mk−1 + αk Tb(z k ; ξ k , ζ k )
+5:
+z k+1 ← PC (xk − γmk )
+k+1 ,ξ k+1 )
+6:
+Draw ξ k+1 , ζ k+1 i.i.d. and compute Tb(z k+1 ; ξ k+1 , ζ k+1 ) = L0 +LG(z
+k+1 ,ζ k+1 )∥
+1 ∥G(z
+k+1
+k
+k+1
+k+1
+k+1
+b
+7:
+x
+← PC (x − ωk T (z
+;ξ
+,ζ
+))
+satisfies Definition 3.1 with L0 = ∥B∥ + 3 + 2|λ| and L1 = 6 + 4|λ|.
+As is now standard in the literature, our analysis assumes the Minty variational inequality,
+an extension of monotonicity requiring that the involved inequality only holds between general
+points and the solution set, rather than all pairs of points.
+Definition 3.4. We say that F satisfies the Minty variational inequality if for all x⋆ ∈ S, the
+following inequality holds:
+⟨y, x − x⋆ ⟩ ≥ 0
+
+∀(x, y) ∈ gph(F + NC ).
+
+(5)
+
+Specializing to the case where C = Rn , it is clear that if F satisfies Definition 3.4, then so
+does T . This observation motivates the design of a stochastic EG method by applying standard
+techniques to T instead of F . In general, this estimator is biased, that is, E[K(G(x, ξ))] ̸= T (x),
+so directly applying an analysis that requires an unbiased oracle for T does not guarantee
+convergence to a solution of the original problem. Our algorithm design therefore utilizes a
+more careful approach, which we detail in the next section.
+Remark 3.5. In the related literature, the Minty variational inequality typically requires only
+one x⋆ ∈ S in (5) and not the whole set S as in Definition 3.4. Most of our analysis goes
+through with this more relaxed assumption, except for the a.s. full sequence convergence
+result in Theorem 4.8. We thus choose to keep this more restrictive assumption to make the
+presentation clear and concise and avoid different conditions between convergence theorems.
+
+3.2
+
+Algorithm
+
+Our proposed extension of the past extragradient method is presented in Algorithm 1. The
+intuition behind our construction is relatively simple: assuming for simplicity that C = Rn
+and F is Lipschitz and monotone, the two-stepsize past extragradient (PEG) iteration takes
+the form:
+z k+1 = xk − γF (z k )
+xk+1 = xk − ωF (z k+1 ).
+Since in our case, T is Lipschitz and satisfies the Minty VI, the next step is to replace F with
+T in the recursion displayed above. However, as discussed in the previous section, since in
+6
+
+our stochastic setting we only have access to unbiased stochastic oracles G of F and not T ,
+directly utilizing K ◦ G as the oracle would not lead to convergence. Instead, we construct an
+estimator of T (z k ) using two independently drawn samples ξ, ζ: given any z ∈ Rn , we define
+Tb(z; ξ, ζ) :=
+
+G(z, ξ)
+.
+L0 + L1 ∥G(z, ζ)∥
+
+(6)
+
+Despite the separate samples, in general E[Tb(z; ξ, ζ)] ̸= T (z). Nevertheless,
+due to
+h
+i the
+L0 +L1 ∥F (z)∥
+b
+independence of the samples, it is easy to show that E[T (z; ξ, ζ)] = E L0 +L1 ∥G(z,ζ)∥ T (z).
+h
+i
++L1 ∥F (z)∥
+Denoting c(z) := E LL00+L
+, we have that c(z) > 0 which implies that in expectation
+1 ∥G(z,ζ)∥
+the direction of the estimator is correct. In fact, under bounded variance (Assumption 4.1),
+we have uniform lower and upper bounds for c as we state formally in the following section.
+Finally, we use Polyak momentum in the update of z k+1 instead of using Tb(z k ; ξ k , ζ k ) directly
+in order to make the most of its variance reduction properties.
+Remark 3.6. Algorithm 1 can be extended to a standard extragradient type method where in
+the update of z k+1 we would use two more samples to compute Tb(xk ; ξxk , ζxk ). Nevertheless,
+since this approach adds significant computational cost to the method, we decided not to
+include it in the current paper. In the unconstrained case, and with the same stepsize ω = γ, it
+is well known that PEG and the optimistic gradient methods have equivalent forms (Gorbunov
+et al., 2022b, Equation (OG)). Since we are interested in the general VI problem and we
+utilize the two-sequence form of PEG in our analysis, we choose the name stochastic past
+extragradient for our proposed method.
+Remark 3.7. There are multiple ways in which L0 , L1 in Algorithm 1 can be chosen as
+hyperparameters. First of all, if F is (L0 , L1 )-Lipschitz, then it is also (L̃0 , L1 )-Lipschitz for
+any L̃0 ≥ L0 as is clear from (3) and (10). Similarly, if F satisfies Definition 3.1 for some
+L0 > 0 and L1 ≥ 0 and we have L̃0 ≥ L0 and L̃21 L0 ≥ L21 L̃0 , then F also satisfies Definition 3.1
+with L̃0 and L̃1 . In general, L0 and L1 are connected through some nonlinear relation which
+may differ depending on the operator, see for example (Choudhury & Loizou, 2025, Example
+3) in the (L0 , L1 )-Lipschitz case.
+
+4
+
+Convergence analysis
+
+In this section we present our main theoretical results regarding the convergence properties of
+our proposed scheme. The proofs can be found in Section B. We next formulate the main
+assumptions. We begin with the bounded variance assumption for the stochastic oracle,
+a standard assumption in the related literature, as well as the aforementioned regularity
+conditions on the operator F .
+Assumption 4.1. For every x ∈ Rn , we have F (x) = E[G(x, ξ)] and
+E[∥G(x, ξ) − F (x)∥2 ] ≤ σ 2 .
+Assumption 4.2. F is continuous and satisfies Definition 3.1 and Definition 3.4.
+Under the bounded variance assumption we can formalize our results on the estimation of
+the preconditioned operator:
+7
+
+Lemma 4.3. Let ξ, ζ be i.i.d. random variables, and suppose that Assumption 4.1 holds.
+Define
+
+
+L0 + L1 ∥F (x)∥
+:=
+, x ∈ Rn
+c(x)
+E
+L0 + L1 ∥G(x, ζ)∥
+and δ := LL10σ . Then, for all x ∈ Rn ,
+1
+≤ c(x) ≤ 1 + δ,
+1+δ
+h
+i
+2σ 2
+E ∥Tb(x; ξ, ζ)∥2 ≤ c(x)2 ∥T (x)∥2 + 2 .
+L0
+
+E[Tb(x; ξ, ζ)] = c(x)T (x),
+h
+i 2σ 2
+E ∥Tb(x; ξ, ζ) − c(x)T (x)∥2 ≤ 2 ,
+L0
+
+(7)
+(8)
+
+Finally, we assume the following step-size conditions, which follow directly from our
+analysis.
+Assumption 4.4. The deterministic parameters satisfy
+0<γ≤
+
+1
+,
+4(1 + δ)
+
+0<θ≤
+
+γ
+,
+3(1 + δ)2
+
+ωk = θαk+1 ,
+
+0 < αk+1 ≤ 1,
+
+k∈N
+
+where δ = LL10σ with σ as in Assumption 4.1 and L0 , L1 as in Assumption 4.2.
+Under these assumptions, we obtain the following main result.
+Theorem 4.5. Let Assumptions 4.1, 4.2 and 4.4 hold true. Let, moreover, (z k )k∈N be
+generated by Algorithm 1. Then, for every K ≥ 1 and every x⋆ ∈ S,
+K−1
+
+18 (1 + δ)2
+2σ 2 QK
+1 X
+159
+αk+1 E[dist2 (0, (T + NC )(z k+1 ))] ≤
+(1 + δ)4 2
+,
+V 0 (x⋆ ) +
+SK
+7 θγSK
+14
+L0 SK
+k=0
+
+where V 0 (x⋆ ) is some constant that depends on x⋆ . Here, SK :=
+PK−1 2
+k=0 αk+1 .
+
+PK−1
+
+k=0 αk+1 and QK :=
+
+Corollary 4.6. Let Assumptions 4.1, 4.2 and 4.4 hold true. Let, moreover, (z k )K
+k=1 be the
+sequence of iterates generated by running Algorithm 1 for K ≥ 1 iterations with αk+1 = K −1/2
+for all k ∈ {0, 1, . . . , K − 1}. Then,
+K−1
+
+1 X
+E[dist2 (0, (T + NC )(z k+1 ))] = O(K −1/2 ).
+K
+k=0
+
+Remark 4.7. Some remarks are in order regarding Corollary 4.6. To begin with, our analysis
+leads to obtaining a rate on the mixed residual involving T instead of the usual F . This is a
+natural outcome since our regularity condition is the Lipschitzness of T which we combine
+with the fact that it is Minty. Moreover, dist2 (0, (T + NC )(z)) = 0 for some z ∈ Rn implies
+−T (z) ∈ NC (z) and thus that −F (z) ∈ NC (z) due to the cone properties of NC (z). In
+fact, it is not possible to transfer this rate to F , even when C = Rn . To see this, consider
+F : R → R : x 7→ x3 , which satisfies Definition 3.1 with L0 = L1 = 1. Then, for x0 = 0, and the
+stochastic oracle G(x, ξ) = x3 + ξ where ξ has zero mean, finite variance and E[|ξ|3 ] = ∞ (e.g.,
+when ξ follows a Student-t3 distribution), we have z1 = −γξ 0 /(1+|ζ 0 |), hence E[|F (z 1 )|] = +∞.
+Nevertheless, we complement our results by showing a.s. full sequence convergence under
+standard momentum schedules and obtaining convergence rates in probability for the standard
+metrics.
+8
+
+Theorem 4.8. Let Assumptions 4.1, 4.2 and 4.4 hold true. Let, moreover, (xk )k∈N be the
+sequence of iterates generated by Algorithm 1 with
+∞
+X
+
+∞
+X
+
+αk+1 = +∞,
+
+k=0
+
+2
+αk+1
+< +∞.
+
+k=0
+
+Then, the sequence (xk )k∈N converges almost surely to some possibly random x⋆ ∈ S.
+Theorem 4.9. Let Assumptions 4.1, 4.2 and 4.4 hold true. Let, moreover, (z k )K
+k=1 be the
+sequence of iterates generated by running Algorithm 1 for K ≥ 1 iterations with αk+1 = K −1/2
+for all k ∈ {0, 1, . . . , K − 1}. Let J be uniformly distributed on {0, . . . , K − 1} and independent
+of the iterates. Then, for every η ∈ (0, 1), there exists a constant Cη > 0, independent of K,
+such that, for every K ≥ 1,
+n
+o
+
+P dist2 0, (F + NC )(z J+1 ) > Cη K −1/2 ≤ η.
+Remark 4.10. From the proof in Section B.9.1, it can be observed that although the constant
+Cη is independent from K, it may grow rapidly as η approaches 0, depending on the growth of
+∥F (z)∥ away from the solution. This reveals that for some choices of F a small finite-K error
+may be difficult to obtain for very small violation probabilities η. We emphasize, however,
+that this is not a consequence of our analysis. To see this, consider again the example from
+Remark 4.7 with ξ ∼ t3 . Since z 1 = −γξ 0 /(1 + |ζ 0 |), we have (conditioned on {|ζ 0 | ≤ 1}) that
+|F (z 1 )|2 ≥ (γ 6 /64)|ξ 0 |6 . By independence between ξ 0 and ζ 0 , we thus have for any β > 0,
+
+
+2 1/6
+1 2
+0
+0
+P{|F (z )| > β} ≥ P(|ζ | ≤ 1)P |ξ | > β
+.
+(9)
+γ
+Now since ξ 0 ∼ t3 , there exists c1 > 0, such that P{|ξ 0 | > t} ≥ c1 t−3 for sufficiently large
+t. Thus, from (9), there exists c > 0 such that P{|F (z 1 )|2 > β} ≥ cβ −1/2 for sufficiently
+large β. Consequently, if P{|F (z 1 )|2 > Cη } ≤ η, then Cη ≥ c2 η −2 for all sufficiently small
+η. This construction can be repeated with operators of increasingly fast growth (e.g., taking
+F (x) = xp with p odd) and noise distributions with increasingly heavy–yet finite-variance–tails
+(e.g., ξ ∼ tν , with ν > 2). This yields arbitrarily severe dependence of the constant Cη on
+η. Hence, under the present assumptions (which even cover super-exponential operators F ,
+see Example A.10), no uniform (F -independent) quantitative dependence of Cη on η can be
+expected without additional restrictions controlling either the growth of F or the tails of the
+stochastic oracle.
+In the unconstrained case (i.e., C = Rn ), we can strengthen the conclusions of Theorem 4.9
+and additionally obtain an O(K −1/2 ) bound on the failure probability given a tolerance ε > 0.
+Theorem 4.11. Let the hypotheses of Theorem 4.9 hold true. If, additionally, C = Rn , then,
+there exists a constant CT , independent of K, such that for all ε > 0,
+P{∥F (z J+1 )∥ > ε} ≤
+
+CT (L0 + L1 ε)2
+√
+.
+Kε2
+
+Remark 4.12. The constant CT in Theorem 4.11 may be taken as
+CT :=
+
+18(1 + δ)2 
+53 θγ(1 + δ)2 2σ 2 
+V 0 (x⋆ ) +
+7θγ
+12
+L20
+9
+
+where V 0 is as in (35). This constant is independent of K and depends on the initialization,
+noise level, normalization parameters, and chosen stepsizes. Its polynomial dependence on δ
+reflects the deterioration of the bound when the noise is large relative to the normalization
+constant.
+To the best of our knowledge, our results are the first under (L0 , L1 )-Lipschitz continuity,
+and in fact under the less restrictive condition Definition 3.1, that merely require the Minty
+variational inequality Definition 3.4 to hold. The work Vankov et al. (2025a) that also tackles
+stochastic VI problems under generalized continuity assumptions requires a strong growth
+assumption in the form of Vankov et al. (2025a, Assumption 2.4).
+
+5
+
+Numerical experiments
+
+In this section we compare our proposed Algorithm 1 with standard algorithms like stochastic
+extragradient (SEG) and stochastic optimistic gradient (SOG), where for SEG and SOG we
+use two timescales in the stepsizes to allow for more flexibility. In addition, we compare against
+the clipped SEG method analyzed in Vankov et al. (2025a). Details and further experimental
+results including GAN training on MNIST and neural optimal transport are presented in
+Section C. Having established the theoretical guarantees of our proposed algorithm, in this
+section we aim to test its performance in a variety of problems and compare it against standard
+methods. To that aim we do not use the theoretically obtained stepsizes, but rather tune
+them, as is the case in practice. Moreover, we consider problems of practical interest where
+the assumptions we consider potentially do not hold. We provide some synthetic experiments
+in Section C.3 that satisfy our theoretical assumptions.
+
+5.1
+
+Quartic game with nonlinear interaction
+
+We first consider the setting of Example 3.3. We define F (x, y) = N1
+with
+
+
+(∥x∥2 + λ∥y∥2 )x + Bi y
+Fi (x, y) =
+,
+(∥y∥2 − λ∥x∥2 )y − Bi⊤ x
+
+PN
+
+i=1 Fi (x, y), x, y ∈ R
+
+d
+
+where each Bi = B + σU Di V ⊤ with Di = diag(εi,1 , . . . , εi,d ) and εi,j ∈ {−1, 1} such that
+1 PN
+i=1 Bi = B and σ = 0.5. B is generated by taking singular values σi ∈ [1/κB , 1] and
+N
+setting B = U diag(σi )di=1 V ⊤ . We set d = 30, λ = L1 = 1 and tune the step-sizes using
+a coarse logarithmic grid followed by a refinement over a linear grid around the selected
+parameters. More information on the tuning procedure is detailed in Section C.2.
+We ran ten instances of the experiment. The results can be found in Figure 2 for
+κB ∈ {10, 100}. In both cases, we observe a similar trade-off as L0 increases: For smaller
+values of L0 , the method progresses more slowly, but tends to achieve higher accuracy. As L0
+increases, the effect of the normalization diminishes so the methods behave more similarly to
+the baselines without preconditioning.
+
+5.2
+
+Cubic Game
+
+We consider the two-player game with saddle point operator
+p
+
+⟨x, Ax⟩ Ax + By
+p
+F (x, y) =
+,
+⟨y, Cy⟩ Cy − B ⊤ x
+10
+
+Residual ∥F (x)∥2
+
+102
+
+102
+
+101
+
+101
+
+100
+
+SPEPG (L0 = 0.1)
+SPEPG (L0 = 1.0)
+SPEPG (L0 = 10)
+SOG
+SEG
+Clipped SEG
+
+100
+
+10−1
+10−1
+
+10−2
+10−3
+
+10−2
+
+10−4
+
+10−3
+0
+
+0.2
+
+0.4
+
+0.6
+
+0.8
+
+stochastic oracle calls
+
+1
+
+0
+
+0.2
+
+0.4
+
+0.6
+
+0.8
+
+stochastic oracle calls
+
+·104
+
+1
+·104
+
+Figure 2: Convergence plots for the example in Section 5.1. The lines and shaded areas represent
+the median and interquartile range, respectively. (left) κ(B) = 10; (right) κ(B) = 100.
+where A, C ∈ Rd×d are positive definite matrices, as described in Choudhury & Loizou
+(2025), and B ∈ Rd×d is constructed similarly to the previous experiment. We consider two
+constructions for the stochastic oracle. Details are provided in Section C.2.
+Finite sum case. Similarly to the example in Section 5.1, let
+!
+√
+⊤
+αp
+i x Ax Ax + Bi y
+Fi (x, y) =
+,
+δi y ⊤ Cy Cy − Bi⊤ x
+i = 1, . . . , N , where αi , δi and Bi are constructed randomly to ensure F (x, y) = N1
+
+PN
+
+i=1 Fi (x, y).
+
+Student-t noise. To investigate the effect of heavy-tailed noise, we keep the nonlinear terms
+deterministic and perturb only the coupling matrix B for simplicity. At each oracle evaluation,
+we sample a matrix H with independent standard Student-t entries, Hjk ∼ tν , and replace B
+σB
+b=B+√
+by B
+H, to obtain the oracle.
+d
+The results are presented in Figure 3. As in the previous experiment, we observe a similar
+trade-off as L0 is varied. In particular, it is notable that for smaller values of L0 , our method
+is able to achieve far greater accuracy than the baselines, even in the presence of heavy-tailed
+noise.
+
+5.3
+
+Synthetic WGAN
+
+We evaluate the solvers on a two-dimensional Wasserstein generative adversarial network
+with gradient penalty (WGAN-GP) (Gulrajani et al., 2017). The target distribution is a
+two-dimensional anisotropic Gaussian, N ([2, −1], Σ⋆ ) where Σ⋆ has eigenvalues 2, 0.2 and
+is rotated by 45 degrees. The latent variable is two-dimensional and sampled according to
+z ∼ N (0, 1.52 I2 ). The generator Gϕ and critic Dψ are chosen as two-hidden-layer MLPs with
+width 8 and Leaky-ReLU activations, and the critic initialization scale is chosen in sD ∈ {1, 4},
+i.e. the weights are sampled as Wij ∼ N (0, s2D /din ) with din the input dimension of each linear
+layer. The form of the optimization problem we are solving is the following:
+min max L(ϕ, ψ),
+ϕ
+
+ψ
+
+11
+
+101
+
+SPEPG (L0 = 0.1)
+SPEPG (L0 = 1.0)
+SPEPG (L0 = 10)
+SOG
+SEG
+Clipped SEG
+
+Residual ∥F (x)∥2
+
+100
+100
+10−2
+10−1
+
+10−4
+
+10−2
+
+10−6
+
+10−3
+
+10−8
+10−10
+
+0
+
+0.5
+
+1
+
+10−4
+2
+0
+
+1.5
+
+stochastic oracle calls
+
+·104
+
+0.5
+
+1
+
+1.5
+
+stochastic oracle calls
+
+2
+·104
+
+Figure 3: Convergence plots for the example in Section 5.2. The lines and shaded areas
+represent the median and interquartile range, respectively. (left) Finite-sum case; (right)
+Student-t noise.
+where
+L(ϕ, ψ) = Ex∼pdata [Dψ (x)] − Ez∼pz [Dψ (Gϕ (z))]
+h
+2 i λ D
+λG
+∥ψ∥22 +
+∥ϕ∥22 .
+− λgp Ex,z,ε ∥∇x̂ Dψ (x̂)∥2 − 1
+−
+2
+2
+The regularization parameters are set to λgp = 5, λD = 10−4 and λG = 10−6 . Moreover,
+x̂ = εx + (1 − ε) sg(Gϕ (z)), ε ∼ U[0, 1] where the symbol sg denotes stop-gradient, so the
+gradient-penalty term contributes only to the critic update and not to the generator update.
+We set the budget at 8000 batch operator evaluations with batch size 64. The results of
+this experiment can be found in Table 1. We can see that our proposed method outperforms
+the rest of the methods in the SWD metric, especially in the case sD = 4 where the difference
+is more pronounced, while it also achieves lower mean and covariance errors. Both SEG
+and SOG seem to have high variance between runs, while SPEPG is more stable and more
+robust to the initialization. The tuning procedure can be found in Section C.2 and the chosen
+hyperparameters in Table 4.
+
+6
+
+Conclusion
+
+In this paper we introduced a stochastic independently normalized past extragradient algorithm
+for problems beyond Lipschitz continuity, assuming merely the Minty variational inequality.
+We obtained convergence guarantees in expectation and in probability and we showed that
+the proposed method converges a.s., under bounded variance assumptions for the stochastic
+oracle.
+There are several open directions for future work. To begin with, analyzing the convergence
+of the method under more extreme noise assumptions such as heavy-tailed noise is an important
+research direction that is tightly connected to the normalization-like preconditioning the
+proposed algorithm performs. Moreover, extending the approach to include coordinate-wise
+preconditioning for stochastic VI problems is an important research avenue that is still largely
+underexplored.
+12
+
+Table 1: Results on the 2D Gaussian WGAN-GP problem over 10 runs. Lower is better. It
+can be seen that our proposed method is more stable across runs and more robust towards
+initialization compared to SEG and SOG.
+sD
+1
+
+4
+
+Method
+
+Last-5 SWD ↓
+
+Mean error ↓
+
+Covariance error ↓
+
+SEG
+SOG
+SPEPG
+Clipped SEG
+
+0.3437 ± 0.2719
+0.3035 ± 0.1714
+0.1673 ± 0.0599
+0.3241 ± 0.1727
+
+0.3662
+0.2772
+0.1461
+0.5055
+
+0.6591
+0.9186
+0.2865
+0.8558
+
+SEG
+SOG
+SPEPG
+Clipped SEG
+
+0.8033 ± 0.1738
+0.7350 ± 0.4496
+0.2676 ± 0.1481
+0.5481 ± 0.0533
+
+0.9025
+1.1089
+0.2354
+0.4283
+
+4.2742
+2.5993
+0.4026
+2.4634
+
+Acknowledgments
+This work was supported by the Research Foundation Flanders (FWO) PhD grant 11A8T26N
+and Postdoc grant 1248626N; Research Council KUL grant C14/24/103. This work was
+supported in part by a grant of access to OpenAI models through the ChatGPT for Academic
+Researchers program. The resources and services used in this work were provided by the VSC
+(Flemish Supercomputer Center), funded by the Research Foundation - Flanders (FWO) and
+the Flemish Government.
+In this work, we used generative AI to aid in implementing and testing the code for the
+experiments. All implementations were tested and checked for correctness by at least 2 authors.
+It was also used to verify and improve mathematical proofs, in particular, to finetune the
+arguments in order to obtain better constants. Finally, it was used to proofread the manuscript
+and check it for errors and typos. Generative AI was not used to write or edit the text,
+generate ideas or develop new theoretical arguments.
+
+References
+Ahmet Alacaoglu and Yura Malitsky. Stochastic variance reduction for variational inequality
+methods. In Conference on Learning Theory, pp. 778–816, 2022.
+Ahmet Alacaoglu, Donghwan Kim, and Stephen Wright. Revisiting inexact fixed-point
+iterations for min-max problems: Stochasticity and structured nonconvexity. In International
+Conference on Machine Learning, pp. 840–878, 2024.
+Güzin Bayraksan and David K Love. Data-driven stochastic programming using phi-divergences.
+In The operations research revolution, pp. 1–19. Informs, 2015.
+Dimitri P Bertsekas. Incremental proximal methods for large scale convex optimization.
+Mathematical Programming, 129(2):163–195, 2011.
+Alexander Bodard and Panagiotis Patrinos. Escaping saddle points without Lipschitz smoothness: the power of nonlinear preconditioning. In Advances in Neural Information Processing
+Systems, pp. 124173–124208, 2025.
+
+13
+
+Axel Bohm, Michael Sedlmayer, Erno Robert Csetnek, and Radu Ioan Bot. Two steps at a
+time—taking GAN training in stride with Tseng’s method. SIAM Journal on Mathematics
+of Data Science, 4(2):750–771, 2022.
+Tatjana Chavdarova, Gauthier Gidel, François Fleuret, and Simon Lacoste-Julien. Reducing noise in GAN training with variance reduced extragradient. In Advances in Neural
+Information Processing Systems, 2019.
+Sayantan Choudhury and Nicolas Loizou. Extragradient method for (L0 , L1 )-Lipschitz rootfinding problems. In Advances in Neural Information Processing Systems, pp. 70738–70781,
+2025.
+Constantinos Daskalakis, Andrew Ilyas, Vasilis Syrgkanis, and Haoyang Zeng. Training GANs
+with optimism. In International Conference on Learning Representations, 2018.
+Constantinos Daskalakis, Dylan J Foster, and Noah Golowich. Independent policy gradient methods for competitive reinforcement learning. In Advances in Neural Information
+Processing Systems, pp. 5527–5540, 2020.
+Li Deng. The MNIST database of handwritten digit images for machine learning research
+[best of the web]. IEEE Signal Processing Magazine, 29(6):141–142, 2012.
+Jelena Diakonikolas, Constantinos Daskalakis, and Michael I Jordan. Efficient methods for
+structured nonconvex-nonconcave min-max optimization. In International Conference on
+Artificial Intelligence and Statistics, pp. 2746–2754, 2021.
+Konstantinos Emmanouilidis, René Vidal, and Nicolas Loizou. Stochastic extragradient with
+random reshuffling: Improved convergence for variational inequalities. In International
+Conference on Artificial Intelligence and Statistics, pp. 3682–3690, 2024.
+Francisco Facchinei and Jong-Shi Pang. Finite-dimensional variational inequalities and
+complementarity problems. Springer, 2003.
+Yifeng Fan, Yongqiang Li, and Bo Chen. Weaker MVI condition: Extragradient methods
+with multi-step exploration. In International Conference on Learning Representations, pp.
+9353–9378, 2024.
+Matthew Faw, Litu Rout, Constantine Caramanis, and Sanjay Shakkottai. Beyond uniform
+smoothness: A stopped analysis of adaptive SGD. In Conference on Learning Theory, pp.
+89–160, 2023.
+Ofir Gaash, Kfir Y. Levy, and Yair Carmon. Convergence of clipped SGD on convex (L0 , L1 )smooth functions. In Advances in Neural Information Processing Systems, pp. 120410–120442,
+2025.
+Wilfrid Gangbo and Robert J. McCann. The geometry of optimal transportation. Acta
+Mathematica, 177(2):113–161, 1996.
+Gauthier Gidel, Hugo Berard, Gaëtan Vignoud, Pascal Vincent, and Simon Lacoste-Julien.
+A variational inequality perspective on generative adversarial networks. In International
+Conference on Learning Representations, 2019.
+14
+
+Ian Goodfellow, Jean Pouget-Abadie, Mehdi Mirza, Bing Xu, David Warde-Farley, Sherjil Ozair,
+Aaron Courville, and Yoshua Bengio. Generative adversarial networks. Communications of
+the ACM, 63(11):139–144, 2020.
+Eduard Gorbunov, Marina Danilova, David Dobre, Pavel Dvurechenskii, Alexander Gasnikov,
+and Gauthier Gidel. Clipped stochastic methods for variational inequalities with heavy-tailed
+noise. In Advances in Neural Information Processing Systems, pp. 31319–31332, 2022a.
+Eduard Gorbunov, Adrien Taylor, and Gauthier Gidel. Last-iterate convergence of optimistic
+gradient method for monotone variational inequalities. In Advances in Neural Information
+Processing Systems, pp. 21858–21870, 2022b.
+Eduard Gorbunov, Abdurakhmon Sadiev, Marina Danilova, Samuel Horváth, Gauthier Gidel,
+Pavel Dvurechensky, Alexander Gasnikov, and Peter Richtárik. High-probability convergence
+for composite and distributed stochastic minimization and variational inequalities with
+heavy-tailed noise. In International Conference on Machine Learning, pp. 15951–16070,
+2024.
+Eduard Gorbunov, Nazarii Tupitsa, Sayantan Choudhury, Alen Aliev, Peter Richtárik, Samuel
+Horváth, and Martin Takáč. Methods for convex (L0 , L1 )-smooth optimization: Clipping,
+acceleration, and adaptivity. In International Conference on Learning Representations, pp.
+97261–97305, 2025.
+Ezra Greenberg and Nicolas Loizou. Extragradient and past extragradient methods for
+(l 0, l 1)-lipschitz variational inequalities. arXiv preprint arXiv:2610.16886, 2026.
+Ishaan Gulrajani, Faruk Ahmed, Martin Arjovsky, Vincent Dumoulin, and Aaron Courville.
+Improved training of Wasserstein GANs. In Advances in Neural Information Processing
+Systems, 2017.
+Yu-Guan Hsieh, Franck Iutzeler, Jérôme Malick, and Panayotis Mertikopoulos. Explore
+aggressively, update conservatively: Stochastic extragradient methods with variable stepsize
+scaling. In Advances in Neural Information Processing Systems, pp. 16223–16234, 2020.
+Alfredo N Iusem, Alejandro Jofré, Roberto Imbuzeiro Oliveira, and Philip Thompson. Extragradient method with variance reduction for stochastic variational inequalities. SIAM
+Journal on Optimization, 27(2):686–724, 2017.
+Anatoli Juditsky, Arkadi Nemirovski, and Claire Tauvel. Solving variational inequalities with
+Stochastic Mirror-Prox algorithm. Stochastic Systems, 1(1):17–58, 2011.
+Fivos Kalogiannis and Gabriele Farina. Policy gradient methods converge globally in imperfectinformation extensive-form games. In Advances in Neural Information Processing Systems,
+pp. 29162–29224, 2025.
+Anastasia Koloskova, Hadrien Hendrikx, and Sebastian U Stich. Revisiting gradient clipping:
+Stochastic bias and tight convergence guarantees. In International Conference on Machine
+Learning, pp. 17343–17363, 2023.
+Alexander Korotin, Daniil Selikhanovych, and Evgeny Burnaev. Neural optimal transport. In
+International Conference on Learning Representations, 2023.
+15
+
+Galina M Korpelevich. Extragradient method for finding saddle points and other problems.
+Matekon, 13(4):35–49, 1977.
+Emanuel Laude and Panagiotis Patrinos. Anisotropic proximal point algorithm. arXiv preprint
+arXiv:2312.09834, 2023.
+Emanuel Laude and Panagiotis Patrinos. Anisotropic proximal gradient. Mathematical
+Programming, 214:801–845, 2025.
+Emanuel Laude, Andreas Themelis, and Panagiotis Patrinos. Dualities for non-Euclidean
+smoothness and strong convexity under the light of generalized conjugacy. SIAM Journal
+on Optimization, 33(4):2721–2749, 2023.
+Chris J. Maddison, Daniel Paulin, Yee Whye Teh, and Arnaud Doucet. Dual space preconditioning for gradient descent. SIAM Journal on Optimization, 31(1):991–1016, 2021.
+Yura Malitsky. Golden ratio algorithms for variational inequalities. Mathematical Programming,
+184(1):383–410, November 2020.
+Panayotis Mertikopoulos, Bruno Lecouat, Houssam Zenati, Chuan-Sheng Foo, Vijay Chandrasekhar, and Georgios Piliouras. Optimistic mirror descent in saddle-point problems:
+Going the extra(-gradient) mile. In International Conference on Learning Representations,
+2019.
+Hongseok Namkoong and John C Duchi. Stochastic gradient methods for distributionally
+robust optimization with f-divergences. Advances in neural information processing systems,
+29, 2016.
+Jiawang Nie and Xindong Tang. Nash equilibrium problems of polynomials. Mathematics of
+Operations Research, 49(2):1065–1090, 2024.
+Konstantinos Oikonomidis, Jan Quan, Emanuel Laude, and Panagiotis Patrinos. Nonlinearly
+preconditioned gradient methods under generalized smoothness. In International Conference
+on Machine Learning, pp. 47132–47154, 2025a.
+Konstantinos Oikonomidis, Jan Quan, and Panagiotis Patrinos. Nonlinearly preconditioned
+gradient methods: Momentum and stochastic analysis. In Advances in Neural Information
+Processing Systems, pp. 38957–38988, 2025b.
+Balamurugan Palaniappan and Francis Bach. Stochastic variance reduction methods for
+saddle-point problems. In Advances in Neural Information Processing Systems, 2016.
+Thomas Pethick, Puya Latafat, Panagiotis Patrinos, Olivier Fercoq, and Volkan Cevher.
+Escaping limit cycles: Global convergence for constrained nonconvex-nonconcave minimax
+problems. In International Conference on Learning Representations, 2022.
+Thomas Pethick, Olivier Fercoq, Puya Latafat, Panagiotis Patrinos, and Volkan Cevher.
+Solving stochastic weak minty variational inequalities without increasing batch size. In
+International Conference on Learning Representations, 2023.
+Thomas Pethick, Ioannis Mavrothalassitis, and Volkan Cevher. Efficient interpolation between
+extragradient and proximal methods for weak MVIs. In International Conference on Learning
+Representations, pp. 50896–50923, 2025a.
+16
+
+Thomas Pethick, Wanyun Xie, Mete Erdogan, Kimon Antonakopoulos, Antonio SilvetiFalls, and Volkan Cevher. Generalized gradient norm clipping & non-Euclidean (L0 , L1 )smoothness. In Advances in Neural Information Processing Systems, pp. 21170–21208,
+2025b.
+Leonid Denisovich Popov. A modification of the Arrow–Hurwicz method for search of saddle
+points. Mathematical notes of the Academy of Sciences of the USSR, 28(5):845–848, 1980.
+Jan Quan, Konstantinos Oikonomidis, Alexander Bodard, and Panagiotis Patrinos. Dualspace preconditioning for variational inequalities and root-finding problems. arXiv preprint
+arXiv:2611.13916, 2026.
+Artem Riabinin, Egor Shulgin, Kaja Gruntkowska, and Peter Richtárik. From muon to
+gluon: Bridging theory and practice of LMO-based optimizers for LLMs. In International
+Conference on Machine Learning, pp. 105039–105082, 2026.
+Daniil Vankov, Angelia Nedich, and Lalitha Sankar. Generalized smooth variational inequalities:
+Methods with adaptive stepsizes. In International Conference on Machine Learning, pp.
+49137–49170, 2024.
+Daniil Vankov, Angelia Nedich, and Lalitha Sankar. Generalized smooth stochastic variational
+inequalities: Almost sure convergence and convergence rates. Transactions on Machine
+Learning Research, 2025a. ISSN 2835-8856.
+Daniil Vankov, Anton Rodomanov, Angelia Nedich, Lalitha Sankar, and Sebastian Stich.
+Optimizing (L0 , L1 )-smooth functions by gradient methods. In International Conference on
+Learning Representations, pp. 15953–15979, 2025b.
+Bohan Wang, Huishuai Zhang, Zhiming Ma, and Wei Chen. Convergence of Adagrad for
+non-convex objectives: Simple proofs and relaxed assumptions. In Conference on Learning
+Theory, pp. 161–190, 2023.
+David Williams. Probability with martingales. Cambridge University Press, 1991.
+Bohang Zhang, Jikai Jin, Cong Fang, and Liwei Wang. Improved analysis of clipping algorithms
+for non-convex optimization. In Advances in Neural Information Processing Systems, pp.
+15511–15521, 2020a.
+Jingzhao Zhang, Tianxing He, Suvrit Sra, and Ali Jadbabaie. Why gradient clipping accelerates
+training: A theoretical justification for adaptivity. In International Conference on Learning
+Representations, 2020b.
+
+17
+
+A
+
+Preconditioned Lipschitz continuity
+
+A.1
+
+Preconditioned Lipschitz continuity and (L0 , L1 )-Lipschitz continuity
+
+The regularity condition we work with is related to (L0 , L1 )-Lipschitz continuity but is in fact
+a less restrictive condition. In this section we explore the differences between the two notions
+and provide examples of operators that satisfy Definition 3.1. To begin with, we state the
+definition of (L0 , L1 )-Lipschitz continuity as adapted from Vankov et al. (2024, Assumption
+2.1) (with α = 1), see also Choudhury & Loizou (2025, Assumption 1.1). We focus on the
+case L0 > 0.
+Definition A.1. We say that a continuous F : Rn → Rn is (L0 , L1 )-Lipschitz if for some
+L0 > 0, L1 ≥ 0, the following inequality holds:
+
+
+∥F (x) − F (x̄)∥ ≤ L0 + L1 max ∥F (θx + (1 − θ)x̄)∥ ∥x − x̄∥
+∀x, x̄ ∈ Rn .
+(10)
+θ∈[0,1]
+
+On the other hand, the preconditioned Lipschitz condition we consider in Definition 3.1
+imposes 1-Lipschitz continuity of the operator T (x) = L0 +LF1(x)
+∥F (x)∥ , that is,
+F (x̄)
+F (x)
+−
+≤ ∥x − x̄∥
+L0 + L1 ∥F (x)∥ L0 + L1 ∥F (x̄)∥
+
+∀x, x̄ ∈ Rn .
+
+It is shown in Quan et al. (2026, Proposition 3.4) that every (L0 , L1 )-Lipschitz operator is
+also preconditioned Lipschitz. We provide a self-contained proof here. To this end, we first
+show a preliminary result that will be used in the proof.
+Lemma A.2. Let y, ȳ ∈ Rn , L0 > 0, L1 ≥ 0. Then,
+y
+ȳ
+∥y − ȳ∥
+−
+.
+≤p
+L0 + L1 ∥y∥ L0 + L1 ∥ȳ∥
+(L0 + L1 ∥y∥)(L0 + L1 ∥ȳ∥)
+Proof. Denote Y = L0 + L1 ∥y∥ and Ȳ = L0 + L1 ∥ȳ∥. It suffices to show that ∥Ȳ y − Y ȳ∥2 ≤
+Y Ȳ ∥y − ȳ∥2 . Indeed, we have
+Y Ȳ ∥y − ȳ∥2 − ∥Ȳ y − Y ȳ∥2 = (Y − Ȳ )(Ȳ ∥y∥2 − Y ∥ȳ∥2 )
+= L1 (∥y∥ − ∥ȳ∥)2 (L0 (∥y∥ + ∥ȳ∥) + L1 ∥y∥∥ȳ∥) ≥ 0,
+hence ∥Ȳ y −Y ȳ∥ ≤
+
+√
+
+Y Ȳ ∥y − ȳ∥, which yields the desired result after dividing by Y Ȳ ̸= 0.
+
+We now move on to proving the claim.
+Proposition A.3. Let F : Rn → Rn satisfy Definition A.1. Then F satisfies Definition 3.1.
+Proof. Let x, x̄ ∈ Rn and denote γ(t) = (1 − t)x + tx̄ for t ∈ [0, 1]. Since F is continuous,
+L0 + L1 ∥F (γ(t))∥ is uniformly continuous on [0, 1]. Now let ε > 0 be arbitrary, and choose N
+sufficiently large, so that on each interval [i/N, (i + 1)/N ] for i = 0, . . . , N − 1, we have
+max
+t∈[i/N,(i+1)/N ]
+
+(L0 + L1 ∥F (γ(t))∥) ≤
+
+min
+t∈[i/N,(i+1)/N ]
+
+≤ (1 + ε)
+
+(L0 + L1 ∥F (γ(t))∥) + εL0
+
+min
+t∈[i/N,(i+1)/N ]
+
+18
+
+(L0 + L1 ∥F (γ(t))∥).
+
+Let xi = γ(i/N ) denote the endpoints of the intervals. Then, by Lemma A.2, we have
+∥F (xi+1 ) − F (xi )∥
+∥T (xi+1 ) − T (xi )∥ ≤ p
+(L0 + L1 ∥F (xi+1 )∥)(L0 + L1 ∥F (xi )∥)
+maxt∈[i/N,(i+1)/N ] (L0 + L1 ∥F (γ(t))∥)
+≤p
+∥xi+1 − xi ∥
+(L0 + L1 ∥F (xi+1 )∥)(L0 + L1 ∥F (xi )∥)
+maxt∈[i/N,(i+1)/N ] (L0 + L1 ∥F (γ(t))∥)
+1+ε
+∥xi+1 − xi ∥ ≤
+∥x − x̄∥
+≤
+mint∈[i/N,(i+1)/N ] (L0 + L1 ∥F (γ(t))∥)
+N
+where we used Definition A.1 in the second inequality.
+Summing over i = 0, 1, . . . , N − 1 and using the triangle inequality yields
+∥T (x) − T (x̄)∥ ≤
+
+N
+−1
+X
+
+∥T (xi+1 ) − T (xi )∥ ≤ (1 + ε)∥x − x̄∥.
+
+i=0
+
+As ε > 0 is arbitrary, the desired result follows.
+Having established Proposition A.3 the claim about the class of preconditioned Lipschitz operators being larger follows from Bodard & Patrinos (2025, Theorem A.3), see also
+Examples A.10 and 3.2.
+
+A.2
+
+Examples
+
+In this section we present examples of operators that satisfy Definition 3.1 but need not be
+globally Lipschitz continuous. A list of examples can also be found in Choudhury & Loizou
+(2025, Appendix C). We start with a minimax problem where the interaction between the two
+players is higher-order nonlinear.
+Example A.4. Let λ ∈ R, x ∈ Rn , y ∈ Rm and B ∈ Rn×m . Consider L(x, y) = 14 ∥x∥4 −
+λ
+1
+4
+2
+2
+4 ∥y∥ + 2 ∥x∥ ∥y∥ + ⟨x, By⟩ which leads to the saddle operator:
+
+
+(∥x∥2 + λ∥y∥2 )x + By
+F (x, y) =
+.
+(∥y∥2 − λ∥x∥2 )y − B ⊤ x
+F satisfies Definition 3.1 with constants L0 = ∥B∥ + 3 + 2|λ|, L1 = 6 + 4|λ|.
+Proof. Consider (x, y) ̸= (0, 0). To begin with we lower bound ∥F (x, y)∥. From Cauchy–
+Schwarz,
+∥F (x, y)∥ ≥ ⟨F (x, y), (x, y)⟩/∥(x, y)∥ = (∥x∥4 + ∥y∥4 )/∥(x, y)∥ ≥ (∥x∥2 + ∥y∥2 )3/2 /2
+where we used (24) with a = ∥x∥2 , b = ∥y∥2 and e = 1 in the last inequality. The inequality
+above holds also at the origin by inspection. At the same time, for the Jacobian of F we have:
+
+
+(∥x∥2 + λ∥y∥2 )I + 2xx⊤
+2λxy ⊤ + B
+∇F (x, y) =
+.
+−2λyx⊤ − B ⊤
+(∥y∥2 − λ∥x∥2 )I + 2yy ⊤
+We may decompose this matrix as
+
+ 
+ 
+
+0
+B
+∥x∥2 I + 2xx⊤
+0
+λ∥y∥2 I
+2λxy ⊤
+∇F (x, y) =
++
++
+−B ⊤ 0
+0
+∥y∥2 I + 2yy ⊤
+−2λyx⊤ −λ∥x∥2 I
+19
+
+where the spectral norms of the components can be shown to be bounded by ∥B∥, 3(∥x∥2 +∥y∥2 )
+and 2|λ|(∥x∥2 + ∥y∥2 ) respectively. Therefore,
+∥∇F (x, y)∥ ≤ ∥B∥ + (3 + 2|λ|)(∥x∥2 + ∥y∥2 ) ≤ (∥B∥ + 3 + 2|λ|) + (6 + 4|λ|)∥F (x, y)∥
+where we also used the standard bound t2 ≤ 1 + t3 for t = (∥x∥2 + ∥y∥2 )1/2 ≥ 0. The result
+follows from (3) and Proposition A.3.
+The next example goes beyond polynomial growth of the operator, involving the hyperbolic
+sine.
+Example A.5. Consider
+F (x) = B ⊤ sinh(Bx − b),
+where B ∈ Rm×n has full row rank, b ∈ Rm
+x ∈ Rn and sinh is considered componentwise.
+P, m
+This operator is the gradient of f (x) =
+i=1 cosh((Bx − b)i ), so F is monotone as the
+gradient of a convex function. Then F satisfies Definition 3.1 with constants L0 = ∥B∥2 and
+∥B∥2
+:= minu∈Rm ,∥u∥=1 ∥B ⊤ u∥ > 0.
+L1 = σmin
+(B) , where σmin (B)
+Proof. We have ∇F (x) = B ⊤ diag(cosh(Bx − b))B. Using submultiplicativity of the spectral
+norm, we get
+∥∇F (x)∥ ≤ ∥B∥2 ∥ diag(cosh(Bx − b))∥ ≤ ∥B∥2 (1 + ∥ sinh(Bx − b)∥)
+q
+where we also used cosh(t) =
+1 + sinh2 (t) ≤ 1 + | sinh(t)|. By definition of σmin (B),
+∥F (x)∥ ≥ σmin (B)∥ sinh(Bx − b)∥ and therefore
+∥∇F (x)∥ ≤ ∥B∥2 (1 + ∥ sinh(Bx − b)∥) ≤ ∥B∥2 +
+
+∥B∥2
+∥F (x)∥,
+σmin (B)
+
+leading to the claimed result in light of (3) and Proposition A.3.
+Another setting where these problems arise naturally is in distributionally robust optimization (DRO). In particular, for a DRO problem with a χ2 -ambiguity set (Namkoong & Duchi,
+2016; Bayraksan & Love, 2015), replacing the ambiguity set constraint with a soft penalty
+leads to a problem of the following form.
+Example A.6 (Higher-order distributionally robust optimization). Consider the following
+distributionally robust optimization problem
+minn maxm L(x, y) =
+
+x∈R y∈∆
+
+m
+X
+
+yi
+
+i=1
+
+(⟨ai , x⟩ − bi )4 µ
+− ∥y∥2 ,
+4
+2
+
+m×n , ∆m is the probability simplex
+where b ∈ Rm , a⊤
+i are the rows of the data matrix A ∈ R
+and µ > 0 is a regularization parameter. The corresponding saddle operator is
+Pm
+
+yi (⟨ai , x⟩ − bi )3 ai
+i=1
+F (x, y) =
+,
+−l(x) + µy
+4
+
+i)
+where l : Rn → Rm is given by l(x) = ( (⟨ai ,x⟩−b
+)m
+F satisfies Definition 3.1
+i=1 . Then,
+4
+Pm
+n
+m
+2
+3/4
+3/4
+on R × ∆ with L0 = µP+ 6(maxi ∥ai ∥) (2 + µ ) + 4 ( i=1 ∥ai ∥8 )1/8 (1 + µ3/4 ) and
+8 1/8 .
+L1 = 6(maxi ∥ai ∥)2 + 43/4 ( m
+i=1 ∥ai ∥ )
+
+20
+
+Proof. Denote r(x) := (⟨ai , x⟩ − bi )m
+i=1 . Then,
+
+
+H(x, y) B(x)
+∇F (x, y) =
+−B(x)⊤ µIm
+P
+2
+⊤
+3
+3
+with H(x, y) = 3 m
+i=1 yi ri (x) ai ai and B(x) = [r1 (x) a1 . . . rm (x) am ]. We now proceed by
+bounding the operator norm of each submatrix in ∇F (x, y). Since y ∈ ∆m , it follows that
+2
+∥H(x, y)∥ ≤ 3 maxi ∥ai ∥ ∥r(x)∥2∞ . Moreover, for v ∈ Rn with ∥v∥ = 1, we have
+!3/4 m
+!1/4
+m
+m
+X
+X
+X
+∥B(x)⊤ v∥2 =
+|ri (x)|6 |⟨ai , v⟩|2 ≤
+|ri (x)|8
+|⟨ai , v⟩|8
+i=1
+
+i=1
+
+i=1
+1 Pm
+
+where we used Hölder’s inequality. Note that ∥l(x)∥2 = 16 i=1 |ri (x)|8 , hence taking square
+roots and then the supremum over ∥v∥ = 1, we obtain
+!1/8
+m
+X
+3/4
+8
+∥B(x)∥ ≤ 4
+∥ai ∥
+∥l(x)∥3/4 .
+i=1
+
+From the triangle inequality on the decomposition of ∇F we have
+∥∇F (x, y)∥ ≤ max{∥H(x, y)∥, µ} + ∥B(x)∥.
+We now aim to associate the obtained bounds with ∥F (x, y)∥. Note that l(x) = µy − Fy (x, y)
+and thus ∥l(x)∥ ≤ µ + ∥F (x, y)∥ since ∥y∥ ≤ 1 due to the simplex constraint. Moreover,
+4
+2
+|rp
+i (x)| ≤ 4(µ + ∥F (x, y)∥) for all i ∈ {1, . . . , m} by the same reasoning, leading to ∥r(x)∥∞ ≤
+2 ∥F (x, y)∥ + µ. We are thus led to
+!1/8
+m
+X
+2 p
+3/4
+8
+∥F (x, y)∥ + µ + 4
+∥∇F (x, y)∥ ≤ µ + 6 max ∥ai ∥
+∥ai ∥
+(∥F (x, y)∥ + µ)3/4 .
+i
+
+i=1
+
+Using the standard bounds t1/2 ≤ 1 + t3/4 and (c + d)3/4 ≤ c3/4 + d3/4 for nonnegative c, d we
+get
+!1/8
+m
+X
+2
+∥∇F (x, y)∥ ≤ µ + 6 max ∥ai ∥ (1 + µ3/4 ) + 43/4
+∥ai ∥8
+µ3/4
+i
+
+i=1
+
+
++ 6(max ∥ai ∥)2 + 43/4
+i
+
+m
+X
+
+!1/8 
+∥ai ∥8
+
+ ∥F (x, y)∥3/4 .
+
+i=1
+
+The claimed result now follows from t3/4 ≤ 1 + t.
+In what follows, we focus mostly on multiplayer games. We denote by p the number of
+ni
+players, where each player i controls x
+i ∈ R , and concatenate the actions in the variable
+P
+p
+x = (x1 , x2 , . . . , xp ) ∈ Rn with n =
+i=1 ni . Each player has cost fi (xi , x−i ) where x−i
+encodes the actions of the rest of the players. The game mapping is given by
+
+
+∇x1 f1 (x1 , x−1 )
+∇x f2 (x2 , x−2 )
+ 2
+
+F (x) = 
+
+..
+
+
+.
+∇xp fp (xp , x−p )
+21
+
+and in the unconstrained setting under additional convexity assumptions, the first-order
+equilibrium conditions are F (x⋆ ) = 0.
+Example A.7 (Three-player polynomial game). Consider Nie & Tang (2024, Example 5.8)
+where a polynomial game with three players is described and assume that all xi ∈ Rd such
+that n = 3d for simplicity. Each player has cost
+fi (x) =
+
+d
+X
+
+x4i,j +
+
+j=1
+
+1
+d2
+
+X
+
+xi,m xi,j (xi,k + xi+1,m + xi+2,j ),
+
+0≤m≤j≤k≤d
+
+where xi,0 = 1 and we interpret player indices modulo three. Note that for 1 ≤ l ≤ d,
+Fi,l (x) = 4x3i,l + pi,l (x) where pi,l is a polynomial of degree at most 2. In this case, for any
+given L1 > 0, there exists a finite L0 > 0 such that F satisfies Definition 3.1.
+Proof. We use the proof technique of Bodard & Patrinos (2025) and aim to bound the Jacobian
+by polynomials of degree at most two and show that ∥F (x)∥ has cubic growth up to lower-order
+terms. Let H3 be the leading term in F , i.e. H3 (x) = 4x[3] , where x[3] denotes componentwise
+cubing. We have
+4
+∥H3 (x)∥ = 4∥x∥36 ≥ ∥x∥3 .
+n
+Moreover, ∇H3 (x) = 12 diag(x2j )nj=1 so that ∥∇H3 (x)∥ ≤ 12∥x∥2 . Regarding the remainder
+P2 (x) := F (x) − H3 (x), we note that it is a polynomial of degree at most 2 and thus
+∥P2 (x)∥ ≤ C0 + C1 ∥x∥ + C2 ∥x∥2 and ∥∇P2 (x)∥ ≤ C1 + C2 ∥x∥ for some C0 , C1 , C2 ≥ 0.
+Therefore, ∥∇F (x)∥ ≤ 12∥x∥2 + C2 ∥x∥ + C1 by the triangle inequality. At the same time, the
+reverse triangle inequality ensures that ∥F (x)∥ ≥ n4 ∥x∥3 − C2 ∥x∥2 − C1 ∥x∥ − C0 . For fixed
+L1 > 0, we are led to
+∥∇F (x)∥ − L1 ∥F (x)∥ ≤ −
+
+4L1
+∥x∥3 + (12 + L1 C2 )∥x∥2 + (C2 + L1 C1 )∥x∥ + C1 + L1 C0 .
+n
+
+For ∥x∥ → ∞, the r.h.s. tends to −∞ and thus admits a finite supremum. Choosing L0 larger
+than this supremum concludes the proof.
+Example A.8 (A restriction of the Nash–Cournot game). Consider the Nash–Cournot
+oligopolistic equilibrium model as described in Malitsky
+Qp (2020). We explicitly restrict the
+nonnegative orthant constraints to the form C = i=1 [li , +∞) with li > 0 so that the
+operator F is well-defined. We consider the equilibrium operator F (x) = (Fi (x))pi=1 where
+each coordinate is given by
+!
+!
+p
+p
+X
+X
+′
+′
+Fi (x) = fi (xi ) − π
+xj − x i π
+xj ,
+i = 1, . . . , p.
+j=1
+
+j=1
+
+The inverse demand function π and each firm’s cost function fi are given by
+π(q) = aρ q −ρ
+
+and
+
+fi (xi ) = ci xi +
+
+di
+xνi i +1 ,
+νi + 1
+
+where a, νiP
+, di , ρ > 0 and ci ≥ 0. In this setting, F satisfies Definition
+3.1 on C, with constants
+P
+√
+L0 = ρaρ ( pi=1 li )−ρ−1 [p + 1 + (ρ + 1) p] + aρ (maxi νi /li )( pi=1 li )−ρ and L1 = maxi νi /li .
+22
+
+Proof. We work in the constraint set C where all the functions involved are differentiable.
+We proceed in a similar manner to the previous proofs by bounding
+P the higher-order terms
+in the Jacobian in terms of ∥F (x)∥. To begin with, denoting q = pj=1 xj , we have Fi (x) =
+ci + di xνi i − aρ q −ρ + ρaρ xi q −ρ−1 . Therefore, we can write F = c + D + H where Di (x) = di xνi i
+and Hi (x) = −aρ q −ρ (1 − ρxi /q).
+Since xi ≥ li , we have
+!−ρ
+!−ρ
+!−ρ
+p
+p
+p
+X
+X
+X
+ρ
+ρ
+ρ
+Hi (x) ≥ −a
+lj
+,
+Di (x) ≤ |Fi (x)| + a
+lj
+≤ ∥F (x)∥ + a
+lj
+,
+j=1
+
+j=1
+
+j=1
+
+where we also used ci ≥ 0. It follows that
+νi
+∥∇D(x)∥ = max Di (x) ≤
+i xi
+
+
+
+νi
+max
+∥F (x)∥ + aρ
+i
+li
+
+p
+X
+
+!−ρ !
+lj
+
+.
+
+j=1
+
+Moreover,
+ρ −ρ−1
+
+∥∇H(x)∥ ≤ ρa q
+
+
+
+
+∥x∥
+∥I + 11 ∥ + (ρ + 1)
+∥1∥ ≤ ρaρ
+q
+⊤
+
+p
+X
+
+!−ρ−1
+lj
+
+√
+[p + 1 + (ρ + 1) p],
+
+j=1
+
+where 1 is the vector of all ones and I denotesPthe identity matrix. Here, we used that
+√
+∥I + 11⊤ ∥ = p + 1, ∥x∥ ≤ q, ∥1∥ = p and q ≥ pj=1 lj . Therefore, ∥∇F (x)∥ ≤ ∥∇D(x)∥ +
+∥∇H(x)∥ ≤ L0 + L1 ∥F (x)∥ with the stated L0 , L1 yielding the claimed result.
+Finally, we move on to provide another example that satisfies Definition 3.1 but fails to be
+(L0 , L1 )-Lipschitz. To this end, we first prove the following helper result.
+Lemma A.9. Let J ∈ Rn×n satisfy J ⊤ J = I, and let g : [0, ∞) → [0, ∞) satisfy g(0) = 0 and
+Jx
+g ∈ C 1 ((0, ∞)). Define F : Rn → Rn by F (x) = g(∥x∥) ∥x∥
+for x ̸= 0 and 0 otherwise. Let
+g(r)
+L0 > 0, L1 ≥ 0, and define h(r) = L0 +L
+for r > 0. If |h′ (r)| ≤ 1 and |h(r)|
+≤ 1 for all
+r
+1 g(r)
+r > 0, then F satisfies Definition 3.1 with constants L0 , L1 .
+
+Proof. For x ̸= 0, let r = ∥x∥. Since J ⊤ J = I, ∥F (x)∥ = g(r), and hence
+
+
+
+Jx
+xx⊤ h(r)
+xx⊤
+∇T (x) = J h′ (r) 2 +
+I− 2
+.
+T (x) = h(r) ,
+r
+r
+r
+r
+The two
+are orthogonal projections and J ⊤ J = I, so we have that ∥∇T (x)∥ ≤
+n matrices above
+o
+max |h′ (r)|, |h(r)|
+≤ 1. Moreover, ∥T (x)∥ = |h(∥x∥)| ≤ ∥x∥, so T is continuous at the origin.
+r
+It follows that T is 1-Lipschitz continuous, from which the desired result follows.
+Example A.10. Let J ∈ Rn×n satisfy J ⊤ J = I, and define the super-exponential operator
+F : Rn → Rn by
+exp(∥x∥2 ) − 1
+F (x) =
+Jx,
+x ̸= 0
+∥x∥
+and F (0) = 0. Then F satisfies Definition 3.1 with constants L0 = L1 = 1. Moreover, F is
+not (L0 , L1 )-Lipschitz for any L0 > 0 and L1 ≥ 0.
+23
+
+2
+
+2
+
+2
+
+g(r)
+Proof. Let g(r) = er − 1. For L0 = L1 = 1, h(r) = 1+g(r)
+= 1 − e−r , and, using 1 − e−r ≤
+q
+2
+h(r)
+2
+′
+−r
+min{r , 1}, we have r ≤ min{r, 1/r} ≤ 1 and |h (r)| = 2re
+≤ 2e < 1. Hence, the first
+claim follows from Lemma A.9.
+For the second claim, suppose that F is (L0 , L1 )-Lipschitz for some L0 > 0 and L1 ≥ 0.
+Fix a unit vector u and apply Definition A.1 to x = (r + t)u and x̄ = ru. Since g is increasing,
+2
+g(r+t)−g(r)
+≤ L0 + L1 g(r + t). Letting t ↓ 0 and using g(r) = er − 1 gives
+t
+2
+
+2
+
+2
+
+2
+
+2rer ≤ L0 + L1 (er − 1) =⇒ 2r ≤ L0 e−r + L1 (1 − e−r ) ≤ L0 + L1
+which is impossible as r → ∞. Hence F is not (L0 , L1 )-Lipschitz for any L0 > 0 and
+L1 ≥ 0.
+
+B
+
+Analysis of stochastic past extra preconditioned gradient
+
+Throughout this appendix, we analyze the past-extragradient method described in Algorithm 1
+under Assumptions 4.1 and 4.2 and the parameter choices in Assumption 4.4. The main
+difficulty is that the conditional mean of the oracle is a positive, iteration-dependent rescaling
+of T , cf. Lemma 4.3, and the momentum estimator averages these oracle evaluations at
+past points. To address this challenge, we introduce an expected mean tracker and bound
+the momentum tracking error by an averaged noise term and a history-dependent term in
+Proposition B.5. Propositions B.3 and B.4 establish a one-step descent estimate for the
+distance to the solution, involving this momentum tracking error. Propositions B.6 to B.8
+then control the noise term and the history-dependent term, leading to the total Lyapunov
+recursion in Proposition B.9. Using the resulting Lyapunov recursion, we then move on to
+prove the results stated in the main text.
+
+B.1
+
+Setup
+
+For convenience, we repeat the algorithm here and establish some basic facts:
+mk = (1 − αk )mk−1 + αk Tb(z k ; ξ k , ζ k )
+
+(11)
+
+k+1
+
+k
+
+(12)
+
+xk+1 = PC (xk − θαk+1 Tb(z k+1 ; ξ k+1 , ζ k+1 ))
+| {z }
+
+(13)
+
+z
+
+k
+
+= PC (x − γm )
+=:ωk
+
+with x0 ∈ C deterministic, z 0 = x0 , m−1 = 0, α0 = 1. We define the filtration (Fk )k∈N
+corresponding to our sampling scheme:
+F−1 := σ(∅),
+
+Fk = Fk−1 ∨ σ(ξ k , ζ k ),
+
+k ∈ N.
+
+It is clear that xk , mk , z k+1 are Fk -measurable. For ease of notation, we also define the error
+between the estimator Tb and its conditional mean at z k , see Lemma 4.3
+εk := Tb(z k ; ξ k , ζ k ) − c(z k )T (z k ).
+
+(14)
+
+Note that since z k+1 is Fk -measurable and ξ k+1 , ζ k+1 are independent of Fk , by standard
+conditioning under independence (Williams, 1991, §9.10), Lemma 4.3 gives
+E[εk | Fk−1 ] = 0,
+
+E[∥εk ∥2 | Fk−1 ] ≤
+24
+
+2σ 2
+,
+L20
+
+k ∈ N.
+
+(15)
+
+In the predictor step, we use Polyak momentum to reduce variance and as such we will have
+to bound the difference between T (xk ) and its momentum approximation mk . Since the
+conditional mean of Tb(z k ; ξ k , ζ k ) is not T (z k ) but rather c(z k )T (z k ) in light of Lemma 4.3,
+we build the expected mean tracker λk T (xk ) where
+λ0 := c(x0 ) = c(z 0 ),
+
+λk+1 := (1 − αk+1 )λk + αk+1 c(z k+1 ),
+
+k∈N
+
+(16)
+
+and define the momentum tracking error
+ek := mk − λk T (xk ).
+
+(17)
+
+For our analysis we will also require a scaled version of the subgradient that was chosen
+when computing z k+1 in (12):
+n−1 := 0,
+
+nk :=
+
+xk − γmk − z k+1
+∈ NC (z k+1 ),
+γλk
+
+k ∈ N.
+
+(18)
+
+The scaling is chosen to ensure cancellation in the proof of Proposition B.4. Moreover,
+proceeding in the standard way of stochastic (past) extragradient methods leads to very large
+constants and suboptimal bounds for the stepsizes. For that reason we try to utilize (15) as
+much as possible in order to cancel out cross-products, which leads to the following quantity
+showing up:
+rk := xk − z k+1 − ωk c(z k+1 )(T (z k+1 ) + nk ).
+(19)
+Before providing the full proof, we record some trivial inequalities due to (16), (7) and the
+parameter choices in Assumption 4.4.
+Lemma B.1. In the setting of Theorem 4.5, we have for every k ≥ 0 that λk is Fk−1 measurable. Moreover, almost surely,
+1
+≤ c(z k+1 ) ≤ 1 + δ,
+1+δ
+
+1
+≤ λk ≤ 1 + δ,
+1+δ
+
+(20)
+
+1
+γ
+1
+γ ≤ γ(1 + δ) ≤ ,
+θ(1 + δ) ≤ θ(1 + δ)2 ≤ ≤
+4
+3
+12
+
+
+
+2
+2
+α
+α
+3αk
+αk
+αk 
+(1 − αk ) 1 +
++ k ≤1−
+− k,
+(1 − αk ) 1 +
+≤ 1.
+4
+2
+4
+4
+3
+
+B.2
+
+(21)
+(22)
+
+Useful results
+
+We will make use of several standard results which we state here for convenience. For
+a, b, d ∈ Rn and e > 0, we have
+1
+2⟨a, b⟩ ≤ e∥a∥2 + ∥b∥2 ,
+e
+∥a + b∥2 ≤ (1 + e)∥a∥2 + (1 + 1e )∥b∥2 ,
+
+(23)
+(24)
+
+2⟨a, b⟩ = ∥a∥2 + ∥b∥2 − ∥a − b∥2 ,
+2
+
+2
+
+2
+
+(25)
+2
+
+−∥a∥ − 2⟨d, a + b⟩ = −∥a + d∥ − ∥b∥ + ∥b − d∥ .
+
+25
+
+(26)
+
+Let C ⊆ Rn be a closed, convex, nonempty set and y ∈ Rn . Then, for PC (y) :=
+arg minx∈C ∥x − y∥2 the (necessarily unique) projection of y onto C, the following standard
+inequality holds:
+∥PC (y) − x∥2 ≤ ∥y − x∥2 − ∥y − PC (y)∥2
+
+∀x ∈ C.
+
+(27)
+
+Let (Ω, F, P) be a probability space. For any two events A, B ∈ F,
+P(A) ≤ P(B c ) + P(A ∩ B).
+
+B.3
+
+(28)
+
+Oracle bounds
+
+We start by bounding the statistical error induced by the stochastic estimator Tb.
+
+B.4
+
+Proof of Lemma 4.3
+
+Proof. By definition of Tb in (6) and the hypotheses:
+
+
+
+
+1
+L0 + L1 ∥F (x)∥
+b
+E[T (x; ξ, ζ)] = F (x)E
+= T (x)E
+= c(x)T (x).
+L0 + L1 ∥G(x, ζ)∥
+L0 + L1 ∥G(x, ζ)∥
+To recover the bounds on c(x) in (7), note that the triangle inequality ensures ∥F (x)∥ ≤
+∥G(x, ζ)∥ + ∥F (x) − G(x, ζ)∥. Therefore,
+
+
+
+
+L0 + L1 ∥F (x)∥
+L0 + L1 ∥G(x, ζ)∥ + L1 ∥F (x) − G(x, ζ)∥
+c(x) = E
+≤E
+L0 + L1 ∥G(x, ζ)∥
+L0 + L1 ∥G(x, ζ)∥
+L1 p
+L1
+E[∥F (x) − G(x, ζ)∥] ≤ 1 +
+≤1+
+E[∥F (x) − G(x, ζ)∥2 ] ≤ 1 + δ,
+L0
+L0
+where we used L0 ≤ L0 + L1 ∥G(x, ζ)∥ in the second inequality, Jensen’s inequality in the third
+inequality and Assumption 4.1 in the last inequality. Regarding the lower bound on c(x), it
+follows from the triangle inequality that L0 +L1 ∥G(x, ζ)∥ ≤ L0 +L1 ∥F (x)∥+L1 ∥G(x, ζ)−F (x)∥,
+which leads to
+E[L0 + L1 ∥G(x, ζ)∥] ≤ L0 + L1 ∥F (x)∥ + L1 σ
+by a similar argument. Applying Jensen’s inequality for the convex function t 7→ 1/t on
+(0, +∞) then yields
+L0 + L1 ∥F (x)∥
+1
+c(x) ≥
+≥
+,
+E[L0 + L1 ∥G(x, ζ)∥]
+1+δ
+concluding the proof for the bounds in (7).
+We now move on to proving the bounded variance of Tb in (8). By the least-squares property
+of the mean and (7), we have
+E[∥Tb(x; ξ, ζ) − c(x)T (x)∥2 ] ≤ E[∥Tb(x; ξ, ζ) − T (x)∥2 ],
+(x)
+so it suffices to upper bound the right-hand side. Adding and subtracting L0 +LF1 ∥G(x,ζ)∥
+yields
+
+G(x, ξ) − F (x)
+Tb(x; ξ, ζ) − T (x) =
++
+L0 + L1 ∥G(x, ζ)∥
+
+
+
+26
+
+F (x)
+F (x)
+−
+L0 + L1 ∥G(x, ζ)∥ L0 + L1 ∥F (x)∥
+
+
+.
+
+It follows that
+"
+E[∥Tb(x; ξ, ζ) − T (x)∥2 ] = E
+
+G(x, ξ) − F (x) 2
+L0 + L1 ∥G(x, ζ)∥
+"
++E
+
+#
+
+2
+F (x)
+F (x)
+−
+L0 + L1 ∥G(x, ζ)∥ L0 + L1 ∥F (x)∥
+
+#
+
+where the cross-term vanishes by conditioning first on σ(ζ), and using Assumption 4.1 and
+the independence hypotheses. The first term on the right-hand side is upper bounded by
+2
+1
+E[∥G(x, ξ) − F (x)∥2 ] ≤ Lσ 2 by Assumption 4.1. For the second term, we calculate
+L2
+0
+
+0
+
+F (x)
+L1 ∥F (x)∥|∥F (x)∥ − ∥G(x, ζ)∥|
+F (x)
+−
+=
+.
+L0 + L1 ∥G(x, ζ)∥ L0 + L1 ∥F (x)∥
+(L0 + L1 ∥G(x, ζ)∥)(L0 + L1 ∥F (x)∥)
+By the reverse triangle inequality, we have |∥F (x)∥ − ∥G(x, ζ)∥| ≤ ∥F (x) − G(x, ζ)∥. Further,
+1 ∥F (x)∥
+since L0L+L
+≤ 1 and L0 ≤ L0 + L1 ∥G(x, ζ)∥, it follows that
+1 ∥F (x)∥
+2
+F (x)
+F (x)
+1
+−
+≤ 2 ∥F (x) − G(x, ζ)∥2 .
+L0 + L1 ∥G(x, ζ)∥ L0 + L1 ∥F (x)∥
+L0
+
+Taking expectation, and using Assumption 4.1 yields
+"
+#
+2
+F (x)
+1
+σ2
+F (x)
+−
+E
+≤ 2 E[∥F (x) − G(x, ζ)∥2 ] ≤ 2 .
+L0 + L1 ∥G(x, ζ)∥ L0 + L1 ∥F (x)∥
+L0
+L0
+We conclude that
+2
+
+2σ
+E[∥Tb(x; ξ, ζ) − c(x)T (x)∥2 ] ≤ E[∥Tb(x; ξ, ζ) − T (x)∥2 ] ≤ 2 ,
+L0
+showing the first part of (8). Finally, write Tb(x; ξ, ζ) = (Tb(x; ξ, ζ) − c(x)T (x)) + c(x)T (x), so
+that
+E[∥Tb(x; ξ, ζ)∥2 ] = E[∥Tb(x; ξ, ζ) − c(x)T (x)∥2 ] + c(x)2 ∥T (x)∥2
+where the cross-term vanishes due to (7). The second part of (8) now follows from the first
+part of (8).
+As a consequence of Lemma 4.3, we next establish integrability of several quantities of
+interest, ensuring the existence of all expectations in the subsequent analysis.
+Lemma B.2. Let x⋆ ∈ S be fixed. Under the standing assumptions and independent sampling
+scheme, for every k ≥ 0,
+h
+i
+k
+⋆ 2
+k
+⋆ 2
+k 2
+k k k 2
+k 2
+b
+E ∥x − x ∥ + ∥z − x ∥ + ∥m ∥ + ∥T (z ; ξ , ζ )∥ + ∥n ∥ < ∞.
+Proof. Let X be a random vector with E[∥X − x⋆ ∥2 ] < ∞ and let ξ, ζ be i.i.d. samples
+independent of X. It follows from (8) and Assumption 4.2 that
+E[∥Tb(X; ξ, ζ)∥2 ] ≤ (1 + δ)2 E[∥T (x)∥2 ] +
+
+2σ 2
+L20
+
+ 2σ 2
+≤ 2(1 + δ)2 E[∥X − x⋆ ∥2 ] + ∥T (x⋆ )∥2 + 2 < ∞.
+L0
+27
+
+Therefore, since x0 = z 0 and m−1 = 0 are deterministic, the momentum recursion (11) and
+nonexpansiveness of PC in (12)–(13) yield finite second moments of the iterates, momentum
+vectors, and oracle estimates by induction.
+By Lemma B.2, all quantities appearing inside expectations in the analysis below are
+integrable. Indeed, Lipschitz continuity of T and the bounds (20) imply that εk , ek , and
+rk , which are defined in (14), (17), and (19), respectively, have finite second moments, as
+do T (z k+1 ) + nk and ε̄k defined in Proposition B.5. Therefore, also hk,i , Hk , and Vk (x⋆ ),
+defined in (31) and (33), have finite expectations. Further, all inner products appearing inside
+expectations are integrable in light of Cauchy–Schwarz.
+
+B.5
+
+Lyapunov recursion
+
+We start by establishing a one-step descent estimate for the distance to a solution.
+Proposition B.3. Let x⋆ ∈ S. In the setting of Theorem 4.5, for k ≥ 0, we have
+E[∥xk+1 − x⋆ ∥2 | Fk ] ≤ ∥xk − x⋆ ∥2 − ∥xk − z k+1 ∥2 + ∥rk ∥2 + ωk2
+
+2σ 2
+.
+L20
+
+Proof. From the projection inequality (27) with x = x⋆ , y = xk − ωk Tb(z k+1 ; ξ k+1 , ζ k+1 ) and
+(13)
+
+PC (y) = xk+1 along with the Pythagorean theorem, we have:
+∥xk+1 − x⋆ ∥2 ≤ ∥xk − x⋆ ∥2 − 2ωk ⟨Tb(z k+1 ; ξ k+1 , ζ k+1 ), xk+1 − x⋆ ⟩ − ∥xk+1 − xk ∥2
+(14)
+
+= ∥xk − x⋆ ∥2 − ∥xk+1 − xk ∥2 −2ωk ⟨εk+1 + c(z k+1 )T (z k+1 ), xk+1 − x⋆ ⟩ .
+|
+{z
+}
+Ak
+
+For the inner product term Ak , adding and subtracting z k+1 , we get:
+Ak ≤ −2ωk ⟨εk+1 + c(z k+1 )T (z k+1 ), xk+1 − z k+1 ⟩ − 2ωk ⟨εk+1 , z k+1 − x⋆ ⟩,
+where we have also used the nonnegativity of c(z k+1 )⟨T (z k+1 ), z k+1 − x⋆ ⟩. Indeed, c(z k+1 ) is
+trivially nonnegative. Further, Assumption 4.2 ensures that Definition 3.4 holds. Taking the
+zero normal in Definition 3.4 gives ⟨F (z k+1 ), z k+1 − x⋆ ⟩ ≥ 0, hence ⟨T (z k+1 ), z k+1 − x⋆ ⟩ ≥ 0
+due to L0 +L1 ∥F1 (z k+1 )∥ being positive.
+Further, by adding and subtracting nk as defined in (18), we obtain
+− 2ωk c(z k+1 )⟨T (z k+1 ), xk+1 − z k+1 ⟩ = 2ωk c(z k+1 )[−⟨T (z k+1 ) + nk , xk+1 − z k+1 ⟩
++ ⟨nk , xk+1 − z k+1 ⟩].
+Since nk ∈ NC (z k+1 ) by (18) and xk+1 ∈ C, it follows from the definition of the normal
+cone that the second inner product term on the r.h.s. of the equality above is nonpositive.
+Therefore,
+∥xk+1 − x⋆ ∥2 ≤ ∥xk − x⋆ ∥2 − ∥xk+1 − xk ∥2 − 2ωk ⟨εk+1 , z k+1 − x⋆ ⟩
+−2ωk ⟨c(z k+1 )(T (z k+1 ) + nk ) + εk+1 , xk+1 − z k+1 ⟩ .
+|
+{z
+}
+Bk
+
+28
+
+Now applying (26) with a = xk+1 −xk , b = xk −z k+1 and d = ωk (c(z k+1 )(T (z k+1 )+nk )+εk+1 ),
+we have:
+−∥xk+1 − xk ∥2 + Bk
+
+(26),(19)
+
+=
+
+−∥xk+1 − xk + ωk (c(z k+1 )(T (z k+1 ) + nk ) + εk+1 )∥2
+− ∥xk − z k+1 ∥2 + ∥rk − ωk εk+1 ∥2
+
+≤ −∥xk − z k+1 ∥2 + ∥rk − ωk εk+1 ∥2 .
+Putting everything together, and using the Pythagorean theorem once more, we get:
+∥xk+1 − x⋆ ∥2 ≤ ∥xk − x⋆ ∥2 − ∥xk − z k+1 ∥2 + ∥rk ∥2 − 2ωk ⟨rk , εk+1 ⟩
++ ωk2 ∥εk+1 ∥2 − 2ωk ⟨εk+1 , z k+1 − x⋆ ⟩.
+Now take conditional expectation with respect to Fk and note that since rk and z k+1 − x⋆ are
+Fk -measurable,
+(15)
+
+E[⟨εk+1 , z k+1 − x⋆ ⟩ | Fk ] = E[⟨rk , εk+1 ⟩ | Fk ] = 0.
+2
+
+Furthermore, in light of (15), E[∥εk+1 ∥2 | Fk ] ≤ 2σ
+. Combining these facts leads to the
+L20
+claimed result.
+Proposition B.4. In the setting of Theorem 4.5, for k ≥ 0, we have
+∥rk ∥2 ≤ ∥xk − z k+1 ∥2 −
+
+11 ωk c(z k+1 ) k
+∥x − z k+1 ∥2
+16
+γλk
+2
+5
+c(z k+1 ) k 2
+∥e ∥ .
+− ωk c(z k+1 )γλk ∥T (z k+1 ) + nk ∥2 + ωk γ
+3
+4
+λk
+
+Proof. By the Pythagorean theorem, we have
+(19)
+
+∥rk ∥2 = ∥xk − z k+1 ∥2 − 2ωk c(z k+1 )⟨xk − z k+1 , T (z k+1 ) + nk ⟩ + ωk2 c(z k+1 )2 ∥T (z k+1 ) + nk ∥2 .
+We now proceed to bound ⟨xk − z k+1 , T (z k+1 ) + nk ⟩. By (25) with a = xk − z k+1 and
+b = γλk (T (z k+1 ) + nk ), we have
+2γλk ⟨xk − z k+1 , T (z k+1 ) + nk ⟩ = ∥xk − z k+1 ∥2 + γ 2 λ2k ∥T (z k+1 ) + nk ∥2
+− ∥xk − z k+1 − γλk (T (z k+1 ) + nk )∥2 .
+Further, the definitions of nk and ek (18) and (17) yield xk − z k+1 − γλk (T (z k+1 ) + nk ) =
+γek − γλk (T (z k+1 ) − T (xk )). Hence, by Young’s inequality (24) with weight γλk , and the
+Lipschitz continuity of T , we obtain
+∥xk − z k+1 − γλk (T (z k+1 ) + nk )∥2 = ∥γek − γλk (T (z k+1 ) − T (xk ))∥2
+(24),(2)
+
+≤
+
+γ 2 (1 + γλk )∥ek ∥2 + γλk (1 + γλk )∥xk − z k+1 ∥2 .
+
+It follows that
+− 2γλk ⟨xk − z k+1 , T (z k+1 ) + nk ⟩ ≤ −(1 − γλk − γ 2 λ2k )∥xk − z k+1 ∥2
+− γ 2 λ2k ∥T (z k+1 ) + nk ∥2 + γ 2 (1 + γλk )∥ek ∥2 .
+29
+
+k+1 )
+
+Multiplying by ωk c(z
+γλk
+leads to
+
+> 0 and combining this with our preceding decomposition of ∥rk ∥2
+
+∥rk ∥2 ≤ ∥xk − z k+1 ∥2 −
+
+ωk c(z k+1 )
+(1 − γλk − γ 2 λ2k )∥xk − z k+1 ∥2
+γλk
+
+− ωk c(z k+1 )(γλk − ωk c(z k+1 ))∥T (z k+1 ) + nk ∥2 + ωk γ
+
+c(z k+1 )
+(1 + γλk )∥ek ∥2 .
+λk
+
+Moreover, (20), (21), ωk = θαk+1 , and 0 < αk+1 ≤ 1 ensure that γλk ≤ γ(1 + δ) ≤ 14 and
+
+α
+αk+1
+ωk c(z k+1 )
+1
+2
+≤ k+1
+γλk
+γ θ(1 + δ) ≤ 3 ≤ 3 . Therefore,
+
+1
+1 − γλk − γ 2 λ2k ≥ 1 − −
+4
+
+1
+11
+= ,
+16
+16
+
+γλk − ωk c(z
+
+k+1
+
+
+) = γλk
+
+ωk c(z k+1 )
+1−
+γλk
+
+
+
+2
+≥ γλk .
+3
+
+Inserting these bounds in our preceding bound on ∥rk ∥2 , and using 1 + γλk ≤ 54 , yields the
+desired result.
+In the r.h.s. of Proposition B.4 we have two controllable terms and the one involving ∥ek ∥2 .
+Using a recursion directly on this quantity does not seem to lead to convergence and we thus
+proceed to obtain upper bounds in Proposition B.5.
+First, we unroll the momentum recursion. Define the standard momentum weights
+w0,0 := 1,
+
+wk,0 :=
+
+k
+Y
+(1 − αl ),
+
+wk,i := αi
+
+l=1
+
+k
+Y
+
+(1 − αl ),
+
+1 ≤ i ≤ k,
+
+(29)
+
+l=i+1
+
+where we adopt
+P the usual convention that the empty product equals one. Due to the convex
+combination, ki=0 wk,i = 1 for each k ∈ N. It follows from (11) that
+m0 = Tb(z 0 ; ξ 0 , ζ 0 ) = w0,0 Tb(z 0 ; ξ 0 , ζ 0 )
+m1 = (1 − α1 )m0 + α1 Tb(z 1 ; ξ 1 , ζ 1 ) = w1,0 Tb(z 0 ; ξ 0 , ζ 0 ) + w1,1 Tb(z 1 ; ξ 1 , ζ 1 )
+..
+.
+mk = (1 − αk )mk−1 + αk Tb(z k ; ξ k , ζ k ) =
+
+k
+X
+
+wk,i Tb(z i ; ξ i , ζ i ).
+
+i=0
+
+Pk
+
+Similarly, we have λk = i=0 wk,i c(z i ) by (16) due to satisfying the same recursion. We
+are now ready to bound the momentum tracking error by an averaged noise term and a
+history-dependent term.
+P
+Proposition B.5. Define ε̄k := ki=0 wk,i εi . In the setting of Theorem 4.5, for k ≥ 0, we
+have
+k
+X
+k 2
+k 2
+(30)
+∥e ∥ ≤ 2∥ε̄ ∥ + 2λk
+wk,i c(z i )∥xk − z i ∥2 .
+i=0
+
+Proof. By our preceding recursions for mk and λk , and (17) and (14), we obtain
+ek =
+
+k
+X
+i=0
+
+wk,i (εi + c(z i )T (z i )) −
+
+k
+X
+
+wk,i c(z i )T (xk ) = ε̄k +
+
+i=0
+
+k
+X
+i=0
+
+30
+
+wk,i c(z i )(T (z i ) − T (xk )).
+
+It follows that
+k 2
+
+∥e ∥
+
+(24)
+
+k 2
+
+≤ 2∥ε̄ ∥ + 2λk
+
+k
+X
+
+i
+
+i
+
+k
+
+2
+
+(2)
+
+k 2
+
+wk,i c(z )∥T (z ) − T (x )∥ ≤ 2∥ε̄ ∥ + 2λk
+
+i=0
+
+k
+X
+
+wk,i c(z i )∥z i − xk ∥2 ,
+
+i=0
+
+where we also used Jensen’s inequality in the first inequality in light of
+1.
+
+Pk
+
+i
+i=0 wk,i c(z )/λk =
+
+Proposition B.6. In the setting of Theorem 4.5, for k ≥ 0, we have
+2
+E[∥ε̄k+1 ∥2 | Fk ] ≤ (1 − αk+1 ) ∥ε̄k ∥2 + αk+1
+
+2σ 2
+.
+L20
+
+Proof. Note that ε̄k+1 = (1 − αk+1 )ε̄k + αk+1 εk+1 by the definition of the momentum weights
+wk,i . Therefore, by the Pythagorean theorem
+2
+∥ε̄k+1 ∥2 = (1 − αk+1 )2 ∥ε̄k ∥2 + 2αk+1 (1 − αk+1 )⟨ε̄k , εk+1 ⟩ + αk+1
+∥εk+1 ∥2 .
+
+Taking conditional expectation with respect to Fk , noting that ε̄k is Fk -measurable and using
+(15) and (1 − αk+1 )2 ≤ 1 − αk+1 due to αk+1 ≤ 1 leads to the claimed result.
+k
+
+B.6 we obtained a recursive bound for ε̄ . We now move on to bounding
+Pk In Proposition
+i )(T (z i ) − T (xk )). Due to the Lipschitz continuity of T , the important part is
+w
+c(z
+i=0 k,i
+∥xk − z i ∥2 . We thus define our partial Lyapunov function in the following way:
+Hk :=
+
+k
+X
+
+wk,i c(z i )hk,i ,
+
+with
+
+hk,i := ∥xk − z i ∥2 + 4θ2 (1 + δ)2 ∥T (z i ) + ni−1 ∥2 .
+
+(31)
+
+i=0
+
+Proposition B.7. In the setting of Theorem 4.5, we have the following inequality for k ≥ 0
+and 0 ≤ i ≤ k:
+(1 − αk+1 )E[hk+1,i | Fk ] ≤ 1 −
+
+2
+αk+1 (1+αk+1 ) 
+k+1
+k
+k+1 2
+2 2σ
+h
++
+ω
+c(z
+)∥x
+−
+z
+∥
++
+(1
+−
+α
+)ω
+k,i
+k
+k+1
+k 2 .
+4
+L0
+
+Proof. We begin by bounding ∥xk+1 − z i ∥2 since the other term in (31) does not depend
+(13)
+on k. Note that xk+1 = PC (xk − ωk Tb(z k+1 , ξ k+1 , ζ k+1 )) and since ni−1 ∈ NC (z i ), we have
+z i = PC (z i + ωk c(z k+1 )ni−1 ). Therefore, using the nonexpansiveness of the projection,
+∥xk+1 − z i ∥2 ≤ ∥xk − z i − ωk Tb(z k+1 , ξ k+1 , ζ k+1 ) − ωk c(z k+1 )ni−1 ∥2
+(14)
+
+= ∥xk − z i − ωk c(z k+1 )(T (z k+1 ) + ni−1 ) − ωk εk+1 ∥2
+
+= ∥r̂k,i ∥2 + ωk2 ∥εk+1 ∥2 − 2⟨r̂k,i , ωk εk+1 ⟩
+where we defined r̂k,i = xk − z i − ωk c(z k+1 )(T (z k+1 ) + ni−1 ) for ease of notation. Taking
+conditional expectation with respect to Fk and using (15) we are led to the following bound:
+E[∥xk+1 − z i ∥2 | Fk ] ≤ ∥r̂k,i ∥2 + ωk2
+
+31
+
+2σ 2
+.
+L20
+
+(32)
+
+Moreover, it follows from the Pythagorean theorem that
+∥r̂k,i ∥2 = ∥xk − z i ∥2 + ωk2 c(z k+1 )2 ∥T (z k+1 ) + ni−1 ∥2
+− 2ωk c(z k+1 )⟨xk − z i , T (z k+1 ) − T (z i )⟩ − 2ωk c(z k+1 )⟨xk − z i , T (z i ) + ni−1 ⟩,
+where we have also added and subtracted T (z i ) in the inner product term. We now proceed
+by bounding all the terms in the r.h.s. of the equality above. First,
+(24)
+
+ωk2 c(z k+1 )2 ∥T (z k+1 ) + ni−1 ∥2 ≤ 2ωk2 c(z k+1 )2 [∥T (z k+1 ) − T (z i )∥2 + ∥T (z i ) + ni−1 ∥2 ]
+(24),(2),(7)
+
+≤
+
+4ωk2 c(z k+1 )2 [∥z k+1 − xk ∥2 + ∥xk − z i ∥2 ]
++ 2ωk2 (1 + δ)2 ∥T (z i ) + ni−1 ∥2 .
+
+Second,
+−2ωk c(z k+1 )⟨xk − z i , T (z k+1 ) − T (z i )⟩ ≤ 2ωk c(z k+1 )[∥xk − z i ∥∥xk − z k+1 ∥ + ∥xk − z i ∥2 ]
+(23)
+
+≤ ωk c(z k+1 )∥xk − z k+1 ∥2 + 3ωk c(z k+1 )∥xk − z i ∥2 ,
+
+where the first inequality follows by Cauchy–Schwarz, (2) and the triangle inequality. Third,
+α
+and (20) to obtain
+we use ωk = θαk+1 , (23) with e = k+1
+2
+−2ωk c(z k+1 )⟨xk − z i , T (z i ) + ni−1 ⟩ ≤
+
+αk+1 k
+∥x − z i ∥2 + 2αk+1 θ2 (1 + δ)2 ∥T (z i ) + ni−1 ∥2 .
+2
+
+Putting everything together and using ωk = θαk+1 and ωk c(z k+1 ) ≤ αk+1 θ(1 + δ) ≤
+see (21), we obtain
+E[hk+1,i | Fk ] ≤
+
+2
+3αk+1 αk+1
+1+
++
+4
+36
+
++
+
+αk+1
+12 ,
+
+!
+
+
+αk+1  k
+∥xk − z i ∥2 + ωk c(z k+1 ) 1 +
+∥x − z k+1 ∥2
+3
+!
+2
+αk+1 αk+1
+2σ 2
+1+
++
+4θ2 (1 + δ)2 ∥T (z i ) + ni−1 ∥2 + ωk2 2 .
+2
+2
+L0
+3α
+
+α2
+
+We note that the coefficients of the first and third terms can both be bounded by 1+ 4k+1 + k+1
+2 ,
+hence
+!
+2
+
+3αk+1 αk+1
+αk+1  k
+2σ 2
+E[hk+1,i | Fk ] ≤ 1 +
++
+hk,i + ωk c(z k+1 ) 1 +
+∥x − z k+1 ∥2 + ωk2 2 .
+4
+2
+3
+L0
+Using (22) yields the claimed result.
+Proposition B.8. In the setting of Theorem 4.5, we have the following inequality for k ≥ 0:
+
+
+α
+(1+α
+)
+E[Hk+1 | Fk ] ≤ 1 − k+1 4 k+1 Hk + ωk c(z k+1 )λk ∥xk − z k+1 ∥2 + αk+1 c(z k+1 )∥rk ∥2
++ 4ωk θc(z k+1 )(1 + δ)2 ∥T (z k+1 ) + nk ∥2 + ωk2 λk+1
+
+32
+
+2σ 2
+.
+L20
+
+Proof. Based on the definition of the momentum weights (29), we have for 0 ≤ i ≤ k that
+wk+1,i = (1 − αk+1 )wk,i and wk+1,k+1 = αk+1 , hence
+E[Hk+1 | Fk ] =
+
+k
+X
+
+c(z i )wk,i (1 − αk+1 )E[hk+1,i | Fk ] + αk+1 c(z k+1 )E[hk+1,k+1 | Fk ].
+
+i=0
+
+Applying Proposition B.7, and using (31) and λk =
+
+Pk
+
+i
+i=0 wk,i c(z ), we obtain
+
+
+
+α
+(1+α
+)
+E[Hk+1 | Fk ] ≤ 1 − k+1 4 k+1 Hk + ωk c(z k+1 )λk ∥xk − z k+1 ∥2
++ (1 − αk+1 )ωk2 λk
+
+2σ 2
++ αk+1 c(z k+1 )E[hk+1,k+1 | Fk ].
+L20
+
+Regarding the term hk+1,k+1 = ∥xk+1 − z k+1 ∥2 + 4θ2 (1 + δ)2 ∥T (z k+1 ) + nk ∥2 , we argue as in
+the derivation of (32), now with i = k + 1, to obtain
+E[∥xk+1 − z k+1 ∥2 | Fk ] ≤ ∥xk − z k+1 − ωk c(z k+1 )(T (z k+1 ) + nk )∥2 + ωk2
+
+2
+2σ 2 (19) k 2
+2 2σ
+=
+∥r
+∥
++
+ω
+k 2 .
+L20
+L0
+
+It follows that
+αk+1 c(z k+1 )E[hk+1,k+1 | Fk ] ≤ αk+1 c(z k+1 )∥rk ∥2 + αk+1 c(z k+1 )ωk2
+
+2σ 2
+L20
+
++ 4ωk θc(z k+1 )(1 + δ)2 ∥T (z k+1 ) + nk ∥2 .
+Putting everything together and using the definition of λk+1 leads to the claimed result.
+Having sufficient bounds for all the terms showing up in our analysis, we can now define
+our Lyapunov function:
+Vk (x⋆ ) := ∥xk − x⋆ ∥2 + 4θγ(1 + δ)2 ∥ε̄k ∥2 + 10θγ(1 + δ)Hk ,
+
+(33)
+
+for some x⋆ ∈ S.
+Proposition B.9. In the setting of Theorem 4.5, we have the following inequality for k ≥ 0
+and for any x⋆ ∈ S:
+E[Vk+1 (x⋆ ) | Fk ] ≤ Vk (x⋆ ) −
+
+θαk+1
+∥xk − z k+1 ∥2
+96γ(1 + δ)2
+2
+7 θγαk+1
+53
+k+1
+k 2
+2
+2 2σ
+−
+∥T
+(z
+)
++
+n
+∥
++
+θγα
+(1
++
+δ)
+.
+k+1
+18 (1 + δ)2
+12
+L20
+
+Proof. By the definition of Vk in (33), we have
+E[Vk+1 (x⋆ ) | Fk ] = E[∥xk+1 − x⋆ ∥2 + 4θγ(1 + δ)2 ∥ε̄k+1 ∥2 + 10θγ(1 + δ)Hk+1 | Fk ].
+Applying linearity of expectation and Propositions B.3, B.6 and B.8 yields
+E[Vk+1 (x⋆ ) | Fk ] ≤ Vk (x⋆ ) − ∥xk − z k+1 ∥2 + C1 ∥rk ∥2 + C2 ∥xk − z k+1 ∥2
++ C3 ∥T (z k+1 ) + nk ∥2 − C4 ∥ε̄k ∥2 − C5 Hk + C6
+
+33
+
+2σ 2
+L20
+
+where
+C1 = 1 + 10θγ(1 + δ)αk+1 c(z k+1 ), C2 = 10θγ(1 + δ)ωk c(z k+1 )λk ,
+C3 = 40θ2 γ(1 + δ)3 ωk c(z k+1 ),
+5
+C5 = θγ(1 + δ)αk+1 (1 + αk+1 ),
+2
+
+C4 = 4θγ(1 + δ)2 αk+1 ,
+2
+C6 = ωk2 + 4θγ(1 + δ)2 αk+1
++ 10θγ(1 + δ)ωk2 λk+1 .
+
+By our bound on ∥rk ∥2 from Proposition B.4 and collecting like terms, we obtain
+
+
+11 ωk c(z k+1 )
+E[Vk+1 (x⋆ ) | Fk ] ≤ Vk (x⋆ ) + C1 − 1 + C2 − C1
+∥xk − z k+1 ∥2
+16
+γλk
+
+
+2
+k+1
++ C3 − C1 ωk c(z
+)γλk ∥T (z k+1 ) + nk ∥2
+3
+5
+c(z k+1 ) k 2
+2σ 2
++ C 1 ωk γ
+∥e ∥ − C4 ∥ε̄k ∥2 − C5 Hk + C6 2 .
+4
+λk
+L0
+We first show that the terms corresponding to ∥ek ∥2 , ∥ε̄k ∥2 and Hk together become nonpositive,
+so they may be discarded. Indeed, (30) and (31) ensure that ∥ek ∥2 ≤ 2∥ε̄k ∥2 +2λk Hk . Moreover,
+αk+1
+5
+1
+10θγ(1 + δ)c(z k+1 ) ≤ 10γθ(1 + δ)2 ≤ 10
+and
+12 γ ≤ 24 ≤ 4 by (20) and (21), hence C1 ≤ 1 + 4
+αk+1 
+5
+c(z k+1 ) k 2 5 
+∥e ∥ ≤
+1+
+ωk γ((1 + δ)2 ∥ε̄k ∥2 + (1 + δ)Hk )
+C1 ωk γ
+4
+λk
+2
+4
+where we also used (20).
+Therefore, utilizing the definitions of C4 and C5 , and ωk = θαk+1 , the group consisting of
+∥ek ∥2 , ∥ε̄k ∥2 and Hk can be bounded by
+ 
+
+
+
+αk+1 
+5
+αk+1
+2 5
+ωk γ(1 + δ)
+1+
+− 4 ∥ε̄k ∥2 + ωk γ(1 + δ) 1 +
+− (1 + αk+1 ) Hk
+2
+4
+2
+4
+where the terms inside the parentheses are nonpositive due to 0 < αk+1 ≤ 1. It follows that
+we may discard the terms corresponding to ∥ek ∥2 , ∥ε̄k ∥2 and Hk .
+For the coefficient corresponding to ∥xk − z k+1 ∥2 , we may bound it as
+
+
+
+
+11 ωk c(z k+1 )
+ωk c(z k+1 ) 11
+2
+C1 − 1 + C2 − C1
+≤−
+− 10γ (1 + δ)λk (1 + θλk )
+16
+γλk
+γλk
+16
+by utilizing C1 ≥ 1 and C1 − 1 + C2 = 10γ(1 + δ)ωk c(z k+1 )(1 + θλk ). Similarly, we can bound
+the coefficient corresponding to ∥T (z k+1 ) + nk ∥2 via
+
+
+
+
+2 40θ2 (1 + δ)3
+2
+k+1
+k+1
+C3 − C1 ωk c(z
+)γλk ≤ −ωk c(z
+)γλk
+−
+,
+3
+3
+λk
+In light of (20) and (21), we have that 10γ 2 (1 + δ)λk (1 + θλk ) ≤ 10(γ(1 + δ))2 (1 + θ(1 + δ)) ≤
+40θ2 (1+δ)3
+1
+65
+1
+5
+65
+1
+10 · 16
+· 13
+≤ 40(θ(1 + δ)2 )2 ≤ 40 · 144
+= 18
+. Since 11
+12 = 96 and
+λk
+16 − 96 = 96 and
+2
+5
+7
+k
+k+1 ∥2 and
+3 − 18 = 18 , and using (20), the desired coefficients corresponding to ∥x − z
+∥T (z k+1 ) + nk ∥2 follow.
+2 . By (20) and (21),
+Lastly, we can write C6 = ωk2 (1 + 10θγ(1 + δ)λk+1 ) + 4θγ(1 + δ)2 αk+1
+10
+1
+29
+5
+2
+we have 1 + 10θγ(1 + δ)λk+1 ≤ 1 + 10γθ(1 + δ)2 ≤ 1 + 10
+3 γ ≤ 1 + 3 · 16 = 24 ≤ 4 . Similarly,
+1
+2
+2
+2
+2
+2
+ωk = ωk θαk+1 ≤ 3 ωk γαk+1 (1 + δ) and 4θγ(1 + δ) αk+1 = 4ωk γαk+1 (1 + δ) . Therefore,
+
+5
+2
+C6 ≤ 12
++ 4 ωk γαk+1 (1 + δ)2 = 53
+12 ωk γαk+1 (1 + δ) , finishing the proof.
+We now proceed to prove the results stated in the main text.
+34
+
+B.6
+
+Proof of Theorem 4.5
+
+Proof. We start from Proposition B.9, take total expectation, use the tower property and sum
+from k = 0 to k = K − 1 to obtain
+K−1
+
+E[VK (x⋆ )] ≤ E[V0 (x⋆ )] −
+
+X
+θ
+αk+1 E[∥xk − z k+1 ∥2 ]
+96γ(1 + δ)2
+k=0
+
+7θγ
+−
+18(1 + δ)2
+
+K−1
+X
+
+K−1
+
+αk+1 E[∥T (z
+
+k=0
+
+Since VK (x⋆ ) ≥ 0, and using SK =
+
+k+1
+
+53
+2σ 2 X 2
+) + n ∥ ] + θγ(1 + δ)2 2
+αk+1 .
+12
+L0
+k 2
+
+k=0
+
+PK−1
+
+k=0 αk+1 and QK =
+
+PK−1
+
+2
+k=0 αk+1 , it follows that
+
+K−1
+
+1 X
+159
+18 (1 + δ)2
+2σ 2 QK
+E[V0 (x⋆ )] +
+αk+1 E[∥T (z k+1 ) + nk ∥2 ] ≤
+(1 + δ)4 2
+SK
+7 θγSK
+14
+L0 SK
+
+(34)
+
+k=0
+
+where we also dropped the nonpositive term corresponding to E[∥xk − z k+1 ∥2 ]. By (33),
+ε̄0 = ε0 , (15), (31), z 0 = x0 , (18) and (20), the desired result follows with
+2
+
+V 0 (x⋆ ) = ∥x0 − x⋆ ∥2 + 4θγ(1 + δ)2 2σ
++ 40θ3 γ(1 + δ)4 ∥T (x0 )∥2 .
+L2
+
+(35)
+
+0
+
+B.7
+
+Proof of Corollary 4.6
+
+√
+P
+P
+2
+Proof. For αk+1 = K −1/2 , we have that SK = K−1
+α
+=
+K and QK = K−1
+k+1
+k=0
+k=0 αk+1 = 1.
+⋆
+Thus, by (34), together with the bound on E[V0 (x )] in (35),
+K−1
+
+1 X
+18 (1 + δ)2 1
+√
+E[∥T (z k+1 ) + nk ∥2 ] ≤
+K
+7
+θγ
+K
+k=0
+
+
+
+53
+2σ 2
+V 0 (x ) + (1 + δ)2 θγ 2
+12
+L0
+⋆
+
+
+.
+
+(36)
+
+Since nk ∈ NC (z k+1 ) by (18), the desired claim is proven due to dist2 (0, (T + NC )(z k+1 )) ≤
+∥T (z k+1 ) + nk ∥2 .
+
+B.8
+
+Proof of Theorem 4.8
+
+Before moving to the convergence analysis we will require the supermartingale convergence
+theorem as adapted from Bertsekas (2011, Proposition 2).
+Proposition B.10. Let (Yk )k∈N , (Zk )k∈N and (Wk )k∈N be sequences of random variables and
+let Pk be a filtration. Suppose that:
+1. The random variables are nonnegative and are Pk -measurable.
+2. For each k ≥ 0 we have
+E[Yk+1 | Pk ] ≤ Yk − Zk + Wk .
+3. Almost surely,
+
+P∞
+
+k=0 Wk < +∞.
+
+35
+
+P∞
+Then, we have
+k=0 Zk < +∞ and the sequence Yk converges to a nonnegative random
+variable Y almost surely.
+We now move on to the proof of Theorem 4.8.
+Proof. Fix x⋆ ∈ S. We aim at using the standard almost supermartingale theorem to obtain
+almost sure convergence of ∥xk − x⋆ ∥2 . To this end, we first show that ε̄k and Hk vanish
+k
+⋆ 2
+almost surely, and then show convergence
+P∞ 2 of ∥x − x ∥ .
+From Proposition B.6 and k=0 αk+1 < ∞, we may apply Proposition B.10 with Yk =
+P
+2σ 2
+k 2
+k
+2
+∥ε̄ ∥2 , Zk = αk+1 ∥ε̄k ∥2 and Wk = αk+1
+to obtain ∞
+k=0 αk+1 ∥ε̄ ∥ < +∞ almost surely.
+L20
+P
+Furthermore, ∥ε̄k ∥2 converges to some finite value almost surely. Since ∞
+k=0 αk+1 = +∞,
+k
+2
+∥ε̄ ∥ → 0 almost surely.
+Next, from Proposition B.9 and Proposition B.10 we get (Vk (x⋆ ))k∈N converges to some
+finite limit a.s., and
+∞
+X
+αk+1 (∥T (z k+1 ) + nk ∥2 + ∥xk − z k+1 ∥2 ) < +∞,
+a.s.
+(37)
+k=0
+
+Since Vk (x⋆ ) ≥ ∥xk − x⋆ ∥2 by (33), and Vk (x⋆ ) converges to some finite limit a.s., it follows
+that (xk )k∈N is bounded almost surely. For Hk , starting from Proposition B.8 we need to show
+that the positive error terms in the recursion are summable almost surely in order to apply
+Proposition B.10. We have
+∥rk ∥2
+
+(19),(24),(20)
+
+≤
+
+2∥xk − z k+1 ∥2 + 2ωk2 (1 + δ)2 ∥T (z k+1 ) + nk ∥2 .
+
+Therefore, Proposition B.8 becomes
+
+
+α
+(1+α
+)
+E[Hk+1 | Fk ] ≤ 1 − k+1 4 k+1 Hk + (θ(1 + δ)2 + 2(1 + δ))αk+1 ∥xk − z k+1 ∥2
++ 6θ2 (1 + δ)3 αk+1 ∥T (z k+1 ) + nk ∥2 + θ2 (1 + δ)
+α
+
+2σ 2 2
+α
+L20 k+1
+(1+α
+
+)
+
+where we used (20), αk+1 ≤ 1 and ωk = θαk+1 . Then, define Yk = Hk , Zk = k+1 4 k+1 Hk
+and
+2σ 2 2
+Wk = αk+1 (C1 ∥xk − z k+1 ∥2 + C2 ∥T (z k+1 ) + nk ∥2 ) + θ2 (1 + δ) 2 αk+1
+,
+L0
+P∞
+for some positive deterministic
+P∞ 2 constants C1 , C2 . Note that k=0 Wk < +∞ almost surely
+in light of (37) and k=0 αk+1 < ∞, hence we
+Pmay invoke Proposition B.10 to obtain that
+(Hk )k∈N converges to a finite limit a.s. and ∞
+k=0 αk+1 Hk < +∞ a.s., hence Hk → 0 a.s.
+⋆
+Therefore, by (33) and the fact that Vk (x ) converges to some finite limit a.s., ∥xk − x⋆ ∥2
+converges to some finite
+P∞ limit almost surely.
+From (37) and k=0 αk+1 = +∞, it follows that
+lim inf (∥T (z k+1 ) + nk ∥2 + ∥xk − z k+1 ∥2 ) = 0
+k→∞
+
+a.s.
+
+Hence, almost surely, there exists a subsequence such that ∥T (z kj +1 ) + nkj ∥ → 0 and ∥xkj −
+z kj +1 ∥ → 0. Since (xk )k∈N is bounded a.s., passing to a subsubsequence, if needed, we
+have xkj → x̃. Since z kj +1 → x̃ and T is continuous, we have T (z kj +1 ) → T (x̃) and
+nkj → −T (x̃) ∈ NC (x̃) a.s. by closedness of the graph of NC . Therefore, x̃ ∈ S due to NC (x̃)
+being a cone. The rest of the proof now follows by the standard arguments found in Bertsekas
+(2011, Proposition 9).
+36
+
+B.9
+
+Convergence in probability
+
+Throughout this section, we adopt the hypotheses of Corollary 4.6, and fix a deterministic
+x⋆ ∈ S. Our main goal is to prove Theorem 4.9. The central challenge is that the established
+bounds on the residual with respect to the preconditioned operator T do not straightforwardly
+carry over to the original operator F , as they are related by the random factor L0 +L1 ∥F (z J+1 )∥,
+which need not be uniformly bounded. To address this difficulty, we establish in Lemma B.12
+a second-moment bound uniform in K. This ensures that the randomly selected iterate lies
+in a sufficiently large ball with high probability. On this ball, continuity of F bounds the
+scaling factor. Combining the residual bound inside the ball with the small probability of
+lying outside it yields the desired result.
+In the unconstrained case, matters simplify significantly as the residuals with respect to T
+and F are related by a strictly increasing map. The proof for Theorem 4.11 therefore follows
+straightforwardly from the bounds on T .
+Lemma B.11. We have the following inequality for K ≥ 1:
+K−1
+
+1 X
+96γ(1 + δ)2
+√
+E[∥xk − z k+1 ∥2 ] ≤
+K
+θ K
+k=0
+
+
+
+2
+53
+⋆
+2 2σ
+V 0 (x ) + θγ(1 + δ) 2
+12
+L0
+
+Proof. The proof follows analogously to the proof of (36), where in the proof of Theorem 4.5 we
+keep the term corresponding to E[∥xk − z k+1 ∥2 ] and drop the nonpositive term corresponding
+to E[∥T (z k+1 ) + nk ∥2 ] instead.
+Lemma B.12. Let random variable J be uniformly distributed on {0, . . . , K − 1} and independent from FK . Then,
+
+
+
+ 18(1 + δ)2
+53
+2σ 2
+J+1
+J 2
+⋆
+2
+√
+E ∥T (z
+)+n ∥ ≤
+V 0 (x ) + (1 + δ) θγ 2
+(38)
+12
+L0
+7θγ K
+and, for any solution x⋆ ∈ S,
+E[∥z
+
+J+1
+
+⋆ 2
+
+−x ∥ ]≤
+
+
+
+192γ(1 + δ)2
+√
+2+
+θ K
+
+
+
+2
+53
+⋆
+2 2σ
+V 0 (x ) + θγ(1 + δ) 2 .
+12
+L0
+
+(39)
+
+Proof. Since J is uniform on {0, . . . , K − 1} and independent of FK , and ∥T (z k+1 ) + nk ∥2 is
+FK -measurable for all 0 ≤ k ≤ K − 1,
+K−1
+
+E[∥T (z J+1 ) + nJ ∥2 | FK ] =
+
+1 X
+∥T (z k+1 ) + nk ∥2 .
+K
+k=0
+
+Thus, applying the tower property,
+K−1
+
+E[∥T (z
+
+J+1
+
+J 2
+
+) + n ∥ ] = E[E[∥T (z
+
+J+1
+
+1 X
+) + n ∥ | FK ]] =
+E[∥T (z k+1 ) + nk ∥2 ].
+K
+J 2
+
+k=0
+
+Invoking (36) immediately establishes (38). By the same argument, Lemma B.11 implies
+
+
+2
+96γ(1 + δ)2
+53
+J
+J+1 2
+⋆
+2 2σ
+√
+E[∥x − z
+∥ ]≤
+V 0 (x ) + θγ(1 + δ) 2 .
+(40)
+12
+L0
+θ K
+37
+
+To obtain (39), first take the total expectation in Proposition B.9 and drop the nonpositive
+−1 (1 + δ)2 2σ 2 for 0 ≤ k ≤ K − 1. Hence,
+terms to obtain E[Vk+1 (x⋆ )] ≤ E[Vk (x⋆ )] + 53
+12 θγK
+L2
+kθγK
+by induction, E[Vk (x⋆ )] ≤ E[V0 (x⋆ )] + 53
+12
+have
+
+−1 (1+δ)2 2σ 2
+
+L20
+
+E[∥xk − x⋆ ∥2 ] ≤ E[Vk (x⋆ )] ≤ V 0 (x⋆ ) +
+
+0
+
+for 0 ≤ k ≤ K. Since kK −1 ≤ 1, we
+
+53 θγ(1 + δ)2 2σ 2
+,
+12
+L20
+
+0 ≤ k ≤ K.
+
+(41)
+
+To convert this bound to (39), add and subtract xJ and use Young’s inequality (24),
+∥z J+1 − x⋆ ∥2 ≤ 2∥xJ − x⋆ ∥2 + 2∥z J+1 − xJ ∥2 .
+Taking expectations and combining (41) with (40) yields the claimed result.
+B.9.1
+
+Proof of Theorem 4.9
+
+Proof. Starting from Lemma B.12 and applying Markov’s inequality, we obtain for any ε > 0,
+CT
+P{∥T (z J+1 ) + nJ ∥ > ε} ≤ √
+,
+(42)
+Kε2
+
+
+2
+2
+2
+⋆ ) + 53 θγ(1+δ) 2σ
+with CT := 18(1+δ)
+V
+(x
+. Our goal is to convert this to a bound on the
+0
+2
+7θγ
+12
+L0
+n
+residual with respect to F . For any z ∈ R , F (z) = (L0 + L1 ∥F (z)∥)T (z), and moreover, if
+n ∈ NC (z), then also (L0 +L1 ∥F (z)∥)n ∈ NC (z), since NC (z) is a cone and L0 +L1 ∥F (z)∥ > 0.
+Let ñJ = (L0 + L1 ∥F (z J+1 )∥)nJ , then
+∥F (z J+1 ) + ñJ ∥ = (L0 + L1 ∥F (z J+1 )∥)∥T (z J+1 ) + nJ ∥.
+
+(43)
+
+Note that since the factor L0 + L1 ∥F (z J+1 )∥ is a random variable, which need not be
+uniformly bounded, (38) does not suffice to bound ∥F (z J+1 ) + ñJ ∥.
+To address this, let R > 0 and define the event BR = {∥z J+1 − x⋆ ∥ ≤ R}. Moreover, define
+
+fR := sup L0 + L1 ∥F (z)∥ | ∥z − x⋆ ∥ ≤ R .
+z∈C
+
+Since C is closed, the set {z ∈ C : ∥z − x⋆ ∥ ≤ R} is compact, so by continuity of F , 0 < fR <
+∞. Now, decomposing according to BR ,
+(28)
+
+c
+P{∥F (z J+1 ) + ñJ ∥ > ε} ≤ P(BR
+) + P({∥F (z J+1 ) + ñJ ∥ > ε} ∩ BR )
+(43)
+
+c
+) + P({(L0 + L1 ∥F (z J+1 )∥)∥T (z J+1 ) + nJ ∥ > ε} ∩ BR ).
+= P(BR
+
+The first term is bounded by applying Markov’s inequality to (39), and using the fact that
+K ≥ 1,
+
+Cz
+53 θγ(1 + δ)2 2σ 2 
+192γ(1 + δ)2 
+c
+P(BR
+) ≤ 2 , with Cz = 2 +
+V 0 (x⋆ ) +
+.
+(44)
+R
+θ
+12
+L20
+
+For the second term, note that by definition, BR ⊆ L0 + L1 ∥F (z J+1 )∥ ≤ fR . Therefore,
+
+
+P (L0 + L1 ∥F (z J+1 )∥)∥T (z J+1 ) + nJ ∥ > ε ∩ BR ≤ P{fR ∥T (z J+1 ) + nJ ∥ > ε}
+
+ε
+= P ∥T (z J+1 ) + nJ ∥ >
+fR
+(42) C f 2
+T
+≤ √ R.
+(45)
+Kε2
+38
+
+Plugging in the bounds (44) and (45), we obtain
+
+CT f 2
+Cz
+P ∥F (z J+1 ) + ñJ ∥ > ε ≤ 2 + √ R .
+R
+Kε2
+
+(46)
+
+η
+Cz
+Finally, fix η ∈ (0, 1). Choose Rη > 0 such that R
+2 ≤ 2 , and choose Cη > 0 satisfying
+η
+
+Cη ≥ η2 CT fR2 η . These choices are independent of K. Since ñJ ∈ NC (z J+1 ), we have
+
+dist 0, (F + NC )(z J+1 ) ≤ ∥F (z J+1 ) + ñJ ∥.
+Applying (46) with ε =
+
+p
+Cη K −1/4 therefore yields
+
+n
+o C
+CT fR2 η
+
+z
+2
+J+1
+−1/2
+P dist 0, (F + NC )(z
+) > Cη K
+≤ 2+
+≤ η.
+Rη
+Cη
+
+B.9.2
+
+Proof of Theorem 4.11
+
+Proof. Since C = Rn , NC ≡ {0}, nJ = 0 and applying Markov’s inequality to Lemma B.12
+yields, for any ε > 0,
+CT
+P{∥T (z J+1 )∥ > ε} ≤ √
+,
+(47)
+Kε2
+r
+is strictly increasing on [0, ∞), it holds for all z ∈ Rn , ε > 0 that
+Since r 7→ L0 +L
+1r
+∥F (z)∥
+ε
+∥F (z)∥ > ε ⇐⇒ ∥T (z)∥ = L0 +L
+> L0 +L
+.
+1ε
+1 ∥F (z)∥
+
+Thus, the claim follows directly from (47).
+
+C
+
+Experimental details and further results
+
+C.1
+
+Updates of compared methods
+
+SEG has the following standard update: sample ξ k and compute G(xk , ξ k ). Then update the
+predictor step:
+z k = xk − γG(xk , ξ k ).
+(PS)
+Sample ζ k and compute G(z k , ζ k ). Then update the corrector step:
+xk+1 = xk − ωG(z k , ζ k ).
+
+(CS)
+
+For SOG the update is simpler, since we only use one sample per iterate. Sample ξ k and
+compute G(xk , ξ k ). Then, perform the update:
+xk+1 = xk − ωG(xk , ξ k ) − γ(G(xk , ξ k ) − G(xk−1 , ξ k−1 )).
+
+(SOG)
+
+We will also consider the stochastic past extragradient (SPEG) method, which has iterates
+z k+1 = xk − γG(z k , ξ k ),
+
+xk+1 = xk − ωG(z k+1 , ξ k+1 ).
+39
+
+(SPEG)
+
+Eliminating xk shows that the sequence z k follows the SOG recursion for k ≥ 1, with the
+corresponding initialization.
+For the Clipped SEG method, we follow the update of (Vankov et al., 2025a, §4): sample
+k
+ξ , set ak = βk / max{1, ∥G(xk , ξ k )∥} and compute the predictor step
+z k = xk − ak G(xk , ξ k ).
+Then, sample ζ k , and update
+xk+1 = xk − ak G(z k , ζ k ).
+a
+Following Vankov et al. (2025a), we set βk = a+k
+q , where a and q are tuned according to
+the procedure below. In addition, we ran experiments taking βk = β constant. However, we
+consistently found it to underperform with respect to the diminishing step size variant. To
+avoid clutter, we therefore opted to omit it from the reported results.
+
+C.2
+
+Detailed setup and tuning procedures
+
+Tuning procedure for the experiments in Sections 5.1 and 5.2 For the proposed
+method, we consider L0 ∈ {0.1, 1, 10}, and fix L1 = 1. αk = 0.1. We tune the remaining
+parameters with a two-stage grid search over 98 parameter configurations, each on three
+seeds. Half of the runs are divided over a logarithmic grid over [10−4 , 1]2 for (γ, ω), and
+[1, 500] × [0.1, 5] for (a, q). The remaining half is used for refinement a pass over a linear grid
+within the intervals defined by the coarse winner’s neighboring grid points. Each candidate is
+evaluated using three sampling seeds and a maximum of 20000 oracle calls per run, keeping
+the problem instance and initial point fixed. The same seeds are reused across candidates. We
+score each candidate by averaging the last 100 recorded residuals within each run and then
+averaging across the three runs.
+Table 2: Selected hyperparameters for the experiments of Section 5.1.
+κB
+
+SEG (γ, ω)
+
+SOG (γ, ω)
+
+SPEPG (γ, ω)
+L0 = 0.1
+
+L0 = 1
+
+Cl. SEG (a, q)
+L0 = 10
+
+10 (0.0464, 0.0464) (0.0442, 0.0243) (0.215, 0.0100) (1, 0.0464) (1, 0.364)
+100 (0.0464, 0.0464) (0.0442, 0.0243) (0.364, 0.00953) (1, 0.0442) (1, 0.364)
+
+(177, 1.02)
+(63.0, 0.863)
+
+Table 3: Selected hyperparameters for the experiments of Section 5.2.
+Oracle
+
+SEG (γ, ω)
+
+SOG (γ, ω)
+
+SPEPG (γ, ω)
+L0 = 0.1
+
+L0 = 1
+
+Cl. SEG (a, q)
+L0 = 10
+
+Finite sum
+(0.523, 0.0785) (0.364, 0.0785) (0.215, 0.0100) (1, 0.113) (1, 0.523)
+Student-t noise (0.523, 0.0442) (0.364, 0.0317) (0.205, 0.00953) (1, 0.0464) (1, 0.215)
+
+(1.91, 0.450)
+(9.33, 0.698)
+
+Experimental details on the setup in Section 5.2 The problems are generated as
+A = UA DA UA⊤ , C = UC DC UC⊤ , where UA , UC are orthogonal matrices obtained from QR
+decompositions. DA , DC are diagonal matrices with strictly positive entries, geometrically
+spaced between 1 and 1/κA , or 1/κC . The code ensures that the condition-number parameters
+
+40
+
+are at least 1. B is generated similarly to the example in Section 5.1. We set κ(A) = κ(B) =
+κ(C) = 10.
+In the finite-sum case, the stochastic oracle is generated as
+!
+√
+⊤
+αp
+i x Ax Ax + Bi y
+Fi (x, y) =
+,
+i = 1, . . . , N,
+δi y ⊤ Cy Cy − Bi⊤ x
+where αi = 1 + σα ξi , δi = 1 + σα ηi , Bi = B + σB Gi . For i = 1, . . . , N/2, we independently
+draw ξi , ηi ∼ U[−1, 1] and matrices Gi with independent entries (Gi )jk ∼ N (0, 1/d). The
+remaining components are constructed to be their negatives: ξi+N/2 = −ξi , ηi+N/2 = −ηi ,
+Gi+N/2 = −Gi . We then apply a common random permutation to the indices. Each oracle
+evaluation independently samples an index i uniformly from {1, . . . , N } and returns Fi (x, y).
+In our experiments, we set N = 300, σα = 0.3, and σB = 0.5.
+For the Student-t noise, we set ν = 3, d = 30, and σB = 0.5. Since ν > 1, the perturbations
+have zero mean and the oracle remains unbiased. Note that in both noise models, every oracle
+realization vanishes at the solution (x, y) = (0, 0). For both experiments, we set d = 30.
+Tuning procedure for the WGAN GP experiment. For our proposed method we
+choose L0 = 0.1 and L1 = 1, α = 0.1, ω = θα. We tune the methods using as metric the mean
+of the SWD over the last five checkpoints taken at 90%, 92.5%, 95%, 97.5%, and 100% of the
+training process. The initial tuning phase consists of 100 runs (10 × 10 for γ and ω) over 3
+seeds with a logarithmic grid and it is followed by a refinement round with a linear grid for 100
+more runs. The initial grids for SEG and SOG are γ ∈ [10−7 , 10−1 ] and ω ∈ [10−6 , 10−1 ]. For
+SPEPG, γ ∈ [10−3 , 5] and θ ∈ [5 × 10−4 , 5]. For Clipped SEG, a ∈ [5 × 10−4 , 5], q ∈ [0.1, 10].
+Table 4: Selected hyperparameters for the WGAN GP experiments.
+sD
+
+SEG (γ, ω)
+
+SOG (γ, ω)
+
+SPEPG (γ, θ)
+
+Cl. SEG (a, q)
+
+1
+4
+
+(1×10−3 , 7.7×10−3 )
+
+(4.7×10−2 , 7.8×10−3 )
+
+(2.17, 3.96×10−1 )
+
+(2.1×10−4 , 1.6×10−4 )
+
+(1.2×10−5 , 1.27×10−3 )
+
+(7.53 × 10−1 , 7.54 × 10−1 )
+
+(0.41, 0.14)
+(0.33, 0.83)
+
+C.3
+
+Synthetic experiments
+
+Consider the following generalization of Example 3.2:
+ 2
+  
+
+1
+x + y2
+−y
+F (x, y) = 1 + sin
+x
+2
+2
+
+(48)
+
+where x, y ∈ R. It is clear that F (x, y) = 0 if and only if (x, y) = 0, and we also have
+⟨F (x, y), (x, y)⟩ = 0 for all (x, y) ∈ R2 , hence, for C = R2 , Definition 3.4 holds. Further,
+F satisfies Definition 3.1 with L0 = L1 = 1, whereas it is not (L0 , L1 )-Lipschitz for any
+finite L0 and L1 by similar arguments as in Example 3.2. Consider now the stochastic oracle
+G(x, y, ε) = F (x, y) + √σ2 (ε1 , ε2 )⊤ where ε1 , ε2 are uniformly distributed from {−1, 1}. It is
+clear that E[G(x, y, ε)] = F (x, y) and E[∥G(x, y, ε) − F (x, y)∥2 ] = σ 2 , hence Assumption 4.1
+is satisfied. We emphasize that existing global convergence guarantees for SEG, SOG, and the
+method of Vankov et al. (2025a) do not cover this problem.
+We choose σ = 0.1, so that γ = 0.22 and θ = 0.06 satisfy Assumption 4.4. Further, we let
+c
+αk = c+k
+where c = 500, thus all assumptions of Theorem 4.8 hold. We perform 106 iterations
+of Algorithm 1 with ωk = θαk+1 , starting from (x0 , y 0 ) = (3, 0).
+41
+
+As a second experiment, consider 9 horizons K1 , . . . , K9 , spaced logarithmically between
+4 × 106 and 30 × 106 . For a horizon Ki , we run Algorithm 1 starting
+(x0 , y 0 ) = (3, 0) in
+PKi from
+−1
+1
+the setting of Corollary 4.6 and compute the residual RKi := Ki k=0 ∥T (z k+1 )∥2 . We also
+√
+compute and plot the upper bound from (36), which equals approximately 2122/ Ki .
+The results are presented in Figure 4. We observe that the iterates converge to the solution
+c
+with αk = c+k
+, which is consistent with Theorem 4.8. The behavior of the residual for the
+fixed horizons exhibits the predicted K −1/2 decay. The constant factor of the theoretical
+bound could be further improved, though we have not done so to keep the presentation of the
+analysis accessible.
+SPEPG
+
+Mean RK
+
+∥xk − x⋆ ∥
+
+10−1
+10−2
+10−3
+10−4
+100
+
+SPEPG
+Bound (36)
+
+100
+
+100
+
+5 × 10−1
+
+2 × 10−1
+10−1
+
+101
+
+102
+
+103
+
+104
+
+105
+
+106
+
+Iteration k
+
+5 × 10−2
+4 × 106 6 × 106
+
+107
+
+2 × 107 3 × 107
+
+Horizon K
+
+Figure 4: Convergence plots for the operator in (48) to validate Theorem 4.8 and Corollary 4.6.
+c
+(left) 106 iterations with αk = c+k
+. The line and shaded areas represent the median and
+interquartile range over 10 runs. (right) Residuals at fixed horizons averaged over 10 runs,
+and the theoretical bound.
+
+Finally, we consider the operator F (x) = x + ∥x∥Jx where J = 01 −1
+and construct the
+0
+stochastic oracle as before. In this case the operator satisfies the Minty condition and in fact
+the p-quasi sharpness condition (Vankov et al., 2025a, Assumption 2.4) with p = 2 and µ = 1.
+Moreover,
+∥∇F (x)∥ ≤ 1 + 2∥x∥ ≤ 1 + 2∥F (x)∥1/2
+and thus it satisfies the generalized smoothness condition (Vankov et al., 2025a, Assumption
+2.1). Therefore, the algorithms of Vankov et al. (2025a) can also be applied to the root-finding
+problem. In fact, this problem setting is highly favorable to the methods of Vankov et al.
+(2025a), due to the p-quasi sharpness condition.
+As for Definition 3.1, it is satisfied by L0 = 2 and L1 = 0.23 which are the ones we use
+in the algorithm. With σ = 0.1, we get γ = 0.22 and θ = 0.067. We compare the behavior
+of the methods with decreasing stepsizes such that almost sure convergence is guaranteed
+and tune the form of the stepsize sequence. More precisely, we tune the methods over 5
+α
+random initializations with 150 configurations: 50 stepsize schedules of the form k+1
+, with
+c
+α logarithmically spaced between 0.25 and 20, and 100 stepsize schedules of the form c+k
+,
+8
+with c logarithmically spaced between 1 and 10 . We select the schedule minimizing the mean
+of the unsquared distance to the solution, averaged over the five runs and 41 equally spaced
+checkpoints in the final 20% of the tuning budget. In the end, the chosen stepsize sequences
+
+42
+
+72.2
+1.14
+were αk = 72.2+k
+for SPEPG and βk = k+1
+for Clipped SEG. The selected schedules satisfy
+the assumptions of the respective almost-sure convergence theorems.
+We compare the two methods on 50 runs with an equal budget of 2 × 106 stochastic oracle
+calls per method and plot the distance to the solution against stochastic oracle calls. The
+results can be found in Figure 5. As expected, in this experiment Clipped SEG outperforms
+our proposed algorithm, but the two methods perform similarly after a thousand oracle calls.
+SPEPG
+
+SPEPG
+
+Clipped SEG
+
+−1
+
+10
+
+Clipped SEG
+
+−3
+
+10
+
+∥xk − x⋆ ∥
+
+∥xk − x⋆ ∥
+
+100
+
+10−2
+10−3
+
+10−4
+
+10−4
+101
+
+102
+
+103
+
+104
+
+105
+
+105
+
+106
+
+106
+
+Stochastic oracle calls
+
+Stochastic oracle calls
+
+Figure 5: Comparison of SPEPG and Clipped SEG for the operator F (x) = x + ∥x∥Jx. The
+lines and shaded areas represent the median and interquartile range, respectively. (left) Full
+horizon. (right) After 20,000 oracle calls.
+
+C.4
+
+Neural optimal transport
+
+We consider the problem of estimating the optimal transport (OT) map T⋆ between two
+probability measures P and Q with transport cost c(x, y) = h(x − y) for a strictly convex
+h ∈ C 1 (Rn ), i.e. the setting of Gangbo & McCann (1996). In this case, the map has the
+form T⋆ (x) = x − ∇h∗ (∇g(x)) where h∗ is the convex conjugate of h and g is a c-concave
+(GangboP
+& McCann, 1996, Definition 1.1) Kantorovich potential. We choose specifically
+16
+h(x) =
+cost and make the problem
+i=1 cosh(xi ) to go beyond the standard quadratic
+P
+λ
+4
+potentially harder, and the c-concave potential g(x) = 16
+i=1 ai log cosh((Rx)i ) − 4 (Rx)i
+where R is a fixed orthogonal matrix, ai = 1 − µi , µi = ε(µmax /ε)(i−1)/15 , ε = 0.05 and
+µmax = 0.8.
+We generate the problem by setting P = N (0, I16 ), computing the exact form of the
+transport map and getting the target measure via the pushforward, Q = T⋆# P . We consider
+the saddle formulation of the OT problem
+inf sup EP [c(X, T (X)) − f (T (X))] + EQ [f (Y )],
+T
+
+f
+
+which is obtained by using the definition of c-conjugates. We parametrize the transport map
+by Tϕ and the potential by fψ with neural networks, similarly to Korotin et al. (2023) and
+solve the associated minimax problem. We set Tϕ (x) = x + rϕ (x) where rϕ is a fully connected
+network with two tanh hidden layers: 16 → 64 → 64 → 16 while for f the layers are of the
+form:
+16 → 64 → 64 → 1. We estimate the transport map and use as a metric the MSE
+1 PN
+i
+i 2
+i=1 ∥Tϕ (x ) − T⋆ (x )∥ , xi ∼ P .
+N
+We use a minibatch size of 256. For λ = 0 we utilize a budget of 10000 minibatch oracle
+calls while for λ = 0.1, a budget of 20000 minibatch oracle calls. Note that all the methods
+43
+
+see an equal amount of data, but SEG and SPEPG perform half the iterations of SOG. We
+run the experiment ten times and present the results in Table 6. It can be seen that in terms
+of MSE SPEPG performs worse on the easier task with λ = 0 but much better than the rest
+of the methods for λ = 0.1. The performance in the λ = 0 case seems to also depend on the
+specific instance in some cases performing better and in others much worse. SPEPG also has
+the best SWD from all the compared methods.
+Tuning. For our proposed method we choose L0 = 0.1 and L1 = 1, α = 0.1, ω = θα.
+We use three seeds for tuning the hyperparameters. We tune the methods using as metric
+the mean of the MSE over the last five checkpoints. The initial tuning consists of 100 runs
+(10 × 10 for γ and ω) over 3 seeds with a logarithmic grid and it is followed by a refinement
+round with a linear grid for 100 more runs. The chosen parameters are presented in Table 5.
+Table 5: Selected hyperparameters for the neural OT experiments.
+λ
+
+SEG (γ, ω)
+
+SOG (γ, ω)
+
+SPEPG (γ, θ)
+
+0
+0.1
+
+(4.64×10−4 , 2.15×10−1 )
+(1.69×10−2 , 1.20×10−2 )
+
+(3.64×10−3 , 1.52×10−1 )
+(1.00×10−2 , 5.76×10−3 )
+
+(3.48, 9.57×10−1 )
+(2.978, 7.43×10−1 )
+
+Table 6: Final performance on the synthetic neural OT benchmark. “Last-5 MSE” denotes
+the mean map MSE over the final five evaluation checkpoints, while “Final MSE” denotes the
+map MSE at the end of training. Values are reported as mean ± standard deviation across
+runs. For λ = 0.1, SEG was successful on 6 of the 10 runs, SOG was successful on 7 of the 10
+runs and SPEPG was successful on all runs. The reported statistics are computed over the
+successful runs only.
+
+C.5
+
+λ
+
+Method
+
+Last-5 MSE ↓
+
+Final MSE ↓
+
+Final SWD ↓
+
+0
+
+SEG
+SOG
+SPEPG
+
+0.04094 ± 0.00427
+0.02605 ± 0.00170
+0.06064 ± 0.03642
+
+0.03614 ± 0.00412
+0.02282 ± 0.00193
+0.07151 ± 0.05210
+
+0.02836 ± 0.00530
+0.02309 ± 0.00281
+0.02033 ± 0.00222
+
+0.1
+
+SEG
+SOG
+SPEPG
+
+1.01134 ± 0.34481
+0.76325 ± 0.05849
+0.65410 ± 0.12448
+
+1.26617 ± 1.05008
+0.70088 ± 0.02763
+0.65420 ± 0.12635
+
+0.11843 ± 0.11256
+0.04809 ± 0.00251
+0.03975 ± 0.00270
+
+GAN training on MNIST
+
+We compare the methods for training GANs (Goodfellow et al., 2020) to generate MNIST images
+(Deng, 2012). The MNIST training set is partitioned into 50000 training examples and 10000
+validation examples using a fixed random split. We use a budget of 2048 minibatch oracle calls
+with batch size 528 and compare using Fréchet distance between Gaussian approximations to
+real and generated classifier features (mFID). For Gψ the generator and Dϕ the discriminator’s
+logit, l(t) := ln(1 + exp(t)), the two players minimize their losses:
+LG (ψ, ϕ) = Ez [l(−Dϕ (Gψ (z)))],
+
+44
+
+LD (ψ, ϕ) = Eu [l(−Dϕ (u))] + Ez [l(Dϕ (Gψ (z)))]
+λwd
+2
+2
+2
++ λout
+2 (Eu [Dϕ (u) ] + Ez [Dϕ (Gψ (z)) ]) + 2 ∥ϕ∥ ,
+
+where we set λout = 10−3 and λwd = 10−6 . The operator is simply defined as
+
+
+∇ψ LG (ψ, ϕ)
+F (ψ, ϕ) =
+.
+∇ϕ LD (ψ, ϕ)
+The generator and discriminator architectures can be found in the supplementary material.
+The results are presented in Table 7 and a visualization of the outputs can be found in Figure 6.
+It can be seen that our proposed method achieves the lowest mFID.
+Table 7: Final MNIST generation performance after 2048 stochastic-oracle calls. Results are
+reported as mean ± standard deviation across held-out seeds. Lower mFID is better, while
+higher digit-classifier score is better. SEG failed numerically on 2 of the 5 seeds; consequently,
+its reported mean and standard deviation are computed only over the 3 successful runs. SPEG
+and SPEPG completed all 5 runs.
+
+(a) SEG
+
+Method
+
+mFID ↓
+
+Digit-classifier score ↑
+
+SEG
+SPEG
+SPEPG
+
+266.78 ± 10.39
+82.77 ± 11.05
+48.12 ± 4.47
+
+5.793 ± 0.052
+6.871 ± 0.057
+7.407 ± 0.046
+
+(b) SPEG
+
+(c) SPEPG
+
+Figure 6: Representative MNIST samples generated by SEG, SPEG, and SPEPG after 2048
+stochastic-oracle calls for one test seed. Each panel shows 64 samples from the final generator.
+All three methods produce recognizable digit-like images, although the qualitative sample
+quality differs across optimization methods. SEG exhibits more irregular and distorted digit
+shapes, while SPEG and especially SPEPG produce cleaner and more consistently recognizable
+samples.
+Tuning. For our proposed method we choose L0 = 0.1 and L1 = 1, α = 0.1. We use 3
+seeds for tuning the hyperparameters and choose the best setting by averaging the mFID
+across the three seeds and five late training checkpoints. For this experiment due to the larger
+scale we followed a different tuning procedure: for all the methods we used a common range
+45
+
+for γ ∈ [10−4 , 0.3] and kept the ratio ω/γ in a range [0.1, 4]. In the first phase we use 32
+configurations for each method obtained from a logarithmically spaced grid, which we then
+refine with 32 more configurations after we obtain the best parameters from the first run. The
+selected parameters can be found in Table 8.
+Table 8: Selected hyperparameters for the GAN training on MNIST experiments.
+SEG (γ, ω)
+
+SPEG (γ, ω)
+
+SPEPG (γ, ω)
+
+(7.7×10−3 , 2.57×10−2 )
+
+(8.1×10−3 , 2.75×10−2 )
+
+(3.12×10−2 , 2.77×10−1 )
+
+46
+
+

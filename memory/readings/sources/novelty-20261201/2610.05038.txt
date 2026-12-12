@@ -1,0 +1,1696 @@
+Optimal Oracle Complexity for
+Finite-Sum Monotone Inclusions
+Qihao Zhou∗
+
+arXiv:2610.05038v1 [math.OC] 4 Oct 2026
+
+Abstract
+We present an oracle-optimal method for finite-sum monotone inclusions under mean-square Lipschitz
+continuity. Our switching regularization method finds a point y and a certificate g ∈ G(y) with
+√
+(E ∥F (y) + g∥2 )1/2 ≤ ε using O(n + nLR/ε) expected component evaluations and resolvent evaluations.
+It removes the additive n log n cost of restarting a variance-reduced solver at every regularization stage
+√
+by switching to a centered stochastic proximal iteration at regularization strength L/ n. Carrying an
+√
+operator estimate between the remaining stages limits their total cost to O(n). A matching Ω(n+ nLR/ε)
+lower bound holds for randomized linear-span component-oracle algorithms with adaptive stopping and
+expected query budgets. Thus, for 0 < ε ≤ LR/2, our method attains the optimal worst-case expected
+component complexity in this oracle model, up to universal constants.
+
+1
+
+Introduction
+
+We consider the finite-sum monotone inclusion
+n
+
+0 ∈ T (x) := F (x) + G(x),
+
+F (x) =
+
+1X
+Fi (x),
+n i=1
+
+(1)
+
+where F is monotone, its components are mean-square L-Lipschitz, and G is maximally monotone. This
+formulation includes composite convex optimization, convex–concave minimax optimization, and variational
+inequalities. Given component evaluations and the resolvent of G, we seek y and g ∈ G(y) satisfying
+E ∥F (y) + g∥ ≤ ε. Let R bound the distance from the initial point to a solution.
+e + √n LR/ε)
+For this problem, Cai et al. [8] established a variance-reduced Halpern method with O(n
+complexity. Recursive regularization provides a useful intermediate bound: applying their strongly monotone
+√
+solver at every regularization stage gives O(n log(2 + n) + n LR/ε) complexity; see Appendix D. The
+remaining additive n log n term comes from repeated full-sum initializations after the regularization becomes
+√
+large. It can dominate the accuracy-dependent term when LR/ε ≲ n log n.
+We remove this overhead by changing solvers as the regularization grows. The method doubles the
+√
+regularization strength λ and uses variance-reduced reflected splitting while λ < L/ n. Beyond this
+threshold, a centered stochastic proximal iteration needs only O(1 + L2 /λ2 ) calls per stage. Instead of
+recomputing a full average at each new center, we update a stored operator estimate with sampled differences.
+Its error enters the stage operator as a constant shift, which lets us bound both the movement of the roots
+and the final residual. The later stages together cost O(n).
+√
+This gives an O(n + n LR/ε) upper bound with an RMS residual guarantee and a computable certificate
+√
+in G(y). We prove a matching Ω(n + n LR/ε) lower bound on affine unconstrained instances for randomized
+linear-span component-oracle algorithms. The construction bounds the residual directly and allows adaptive
+stopping under expected query budgets. Hence the method is optimal up to universal constants in this model.
+∗ Independent Researcher. Email: qihao_zhou@berkeley.edu.
+
+1
+
+Table 1: Component complexity for Assumption 1. A full evaluation costs n component calls. Upper bounds
+control the expected inclusion residual. The lower bound assumes 0 < ε ≤ LR/2 and the linear-span oracle
+model of Section 4.
+Method
+
+Component complexity
+
+Reference
+
+Full-operator acceleration
+Variance-reduced Halpern
+Recursive regularization, restart-only
+Switching regularization
+
+O(n + nLR/ε)
+e + √n LR/ε)
+O(n
+√
+O(n log(2 + n) + n LR/ε)
+√
+O(n + n LR/ε)
+√
+Ω(n + n LR/ε)
+
+Cai and Zheng [9], Cai et al. [10]
+Cai et al. [8]
+Appendix D
+Theorem 1
+
+Lower bound
+
+Theorem 2
+
+Table 1 compares the bounds. The algorithm uses supplied bounds L, R and a multistage schedule; obtaining
+the same rate with a single-loop method remains open.
+
+2
+
+Preliminaries
+
+2.1
+
+Problem setup
+2
+
+All norms are Euclidean. For a random vector X, write ∥X∥L2 = (E ∥X∥ )1/2 . For a maximally monotone
+operator A, JA = (I + A)−1 denotes its resolvent.
+Assumption 1. The operator F : Rd → Rd in (1) is monotone, G : Rd ⇒ Rd is maximally monotone, and
+n
+
+1X
+2
+2
+∥Fi (x) − Fi (y)∥ ≤ L2 ∥x − y∥
+n i=1
+
+for all x, y ∈ Rd .
+
+(2)
+
+There is a point u∗ ∈ zer(F + G) satisfying ∥u0 − u∗ ∥ ≤ R, where positive bounds L, R are available to the
+algorithm.
+Jensen’s inequality implies that F is L-Lipschitz. Individual components may be nonmonotone. The bound
+R is supplied to the algorithm, and the complexity scales with this bound.
+Accuracy and cost. We count each evaluation of a chosen Fi and each evaluation of JηG as one call to its
+respective oracle. The two points in a sampled difference cost two component calls. A full average costs n
+calls. The output is a pair (y, g) with g ∈ G(y) and
+∥F (y) + g∥L2 ≤ ε.
+
+(3)
+
+This implies the expected residual guarantee for resT (y) = inf h∈G(y) ∥F (y) + h∥. Random full-refresh
+decisions make the component cost random; our complexity is its expectation. Resolvent arithmetic and
+vector operations are not charged as component evaluations.
+Available regularized resolvents.
+resolvents satisfy
+
+All auxiliary operators have the form Bλ,b = G + λI − b. Their
+
+τ
+Jτ Bλ,b (v) = J 1+τ
+λG
+
+2
+
+v + τb
+1 + τλ
+
+
+.
+
+(4)
+
+2.2
+
+Examples and observable residuals
+
+P
+For a composite finite-sum objective, take F = n−1 i ∇fi and G = ∂r. Only the mean smooth objective
+needs to be convex; (2) controls the component gradients even when individual fi are nonconvex. The
+G-resolvent is a proximal step for r. For a convex–concave saddle function f (x, y) with separable convex
+penalties r(x), h(y), take
+
+F (x, y) = ∇x f (x, y), −∇y f (x, y) ,
+G(x, y) = ∂r(x) × ∂h(y).
+The skew part of a bilinear interaction is monotone but need not be cocoercive. This is why the algorithm
+uses mean-square Lipschitz continuity rather than a componentwise cocoercivity condition.
+The certificate criterion also controls the usual forward–backward mapping
+
+Pη (u) = η −1 u − JηG (u − ηF (u)) .
+For g ∈ G(u), resolvent nonexpansiveness gives ∥Pη (u)∥ ≤ ∥F (u) + g∥. Thus the output certificate bounds an
+observable mapping norm without a bounded-domain assumption. When G is a normal cone, the mapping
+uses a projection; when G = 0, it is exactly F (u).
+
+2.3
+
+Related work
+
+Monotone residuals and variance reduction. Anchoring originates in Halpern iteration [16], while
+resolvents and proximal regularization are standard in monotone operator theory [6, 27]. Deterministic
+residual acceleration was developed in Cai and Zheng [9], Cai et al. [10], Diakonikolas [13], Yoon and Ryu [35];
+Park and Ryu [26] established exact complexity bounds for nonexpansive fixed-point iterations. Reflected
+splitting handles Lipschitz monotone operators without cocoercivity [23]. For finite sums, variance reduction
+has been studied for saddle-point problems, matrix games, reflected splitting, and variational inequalities
+[3, 4, 11, 25, 36]. Huang et al. [18] developed accelerated extra-point methods for finite-sum hemivariational
+inequalities. The direct residual comparison here is Cai et al. [8]; its strongly monotone solver is also an
+ingredient of our method.
+Regularization and finite-sum overhead. Recursive regularization for small gradients was developed in
+Allen-Zhu [5], Foster et al. [15], and recursive anchoring for stochastic minimax optimization in Chen and
+Luo [12]. Our estimator uses sampled differences, as in SARAH, SPIDER, and PAGE [14, 22, 24]. Additive
+finite-sum overhead also appears in convex objective minimization. Varag has an n log n term in its general
+convex bound [21]; VRADA reduces this to n log log n and attains O(1/n) objective accuracy in O(n log log n)
+evaluations [28]. These objective-error guarantees motivate a related complexity question, but use a different
+accuracy criterion from (3).
+Other operator and noise assumptions. Accelerated root-finding and splitting methods under cocoercivity include Tran-Dinh [29, 30]. The control-variate theorem of Tran-Dinh and Nguyen-Trung [31]
+requires a positive component-control parameter, and Tran-Dinh and Nguyen-Trung [32] studies reflected
+estimators for a possibly nonmonotone class. In expectation-oracle settings, stochastic Halpern iteration
+[7], recursive anchoring [12], variance-growth analyses [1, 2], and direct stochastic acceleration [34] give
+guarantees under their respective assumptions. Concurrently, Ji et al. [19] apply accumulative regularization
+to stochastic VIs, obtaining near-optimal residual complexity under bounded variance and additional results
+under state-dependent noise. Their bounds concern a stochastic expectation oracle, whereas our result
+exploits exact finite-sum access.
+3
+
+Lower bounds. Finite-sum hard instances and information arguments have a substantial history [17, 20, 33].
+Cai et al. [8] already establish near-optimality up to logarithmic factors through existing gap lower bounds.
+Our construction specializes the chain argument to the residual itself: it uses G = 0, proves an explicit
+constant, and handles expected query budgets without logarithmic loss. The oracle class is linear-span
+component-value access, rather than the stronger proximal incremental oracle considered in Han et al. [17].
+
+3
+
+Algorithm and Complexity
+
+3.1
+
+Recursive regularization and the switching threshold
+
+Set
+
+ε
+, λs = µ2s , S = max{0, ⌈log2 (L/µ)⌉},
+4R
+√
+K = max{0, ⌈log2 (L/(µ n))⌉}, x0 = u0 , b0 = µu0 .
+µ=
+
+(5)
+
+√
+Then K ≤ S, λK ≥ L/ n, and λS ≥ L. After computing xs+1 , update bs+1 = bs + λs xs+1 . Thus the next
+subproblem adds a regularizer centered at the current approximate solution.
+For s < K, use the strongly monotone solver of Cai et al. [8, Theorem 4.6] for F + Bλs ,bs . A constant√
+factor RMS distance reduction costs O(n + nL/λs ), including a full initialization. We call this routine
+VRContract; its precise implementation appears in Appendix A.
+At s = K, compute vK = F (xK ) once. All later stages carry the estimate forward. The switch balances
+two ways to exploit strong monotonicity. The reflected solver has a finite-sum initialization cost even when
+the regularized problem is easy. A centered stochastic solve instead costs O(1 + L2 /λ2s ), which becomes order
+√
+n at λs = L/ n and decreases thereafter. The threshold depends on the component smoothness scale, not
+just the Lipschitz constant of the mean.
+The recursive centers are also essential. The accumulated affine term is
+X
+X
+bs = µu0 +
+λj xj+1 ,
+Bλs ,bs = G + µ(I − u0 ) +
+λj (I − xj+1 ).
+j<s
+
+j<s
+
+Consequently, doubling λs adds a penalty around the latest approximate solution rather than increasing a
+penalty around the original point. The centers move less as the subproblems become more strongly monotone.
+This lets the algorithm reduce local solve accuracy and operator-tracking accuracy together.
+
+3.2
+
+The centered stochastic proximal iteration
+
+Given a center a, a stored estimate v of F (a), and λ, b, start w0 = a and iterate
+Qt = v + Fit (wt ) − Fit (a),
+
+wt+1 = Jτ Bλ,b (wt − τ Qt ),
+
+(6)
+
+where it is uniform and independent of the past, and
+
+
+
+log 128
+N=
+.
+τλ
+
+λ
+,
+τ=
+256(L2 + λ2 )
+
+(7)
+
+Denote the output wN by CenteredContract(a, v, λ, b). These parameters are used throughout the
+analysis.
+The estimator has conditional mean F (wt ) + e, where e = v − F (a). Although e is unknown, it is fixed
+during this call. The relevant stage root is therefore the zero of F + Bλ,b + e.
+4
+
+Algorithm 1 Switching Regularization
+Require: u0 , n, L, R, ε; component and G-resolvent oracles
+1: Set µ, S, K, λs , x0 , b0 according to (5).
+2: for s = 0, . . . , S do
+3:
+if s < K then
+4:
+xs+1 ← VRContract(xs , λs , bs ) with RMS factor 1/4.
+5:
+else
+6:
+if s = K then
+7:
+vs ← F (xs )
+▷ One full initialization of the later phase
+8:
+end if
+9:
+xs+1 ← CenteredContract(xs , vs , λs , bs ) via (6)–(7).
+10:
+end if
+11:
+if s < S then
+12:
+bs+1 ← bs + λs xs+1 .
+13:
+if s ≥ K then
+14:
+Draw a fresh batch of size ms = ⌈81L2 /λ2s ⌉.
+15:
+Update vs+1 using (8).
+16:
+end if
+17:
+end if
+18: end for
+19: Compute (y, g) from (9); optionally evaluate F (y).
+20: return (y, g).
+
+This interpretation separates two errors. Sampling within a stage introduces zero-mean fluctuations whose
+second moment is bounded by L2 ∥wt − a∥2 . The stored estimate introduces a persistent shift e, rather than
+a new independent error at every iteration. Strong monotonicity makes the shifted root stable: changing
+this shift by h moves the root by at most ∥h∥/λ. The analysis therefore tracks the shifted roots and charges
+estimator drift when the center changes. It does not require a uniform bound on component values or
+component noise at a solution.
+
+3.3
+
+Updating the stored estimate and returning a certificate
+
+After a later stage, draw ms = ⌈81L2 /λ2s ⌉ fresh independent indices and set
+ms
+
+1 X
+Fis,j (xs+1 ) − Fis,j (xs ) .
+vs+1 = vs +
+ms j=1
+
+(8)
+
+The batches may be sampled with replacement; a batch larger than n still costs only a constant multiple of n
+at the first later stage.
+For x = xS+1 , perform the exact final correction
+y = JL−1 BλS ,bS (x − L−1 F (x)),
+
+(9)
+
+g = L(x − y) − F (x) − λS y + bS ∈ G(y).
+The full evaluations of F (x) and F (y) cost 2n. The second is optional for the guarantee but makes the final
+residual numerically evaluable.
+
+5
+
+3.4
+
+How the stages use the oracle
+
+√
+A representative accuracy regime. Consider LR/ε = n, where the target complexity is linear in the
+√
+number of components. Then µ = L/(4 n) and K = 2. The first two stages use reflected splitting, and the
+subsequent strengths are
+√
+2r L
+0 ≤ r ≤ ⌈log2 n⌉.
+λK+r = √ ,
+n
+The centered iteration and its transition batch consequently have costs proportional to 1 + n4−r . Although
+there are order log n later stages, their accuracy-dependent costs decrease geometrically. Their constant
+per-stage costs also sum to order n. For example, n = 104 gives ten stages in total: two reflected stages
+followed by eight centered stages. The latter share a single full initialization. This schedule illustrates the
+source of the linear finite-sum overhead; it does not assert that the displayed theoretical constants improve
+the practical running time.
+Why differences, rather than noisy component values, matter. A useful invariance clarifies the
+P
+oracle assumption. Replace each component by Fbi = Fi + ci , where the vectors ci satisfy i ci = 0. The
+mean operator and the mean-square Lipschitz constant are unchanged, and
+Fbi (u) − Fbi (v) = Fi (u) − Fi (v).
+Every full evaluation and every sampled difference in Algorithm 1 is therefore unchanged. With the same
+component indices and refresh decisions, the iterates are identical. Individual component values at a solution
+may nevertheless grow arbitrarily with the offsets. This explains why the complexity depends on component
+differences and does not include a bound on the component-value variance at a solution. Using the same
+index at both points is essential to this cancellation.
+State and certification. The implementation stores a constant number of vectors: the current iterates,
+the affine regularizer, and the operator reference used by the active solver. The transition batches can be
+accumulated as running sums, so no table of n component values is required. Each regularized resolvent is
+evaluated through (4); increasing λs does not introduce a new oracle. The full evaluations in (9) are charged
+separately because they serve a different purpose from initialization: they remove the need to identify the
+unknown stored-estimate error when constructing the output certificate. The resulting pair (y, g) certifies the
+original inclusion, while the intermediate iterates solve regularized and, in the later phase, shifted inclusions.
+
+3.5
+
+Complexity guarantee
+
+Theorem 1 (Upper bound). Under Assumption 1, Algorithm 1 returns a computable pair (y, g) satisfying
+g ∈ G(y) and
+29
+∥F (y) + g∥L2 ≤
+ε < ε.
+(10)
+32
+Its expected numbers of component evaluations and resolvent evaluations are each at most
+
+
+√
+nLR
+C n+
+(11)
+ε
+for a universal constant C. No logarithm of a problem parameter is hidden in C.
+The proof is given in Appendix B. We summarize the estimates that remove the additive overhead. In a
+later stage, let es = vs − F (xs ) and let zs be the zero of F + Bλs ,bs + es . The centered iteration contracts the
+6
+
+Table 2: Dependence of the upper bounds on the accuracy regime, with n ≥ 4 and 0 < ε ≤ LR/2. Universal
+constants are suppressed.
+Regime
+
+Switching
+
+Restart-only upper bound
+
+√
+2 ≤ LR/ε ≤ n
+√
+√
+n < LR/ε < n log(2 + n)
+√
+LR/ε ≥ n log(2 + n)
+
+O(n)
+√
+O( n LR/ε)
+√
+O( n LR/ε)
+
+O(n log(2 + n))
+O(n log(2 + n))
+√
+O( n LR/ε)
+
+conditional squared distance to zs by 1/64 in O(1 + L2 /λ2s ) calls. The sampled update between stages and
+strong monotonicity then give
+∥xs − zs ∥L2 ≤ R4−s ,
+
+∥eS ∥L2 ≤
+
+µR
+,
+4
+
+∥λS xS+1 − bS ∥L2 ≤
+
+5
+µR.
+2
+
+(12)
+
+The final correction (9) converts these estimates to the inclusion residual in Theorem 1.
+√
+Since λK ≥ L/ n and the regularization doubles, the initialization, inner iterations, and batches in the
+later phase cost
+
+
+S
+X
+L2
+n+
+O 1 + 2 = O(n).
+(13)
+λs
+s=K
+√
+√
+√
+The early phase costs O(nK + nL/µ). If t = L/(µ n) > 1, then K ≤ 1 + log2 t and nK = O(n + nL/µ);
+otherwise K = 0. Combining the phases gives the stated complexity bound.
+Accuracy regimes. Table 2 makes the improvement over restart-only regularization explicit. At LR/ε of
+√
+order n, the target complexity is order n: repeated full initializations are then the dominant avoidable cost.
+√
+At much higher accuracy, the n LR/ε term already dominates both upper bounds. The result identifies the
+finite-sum overhead across these regimes; the asymptotic comparison alone does not imply a smaller practical
+budget with the displayed constants. Section 5 evaluates tuned implementations separately.
+
+4
+
+Lower Complexity Bound
+
+We use component-value access and specialize to G = 0. The algorithm starts at zero. Every query point and
+the output must lie in the linear span of previously returned component vectors. Component choices, scalar
+coefficients, batching, and stopping may depend arbitrarily on the transcript and internal randomness. The
+proof also applies to the larger, coordinate-based class of zero-respecting algorithms. Dimension may grow
+with the budget.
+Theorem 2 (Expected-budget lower bound). Let n ≥ 1, L, R > 0, and 0 < ε ≤ LR/2. Any randomized
+linear-span component-oracle algorithm guaranteeing expected residual at most ε on every instance satisfying
+Assumption 1 has worst-case expected component cost M satisfying
+
+
+√
+1
+nLR
+M≥
+n+
+.
+(14)
+64
+ε
+The lower bound holds for G = 0 and affine monotone components.
+The proof, given in Appendix C, has two parts. For the accuracy-dependent term, distribute n independent
+linear chains across the components. Let D = I − Sm , where Sm shifts a length-m vector one coordinate to
+
+7
+
+the right, and let Ei embed the ith block. The hard family is
+
+
+√
+nL
+R
+(i)
+Fi (u) =
+Ei Du − √
+e1 .
+2
+nm
+
+(15)
+
+A component query reveals at most one further coordinate of its chain. A telescoping residual calculation
+then bounds the error for every adaptive allocation of queries. A constant-probability truncation handles
+expected budgets.
+The additive n term has a separate information argument: a single hidden component contains an unknown
+signed offset. Until that component is queried, the algorithm cannot identify the sign of the root. Combining
+the two families gives (14).
+How the chain obstructs faster convergence. The blocks make information local to the queried
+component. A response from component i can extend the known prefix of block i by one coordinate, but it
+does not reveal the remaining blocks. Approximating one chain very accurately therefore leaves an error in
+the others. For a fixed total budget T , choosing the chain length m = ⌊2T /n⌋ + 1 ensures that at least half
+the blocks remain incomplete. Appendix C obtains the pathwise residual bound
+√
+nLR
+√
+∥F (uout )∥ ≥
+.
+2 2(2T + n)
+The bound holds for every adaptive allocation of the T queries, including allocations based on the observed
+√
+values. Its dependence on n comes from normalizing the component differences by the mean-square constant
+L while keeping the total solution distance equal to R. It is not obtained by replacing a gap tolerance with a
+residual tolerance.
+Expected query budgets require an additional step because the algorithm may stop at a random time. If
+its expected cost is at most M , the probability of using at most 2M queries is at least one half. Applying the
+pathwise construction at that budget and retaining this constant-probability event yields an expected-residual
+obstruction. The additive information bound supplies M ≥ n/4, allowing the two terms to be combined with
+a universal constant. The proof therefore accommodates adaptive stopping without a confidence-dependent
+logarithm. The construction may increase the dimension with the budget; the conclusion concerns worst-case
+component-query complexity in the stated oracle class, not arithmetic complexity in a fixed dimension.
+Corollary 3 (Optimality in the stated oracle model). For 0 < ε ≤ LR/2, the worst-case expected component
+complexity is
+
+
+√
+nLR
+Θ n+
+ε
+within the randomized linear-span component-oracle model that also permits the specified G-resolvent outputs.
+In particular, the upper-bound algorithm is linear-span on the lower-bound subclass G = 0.
+The parameter L is the mean-square Lipschitz constant. Appendix C records the construction’s different
+scaling under average cocoercivity.
+
+5
+
+Numerical Experiments
+
+We compare tuned switching regularization (SR), its restart-only ablation (RR), looped variance-reduced
+extragradient (VR-EG), and Algorithms 1 and 2 of Cai et al. [8] on two 500 × 500 simplex games from
+Alacaoglu and Malitsky [3]. Each method uses the same fixed budget and 40 independent sampling runs.
+8
+
+Switching (SR)
+
+Restart-only (RR)
+
+Looped VR-EG
+
+Game 1: best of 40 runs
+
+Halpern 1
+
+Halpern 2
+
+Game 2: best of 40 runs
+
+Duality gap
+
+10 ¡1
+10 ¡1
+
+10 ¡2
+10 ¡3
+
+10 ¡2
+
+10 ¡4
+
+10 ¡3
+
+10 ¡5
+
+Game 1: mean over 40 runs
+
+Game 2: mean over 40 runs
+
+Duality gap
+
+10
+10 ¡1
+
+¡1
+
+10 ¡2
+10 ¡3
+
+10 ¡2
+
+10 ¡4
+
+10 ¡3
+
+10 ¡5
+0
+
+500
+
+1000
+
+1500
+
+2000
+
+Oracle epochs
+
+0
+
+500
+
+1000
+
+1500
+
+2000
+
+Oracle epochs
+
+Figure 1: Top: for each method and game, the complete trajectory with the smallest final duality gap among
+40 runs. Bottom: means over all 40 runs, with the full observed range shaded. Best-run curves are selected
+outcomes, not estimates of expected performance. Lower is better; one oracle epoch costs n component calls.
+Parameters are frozen after separate validation. Figure 1 presents both the best observed run of each method
+and the complete-run average. One oracle epoch is n component evaluations, including full initializations and
+refreshes. The tuned SR/RR schedules differ from Theorem 1; Appendix E gives the setup.
+On Game 2, SR’s best observed duality gap is 1.06 × 10−5 , compared with 1.05 × 10−5 for RR and
+1.02 × 10−5 for looped VR-EG. The best SR gap is 13.9 and 25.3 times smaller than the best gaps of the
+two Halpern baselines. Averaging all 40 runs gives 1.33 × 10−5 for SR and 1.18 × 10−5 for looped VR-EG.
+Looped VR-EG also leads on Game 1. Thus the best observed SR runs are competitive, while the aggregate
+comparison does not establish a consistent practical advantage from switching.
+
+6
+
+Conclusion
+
+√
+We establish the optimal worst-case expected component complexity Θ(n + nLR/ε) for finite-sum monotone
+inclusions in the randomized linear-span oracle model, for 0 < ε ≤ LR/2. Carrying an operator estimate
+through the strongly regularized stages removes repeated full-sum initializations. The matching residual
+lower bound allows adaptive stopping and expected query budgets.
+Further work could seek a single-loop method that retains this rate without requiring supplied bounds
+on L and R. Sharper control of the inner solves may also reduce the conservative constants and support
+practical parameter choices with provable guarantees. On the lower-bound side, extending the construction
+beyond linear-span algorithms would clarify whether the same complexity is unavoidable under unrestricted
+component-value queries.
+
+9
+
+Acknowledgements
+Codex with GPT-6 Astra and Claude Science Opus 5.5 were used to assist with the development of the
+construction and proofs, numerical checks of algebraic identities, the review of related literature, and the
+preparation and revision of this manuscript. The author is responsible for the mathematical claims, references,
+and final presentation.
+
+References
+[1] Ahmet Alacaoglu. How to Make the Gradient Mapping Small for Constrained Stochastic Min-Max
+Problems and Beyond. arXiv preprint arXiv:2609.08380, 2026.
+[2] Ahmet Alacaoglu and Jun-Hyun Kim. Solving Stochastic Variational Inequalities without the Bounded
+Variance Assumption. In Proceedings of the International Conference on Machine Learning, 2026.
+[3] Ahmet Alacaoglu and Yura Malitsky. Stochastic Variance Reduction for Variational Inequality Methods.
+In Proceedings of the Conference on Learning Theory, volume 178 of Proceedings of Machine Learning
+Research, pages 778–816. PMLR, 2022.
+[4] Ahmet Alacaoglu, Yura Malitsky, and Volkan Cevher. Forward-Reflected-Backward Method with
+Variance Reduction. Computational Optimization and Applications, 80:321–346, 2021. doi:
+10.1007/s10589-021-00305-3.
+[5] Zeyuan Allen-Zhu. How To Make the Gradients Small Stochastically: Even Faster Convex and
+Nonconvex SGD. In Advances in Neural Information Processing Systems, volume 31, 2018.
+[6] Heinz H. Bauschke and Patrick L. Combettes. Convex Analysis and Monotone Operator Theory in
+Hilbert Spaces. Springer, 2 edition, 2017. doi: 10.1007/978-3-319-48311-5.
+[7] Xufeng Cai, Chaobing Song, Cristóbal Guzmán, and Jelena Diakonikolas. Stochastic Halpern Iteration
+with Variance Reduction for Stochastic Monotone Inclusions. In Advances in Neural Information
+Processing Systems, volume 35, pages 24766–24779, 2022. doi: 10.52202/068431-1796.
+[8] Xufeng Cai, Ahmet Alacaoglu, and Jelena Diakonikolas. Variance Reduced Halpern Iteration for
+Finite-Sum Monotone Inclusions. In International Conference on Learning Representations, 2024.
+[9] Yang Cai and Weiqiang Zheng. Accelerated Single-Call Methods for Constrained Min-Max
+Optimization. In International Conference on Learning Representations, 2023.
+[10] Yang Cai, Argyris Oikonomou, and Weiqiang Zheng. Accelerated Algorithms for Constrained
+Nonconvex-Nonconcave Min-Max Optimization and Comonotone Inclusion. In Proceedings of the
+International Conference on Machine Learning, volume 235 of Proceedings of Machine Learning
+Research, pages 5312–5347. PMLR, 2024. Earlier version: arXiv:2206.05248, under the title Accelerated
+Algorithms for Monotone Inclusions and Constrained Nonconvex-Nonconcave Min-Max Optimization.
+[11] Yair Carmon, Yujia Jin, Aaron Sidford, and Kevin Tian. Variance Reduction for Matrix Games. In
+Advances in Neural Information Processing Systems, volume 32, 2019.
+[12] Lesi Chen and Luo Luo. Near-Optimal Algorithms for Making the Gradient Small in Stochastic
+Minimax Optimization. Journal of Machine Learning Research, 25(387):1–44, 2024.
+
+10
+
+[13] Jelena Diakonikolas. Halpern Iteration for Near-Optimal and Parameter-Free Monotone Inclusion and
+Strong Solutions to Variational Inequalities. In Proceedings of the Conference on Learning Theory,
+volume 125 of Proceedings of Machine Learning Research, pages 1428–1451. PMLR, 2020.
+[14] Cong Fang, Chris Junchi Li, Zhouchen Lin, and Tong Zhang. SPIDER: Near-Optimal Non-Convex
+Optimization via Stochastic Path-Integrated Differential Estimator. In Advances in Neural Information
+Processing Systems, volume 31, 2018.
+[15] Dylan J. Foster, Ayush Sekhari, Ohad Shamir, Nathan Srebro, Karthik Sridharan, and Blake
+Woodworth. The Complexity of Making the Gradient Small in Stochastic Convex Optimization. In
+Proceedings of the Conference on Learning Theory, volume 99 of Proceedings of Machine Learning
+Research, pages 1319–1345. PMLR, 2019.
+[16] Benjamin Halpern. Fixed Points of Nonexpanding Maps. Bulletin of the American Mathematical
+Society, 73(6):957–961, 1967. doi: 10.1090/S0002-9904-1967-11864-0.
+[17] Yuze Han, Guangzeng Xie, and Zhihua Zhang. Lower Complexity Bounds of Finite-Sum Optimization
+Problems: The Results and Construction. Journal of Machine Learning Research, 25(2):1–86, 2024.
+[18] Kevin Huang, Nuozhou Wang, and Shuzhong Zhang. An Accelerated Variance Reduced Extra-Point
+Approach to Finite-Sum Hemivariational Inequality Problem. SIAM Journal on Optimization, 36(2):
+1154–1181, 2026. doi: 10.1137/23M1621848.
+[19] Yao Ji, Guanghui Lan, and Jason Zhu. Computation of Strong Solutions to Stochastic Variational
+Inequalities. arXiv preprint arXiv:2609.04188v2, 2026. revised September 17, 2026.
+[20] Guanghui Lan and Yi Zhou. An Optimal Randomized Incremental Gradient Method. Mathematical
+Programming, 171:167–215, 2018. doi: 10.1007/s10107-017-1173-0.
+[21] Guanghui Lan, Zhize Li, and Yi Zhou. A Unified Variance-Reduced Accelerated Gradient Method for
+Convex Optimization. In Advances in Neural Information Processing Systems, volume 32, 2019.
+[22] Zhize Li, Hongyan Bao, Xiangliang Zhang, and Peter Richtárik. PAGE: A Simple and Optimal
+Probabilistic Gradient Estimator for Nonconvex Optimization. In Proceedings of the International
+Conference on Machine Learning, volume 139 of Proceedings of Machine Learning Research, pages
+6286–6295. PMLR, 2021.
+[23] Yura Malitsky and Matthew K. Tam. A Forward-Backward Splitting Method for Monotone Inclusions
+Without Cocoercivity. SIAM Journal on Optimization, 30(2):1451–1472, 2020. doi:
+10.1137/18M1207260.
+[24] Lam M. Nguyen, Jie Liu, Katya Scheinberg, and Martin Takáč. SARAH: A Novel Method for Machine
+Learning Problems Using Stochastic Recursive Gradient. In Proceedings of the International Conference
+on Machine Learning, volume 70 of Proceedings of Machine Learning Research, pages 2613–2621. PMLR,
+2017.
+[25] Balamurugan Palaniappan and Francis Bach. Stochastic Variance Reduction Methods for Saddle-Point
+Problems. In Advances in Neural Information Processing Systems, volume 29, 2016.
+[26] Jisun Park and Ernest K. Ryu. Exact Optimal Accelerated Complexity for Fixed-Point Iterations. In
+Proceedings of the International Conference on Machine Learning, volume 162 of Proceedings of Machine
+Learning Research, pages 17420–17457. PMLR, 2022.
+11
+
+[27] R. Tyrrell Rockafellar. Monotone Operators and the Proximal Point Algorithm. SIAM Journal on
+Control and Optimization, 14(5):877–898, 1976. doi: 10.1137/0314056.
+[28] Chaobing Song, Yong Jiang, and Yi Ma. Variance Reduction via Accelerated Dual Averaging for
+Finite-Sum Optimization. In Advances in Neural Information Processing Systems, volume 33, pages
+833–844, 2020.
+[29] Quoc Tran-Dinh. VFOSA: Variance-Reduced Fast Operator Splitting Algorithms for Generalized
+Equations. Journal of Machine Learning Research, 26(254):1–68, 2025.
+[30] Quoc Tran-Dinh. Variance-Reduced Fast Krasnoselkii-Mann Methods for Finite-Sum Root-Finding
+Problems. arXiv preprint arXiv:2406.02413v4, 2026. revised September 9, 2026. First posted in 2024
+under the title Accelerated Variance-Reduced Forward-Reflected Methods for Root-Finding Problems.
+[31] Quoc Tran-Dinh and Nghia Nguyen-Trung. New Accelerated Past-Extragradient Methods with Variance
+Reduction for Generalized Equations. arXiv preprint arXiv:2508.16791v2, 2026. revised September 9,
+2026. Earlier version titled VFOG.
+[32] Quoc Tran-Dinh and Nghia Nguyen-Trung. Unbiased and Biased Variance-Reduced
+Forward-Reflected-Backward Splitting Methods for Stochastic Composite Inclusions. arXiv preprint
+arXiv:2603.15576v2, 2026. Revised September 9, 2026.
+[33] Blake Woodworth and Nathan Srebro. Tight Complexity Bounds for Optimizing Composite Objectives.
+In Advances in Neural Information Processing Systems, volume 29, 2016.
+[34] TaeHo Yoon and Nicolas Loizou. Direct Acceleration of Stochastic Root-Finding Without Variance
+Reduction and Regularization. arXiv preprint arXiv:2608.12043, 2026.
+[35] Taeho Yoon and Ernest K. Ryu. Accelerated Algorithms for Smooth Convex-Concave Minimax
+Problems with O(1/k 2 ) Rate on Squared Gradient Norm. In Proceedings of the International
+Conference on Machine Learning, volume 139 of Proceedings of Machine Learning Research, pages
+12098–12109. PMLR, 2021.
+[36] Xun Zhang, William B. Haskell, and Zhisheng Ye. A Unifying Framework for Variance-Reduced
+Algorithms for Findings Zeroes of Monotone Operators. Journal of Machine Learning Research, 23(60):
+1–44, 2022.
+
+12
+
+A
+
+Operator Facts and the Early-Stage Solver
+
+A.1
+
+Resolvents and perturbations of roots
+
+Under Assumption 1, F is continuous, monotone, and defined on all of Rd . Consequently T = F + G is
+maximally monotone. For every λ > 0 and every vector c, T + λI − c has a unique zero, namely JT /λ (c/λ).
+Both JA and I − JA are nonexpansive when A is maximally monotone. If A is λ-strongly monotone, Jτ A is
+(1 + τ λ)−1 -Lipschitz.
+We also use the following elementary perturbation estimate. Suppose A is λ-strongly monotone, 0 ∈ A(z),
+and 0 ∈ A(z ′ ) + h. Strong monotonicity gives
+2
+
+λ ∥z − z ′ ∥ ≤ ⟨h, z − z ′ ⟩ ≤ ∥h∥ ∥z − z ′ ∥ ,
+and hence ∥z − z ′ ∥ ≤ ∥h∥ /λ. These facts apply pathwise to operators whose affine terms are measurable
+functions of previous samples.
+To verify (4), the relation y = Jτ (G+λI−b) (v) is equivalent to
+v + τ b ∈ (1 + τ λ)y + τ G(y).
+Dividing by 1 + τ λ yields the claimed identity. This also verifies the oracle implementation of every subsolver
+below.
+
+A.2
+
+A fixed-factor specialization of variance-reduced reflected splitting
+
+Lemma 4 (Published strong-monotonicity subsolver). Under Assumption 1, let z be the zero of F + Bλ,b .
+There is a routine VRContract starting at a such that
+E[ a+ − z
+at expected cost O(n +
+
+√
+
+2
+
+| a, b] ≤
+
+1
+2
+∥a − z∥
+16
+
+nL/λ). The resolvent count satisfies the same order bound.
+
+Proof. Apply Cai et al. [8, Theorem 4.6] with A = F , B = Bλ,b , and strong monotonicity parameter λ. For
+n ≥ 2, initialize u0 = w0 = w−1 = a, set
+p
+ 
+
+√ 
+√
+p(1 − p)
+1
+nL
+p= ,
+η=
+,
+Mλ = 14 n +
+log(4 6) ,
+n
+2L
+λ
+and for t = 0, . . . , Mλ − 1 draw a uniform component it and compute
+
+
+ut+1 = JηBλ,b (1 − p)ut + pwt − η F (wt ) − Fit (wt−1 ) + Fit (ut ) ,
+
+ut+1 , with probability p,
+wt+1 =
+w t ,
+with probability 1 − p.
+The refresh decision is independent of the component draw and past history. Cache F (wt ), computing a full
+average only when the reference point changes. Return a+ = uMλ . The cited theorem’s linear estimate gives
+the stated distance contraction. One full initialization and at most 2 + pn = 3 expected component calls per
+iteration give the cost claim. The same estimate applies after conditioning on the data of an outer stage. If
+n = 1, use two identical copies of F1 ; this only changes universal constants. If a = z, the initialized method
+remains at the root, so no division by a zero initial distance is needed.
+
+13
+
+B
+
+Proof of the Upper Bound
+
+B.1
+
+The centered contraction lemma
+
+Lemma 5. Fix a, v, b ∈ Rd and λ > 0. Let e = v − F (a) and let z be the zero of
+e = F + Bλ,b + e.
+H
+The iteration (6) with parameters (7) satisfies
+1
+2
+∥a − z∥ .
+64
+
+2
+
+E[∥wN − z∥ | a, v, b] ≤
+
+It uses at most 2N component evaluations and N resolvent evaluations, where N = O(1 + (L/λ)2 ).
+Proof. Condition on the stage data a, v, b throughout. Write D = ∥a − z∥ and r = τ λ. At iteration t, write
+Qt = F (wt ) + e + ξt . Conditional on the inner history Ft ,
+2
+
+2
+
+E[∥ξt ∥ | Ft ] ≤ L2 ∥wt − a∥ .
+
+E[ξt | Ft ] = 0,
+
+(16)
+
+Indeed, ξt is the centered version of Fit (wt ) − Fit (a), and removing its mean cannot increase its second
+moment.
+Since z = Jτ Bλ,b (z − τ (F (z) + e)), the resolvent contraction gives
+h
+i
+1
+2
+2
+E[∥wt+1 − z∥ | Ft ] ≤
+E
+∥w
+−
+z
+−
+τ
+(F
+(w
+)
+−
+F
+(z))
+−
+τ
+ξ
+∥
+|
+F
+t
+t
+t
+t
+(1 + r)2
+2
+
+≤
+
+(1 + τ 2 L2 ) ∥wt − z∥ + τ 2 L2 ∥wt − a∥
+(1 + r)2
+
+≤
+
+(1 + 3τ 2 L2 ) ∥wt − z∥ + 2τ 2 L2 D2
+.
+(1 + r)2
+
+2
+
+2
+
+(17)
+
+The second inequality uses monotonicity and Lipschitz continuity of the mean F , as well as (16); it does not
+use component monotonicity.
+The choice of τ yields
+0<r≤
+
+1
+,
+256
+
+τ 2 L2 ≤
+
+r
+.
+256
+
+Thus 3τ 2 L2 ≤ 3r/256 ≤ r − r2 − r3 , implying
+1 + 3τ 2 L2
+≤ 1 − r,
+(1 + r)2
+
+2τ 2 L2
+r
+≤
+.
+(1 + r)2
+128
+
+Taking expectations in (17) and iterating gives
+2
+
+
+
+E ∥wN − z∥ ≤
+
+(1 − r)N +
+
+1
+128
+
+
+
+D2 ≤
+
+D2
+,
+64
+
+where (1 − r)N ≤ e−rN ≤ 1/128. Finally,
+
+
+1
+L2
+= 256 1 + 2 .
+r
+λ
+Each sampled difference costs at most two component calls. The logarithm in N is the fixed numerical
+constant log 128.
+
+14
+
+B.2
+
+The filtration and root-tracking induction
+
+At the start of stage s, condition on all completed stages and all their samples. In a later stage, xs , vs , bs and
+es = vs − F (xs )
+e s = F + Bλ ,b + es is measurable with respect to these stage data.
+are then fixed. The unique zero zs of H
+s s
+For s ≤ K, define es = 0; this agrees with the stored estimate at s = K because vK = F (xK ). All inner
+samples are fresh. The batch in (8) is sampled after xs+1 has been computed, independently conditional on
+the complete history through that point.
+Lemma 6 (Stage invariants). Let Ds = ∥xs − zs ∥L2 , δs = ∥xs+1 − zs ∥L2 , and D̄s = R4−s . Then
+
+D /4, s < K,
+s
+Ds ≤ D̄s ,
+δs ≤
+Ds /8, s ≥ K,
+
+(18)
+
+and ∥eS ∥L2 ≤ µR/4.
+Proof. The initial root is z0 = JT /µ (u0 ). Since the displacement map I − JT /µ is nonexpansive and vanishes
+at u∗ ,
+D0 = u0 − JT /µ (u0 ) ≤ ∥u0 − u∗ ∥ ≤ R.
+Lemmas 4 and 5, applied conditional on each stage’s data and then averaged, give the displayed bounds on δs .
+For s < K, including the transition s = K − 1 if it occurs, the update of bs gives
+e s+1 = H
+e s + λs (I − xs+1 ),
+H
+
+zs+1 = JH
+e /λ (xs+1 ).
+s
+
+s
+
+Here and below I − a denotes x 7→ x − a. The point zs is a fixed point of JH
+es /λs . Nonexpansiveness of the
+corresponding displacement map yields, pathwise,
+∥xs+1 − zs+1 ∥ ≤ ∥xs+1 − zs ∥ .
+Consequently Ds+1 ≤ δs ≤ Ds /4.
+For K ≤ s < S, define ∆s = es+1 − es . The estimator update implies
+∆s =
+
+ms
+
+ 
+
+1 X
+Fis,j (xs+1 ) − Fis,j (xs ) − F (xs+1 ) − F (xs ) .
+ms j=1
+
+(19)
+
+Let Fs,+ be the history through xs+1 before this fresh batch. Then
+E[∆s | Fs,+ ] = 0,
+
+2
+
+E[∥∆s ∥ | Fs,+ ] ≤
+
+L2
+2
+∥xs+1 − xs ∥ .
+ms
+
+Since ∥xs+1 − xs ∥L2 ≤ Ds + δs ≤ 9Ds /8, the batch size gives
+9L
+λs Ds
+λs D̄s
+∥∆s ∥L2 ≤ √ Ds ≤
+≤
+.
+8 ms
+8
+8
+Introduce the intermediate root
+z̄s+1 = JH
+e /λ (xs+1 ).
+s
+
+s
+
+Its distance from xs+1 is at most ∥xs+1 − zs ∥. Moreover,
+e s+1 = H
+e s + λs (I − xs+1 ) + ∆s .
+H
+
+15
+
+(20)
+
+The operator before the constant shift ∆s is 2λs -strongly monotone. The perturbation estimate in Appendix A
+therefore gives
+∥∆s ∥
+∥zs+1 − z̄s+1 ∥ ≤
+.
+2λs
+By Minkowski’s inequality,
+∥∆s ∥L2
+Ds
+Ds
+Ds
+Ds+1 ≤ δs +
+≤
++
+≤
+.
+2λs
+8
+16
+4
+Induction proves (18). Since eK = 0, one more use of Minkowski’s inequality gives
+∥eS ∥L2 ≤
+
+S−1
+X
+
+S−1
+
+∥∆s ∥L2 ≤
+
+s=K
+
+µR X −s
+µR
+2 ≤
+.
+8
+4
+
+(21)
+
+s=K
+
+This argument does not assume independence between stage roots or between accumulated stage errors. In
+particular, conditional centering of ∆s is not used to set es to zero.
+
+B.3
+
+The accumulated regularizer
+
+Lemma 7. For x = xS+1 ,
+∥λS x − bS ∥L2 ≤
+
+5
+µR.
+2
+
+∥xs+1 − xs ∥L2 ≤
+
+5 −s
+R4 .
+4
+
+Proof. Lemma 6 gives
+
+Summing these increments from s onward yields
+∥x − xs ∥L2 ≤
+
+5 −s
+R4 .
+3
+
+(22)
+
+The definitions of λs , bs imply the exact identity
+λS x − bS = µ(x − u0 ) +
+
+S−1
+X
+
+λj (x − xj+1 ).
+
+j=0
+
+Using (22),
+∥λS x − bS ∥L2 ≤
+
+B.4
+
+S−1
+X
+5
+5
+5
+5
+5
+µR + µR
+2j 4−(j+1) ≤ µR + µR = µR.
+3
+3
+3
+6
+2
+j=0
+
+A genuine inclusion-residual certificate
+
+Let x = xS+1 , λ = λS , b = bS , z = zS , e = eS , and δ = δS . By the final-stage contraction,
+λδ ≤
+
+1
+1
+µR2−S ≤ µR.
+8
+8
+
+(23)
+
+The point z satisfies
+
+z = JL−1 Bλ,b z − L−1 (F (z) + e) .
+Compare this with the definition of y in (9). Since λ ≥ L,
+∥y − z∥L2 ≤
+
+2Lδ + ∥e∥L2
+∥e∥L2
+≤δ+
+,
+L+λ
+L+λ
+
+16
+
+∥x − y∥L2 ≤ 2δ +
+
+∥e∥L2
+.
+L+λ
+
+The resolvent relation gives g = L(x − y) − F (x) − λy + b ∈ G(y). Hence
+∥F (y) + g∥L2 ≤ 2L ∥x − y∥L2 + ∥λy − b∥L2
+5
+≤ (2L + λ) ∥x − y∥L2 + µR
+2
+2L + λ
+5
+≤ (4L + 2λ)δ +
+∥e∥L2 + µR
+L+λ
+2
+3
+5
+≤ 6λδ + ∥e∥L2 + µR
+2
+
+ 2
+3 3 5
+29
+≤
++ +
+µR =
+ε.
+4 8 2
+32
+The penultimate line uses λ ≥ L; the last uses (21) and (23). This proves the accuracy part of Theorem 1.
+
+B.5
+
+Oracle complexity
+
+The expected early-phase cost is at most a universal constant times
+√
+K−1
+X √nL
+2 nL
+nK +
+≤
+nK
++
+.
+µ2s
+µ
+s=0
+√
+√
+If t = L/(µ n) > 1, then K ≤ 1 + log2 t ≤ 1 + t/ ln 2, so nK = O(n + nL/µ). If t ≤ 1, there is no early
+phase.
+In the later phase, the number of inner iterations is bounded by
+
+
+S 
+X
+L2
+1 + 256 log 128 1 + 2
+,
+λs
+s=K
+
+and the number of component calls for updating the stored estimate is at most
+
+S−1
+X
+L2
+2
+1 + 81 2 .
+λs
+s=K
+
+Moreover,
+S
+X
+s=K
+
+4 L2
+4
+L2
+≤
+≤ n,
+λ2s
+3 λ2K
+3
+
+S − K + 1 ≤ 1 + ⌈log2
+
+√
+
+n⌉ = O(log(2 + n)).
+
+Since log(2 + n) = O(n), the stage count is absorbed into the order-n bound. If λK ≥ L, the later phase
+contains only one stage. Its initial full evaluation costs n. The final correction and residual evaluation cost
+2n additional component calls and one resolvent. Combining all terms gives
+
+
+
+√
+√ 
+nL
+nLR
+ENF , ENG = O n +
+=O n+
+.
+µ
+ε
+Here NF counts component values and NG counts G-resolvents. This completes the proof of Theorem 1.
+
+C
+
+Proof of the Expected-Budget Lower Bound
+
+C.1
+
+Oracle restrictions
+
+For a general G, the linear-span class permits each oracle input and output iterate to lie in the span of the
+initial point, past component values, and past G-resolvent outputs. For this appendix, G = 0 and u0 = 0, so
+the resolvent cannot enlarge this span. Each query point and the returned point must belong to the linear
+17
+
+span of previously returned component vectors. An algorithm may adaptively choose indices, coefficients,
+and its stopping time using its entire transcript and internal randomness. The proof only needs the weaker
+condition that a point never has a nonzero coordinate that has not appeared in a previous oracle response;
+this is the zero-respecting condition. Every full average is charged as n component queries. The resolvent of
+G = 0 is the identity and supplies no new information.
+Let M be a uniform upper bound on the algorithm’s expected component cost over the admissible instances.
+If no finite M exists, the theorem is immediate. The following two constructions use the same parameters
+n, L, R but need not be combined into one instance.
+
+C.2
+
+An information lower bound for the additive term
+
+Choose a uniform hidden index J ∈ {1, . . . , n} and an independent uniform sign θ ∈ {−1, +1}. In one
+dimension, set
+Fi (x) = Lx − nLθR 1{i=J} .
+(24)
+Every component is monotone and L-Lipschitz, and F (x) = L(x − θR) has root θR. Thus the solution
+distance is R and (2) holds. The large component offset is allowed because the assumption controls differences,
+not the variance of component values at a point.
+Until index J is queried, every response is Lx. Conditional on missing J, the sign is still uniform and the
+output cannot depend on it. Therefore, for every such output,
+
+L
+|x − R| + |x + R| ≥ LR.
+(25)
+2
+To bound discovery probability with adaptive stopping, fix the algorithm’s internal randomness and consider
+its no-discovery transcript. Let q ≤ n be the number of distinct indices it would query before stopping,
+or before exhausting all indices. Repeated queries can only increase cost. Its discovery probability is q/n,
+whereas its expected cost over J is at least
+q
+
+1X
+n−q
+q(q − 1)
+q
+j+
+q=q−
+≥ .
+n j=1
+n
+2n
+2
+This also covers an unbounded no-discovery path by truncation; finite expected cost rules out a positiveprobability infinite actual run. Averaging over the algorithm’s randomness gives discovery probability at most
+2M/n. By (25),
+
+
+2M
+.
+(26)
+E|F (xout )| ≥ LR 1 −
+n
+The expectation here also averages over the hard distribution. An algorithm guaranteeing expected residual
+at most ε ≤ LR/2 on every instance must therefore satisfy
+M ≥ n/4 > 0.
+
+(27)
+
+This part of the proof does not require a span restriction.
+
+C.3
+
+The block-chain family
+
+Let m ≥ 1 and partition u ∈ Rnm into n blocks u(i) ∈ Rm . Define
+Sm (z1 , . . . , zm ) = (0, z1 , . . . , zm−1 ),
+and let Ei embed a vector in block i. With
+α=
+
+√
+
+nL
+,
+2
+
+R
+a= √
+,
+nm
+18
+
+D = I − Sm ,
+
+set
+Fi (u) = αEi (Du(i) − ae1 ).
+
+(28)
+
+Because ∥Sm ∥ ≤ 1,
+2
+
+⟨Dz, z⟩ = ∥z∥ − ⟨Sm z, z⟩ ≥ 0,
+so each component is monotone. Also ∥D∥ ≤ 2 and
+2
+α2 X
+1X
+2
+2
+D(u(i) − v (i) ) ≤ L2 ∥u − v∥ .
+∥Fi (u) − Fi (v)∥ =
+n i
+n i
+
+The unique root satisfies u∗(i) = a1m , since D1m = e1 . Its norm is R.
+A component response has support only in its own block. Applying D can introduce at most the next
+coordinate of that block, and the offset only introduces its first coordinate. By induction, after qi queries
+to component i, any zero-respecting output has block-i support contained in the first qi coordinates, unless
+the entire block is already revealed. This property holds for every realization of an adaptive randomized
+algorithm.
+Lemma 8 (Exact restricted-chain minimum). If z is supported on the first q < m coordinates, then
+2
+
+∥Dz − ae1 ∥ ≥
+
+a2
+.
+q+1
+
+Equality is attained by zj = a(q + 1 − j)/(q + 1) for 1 ≤ j ≤ q and zero elsewhere.
+Proof. The first q + 1 coordinates of Dz − ae1 sum to −a because the differences telescope and zq+1 = 0.
+Cauchy–Schwarz gives the lower bound. For the displayed z, these q + 1 coordinates are each −a/(q + 1),
+and the remaining coordinates vanish.
+
+C.4
+
+A pathwise bound for a fixed query budget
+
+Fix a real budget T ≥ 0 and choose m = ⌊2T /n⌋ + 1. If the total number of component queries is at most T ,
+at least n/2 blocks have qi ≤ ⌊2T /n⌋ = m − 1; otherwise the total number of queries exceeds T . On these
+blocks, Lemma 8 gives squared residual at least a2 /m before scaling. The mean operator’s block scaling is
+√
+α/n = L/(2 n). Hence
+L2 n a2
+L2 R2
+=
+,
+2
+4n 2 m
+8nm√
+nLR
+LR
+≥ √
+.
+∥F (uout )∥ ≥ √
+2 2n m
+2 2(2T + n)
+2
+
+∥F (uout )∥ ≥
+
+(29)
+
+This is a pathwise statement, with no averaging over an algorithm’s randomness.
+
+C.5
+
+Expected budgets and the explicit constant
+
+For the uniform expected budget M > 0, use the chain length m = ⌊4M/n⌋ + 1. Let Q be the algorithm’s
+random component count on this fixed instance. Since EQ ≤ M , Markov’s inequality gives P(Q ≤ 2M ) ≥ 1/2.
+Applying (29) on this event gives
+√
+nLR
+E ∥F (uout )∥ ≥ √
+.
+(30)
+4 2(4M + n)
+Therefore, a uniform expected-residual guarantee at tolerance ε requires
+√
+√
+nLR
+≤ 4 2(4M + n).
+ε
+19
+
+From (27), n ≤ 4M , so
+√
+
+√
+nLR
+≤ 32 2M,
+ε
+
+√
+n+
+
+√
+nLR
+≤ (4 + 32 2)M < 64M.
+ε
+
+This proves Theorem 2. A worst-case algorithm must handle both hard families; their combination does not
+require them to share the same instance or dimension.
+
+C.6
+
+Why the smoothness normalization matters
+
+For the shift matrix,
+2
+
+2
+
+2
+
+2 ⟨Dz, z⟩ − ∥Dz∥ = ∥z∥ − ∥Sm z∥ ≥ 0.
+√
+Consequently the family (28) is average 1/Lc -cocoercive with Lc = 2α = nL. For m ≥ 2, the ratio is
+attained by z = e1 . Thus this lower bound cannot be reinterpreted as a cocoercive lower bound with the
+same numerical constant L. Similarly, a component resolvent can reveal several chain coordinates at once, so
+the component-value argument does not prove a lower bound for that stronger oracle.
+
+D
+
+Restarted Regularization Baseline
+
+The full-operator bound in Table 1 follows from Theorem 1 with one component, charging n calls per full
+evaluation.
+Using VRContract at every stage gives es = 0, Ds ≤ R4−s , δs ≤ Ds /4, and ∥λS x − bS ∥L2 ≤ 5µR/2.
+Hence the final correction satisfies
+
+
+3 5
+5
+∥F (y) + g∥L2 ≤ 6λS δS + µR ≤
++
+µR = ε.
+2
+2 2
+Thus this baseline meets tolerance ε. Its expected cost is
+
+
+√
+√
+O n log(2 + LR/ε) + n LR/ε ⊆ O n log(2 + n) + n LR/ε .
+For the second bound, split into LR/ε ≤ n and LR/ε > n. In the latter case, log(2 + LR/ε) ≤ log(2 + n) +
+√
+log(LR/(nε)), and n log(LR/(nε)) ≤ LR/ε ≤ n LR/ε.
+
+E
+
+Experimental Setup
+
+Problems and measurements. We solve minx∈∆n maxy∈∆n y ⊤ Ax with n = 500, x0 = y0 = 1/n, and the
+matrices released by Alacaoglu and Malitsky [3] (one-based indices):
+
+2
+i+j−1
+|i − j| + 1
+(1)
+(2)
+Aij =
+,
+Aij =
+.
+2n − 1
+2n − 1
+We use Euclidean projection Π onto ∆n × ∆n and the uniform paired oracle Fi (x, y) = (nA⊤
+i,: yi , −nA:,i xi ),
+2
+2
+2
+with L = n max{maxi ∥Ai,: ∥ , maxj ∥A:,j ∥ }. We measure the duality gap maxi (Ax)i − minj (A⊤ y)j . The
+residual theorem does not bound duality gap; the oracle differs from the source paper’s importance-sampled
+and entropic variants.
+Selection and accounting. We select parameters by mean final gap over two independent 200-epoch
+validation runs, then evaluate 40 independent runs per method and game at 2,000 epochs on fixed matrices.
+The top panels show each method’s best final-gap run, selected after evaluation; the bottom panels show the
+20
+
+all-run mean and range. Selected runs do not estimate typical performance; shading is the observed range,
+not a confidence interval. All methods search step multipliers q ∈ {1/8, 1/4, 1/2, 1, 2, 4, 8, 16, 32}; SR/RR
+also search inner multipliers a ∈ {0.2, 1, 4, 16}. Full sums cost n calls and sampled differences cost two. All
+methods exclude validation and diagnostic calls and retain the preceding output when an update exceeds the
+budget. An earlier five-run comparison favored looped VR-EG over EG, EAG, loopless VR-EG, VR-FoRB,
+and Carmon’s Euclidean method in mean gap.
+Implementations. Looped VR-EG uses loop length n, mixing weight 1 − 1/n, and the latest completed
+loop average. Halpern 1 uses the released PAGE schedule. Halpern 2 reports completed outer iterates, uses
+√
+max{1, ⌊0.05n log(k + 2)⌋} inner steps and c = n/∥A∥F , and refreshes to the new inner iterate. Base steps
+p
+√
+√
+are 0.99/( nL) for SR/RR and looped VR-EG, 0.3/L for Halpern 1, and 5 p(1 − p)/( n + 1) for Halpern
+2, where p = 1/n. Selected q values for (SR, RR, VR-EG, Halpern 1, Halpern 2) are (32, 32, 32, 32, 32) on
+Game 1 and (16, 16, 16, 32, 2) on Game 2; SR/RR use a = 0.2. Some selections lie at the grid boundary.
+√
+SR/RR warm-start sweep j with µj = (L/ n)10− min{j,12} , retaining Algorithm 1’s stage strengths and
+switch threshold but using
+Ms = ⌈a max{n, (γλs )−1 }⌉,
+
+Ns = ⌈a(1 + L2 /λ2s )⌉,
+
+ms = ⌈4L2 /λ2s ⌉.
+
+The centered step is min{γ, λs /[2(L2 + λ2s )]}, followed at each sweep’s end by an exact forward–backward
+correction. RR restarts every stage. The theorem does not cover these parameter choices.
+Earlier comparisons on Cai et al. [8]’s matrix game and quadratic problem favored VR-EG and EAG,
+respectively, without a consistent SR advantage over RR. On 27 affine configurations, SR improved on both
+Halpern baselines, but VR-EG and RR had lower pooled median target-crossing budgets.
+
+21
+
+

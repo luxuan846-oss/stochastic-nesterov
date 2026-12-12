@@ -1,0 +1,4321 @@
+Geometric Moment Contraction for Stochastic
+Nesterov Acceleration:
+Stationarity, Heavy Tails, and Initialization-Robust Limit Theory
+
+arXiv:2609.31303v1 [stat.ML] 25 Sep 2026
+
+Wei Biao Wu
+Revised manuscript – September 25, 2026
+
+Abstract
+We study geometric moment contraction (GMC) of the constant-parameter stochastic
+Nesterov recursion
+Yk = Θk + β(Θk − Θk−1 ),
+
+Θk+1 = Yk − γG(Yk , Xk+1 ).
+
+Under mean strong monotonicity and stochastic Lp Lipschitz continuity, an explicit Perron
+comparison proves synchronous Lp contraction when βγLp < (1 − β)(1 − qγ,p ). This direct
+criterion includes infinite-variance gradients for 1 < p < 2, but its small-step regime requires
+β < µ/(µ + Lp ). A complementary power-Lyapunov argument establishes a positive, generally
+much smaller, step-size interval for every fixed β < 1 and every p > 1, using only a finite pth
+gradient moment. At p = 2, a simpler explicit certificate gives
+0<γ<
+
+2µ(1 − β)2
+.
+L22 (1 − β + 2β 2 )
+
+Its quadratic high-momentum scaling is a limitation of the chosen metric, not a sharp stability
+boundary. We quantify this loss, provide a general mean-only quadratic S-procedure, and exploit
+endpoint Lyapunov inequalities under stronger samplewise sector information. Verified endpoint
+certificates can be orders of magnitude less conservative than the explicit metric.
+The resulting GMC bounds yield a causal stationary law, exponential physical dependence,
+and limit theory for the full observed orbit from every deterministic initial pair. We state
+moment and almost-sure rates, a central limit theorem, and an oP (n1/p ) Gaussian approximation
+under the corresponding order-p > 2 contraction. An explicit stationary second-moment bound
+has scale γ/(1 − β) in its stated small-step regime. Exact additive-quadratic formulas give the
+Schur region, stationary variance, momentum-invariant long-run covariance, and stable limits.
+An exact scalar random-curvature benchmark exhibits constant, square-root, and linear highmomentum step-size scales, separated by L22 = 3µ2 . Numerical experiments distinguish valid
+certificates from observed rates and cover random curvature, infinite-variance noise, initialization
+effects, and long-run variance.
+
+Keywords: stochastic Nesterov acceleration; geometric moment contraction; iterated random
+functions; stationary distribution; heavy-tailed gradients; physical dependence; initialization-robust
+central limit theorem; Gaussian approximation.
+MSC 2020: 60G10; 60F05; 60F17; 62L20; 90C15.
+
+1
+
+1
+
+Introduction
+
+Nesterov’s accelerated gradient method is one of the foundational constructions in first-order
+optimization. In the deterministic smooth convex setting, extrapolation changes the worst-case
+iteration complexity from the gradient-descent scale to the accelerated scale [Nesterov, 1983,
+2004]. The method has inspired estimate-sequence analyses, continuous-time limits, variational
+formulations, and control-theoretic Lyapunov certificates [Su et al., 2016, Wibisono et al., 2016,
+Lessard et al., 2016, Hu and Lessard, 2017]. Stochastic versions are widely used, but their behavior
+differs sharply from their deterministic counterpart: persistent gradient noise creates a nondegenerate
+steady state, acceleration can amplify variance, and parameter values that are benign for ordinary
+SGD may destabilize Nesterov’s method [Cohen et al., 2018, Can et al., 2019, Assran and Rabbat,
+2020, Liu and Belkin, 2020, Ganesh et al., 2023, Attia and Koren, 2021].
+We study the constant-parameter recursion
+Yk = Θk + β(Θk − Θk−1 ),
+Θk+1 = Yk − γG(Yk , Xk+1 ),
+
+k ≥ 0,
+
+(1)
+
+where 0 ≤ β < 1, γ > 0, G(θ, x) = ∇θ g(θ, x), and (Xk ) is an i.i.d. data stream. This is the
+standard look-ahead form analyzed, for example, by Assran and Rabbat [2020]. Some alternative
+indexing and velocity conventions are linearly equivalent to (1) for constant parameters. We study
+this specific look-ahead recursion; results are not asserted for every algorithm marketed as Nesterov
+momentum.
+With constant γ, the iterates generally do not converge to the optimizer. The natural object
+is instead the invariant law of the augmented state (Θk , Θk−1 ). Existing work gives important
+optimization-error, Wasserstein, local-stability, and decreasing-step asymptotics. Can et al. [2019]
+prove convergence toward a unique invariant distribution in Wasserstein distance under structured
+stochastic-oracle conditions; Assran and Rabbat [2020] analyze the stochastic steady-state neighborhood; Gitman et al. [2019] characterize local stationary behavior in a unified momentum family;
+and Barakat et al. [2021] study convergence, fluctuations, and trap avoidance for decreasing-step
+momentum algorithms, including stochastic Nesterov acceleration. Stochastic Lyapunov and robust
+acceleration results include Laborde and Oberman [2020], Aybat et al. [2019, 2020], Gupta et al.
+[2024], Yu et al. [2026]. Our focus is a complementary, explicitly verified synchronous Lp coupling
+for the nonlinear augmented state, together with the statistical consequences of its dependence
+structure.
+Our starting point is the geometric moment contraction (GMC) theory for ordinary constant-step
+SGD. If
+Fx (θ) = θ − γG(θ, x),
+recent work establishes explicit conditions under which
+∥FX (θ) − FX (ϑ)∥p ≤ qγ,p |θ − ϑ| ,
+
+qγ,p < 1,
+
+(2)
+
+for every p > 1 [Li et al., 2026]. This is a coupling statement in Euclidean Lp , not merely convergence
+of marginal laws. It yields a causal stationary process, exponential forgetting of deterministic
+initialization, physical-dependence bounds, and limit theory for the actually observed nonstationary
+orbit. The case 1 < p < 2 is particularly important because it permits infinite gradient variance.
+
+2
+
+Extending (2) to (1) is not formal. Nesterov evaluates the gradient at the extrapolated point Yk
+but carries the iterate Θk as a second state. If two trajectories share the same innovations, their
+extrapolated-point and increment differences feed into each other. Componentwise absolute values
+lose the negative-sign cancellation that stabilizes large momentum. We therefore separate three
+constructions: a Perron-weighted product bound with a restrictive momentum range, a quadratic
+energy with a simple but conservative all-momentum mean-square region, and powers of that energy
+giving finite-p-moment contraction at arbitrary fixed momentum. General quadratic certificates
+and exact linear benchmarks make the conservatism visible rather than attributing it entirely to
+stochastic curvature.
+
+1.1
+
+Main contributions
+
+Let qγ,p be the ordinary-SGD coefficient in (2) and let Lp be the stochastic Lp Lipschitz constant
+of G. The paper makes the following contributions.
+(i) Direct Lp GMC, including infinite variance. For synchronous Nesterov trajectories,
+define the extrapolated-point difference yk and increment difference sk . Their Lp norms satisfy
+a two-dimensional nonnegative comparison recursion with matrix
+!
+
+NAG
+Mγ,β,p
+=
+
+qγ,p + βγLp β 2
+.
+γLp
+β
+
+(3)
+
+Its Perron root is strictly below one if and only if
+βγLp < (1 − β)(1 − qγ,p ).
+
+(4)
+
+We give the exact Perron root of this comparison matrix, not the exact contraction rate of the
+algorithm, and a positive left-Perron weight. The result applies for every p > 1, including
+1 < p < 2, but its small-step regime requires β < µ/(µ + Lp ) ≤ 1/2. The power-Lyapunov
+theorem in Section 5.2 removes this qualitative momentum restriction at the price of a
+substantially smaller explicit step-size interval.
+(ii) Mean-square GMC for every momentum value. For p = 2, a transformed slow
+coordinate
+β
+uk = xk +
+sk
+1−β
+obeys the exact identity uk+1 = uk − γhk+1 /(1 − β), where hk+1 is the synchronous gradient
+difference at the look-ahead point. The quadratic energy
+Vk = |uk |2 +
+
+β2
+|sk |2
+(1 − β)2
+
+then gives GMC for every 0 ≤ β < 1 under
+0<γ<
+
+2µ(1 − β)2
+.
+L22 {1 − β + 2β 2 }
+
+(5)
+
+Only the mean field is required to be strongly monotone; individual sample losses may be
+nonconvex. The displayed weight optimizes the derived sufficient condition within |u|2 + a |s|2
+3
+
+with this slow coordinate held fixed. It is not an optimum over all quadratic metrics, and
+the (1 − β)2 scaling is not intrinsic stability scaling. The coordinate is the standard averagedsequence transformation; the contribution is its use in a synchronous contraction metric and
+the explicit weight calculation.
+(iii) Pathwise and LMI refinements. Under samplewise Hessian-sector bounds, the same
+energy contracts pathwise and therefore in every Lp for which the anchor has a finite moment.
+A common quadratic Lyapunov inequality need only be checked at the two sector endpoints, by
+the standard polytopic vertex argument. We implement the test and publish positive-definite
+matrices with checked residuals. A separate S-procedure uses only mean monotonicity and
+second-moment Lipschitz information, without samplewise convexity.
+(iv) Stationarity and statistical limit theory. The contraction implies a unique causal
+stationary state, finite moments, exponential replacement-of-the-past GMC, and exponentially
+decaying physical dependence. We transfer established causal-process moment and almost-sure
+theorems to averaged Nesterov iterates, obtain a central limit theorem valid from every
+deterministic pair (Θ−1 , Θ0 ), and obtain an oP (n1/p ) Gaussian approximation under an orderp > 2 contraction. A mean-square certificate alone does not imply the higher-moment coupling
+at the same step size. We call these results initialization-robust or initial-state quenched: no
+random stationary initialization is imposed on the observed recursion.
+(v) Stationary scale, invariant bias, and exact quadratic benchmarks. We make the
+momentum dependence explicit: in the specified small-step regime, the stationary second
+moment is bounded by a stated constant times γ/(1 − β), and the invariant-mean bias has
+the same bound under a globally Lipschitz Jacobian. In particular, these orders are O(γ)
+for fixed β. In the additive quadratic model we derive the exact stability region, stationary
+variance, and long-run covariance. The latter equals H −1 ΩH −1 and is independent of both γ
+and β. Under regularly varying innovations we also obtain an explicit stable limit for partial
+sums. An exactly solvable random-curvature example gives a necessary upper envelope for
+any universal mean-only certificate and shows three distinct high-momentum regimes.
+
+1.2
+
+Positioning relative to the literature
+
+Momentum and acceleration. The deterministic heavy-ball and accelerated-gradient methods
+originate in Polyak [1964], Nesterov [1983]; standard treatments include Polyak [1987], Nesterov
+[2004]. Momentum became central in large-scale learning after the empirical studies of Sutskever
+et al. [2013], and a broad family of variants is now represented by stochastic heavy ball, Nesterov
+momentum, quasi-hyperbolic momentum, and unified momentum schemes [Yang et al., 2016, Yan
+et al., 2018, Ma and Yarats, 2019, Gitman et al., 2019, Loizou and Richtárik, 2020, Wang and
+Yurtsever, 2026]. Deterministic analyses based on estimate sequences, ordinary differential equations,
+variational principles, memory models, and integral quadratic constraints include Ghadimi et al.
+[2015], Su et al. [2016], Wibisono et al. [2016], Lessard et al. [2016], Hu and Lessard [2017], Orvieto
+et al. [2020], Papazov et al. [2024]. These works explain acceleration of optimization transients,
+whereas the present paper studies contraction and stationary probability for a permanently noisy,
+fixed-parameter recursion.
+
+4
+
+Stochastic Nesterov and momentum dynamics. Early two-step stochastic-approximation
+analysis goes back to Kaniovskii [1983]. Modern results study optimization error, almost-sure
+convergence, delayed supermartingale arguments, diffusion limits, and local stationary behavior for
+heavy-ball or generalized momentum algorithms [Yuan et al., 2016, Gadat et al., 2018, Liu et al.,
+2020, Sebbouh et al., 2021, Jin et al., 2022, Zhang, 2024, Liu et al., 2021, Feng et al., 2023, Barakat
+et al., 2021, Gess and Kassing, 2026, Gallon and Jentzen, 2026]. For Nesterov specifically, Can et al.
+[2019] prove convergence toward an invariant distribution in Wasserstein distance under a structured
+oracle model, and Assran and Rabbat [2020] quantify convergence to a noise neighborhood and
+identify possible finite-sum divergence. Robustness and possible failure of stochastic acceleration
+are studied in Cohen et al. [2018], Kidambi et al. [2018], Attia and Koren [2021], Ganesh et al.
+[2023]; acceleration under optimal stochastic-oracle designs, least-squares structure, interpolation,
+multiplicative noise, or specially designed robust schemes is investigated by Lan [2012], Ghadimi
+and Lan [2013], Kulunchakov and Mairal [2019], Jain et al. [2018], Liu and Belkin [2020], Even
+et al. [2021], Gupta et al. [2024], Yu et al. [2026]. The high-dimensional behavior of momentum
+is studied by Jagannath et al. [2026]. Recent generalized-momentum and algorithmic-stability
+theories encompass both Polyak and Nesterov schemes but focus on optimization and generalization
+rather than synchronous moment contraction [Ramezani-Kebrya et al., 2024, Wang and Yurtsever,
+2026, Lei et al., 2026].
+Constant-step stationarity and inference. Constant-step stochastic approximation has long
+been understood to fluctuate around its target rather than converge pointwise [Pflug, 1986]; broad
+optimization and stochastic-approximation treatments include Moulines and Bach [2011], Bottou
+et al. [2018]. Markov-chain, weak-error, diffusion, and concentration approaches to the stationary
+law of SGD include Dieuleveut et al. [2020], Feng et al. [2020], Chen et al. [2022], Yu et al. [2021], Lou
+et al. [2022], Merad and Gaïffas [2023]. Statistical inference for averaged stochastic approximation
+and SGD builds on Fabian [1968], Ruppert [1988], Polyak and Juditsky [1992], Chen et al. [2020],
+Mou et al. [2020], Zhu et al. [2023]. CLTs for momentum and Nesterov-type algorithms have also
+been considered, commonly with decreasing gains or local asymptotics [Li et al., 2023, Tang et al.,
+2023, An and Huo, 2026]. Our fixed-parameter result is different: the joint Nesterov state is first
+shown to be globally GMC, and the CLT and Gaussian approximation are then transferred from
+the causal stationary process to every deterministic initial pair.
+Heavy tails. Heavy-tailed stationary laws of stochastic recursions and SGD are analyzed in Mirek
+[2011], Buraczewski et al. [2012], Gürbüzbalaban et al. [2021], Hodgkinson and Mahoney [2021],
+Damek and Mentemeier [2026]. Momentum under heavy-tailed noise has been studied through
+fractional underdamped dynamics, stability, and finite-time optimization bounds [Şimşekli et al.,
+2020, Dang et al., 2025, Yamada et al., 2026]. Robust accelerated algorithms often clip or otherwise
+modify the gradients [Gorbunov et al., 2020]; recent inference theory for infinite-variance SGD uses
+stable and self-normalized limits [Blanchet et al., 2025, 2026]. Theorem 4.1 proves contraction
+of the unmodified Nesterov recursion from a finite pth moment, including 1 < p < 2, with the
+direct criterion restricting momentum to β < µ/(µ + Lp ) in the small-step regime. Theorem 5.5
+supplies an all-fixed-momentum alternative under the same moment order, but its explicit interval
+is generally far smaller. GMC controls memory; it does not by itself create regular variation, which
+is why the nonlinear stable-law discussion explicitly separates contraction from tail assumptions.
+
+5
+
+Nonlinear autoregressive stability. Chen and Wu [2016] is a direct methodological predecessor:
+its Theorem 1, Corollary 6, and Theorems 5–6 connect stochastic Lipschitz lag coefficients to causal
+stationarity, functional dependence, and limit theory. Section 3.1 specializes that approach to
+Nesterov’s nonlinear AR(2) representation and identifies what is gained by the alternative augmentedstate metrics. Thus the contraction-to-inference principle is prior work, not an innovation of the
+present paper.
+Iterated random functions and nonlinear time series. The probabilistic foundation is
+the theory of iterated random functions and stochastic recursive systems [Dubins and Freedman,
+1966, Duflo, 1997, Barnsley et al., 1989, Diaconis and Freedman, 1999, Stenflo, 2012]. GMC and
+physical dependence were developed by Wu and Shao [2004], Wu [2005]; the moment inequalities,
+quenched invariance principles, strong invariance principles, and multivariate Gaussian couplings
+used below come from Cuny and Merlevède [2014], Wu [2007, 2011], Berkes et al. [2014], Karmakar
+and Wu [2020]. The ordinary-SGD theorem that supplies our one-step contraction module is Li
+et al. [2026]. The probability results used below are attributed to those sources. Our contribution
+is their verification through explicit augmented-state contraction, together with the comparison of
+moment-specific, general quadratic, and exact scalar stability conditions.
+The substantive claims are the explicit finite-moment coupling criteria, their carefully qualified
+stability regions, and the verification of a stationary inference framework for Nesterov’s augmented
+state. The power argument and the exact random-curvature comparison strengthen the distinction
+between existence of a contractive regime and a useful quantitative certificate. We do not claim that
+the averaged-sequence coordinate, the Perron theorem, the polytopic LMI argument, causal-process
+limit theorems, or quadratic AR(2) calculations are individually new. In particular, the present
+work is a Nesterov-specific development of nonlinear autoregressive stability and inference in the
+sense of Chen and Wu [2016], not an extension of all their infinite-lag, spatial, or long-memory
+results.
+
+6
+
+Table 1: Representative comparison with the closest literature. “Constant” refers to a fixed learning
+rate and momentum parameter.
+Reference
+
+Algorithm/regime
+
+Main object
+
+Difference from the present paper
+
+Chen and Wu [2016]
+
+Nonlinear AR(∞);
+finite-lag special
+cases
+
+Stochastic-Lipschitz stability,
+functional dependence, CLT and
+scalar strong approximation
+
+Can et al. [2019]
+
+HB, NAG, APG;
+constant
+
+Wasserstein convergence to an
+invariant law
+
+Assran and Rabbat
+[2020]
+
+NAG; constant
+
+Optimization error and
+steady-state neighborhood
+
+Gitman et al. [2019]
+
+Unified momentum;
+local quadratic
+Heavy ball/general
+momentum;
+decreasing gains
+SGD, momentum,
+NAG
+
+Stability and stationary
+covariance
+Convergence, fluctuations, trap
+avoidance
+
+Ganesh et al. [2023]
+
+SHB and stochastic
+NAG
+
+Sample-complexity limitations
+
+Yamada et al. [2026],
+Dang et al. [2025]
+
+Momentum under
+heavy tails
+
+Finite-time convergence or
+generalization stability
+
+Wang and Yurtsever
+[2026], Lei et al. [2026]
+
+Generalized SGDM
+incl. NAG
+
+Optimization and algorithmic
+stability
+
+Jagannath et al. [2026]
+
+Momentum; high
+dimension
+
+High-dimensional scaling limits
+
+This paper
+
+NAG; constant
+
+Moment-specific GMC, quadratic
+certificates, physical dependence
+and stationary inference
+
+Direct predecessor; the AR(2)
+specialization gives q(1 + 2β) < 1.
+Signed Nesterov metrics yield
+additional regimes.
+Structured oracle and
+finite-variance control; no direct
+nonlinear synchronous Lp GMC
+or physical-dependence limit
+theory.
+Smooth strongly convex
+objectives with bounded variance;
+does not identify a causal GMC
+process or arbitrary-initialization
+CLT.
+Local linearization rather than
+global nonlinear contraction.
+Vanishing-step asymptotics rather
+than a fixed-parameter invariant
+process.
+Primarily decreasing gains/local
+asymptotics; no GMC
+construction for the constant
+NAG state.
+Compares optimization
+performance; does not develop
+stationary nonlinear time-series
+theory.
+Different targets and assumptions;
+our result gives pathwise-in-data
+synchronous Lp forgetting and
+stationary consequences.
+Broad algorithmic coverage, but
+not invariant-law GMC or strong
+approximation.
+Proportional asymptotics rather
+than fixed-dimensional global
+GMC.
+Direct criterion: small-step
+β < µ/(µ + Lp ). Power criterion:
+every fixed β < 1, generally much
+smaller step. Limit theory uses
+the corresponding moment order
+and every deterministic initial
+pair.
+
+Gadat et al. [2018],
+Barakat et al. [2021]
+Li et al. [2023], Tang
+et al. [2023]
+
+2
+
+CLTs and averaged-iterate
+asymptotics
+
+Setup and the ordinary-SGD contraction module
+
+Following the stochastic-approximation framework initiated by Robbins and Monro [1951] and the
+constant-step viewpoint of Pflug [1986], let (Xk )k∈Z be i.i.d. random elements on a measurable
+space (X , A) with law Π. Put
+G(θ, x) = ∇θ g(θ, x),
+
+m(θ) = EG(θ, X0 ).
+
+For a random vector Z and p > 0, write ∥Z∥p = (E |Z|p )1/p . All vector norms are Euclidean and
+matrix inequalities are in the Loewner order.
+
+7
+
+Assumption 2.1 (Mean strong monotonicity). There is µ > 0 such that
+⟨m(θ) − m(ϑ), θ − ϑ⟩ ≥ µ |θ − ϑ|2 ,
+
+θ, ϑ ∈ Rd .
+
+(6)
+
+The equation m(θ) = 0 has a solution, necessarily unique by (6), denoted θ⋆ .
+Assumption 2.2 (Stochastic Lp Lipschitz continuity). For a fixed p > 1, there is Lp < ∞ such
+that
+∥G(θ, X0 ) − G(ϑ, X0 )∥p ≤ Lp |θ − ϑ| ,
+θ, ϑ ∈ Rd ,
+(7)
+and
+σp := ∥G(θ⋆ , X0 )∥p < ∞.
+
+(8)
+
+Assumption 2.1 concerns only the mean field. A realization θ 7→ g(θ, x) need not be convex.
+Assumption 2.2 allows fractional moments and does not require a finite variance when p < 2.
+Necessarily µ ≤ Lp : for v = θ − ϑ ̸= 0,
+µ|v|2 ≤ ⟨v, E{G(θ, X) − G(ϑ, X)}⟩ ≤ |v|∥G(θ, X) − G(ϑ, X)∥p ≤ Lp |v|2 .
+The GMC arguments through Section 5.2, the mean-only certificate in Section 7.1, and their
+dependence and limit consequences use monotonicity and Lipschitz continuity, not that G is a
+gradient. They therefore also apply to the same unconstrained extrapolated stochastic monotoneoperator recursion. This observation does not assert a theorem for projected variational inequalities
+or proximal acceleration; the samplewise Hessian-sector section specifically uses symmetric gradient
+structure.
+Define the ordinary-SGD random map
+Fx (θ) = θ − γG(θ, x).
+The contraction coefficient inherited from the ordinary-SGD theory is
+p
+qγ,p
+=
+
+
+1 − pµγ + 22−p Lpp γ p ,
+
+1 < p < 2,
+
+(1 + γL )p − pγL − pµγ,
+p
+p
+
+p ≥ 2.
+
+(9)
+
+For 1 < p < 2, qγ,p < 1 whenever
+
+
+0 < γ < γp :=
+
+pµ
+2−p
+2 Lpp
+
+1/(p−1)
+
+.
+
+(10)
+
+For p ≥ 2, γp is the unique positive root of
+(1 + γLp )p = 1 + pγLp + pµγ,
+
+(11)
+
+and qγ,p < 1 for 0 < γ < γp .
+Proposition 2.3 (Ordinary-SGD Lp contraction). Under Assumptions 2.1–2.2, for every θ, ϑ ∈ Rd ,
+∥FX0 (θ) − FX0 (ϑ)∥p ≤ qγ,p |θ − ϑ| .
+
+(12)
+
+The same inequality holds conditionally when θ and ϑ are random and measurable with respect to a
+8
+
+sigma-field independent of X0 .
+The deterministic-state statement is Theorem 1 of the supplied revised manuscript of Li et al.
+[2026]; its public author listing is given in the bibliography. A self-contained proof, including the
+nonquadratic power inequalities for 1 < p < 2 and p ≥ 2, is given in Section A. Conditional validity
+follows by applying the deterministic inequality at the realized pair and then integrating.
+
+3
+
+Nesterov acceleration as an iterated random function
+
+Let
+Sk = Θk − Θk−1
+
+(13)
+
+be the increment. Then (1) becomes
+Yk = Θk + βSk ,
+Sk+1 = βSk − γG(Yk , Xk+1 ),
+
+(14)
+
+Θk+1 = Θk + Sk+1 .
+The state (Yk , Sk ) is Markov because Θk = Yk − βSk . Its random update is
+!
+
+Φx (y, s) =
+
+y + β 2 s − (1 + β)γG(y, x)
+.
+βs − γG(y, x)
+
+(15)
+
+The original iterates are recovered by
+Θk = Yk − βSk ,
+
+Θk−1 = Yk − (1 + β)Sk .
+
+(16)
+
+Thus (Y, S) and (Θk , Θk−1 ) are equivalent linear coordinates.
+For two trajectories driven by the same innovations, write
+e ,
+xk = Θk − Θ
+k
+
+sk = Sk − Sek ,
+
+yk = Yk − Yek = xk + βsk ,
+
+(17)
+
+and
+hk+1 = G(Yk , Xk+1 ) − G(Yek , Xk+1 ).
+
+(18)
+
+Then
+xk+1 = yk − γhk+1 ,
+
+sk+1 = βsk − γhk+1 .
+
+(19)
+
+These identities are the algebraic core of the paper.
+Definition 3.1 (Product Lp GMC). Let Zkz = (Ykz , Skz ) denote (15) started at z = (y, s). For
+positive weights a, b, define
+e = a Y − Ye
+Dp;a,b (Z, Z)
+
+p
+
++ b S − Se
+
+p
+
+.
+
+We say that (15) is product-Lp GMC with rate r < 1 if
+Dp;a,b (Zkz , Zkze) ≤ rk {a |y − ye| + b |s − se|}
+for every deterministic z, ze under synchronous coupling.
+9
+
+Because the coordinate transform (16) is nonsingular, product GMC is equivalent, up to fixed
+constants depending on β and the weights, to GMC of the original two-iterate state.
+Definition 3.2 (Classical replacement-of-the-past GMC). Let Zk◦ = H(. . . , Xk−1 , Xk ) be a causal
+stationary state. For m ≥ 1, let
+◦
+′
+′
+Zk,{m}
+= H(. . . , Xk−m−1
+, Xk−m
+, Xk−m+1 , . . . , Xk ),
+
+where (Xj′ ) is an independent copy of (Xj ). For a state metric d, the process is GMC of order p if
+there are C < ∞ and r ∈ (0, 1) such that
+◦
+d(Zk◦ , Zk,{m}
+)
+
+p
+
+≤ Crm ,
+
+m ≥ 1.
+
+(20)
+
+This is the replacement-of-the-infinite-past formulation used in nonlinear time-series theory [Wu
+and Shao, 2004]. The synchronous contraction established below implies (20); see Corollary 4.2.
+
+3.1
+
+Connection with Chen and Wu’s autoregressive framework
+
+The original iterates themselves have the nonlinear AR(2) representation
+Θk+1 = TXk+1 (Θk , Θk−1 ),
+
+Tx (u, v) = Fx {(1 + β)u − βv},
+
+(21)
+
+where Fx (w) = w − γG(w, x). This gives a concrete connection with Condition 1 and Theorem 1
+of Chen and Wu [2016], stated there for scalar nonlinear autoregressions. We supply the finitedimensional two-lag argument below rather than treating a vector theorem as a quoted result.
+Let q ≥ 0 be any valid one-step bound ∥FX (w) − FX (w′ )∥p ≤ q|w − w′ |, and assume σp < ∞.
+One may take q = qγ,p from Proposition 2.3, or use a sharper model-specific coefficient. Since
+(1 + β)θ⋆ − βθ⋆ = θ⋆ ,
+∥TX (θ⋆ , θ⋆ ) − θ⋆ ∥p = γσp < ∞.
+Thus shifting by θ⋆ verifies the anchor moment. For deterministic input pairs,
+∥TX (u, v) − TX (u′ , v ′ )∥p ≤ q|(1 + β)(u − u′ ) − β(v − v ′ )|
+≤ a1 |u − u′ | + a2 |v − v ′ |,
+
+a1 = (1 + β)q,
+
+a2 = βq.
+
+(22)
+
+The nonnegative lag-coefficient condition is therefore
+a1 + a2 = (1 + 2β)q < 1.
+
+(23)
+
+Proposition 3.3 (Two-lag specialization of autoregressive contraction). Let p > 1, 0 < β < 1,
+q > 0, and suppose the one-step and anchor bounds above hold. Under (23), set
+rAR =
+
+(1 + β)q +
+
+p
+
+(1 + β)2 q 2 + 4βq
+,
+2
+
+wAR =
+
+βq
+> 0.
+rAR
+
+(24)
+
+Then rAR < 1, and every synchronous pair with deterministic initial differences x0 , x−1 satisfies
+k
+∥xk ∥p + wAR ∥xk−1 ∥p ≤ rAR
+(|x0 | + wAR |x−1 |),
+
+10
+
+k ≥ 0.
+
+(25)
+
+There is a unique causal stationary solution with a finite pth moment. The same bound holds for an
+initial state independent of future innovations, with Lp norms on the right. In particular, geometric
+coupling to stationarity and exponential physical dependence hold for the Nesterov state.
+Proof. Independence of a fresh innovation permits conditioning on the two past states in (22).
+Conditional expectation followed by Minkowski’s inequality gives
+∥xk+1 ∥p
+∥xk ∥p
+
+!
+
+!
+
+≤ CAR
+
+∥xk ∥p
+,
+∥xk−1 ∥p
+
+!
+
+CAR =
+
+a1 a2
+.
+1 0
+
+Its characteristic polynomial is λ2 − a1 λ − a2 . The positive root is rAR , and the other root is
+negative with smaller absolute value. Consequently rAR < 1 if and only if 1 − a1 − a2 > 0. Moreover
+(1, wAR )CAR = rAR (1, wAR ). Multiplication by this positive row vector and iteration give (25).
+For completeness, write Ψx (u, v) = (Tx (u, v), u) and equip random two-iterate states with
+D(U, V ) = ∥U1 − V1 ∥p + wAR ∥U2 − V2 ∥p . The one-step anchor distance at z ⋆ = (θ⋆ , θ⋆ ) is γσp . For
+backward compositions Bn = ΨX0 ◦ · · · ◦ ΨX−n+1 (z ⋆ ),
+n
+D(Bn+1 , Bn ) ≤ rAR
+γσp .
+
+Summability and completeness yield a finite-p-moment, past-measurable limit. The same conditional
+contraction permits passage to the limit through a fresh random map, yielding the stationary
+recursion. Coupling two causal stationary solutions and iterating (25) proves uniqueness in this
+moment class. Forward coupling gives convergence from every deterministic initial pair. Replacing
+the innovation at time zero creates a finite-p difference at that time; the common future then
+contracts it geometrically. Coordinate equivalence in (16) gives the assertions for (Yk , Sk ).
+When β = 0, the position recursion is ordinary SGD. When q = 0, its next position is independent
+of the input state under synchronous coupling, so both coordinates of the two-iterate difference
+vanish after two updates. These degenerate cases need no positive Perron weight.
+Θ denote its Lp change when only X is replaced by an
+For the stationary process, let δk,p
+0
+Θ =0
+independent copy, as formally defined in Section 9. The dependence argument gives, with δj,p
+for j < 0,
+Θ
+Θ
+Θ
+δk,p
+≤ a1 δk−1,p
++ a2 δk−2,p
+,
+k ≥ 1.
+(26)
+This is the finite-lag instance of equation (36) in the proof of Corollary 6 of Chen and Wu [2016].
+Here the 2 × 2 comparison proves the exponential rate directly.
+Why a separate Nesterov metric remains useful. For every fixed β > 0, qγ,p → 1 as
+γ ↓ 0; hence (23) fails for all sufficiently small steps. It discards the negative sign multiplying the
+previous iterate. By contrast, Section 4 uses position–increment coordinates, and Section 5.2 proves
+contraction at every fixed β < 1 for sufficiently small steps by preserving signed information. These
+are additional certificates, not a claim that the lag-coefficient approach is uniformly dominated.
+Indeed, for G(θ, X) = h(θ − θ⋆ ) − ξ, h > 0, the exact one-step coefficient is q = |1 − γh| at every
+finite innovation-moment order. Condition (23) then becomes
+2β
+2(1 + β)
+< γh <
+.
+1 + 2β
+1 + 2β
+11
+
+(27)
+
+The upper endpoint agrees with Theorem 10.1, but the positive lower endpoint is artificial: the
+exact region has lower endpoint zero. At β = 0.9, for example, this autoregressive certificate
+covers 9/14 < γh < 19/14, including steps inaccessible to the scalar specialization of Theorem 4.1.
+Conversely, the all-momentum theorems cover sufficiently small steps excluded by (27). Failure of
+any one sufficient condition does not imply instability.
+
+4
+
+Direct Lp geometric moment contraction
+
+Put
+q = qγ,p ,
+
+ℓ = γLp .
+
+(28)
+
+Conditionally on the past, Proposition 2.3, Assumption 2.2, and (19) give
+∥sk+1 ∥p ≤ ℓ ∥yk ∥p + β ∥sk ∥p ,
+
+(29)
+
+∥yk+1 ∥p = ∥xk+1 + βsk+1 ∥p
+≤ ∥xk+1 ∥p + β ∥sk+1 ∥p
+≤ (q + βℓ) ∥yk ∥p + β 2 ∥sk ∥p .
+Therefore
+∥yk+1 ∥p
+∥sk+1 ∥p
+
+!
+NAG
+≤ Mγ,β,p
+
+∥yk ∥p
+
+!
+
+!
+
+NAG
+Mγ,β,p
+=
+
+,
+
+∥sk ∥p
+
+(30)
+
+q + βℓ β 2
+,
+ℓ
+β
+
+(31)
+
+where inequalities between vectors are componentwise.
+Theorem 4.1 (Direct Perron Lp contraction). Suppose Assumptions 2.1–2.2 hold for some p > 1,
+qγ,p < 1, and 0 < β < 1. Define
+rγ,β,p =
+
+p
+
+(q − β + βℓ)2 + 4β 2 ℓ
+.
+2
+
+(32)
+
+⇐⇒
+
+βγLp < (1 − β)(1 − qγ,p ).
+
+(33)
+
+ηγ,β,p =
+
+β2
+> 0.
+rγ,β,p − β
+
+(34)
+
+q + β(1 + ℓ) +
+
+Then rγ,β,p is the Perron root of (31), and
+rγ,β,p < 1
+When (33) holds, let
+
+For every synchronously coupled pair of trajectories,
+k
+∥yk ∥p + ηγ,β,p ∥sk ∥p ≤ rγ,β,p
+(|y0 | + ηγ,β,p |s0 |) .
+
+(35)
+
+Consequently the Nesterov state is product-Lp GMC. It has a unique causal stationary solution
+Zk◦ = (Yk◦ , Sk◦ ) with finite pth moment, and for any deterministic state z,
+n
+
+o
+
+k
+∥Ykz − Yk◦ ∥p + ηγ,β,p ∥Skz − Sk◦ ∥p ≤ rγ,β,p
+∥y − Y0◦ ∥p + ηγ,β,p ∥s − S0◦ ∥p .
+
+(36)
+
+For β = 0, use η = 0 for the position component and Proposition 2.3; the redundant increment is
+then recovered from successive positions.
+12
+
+NAG is
+Proof. The characteristic polynomial of Mγ,β,p
+
+λ2 − {q + β(1 + ℓ)}λ + βq.
+Its larger root is (32). Because q < 1 and β < 1, the Perron root is below one exactly when
+NAG
+det(I2 − Mγ,β,p
+) = (1 − q − βℓ)(1 − β) − β 2 ℓ
+
+= (1 − β)(1 − q) − βℓ > 0,
+which is (33). The same inequality implies q + βℓ < 1, so no additional diagonal condition is needed.
+Let r = rγ,β,p . A positive left Perron vector can be normalized as (1, η) because
+β 2 + ηβ = rη
+
+⇐⇒
+
+η=
+
+β2
+.
+r−β
+
+Multiplying (31) by (1, η) and iterating proves (35).
+For stationarity, consider the backward compositions
+Bn (z) = ΦX0 ◦ ΦX−1 ◦ · · · ◦ ΦX−n+1 (z).
+At the anchor z ⋆ = (θ⋆ , 0),
+ΦX (z ⋆ ) − z ⋆ = −(1 + β)γG(θ⋆ , X), −γG(θ⋆ , X) ,
+
+
+which has finite product Lp norm by (8). By applying (35) to the first n common maps,
+Dp {Bn+1 (z ⋆ ), Bn (z ⋆ )} ≤ rn γ{1 + β + η}σp .
+The geometric series is summable, so (Bn (z ⋆ )) is Cauchy in Lp (R2d ). Its limit Z0◦ is measurable
+with respect to (. . . , X−1 , X0 ), has finite pth moment, and satisfies the stationary recursion by the
+conditional Lp continuity bound and shift covariance. The contraction shows that a backward limit
+started from any deterministic anchor is the same. If two stationary solutions are coupled with
+the same innovations, iteration of (35) and stationarity force their distance to be zero; uniqueness
+follows. Forward coupling yields (36). This is the standard backward-iteration construction for
+contractive iterated random functions, written here in the product Lp metric.
+Corollary 4.2 (Classical GMC and Wasserstein mixing). Under Theorem 4.1, equip the state
+space with
+dη {(y, s), (ye, se)} = |y − ye| + ηγ,β,p |s − se| .
+Then the stationary state satisfies the classical GMC bound
+◦
+dη (Zk◦ , Zk,{m}
+)
+
+p
+
+m
+≤ Crγ,β,p
+,
+
+m ≥ 1.
+
+(37)
+
+If P k (z, ·) denotes the k-step transition law and πγ,β the unique invariant law, then the p-Wasserstein
+distance associated with dη obeys
+Wp,dη {P
+
+k
+
+k
+(z, ·), πγ,β } ≤ rγ,β,p
+
+Z
+
+13
+
+′ p
+
+′
+
+dη (z, z ) πγ,β (dz )
+
+1/p
+
+.
+
+(38)
+
+An analogous statement holds under Theorem 5.1 with p = 2 and the metric dP (z, z ′ ) = {(z −
+z ′ )T (Pβ ⊗ Id )(z − z ′ )}1/2 .
+Proof. At time k − m, the two replacement-of-the-past versions have finite pth distance and use the
+same last m innovations. Applying (35) through these common maps gives (37). For (38), couple a
+trajectory started from z with a stationary trajectory and use the same future innovations. The
+synchronous bound controls the Lp transportation cost, and taking the infimum over couplings
+proves the claim. The quadratic-metric case is identical.
+Remark 4.3 (Why the direct condition restricts large momentum). As γ ↓ 0, qγ,p = 1 − µγ + o(γ),
+so (33) approaches
+µ
+.
+(39)
+β<
+µ + Lp
+The restriction is caused by taking absolute values separately in (29)–(30). It is robust to heavy tails
+but discards the stabilizing sign of the cross term. The quadratic metric in Section 5 removes the
+qualitative restriction in L2 , not the quantitative conservatism. Theorem 5.5 treats other moment
+orders with a different, more restrictive step condition.
+Remark 4.4 (Scalar quadratic specialization). For G(θ) = h(θ − θ⋆ ), qγ,2 = |1 − γh| and ℓ = γh.
+The direct criterion becomes
+βγh < (1 − β){1 − |1 − γh|}.
+It allows 0 < γh < 2(1 − β) only when β < 1/2. By contrast, the exact Nesterov stability region
+in Section 10 remains nonempty for every β < 1. This gap cleanly separates a heavy-tail-robust
+sufficient condition from a sharp signed linear analysis.
+
+5
+
+Mean-square contraction for every momentum parameter
+
+The direct theorem treats every p > 1, but its componentwise comparison is conservative when β is
+large. We now exploit the signed algebra of (19). Throughout this section, Assumptions 2.1–2.2
+hold with p = 2; write L = L2 and
+dβ = 1 − β.
+(40)
+For 0 < β < 1, introduce the standard averaged-sequence (or slow) coordinate. This transformation
+is used in momentum analyses by Ghadimi et al. [2015], Yang et al. [2016], Liu et al. [2020]; see in
+particular Proposition 5 and equation (27) of Sebbouh et al. [2021], with the constant extrapolation
+coefficient β/(1 − β). We use its synchronous difference as a contraction coordinate:
+uk = xk +
+
+β
+sk .
+dβ
+
+(41)
+
+Since yk = xk + βsk , the two useful identities are
+uk = yk +
+
+β2
+sk ,
+dβ
+
+uk+1 = uk −
+
+γ
+hk+1 .
+dβ
+
+(42)
+
+The second identity is exact. The transformation itself is not new; we use it to retain the signed
+coupling terms that a componentwise comparison loses.
+
+14
+
+Set
+aβ =
+
+β2
+,
+d2β
+
+cβ =
+
+β2
+,
+dβ
+
+(43)
+
+and define
+Vk = |uk |2 + aβ |sk |2 = |yk + cβ sk |2 + aβ |sk |2 .
+
+(44)
+
+In (y, s) coordinates,
+Vk =
+
+yk
+sk
+
+!T
+
+!
+
+y
+(Pβ ⊗ Id ) k ,
+sk
+
+1
+cβ
+cβ c2β + aβ
+
+Pβ =
+
+!
+
+≻ 0.
+
+(45)
+
+Theorem 5.1 (All-β geometric mean-square contraction). Suppose Assumptions 2.1–2.2 hold with
+p = 2. Let 0 < β < 1 and assume
+0 < γ < ΓNAG (β) :=
+
+2µ(1 − β)2
+.
+L2 {1 − β + 2β 2 }
+
+(46)
+
+Define
+Aγ,β =
+
+2µγ 1 + β 2 2 2
+−
+L γ ,
+dβ
+d2β
+
+(47)
+
+Bγ,β =
+
+β 2 (1 + β)
+Lγ,
+d2β
+
+(48)
+
+Dβ =
+
+β 2 (1 + β)
+,
+dβ
+
+(49)
+
+and
+
+!
+
+Kγ,β =
+
+Aγ,β −Bγ,β
+.
+−Bγ,β
+Dβ
+
+(50)
+
+Then Kγ,β ≻ 0. With
+(
+
+κγ,β = min
+
+1 λmin (Kγ,β )
+,
+2 λmax (Pβ )
+
+)
+
+> 0,
+
+rMS =
+
+q
+
+1 − κγ,β < 1,
+
+(51)
+
+we have, conditionally on the past,
+E(Vk+1 | Fk ) ≤ (1 − κγ,β )Vk .
+
+(52)
+
+Consequently
+1/2
+
+Vk
+
+1/2
+
+2
+
+k
+≤ rMS
+V0
+
+,
+
+(53)
+
+the two-iterate Nesterov state is geometrically mean-square contracting, and it admits a unique causal
+stationary law with a finite second moment. When β = 0, Proposition 2.3 gives the ordinary-SGD
+condition 0 < γ < 2µ/L2 .
+Proof. Let
+hk = E(hk+1 | Fk ) = m(Yk ) − m(Yek ).
+
+15
+
+Using (42), sk+1 = βsk − γhk+1 , and a = aβ gives
+E(Vk+1 | Fk ) = Vk −
+
+E
+D
+E
+2γ D
+uk , hk − 2aβγ sk , hk
+dβ
+
+2
+2
+2
++ γ 2 (d−2
+β + a)E(|hk+1 | | Fk ) − a(1 − β ) |sk | .
+
+(54)
+
+Because uk = yk + cβ sk , mean strong monotonicity and stochastic L2 Lipschitz continuity imply
+D
+
+E
+
+yk , hk ≥ µ |yk |2 ,
+
+(55)
+
+hk ≤ L |yk | ,
+
+(56)
+
+E(|hk+1 |2 | Fk ) ≤ L2 |yk |2 .
+
+(57)
+
+Substituting cβ = β 2 /dβ and a = β 2 /d2β into (54) yields
+E(Vk+1 | Fk ) ≤ Vk − Aγ,β |yk |2 + 2Bγ,β |yk | |sk | − Dβ |sk |2 .
+
+(58)
+
+The determinant of Kγ,β simplifies to
+det Kγ,β =
+
+i
+β 2 (1 + β)γ h
+2
+2
+2
+2µd
+−
+L
+γ{d
++
+2β
+}
+.
+β
+β
+d4β
+
+(59)
+
+Thus (46) gives det Kγ,β > 0. It also implies Aγ,β > 0 because
+d2β
+dβ
+≤
+.
+2
+dβ + 2β
+1 + β2
+Hence Kγ,β ≻ 0.
+For z = (y, s) ∈ R2d , the last three terms of (58) are bounded above by
+−λmin (Kγ,β )(|y|2 + |s|2 ).
+On the other hand,
+V = z T (Pβ ⊗ Id )z ≤ λmax (Pβ )(|y|2 + |s|2 ).
+Equations (51) and (58) therefore imply (52). Iteration and integration give (53). The backwarditeration construction used in Theorem 4.1, now in the norm generated by Pβ ⊗ Id , proves existence,
+uniqueness, and finite second moment of the stationary law.
+Remark 5.2 (Comparison with the analogous heavy-ball certificate). For heavy ball, the gradient
+difference is evaluated at x, and the same standard coordinate u = x+βs/dβ satisfies u+ = u−γh/dβ .
+For |u|2 + a|s|2 the corresponding coefficients are
+A(a) =
+
+2µγ
+2 2
+− (d−2
+β + a)L γ ,
+dβ
+
+B(a) = γL(β/d2β + aβ),
+
+16
+
+D(a) = a(1 − β 2 ).
+
+Writing t = ad2β , the determinant condition becomes
+γ<
+
+2µ(1 + β)d2β t
+.
+L2 {t2 + (1 + β 2 )t + β 2 }
+
+Differentiation gives the maximizing value t = β, and hence the sufficient heavy-ball boundary
+2µ(1 − β)2 /[L2 (1 + β)]. Nesterov’s fixed-coordinate calculation instead gives t = β 2 and (46). This is
+a comparison of restricted certificates, not a comparison of the sharp stability regions; in particular,
+the denominator 1 − β + 2β 2 is not an intrinsic “price” of look-ahead evaluation.
+
+5.1
+
+Optimality within a natural quadratic family
+
+The weight aβ in (44) is not an arbitrary convenient choice. Keep the slow coordinate (41), but
+consider
+Vk (a) = |uk |2 + a |sk |2 ,
+a > 0.
+(60)
+Repeating the previous proof gives a positive-definiteness condition whose maximal admissible step
+size can be optimized analytically.
+Proposition 5.3 (Best weight in the slow-coordinate family). For 0 < β < 1, set d = dβ and
+t = ad2 . The inequalities used in the preceding proof certify contraction of the energy (60) whenever
+0 < γ < Γβ (t) :=
+
+2µ(1 + β)d2 t
+.
+L2 {t2 + (1 − β 2 + 2β 3 )t + β 4 }
+
+(61)
+
+The function t 7→ Γβ (t) is uniquely maximized at t = β 2 , equivalently
+a = aβ =
+
+β2
+.
+(1 − β)2
+
+(62)
+
+At this value, (61) reduces exactly to (46). This is an optimum of that derived sufficient bound with
+the slow coordinate fixed, not an optimum over all quadratic forms or the exact contraction region
+of the chosen form.
+Proof. For general a, (54) gives the matrix coefficients
+2µγ
+− (d−2 + a)L2 γ 2 ,
+d
+!
+β2
+B(a) = γL
++ aβ ,
+d2
+A(a) =
+
+D(a) = a(1 − β 2 ).
+The determinant condition A(a)D(a) − B(a)2 > 0 is equivalent, after substituting a = t/d2 , to (61).
+Its derivative has the sign of
+β 4 − t2 ,
+because
+d
+dt
+
+
+
+t
+2
+t + ct + β 4
+
+
+
+=
+
+β 4 − t2
+,
+(t2 + ct + β 4 )2
+
+17
+
+c = 1 − β 2 + 2β 3 .
+
+Thus the unique maximizer is t = β 2 . Substitution gives
+2µ(1 + β)d2
+2µd2
+=
+,
+L2 (1 + β 2 + 2β 3 )
+L2 (d + 2β 2 )
+
+Γβ (β 2 ) =
+which is (46).
+
+Corollary 5.4 (Lp contraction for 1 < p ≤ 2 under second moments). Under the assumptions and
+step-size condition of Theorem 5.1, for every 1 < p ≤ 2,
+1/2
+
+Vk
+
+1/2
+
+p
+
+1/2
+
+≤ Vk
+
+2
+
+k
+≤ rMS
+V0
+
+.
+
+Thus the all-β result also supplies Lp GMC for p < 2, but it requires the finite second-moment
+assumptions used in Theorem 5.1. Theorems 4.1 and 5.5 genuinely operate without a second
+moment; their respective step-size conditions must be checked instead of inferring infinite-variance
+results from this corollary.
+
+5.2
+
+Finite pth moments at arbitrary fixed momentum
+
+The Perron condition is useful quantitatively, but its small-momentum restriction is not an
+impossibility result. The next theorem uses a power of the quadratic energy and establishes a
+positive, generally much smaller, step-size interval for every fixed β < 1 and every p > 1. In
+particular, it does not obtain a fractional-moment statement by assuming a second moment. The
+proof applies the power remainder inequality at the zero-step momentum update, rather than at
+the unchanged state. This preserves the strict damping of the increment before controlling the
+stochastic-gradient remainder.
+For 0 < β < 1, retain dβ , aβ , cβ , Pβ from (40)–(45). Define the positive constants
+bp,β = min{1, β p−2 },
+
+bp,β = max{1, β p−2 },
+
+τp = min{1, p/2},
+
+Ap =
+
+pbp,β µ
+,
+dβ
+
+Dp = τp aβ (1 − β 2 ),
+
+Bp =
+
+dp =
+
+min{Ap , Dp }
+,
+2λmax (Pβ )
+
+Hp =
+
+pbp,β β 2 (1 + β)Lp
+,
+d2β
+
+(1 + β 2 )Lp
+.
+dβ
+
+(63)
+(64)
+(65)
+
+Here dp denotes a deterministic drift constant. Set
+Cp =
+
+
+22−p H p ,
+
+1 < p < 2,
+
+p
+
+p(p − 1)2p−3 H 2 ,
+p
+
+εp =
+
+p ≥ 2,
+
+
+{d /(2C )}1/(p−1) ,
+
+1 < p < 2,
+
+min{H −1 , dp /(2Cp )},
+
+p ≥ 2.
+
+p
+
+p
+
+p
+
+(66)
+
+All of these constants may depend on the fixed momentum parameter.
+Theorem 5.5 (All fixed momentum values under a finite pth moment). Suppose Assumptions 2.1–
+2.2 hold for some p > 1. Let 0 < β < 1 and
+(
+pow
+0 < γ < γp,β
+:= min
+
+18
+
+Ap Dp
+1, d−1
+, εp
+p ,
+B2p
+
+)
+
+.
+
+(67)
+
+For the synchronous energy Vk in (44),
+p/2
+
+p/2
+
+E(Vk+1 | Fk ) ≤ (1 − dp γ/2)Vk
+
+.
+
+(68)
+
+pow
+Consequently the augmented recursion is Lp GMC with rate rp,β
+= (1 − dp γ/2)1/p < 1 and has
+a unique causal stationary solution with finite pth moment. For β = 0, Proposition 2.3 applies
+instead.
+
+Proof. We condition throughout on Fk and omit the index k. Put
+w = (u,
+
+√
+
+d−1
+Id
+.
+√β
+aβ Id
+!
+
+aβ s),
+
+D0 = diag(Id , βId ),
+
+T0 =
+
+The exact recursion is w+ = D0 w − γT0 h, and |w|2 = V . Let W = |D0 w|2 = V − aβ (1 − β 2 )|s|2 .
+Since β 2 V ≤ W ≤ V , elementary integration of tp/2−1 on [W, V ] gives
+W p/2 ≤ V p/2 − τp aβ (1 − β 2 )|s|2 V p/2−1 .
+
+(69)
+
+Indeed, 1 − tp/2 ≥ min{1, p/2}(1 − t) for 0 ≤ t ≤ 1. For V > 0,
+bp,β V p/2−1 ≤ W p/2−1 ≤ bp,β V p/2−1 .
+Writing h̄ = E(h | Fk ), the inner product in the first-order Taylor term is
+⟨D0 w, T0 h̄⟩ = d−1
+β ⟨u, h̄⟩ + aβ β⟨s, h̄⟩
+= d−1
+β ⟨y, h̄⟩ +
+
+β 2 (1 + β)
+⟨s, h̄⟩.
+d2β
+
+Mean monotonicity and |h̄| ≤ Lp |y| thus imply
+−pγW p/2−1 ⟨D0 w, T0 h̄⟩ ≤ γV p/2−1 {−Ap |y|2 + Bp |y||s|}
+(
+
+≤ γV
+
+p/2−1
+
+B2p 2
+Ap
+|s| .
+− |y|2 +
+2
+2Ap
+)
+
+(70)
+
+Combine (69)–(70). Since γ ≤ Ap Dp /B2p and γ ≤ 1, the sum of the zero-order and first-order terms
+is at most
+γ
+V p/2 − V p/2−1 {Ap |y|2 + Dp |s|2 } ≤ (1 − dp γ)V p/2 .
+2
+The last step uses V ≤ λmax (Pβ )(|y|2 + |s|2 ).
+It remains to bound the power remainder. Since
+|y| = |u − cβ s| ≤
+
+q
+
+1 + β 2 V 1/2 ,
+
+∥T0 ∥op =
+
+q
+
+1 + β 2 /dβ ,
+
+we have ∥T0 h∥p ≤ Hp V 1/2 conditionally. For 1 < p < 2, Lemma A.1(ii) bounds the conditional
+remainder by Cp γ p V p/2 . This calculation uses no second moment. For p ≥ 2, the scalar remainder
+(a + b)p − ap − pap−1 b is nondecreasing in a, b ≥ 0, as is seen from its integral second-derivative
+formula. Hence |D0 w| ≤ V 1/2 , Lemma A.1(i), and the Jensen remainder bound proved in Section A
+
+19
+
+give
+E(remainder | Fk ) ≤ {(1 + γHp )p − 1 − pγHp }V p/2 ≤ Cp γ 2 V p/2 ,
+where the final inequality follows by integrating the second derivative on [0, γHp ] ⊆ [0, 1]. Thus
+the remainder is at most (dp γ/2)V p/2 under (67), proving (68). If V = 0, stochastic Lipschitz
+continuity gives h = 0 almost surely, and the same conclusion is immediate. Taking pth roots and
+using the finite pth anchor displacement proves stationarity and GMC by backward iteration.
+Remark 5.6 (What the power argument does and does not improve). Theorem 5.5 removes the
+qualitative small-β obstruction for both 1 < p < 2 and p > 2 under mean-only curvature. It does
+not make the useful mean-square interval in Theorem 5.1 an Lp interval automatically. The new
+bound is substantially smaller: for (µ, Lp ) = (1, 1.5) and p = 1.4, (67) is approximately 1.51 × 10−8
+at β = 0.8 and 1.54 × 10−10 at β = 0.9. It is therefore a finite-moment existence and coupling
+theorem, not a practical tuning rule. Obtaining useful all-momentum fractional-moment regions
+remains a substantive quantitative problem. When its condition holds, the direct Perron theorem
+can be far more informative.
+
+6
+
+Verification in statistical learning models
+
+The assumptions are stated directly in terms of the stochastic gradient and can be checked without
+assuming bounded gradients. The following examples also show where the fractional-moment
+theorem is useful.
+
+6.1
+
+Random-design least squares
+
+Let X = (Z, R) with Z ∈ Rd and
+R = Z T θ⋆ + ε,
+
+E(ε | Z) = 0,
+
+(71)
+
+and use the squared loss g(θ, (Z, R)) = 21 (R − Z T θ)2 . Then
+G(θ, X) = ZZ T (θ − θ⋆ ) − Zε,
+
+m(θ) = Q(θ − θ⋆ ),
+
+Q = E(ZZ T ).
+
+(72)
+
+If Q ⪰ µId and
+T
+LLS
+p := sup ZZ v
+|v|=1
+
+p
+
+< ∞,
+
+∥Zε∥p < ∞,
+
+(73)
+
+then Assumptions 2.1–2.2 hold with Lp = LLS
+p and σp = ∥Zε∥p . Hence Theorem 4.1 applies
+whenever
+LS
+βγLLS
+(74)
+p < (1 − β){1 − qγ,p (µ, Lp )}.
+For a standard Gaussian design Z ∼ N (0, Id ), µ = 1 and rotational symmetry gives, for every unit
+vector v,
+E|ZZ T v|2 = E{|Z|2 (Z T v)2 } = EZ14 +
+
+d
+X
+
+E(Z12 Zj2 ) = d + 2.
+
+j=2
+
+√
+Thus LLS
+2 =√ d + 2 and the direct mean-square criterion has the small-step momentum range
+β < 1/(1 + d + 2), approximately 0.333, 0.224, and 0.122 at d = 2, 10, 50. It does not cover
+momenta 0.8–0.95 in these examples. The all-momentum quadratic or power theorem requires its
+20
+
+own smaller step-size check. For 1 < p < 2, condition (73) permits Zε to have infinite variance. If,
+more strongly, |Z| ≤ RZ almost surely and ridge regularization λ |θ|2 /2 is added, then the sample
+Hessian lies in the sector
+2
+λId ⪯ ZZ T + λId ⪯ (RZ
++ λ)Id ,
+so Corollary 7.2 and the endpoint LMI of Theorem 7.3 are available.
+
+6.2
+
+Ridge-regularized logistic regression
+
+Let Y ∈ {0, 1}, Z ∈ Rd , σ(t) = (1 + e−t )−1 , and
+T
+
+g(θ, (Z, Y )) = −Y Z T θ + log(1 + eZ θ ) +
+
+λ 2
+|θ| ,
+2
+
+λ > 0.
+
+(75)
+
+The stochastic gradient and Hessian are
+G(θ, X) = {σ(Z T θ) − Y }Z + λθ,
+T
+
+T
+
+(76)
+T
+
+∇θ G(θ, X) = σ(Z θ){1 − σ(Z θ)}ZZ + λId .
+
+(77)
+
+Consequently the mean field is λ-strongly monotone, and
+1
+∥G(θ, X) − G(ϑ, X)∥p ≤ λ +
+|Z|2
+|θ − ϑ| .
+p
+4
+
+
+
+
+(78)
+
+Thus one may take
+µ = λ,
+
+Lp = λ +
+
+1
+|Z|2 .
+p
+4
+
+At the population minimizer, σ(Z T θ⋆ ) − Y ≤ 1, so σp < ∞ follows from ∥|Z|∥p < ∞. If |Z| ≤ RZ
+almost surely, (77) gives the samplewise sector
+2
+λId ⪯ ∇θ G(θ, X) ⪯ (λ + RZ
+/4)Id .
+
+(79)
+
+The all-β and pathwise GMC theorems therefore give explicit stability regions for constant-parameter
+stochastic Nesterov logistic regression. The ridge term is essential for global strong monotonicity;
+without it, logistic risk may be only locally strongly convex [Bach, 2014].
+
+6.3
+
+Additive heavy-tailed gradient noise
+
+Suppose
+G(θ, X) = ∇G0 (θ) − ξ,
+
+Eξ = 0,
+
+(80)
+
+where G0 is µ-strongly convex with L-Lipschitz gradient and ∥ξ∥p < ∞ for some p > 1. Then
+Lp = L and σp = ∥ξ∥p . The direct GMC condition becomes
+βγL < (1 − β){1 − qγ,p (µ, L)}.
+
+(81)
+
+No variance is needed when 1 < p < 2. This setting separates two different sources of heavy tails:
+the innovations may themselves be regularly varying, while the deterministic Jacobian controls
+memory. In contrast, multiplicative-noise least squares can generate heavy stationary tails even
+
+21
+
+from light-tailed additive errors [Gürbüzbalaban et al., 2021, Hodgkinson and Mahoney, 2021,
+Damek and Mentemeier, 2026].
+
+7
+
+Pathwise sector conditions and an endpoint LMI
+
+The preceding theorems assume curvature only after averaging over X. Stronger samplewise
+curvature yields stronger conclusions and a useful computational refinement.
+Assumption 7.1 (Samplewise Hessian sector). For almost every x, g(·, x) is twice continuously
+differentiable and there are constants 0 < µs ≤ Ls < ∞ such that
+µs Id ⪯ ∇2 g(θ, x) ⪯ Ls Id ,
+
+θ ∈ Rd .
+
+(82)
+
+Corollary 7.2 (Pathwise all-p GMC). Under Assumption 7.1, let 0 < β < 1 and
+0<γ<
+
+2µs (1 − β)2
+.
+L2s {1 − β + 2β 2 }
+
+(83)
+
+Then there are Pβ ≻ 0 and r < 1 such that, for almost every realization x and every pair of states,
+V {Φx (z) − Φx (ze)} ≤ r2 V (z − ze),
+
+(84)
+
+where V is the quadratic form in (44). If ∥G(θ⋆ , X0 )∥p < ∞ for some p > 0, the stationary state
+has a finite pth moment and the pathwise contraction implies Lp GMC with rate r.
+Proof. By the mean-value theorem,
+h = H(y − ye),
+
+Z 1
+
+H=
+0
+
+∇2 g{ye + t(y − ye), x} dt,
+
+with µs I ⪯ H ⪯ Ls I. Hence
+⟨y − ye, h⟩ ≥ µs |y − ye|2 ,
+
+|h| ≤ Ls |y − ye|
+
+pointwise. The proof of Theorem 5.1 now contains no conditional expectation and yields (84).
+Backward iteration and the finite anchor moment give the stationary moment statement for any
+p > 0.
+For a less restricted sector-based certificate, diagonalize the integrated Hessian. The two-endpoint
+reduction below is the classical polytopic common-Lyapunov vertex test, rather than a new LMI
+principle; see Boyd et al. [1994], Lessard et al. [2016]. In the original two-iterate difference state
+(xk , xk−1 ), a curvature eigenmode h evolves through
+!
+
+Aγ,β (h) =
+
+(1 + β)(1 − γh) −β(1 − γh)
+.
+1
+0
+
+(85)
+
+Theorem 7.3 (Two-endpoint common-Lyapunov criterion). Suppose Assumption 7.1 holds. Assume
+there exist a symmetric matrix P0 ≻ 0 and r ∈ (0, 1) such that
+Aγ,β (µs )T P0 Aγ,β (µs ) ⪯ r2 P0 ,
+
+Aγ,β (Ls )T P0 Aγ,β (Ls ) ⪯ r2 P0 .
+22
+
+(86)
+
+Then (86) holds for every h ∈ [µs , Ls ]. Moreover, with P = P0 ⊗ Id , the d-dimensional Nesterov
+difference map satisfies
+A(H)T P A(H) ⪯ r2 P
+(87)
+for every symmetric H with spectrum in [µs , Ls ]. Hence the Nesterov recursion is pathwise GMC
+in the common quadratic norm.
+Proof. Write A(h) = A0 + hA1 . The matrix-valued function
+Q(h) = A(h)T P0 A(h)
+is convex in the Loewner order because Q′′ (h) = 2AT
+1 P0 A1 ⪰ 0. For h = tµs + (1 − t)Ls ,
+Q(h) ⪯ tQ(µs ) + (1 − t)Q(Ls ) ⪯ r2 P0 .
+For the matrix statement, write H = U diag(h1 , . . . , hd )U T . The orthogonal transformation I2 ⊗ U
+block-diagonalizes the state matrix into the scalar blocks A(hj ), while it leaves P0 ⊗ Id invariant.
+Applying the scalar inequality to every block proves (87).
+Remark 7.4 (Relation to control-theoretic analyses). The endpoint theorem is a deliberately small
+common-Lyapunov test. Integral quadratic constraints and dissipativity permit richer multipliers
+and performance outputs [Lessard et al., 2016, Hu and Lessard, 2017]. Here the purpose is narrower:
+once a common contraction norm is found, the entire stationary and physical-dependence theory
+below follows automatically.
+
+7.1
+
+A general quadratic certificate using mean-only information
+
+Optimizing the single weight in Proposition 5.3 does not optimize over all quadratic metrics. We
+now allow all three entries of a symmetric 2 × 2 matrix to vary. The following sufficient condition
+is a small application of the S-procedure; the method itself is classical [Boyd et al., 1994, Lessard
+et al., 2016]. Put
+!
+
+Bβ =
+
+1 β2
+,
+0 β
+
+!
+
+1+β
+bγ,β = γ
+,
+1
+
+!
+
+e1 =
+
+1
+.
+0
+
+For P ≻ 0, ϱ ∈ (0, 1), and z = (y, s), define the symmetric 3 × 3 matrix
+!
+
+F (P, ϱ) =
+
+T −B T P b
+BβT P Bβ − ϱP + L2 (bT
+γ,β
+γ,β P bγ,β )e1 e1
+β
+,
+T
+−bγ,β P Bβ
+0
+
+(88)
+
+with the top-left block of size two. Let
+
+
+
+
+−µ 0 1/2
+
+
+Q1 =  0 0 0  ,
+1/2 0 0
+
+Q2 = diag(L2 , 0, −1).
+
+Theorem 7.5 (Mean-only quadratic S-procedure). Under Assumptions 2.1–2.2 with p = 2, suppose
+
+23
+
+that for some P ≻ 0, 0 < ϱ < 1, and λ1 , λ2 ≥ 0,
+F (P, ϱ) + λ1 Q1 + λ2 Q2 ⪯ 0.
+
+(89)
+
+Then the Nesterov state in (y, s) coordinates contracts conditionally in the quadratic metric P ⊗ Id
+with squared factor ϱ. Hence it is L2 GMC and has a unique causal stationary law with finite
+second moment.
+Proof. The difference update is z+ = (Bβ ⊗ Id )z − (bγ,β ⊗ Id )h. Set h̄ = E(h | Fk ). Expansion of
+the quadratic form and E(|h|2 | Fk ) ≤ L2 |y|2 give
+E(|z+ |2P | Fk ) − ϱ|z|2P ≤ (y, s, h̄)T {F (P, ϱ) ⊗ Id }(y, s, h̄).
+The two constraints are ⟨y, h̄⟩ − µ|y|2 ≥ 0 and L2 |y|2 − |h̄|2 ≥ 0. Their quadratic matrices are
+Q1 ⊗ Id and Q2 ⊗ Id . Adding their nonnegative multiples increases the right-hand side, which
+becomes nonpositive by (89). The stationarity argument is unchanged.
+The certificate is sufficient, not an exact characterization of the nonlinear mean-only class. For
+fixed (γ, β, ϱ) it is a semidefinite feasibility problem; a trace normalization tr P = 1 removes scaling.
+A strict negative slack at ϱ = 1 also certifies a factor below one: if the left side is at most −ϵI3 ,
+then ϱ = 1 − ϵ/λmax (P ) is valid (or any slightly larger positive factor). Our computations exhibit a
+feasible certificate at (µ, L, β, γ) = (1, 1.5, 0.8, 0.03), beyond the slow-coordinate boundary 0.0240.
+We do not infer infeasibility or instability when a numerical search fails.
+
+8
+
+Stationary moments and invariant-mean bias
+
+The contraction theorems ensure finite stationary moments. We now identify their small-step scale.
+The result is stated for p = 2 and fixed β < 1; constants may deteriorate as β ↑ 1.
+Theorem 8.1 (Stationary mean-square scale with explicit momentum dependence). Suppose
+Assumptions 2.1–2.2 hold at p = 2. For 0 < β < 1 and 0 < γ < γ0 as specified in (98),
+E|Y0◦ − θ⋆ |2 + E|S0◦ |2 ≤
+
+4(1 + β 2 )
+γσ22
+.
+min{µ, β 2 (1 + β)} 1 − β
+
+(90)
+
+For β = 0 and γ ≤ min{1, µ/(2L2 )}, the left-hand side is at most (2/µ + 4)γσ22 . In particular, for
+each fixed β < 1,
+E|Θ◦0 − θ⋆ |2 = O(γ).
+(91)
+The range of γ in this theorem depends on β; it is not a fixed-step uniform statement as β ↑ 1.
+Proof. The case β = 0 follows directly from
+E(|Θk+1 − θ⋆ |2 | Fk ) ≤ {1 − 2µγ + 2L2 γ 2 } |Θk − θ⋆ |2 + 2γ 2 σ22 .
+For γ ≤ µ/(2L2 ), stationarity gives E |Θ◦0 − θ⋆ |2 ≤ 2γσ22 /µ. Also Sk+1 = −γG(Θk , Xk+1 ) and
+E|S0◦ |2 ≤ γ 2 {2L2 E|Θ◦0 − θ⋆ |2 + 2σ22 } ≤ 4γ 2 σ22 in this range. Since Y = Θ at β = 0, the stated
+combined bound follows.
+
+24
+
+Assume henceforth that 0 < β < 1 and abbreviate
+d = 1 − β,
+
+Nβ =
+
+1 + β2
+,
+d2
+
+Jβ =
+
+β 2 (1 + β)
+,
+d2
+
+Dβ =
+
+β 2 (1 + β)
+.
+d
+
+(92)
+
+Apply the energy (44) to one trajectory relative to θ⋆ :
+xk = Θk − θ⋆ ,
+
+yk = Yk − θ⋆ ,
+
+sk = Sk ,
+
+uk = xk +
+
+β
+sk .
+d
+
+Put gk+1 = G(θ⋆ + yk , Xk+1 ). Conditional on Fk ,
+⟨yk , E(gk+1 | Fk )⟩ ≥ µ |yk |2 ,
+
+(93)
+
+|E(gk+1 | Fk )| ≤ L |yk | ,
+
+(94)
+
+E(|gk+1 |2 | Fk ) ≤ 2L2 |yk |2 + 2σ22 .
+
+(95)
+
+The exact energy expansion used in (54) now yields
+2µγ
+|yk |2 + 2Jβ Lγ |yk | |sk | + 2Nβ L2 γ 2 |yk |2
+d
+− Dβ |sk |2 + 2Nβ γ 2 σ22 .
+
+E(Vk+1 | Fk ) ≤ Vk −
+
+(96)
+
+By Young’s inequality,
+2Jβ Lγ |y| |s| ≤
+Choose
+
+µγ 2 Jβ2 L2 d
+|y| +
+γ |s|2 .
+d
+µ
+
+(
+
+(97)
+
+)
+
+Dβ µ
+µ
+γ0 = min ΓNAG (β),
+,
+,1 .
+4Nβ L2 d 2Jβ2 L2 d
+
+(98)
+
+For 0 < γ < γ0 , (96)–(97) imply
+E(Vk+1 | Fk ) ≤ Vk −
+
+Dβ
+µγ
+|yk |2 −
+|sk |2 + 2Nβ γ 2 σ22 .
+2d
+2
+
+(99)
+
+The harmless restriction γ ≤ 1 in (98) is used only to weaken the increment drift to order γ. With
+ddrift
+= min
+β
+
+
+
+µ Dβ
+,
+2d 2
+
+
+
+> 0,
+
+we may weaken (99) to
+E(Vk+1 | Fk ) ≤ Vk − ddrift
+γ(|yk |2 + |sk |2 ) + 2Nβ γ 2 σ22 .
+β
+At stationarity the expected energy increment is zero; hence
+E |Y0◦ − θ⋆ |2 + E |S0◦ |2 ≤
+
+2Nβ 2
+γσ2 .
+ddrift
+β
+
+(100)
+
+Substituting Nβ = (1 + β 2 )/(1 − β)2 and ddrift
+= min{µ, β 2 (1 + β)}/{2(1 − β)} yields (90). Finally,
+β
+◦
+⋆
+◦
+⋆
+◦
+Θ0 − θ = (Y0 − θ ) − βS0 , so (91) follows.
+
+25
+
+Let
+θ∞ (γ, β) = EΘ◦0 .
+
+(101)
+
+Because Sk◦ = Θ◦k − Θ◦k−1 is stationary and integrable, ESk◦ = 0 and hence EYk◦ = EΘ◦k . Taking
+expectations in
+◦
+Sk+1
+= βSk◦ − γG(Yk◦ , Xk+1 )
+gives the exact stationary score equation
+Em(Y0◦ ) = 0.
+
+(102)
+
+Corollary 8.2 (Invariant-mean bias). In addition to the assumptions of Theorem 8.1, suppose m
+is continuously differentiable, H⋆ = ∇m(θ⋆ ) is nonsingular, and its Jacobian is globally Lipschitz:
+for some M < ∞,
+∥∇m(θ) − ∇m(ϑ)∥op ≤ M |θ − ϑ| ,
+θ, ϑ ∈ Rd .
+(103)
+For 0 < β < 1 in the range of Theorem 8.1, the proof gives the explicit bound
+|θ∞ (γ, β) − θ⋆ | ≤
+
+2M ∥H⋆−1 ∥(1 + β 2 ) γσ22
+.
+min{µ, β 2 (1 + β)} 1 − β
+
+Consequently, for fixed β < 1,
+|θ∞ (γ, β) − θ⋆ | = O(γ),
+
+γ ↓ 0.
+
+(104)
+
+Proof. Equation (102) and the integral Taylor formula give
+0 = H⋆ {EY0◦ − θ⋆ } + ER(Y0◦ ),
+
+|R(y)| ≤
+
+M
+|y − θ⋆ |2 .
+2
+
+Since EY0◦ = θ∞ (γ, β),
+|θ∞ (γ, β) − θ⋆ | ≤
+
+M
+H⋆−1 E |Y0◦ − θ⋆ |2 = O(γ)
+2
+
+by Theorem 8.1.
+Remark 8.3. The center of the fixed-step averaged-iterate CLT is θ∞ (γ, β), not θ⋆ . Corollary 8.2
+separates the statistical n−1/2 fluctuation from the algorithmic O(γ) invariant bias. Multi-step-size
+extrapolation and invariant-measure expansions, as developed for ordinary SGD and numerical
+ergodic dynamics by Abdulle et al. [2014], Dieuleveut et al. [2020], Li et al. [2026], are a natural
+next step for stochastic Nesterov acceleration.
+
+9
+
+Physical dependence and initialization-robust limit theory
+
+Let Zk◦ = (Yk◦ , Sk◦ ) be the two-sided stationary causal solution constructed above. There is a
+measurable map H such that
+Zk◦ = H(. . . , Xk−1 , Xk ).
+(105)
+
+26
+
+Let X0′ be an independent copy of X0 , independent of the full innovation sequence, and define
+{0}
+
+Fk = (. . . , X−1 , X0 , X1 , . . . , Xk ),
+◦,{0}
+
+Write Zk
+
+Fk
+
+= (. . . , X−1 , X0′ , X1 , . . . , Xk ).
+
+{0}
+
+= H(Fk ) and
+◦,{0}
+
+Z
+δk,p
+= Zk◦ − Zk
+
+p
+
+◦,{0}
+
+Θ
+δk,p
+= Θ◦k − Θk
+
+,
+
+p
+
+.
+
+(106)
+
+Z .
+Any fixed norm on R2d may be used in δk,p
+
+Proposition 9.1 (Exponential physical dependence). Assume one of the following:
+(a) the conditions of Proposition 3.3, Theorem 4.1, or Theorem 5.5 hold at order p > 1;
+(b) the conditions of Theorem 5.1 or Theorem 7.5 hold and p = 2;
+(c) Corollary 7.2 or Theorem 7.3 supplies pathwise contraction and ∥G(θ⋆ , X0 )∥p < ∞.
+Then there are C < ∞ and r ∈ (0, 1) such that
+Z
+Θ
+δk,p
++ δk,p
+≤ Crk ,
+
+k ≥ 0.
+
+(107)
+
+Consequently the cumulative dependence tail
+Θm,p =
+
+∞
+X
+
+Θ
+δk,p
+
+(108)
+
+k=m
+
+satisfies Θm,p ≤ Crm /(1 − r).
+Proof. The innovation replacement changes the state at time zero by a random amount with finite
+pth moment because it changes only one application of ΦX and the stationary state has a finite
+pth moment. From time one onward, the original and coupled processes use identical innovations.
+Z ≤ Cr k . Equation
+Applying the appropriate synchronous contraction for k subsequent steps gives δk,p
+(16) transfers this bound to Θk . Summing the geometric series proves the last assertion.
+Put
+Θ̄n =
+
+n
+1X
+Θk ,
+n k=1
+
+Θ̄◦n =
+
+n
+1X
+Θ◦ ,
+n k=1 k
+
+θ∞ = EΘ◦0 .
+
+(109)
+
+Theorem 9.2 (Moment and almost-sure rates for averaged Nesterov iterates). Under the conditions
+of Proposition 9.1 for some p > 1,
+Θ̄n − θ∞
+
+
+
+p
+
+
+
+= O n1/(p∧2)−1 .
+
+(110)
+
+The same rate holds for Θ̄◦n . Moreover,
+Θ̄n − θ∞ = oa.s. (n1/p−1 ),
+
+1 < p < 2,
+
+(111)
+
+Θ̄n − θ∞ = oa.s. (1),
+
+p = 2,
+
+(112)
+
+Θ̄n − θ∞ = Oa.s. {(n−1 log log n)1/2 },
+
+p > 2.
+
+(113)
+
+27
+
+The last display is understood for n ≥ 3.
+Proof. By Proposition 9.1, the physical-dependence tail is summable and in fact exponential.
+Theorem 1 of Wu [2007], applied coordinatewise, gives
+n
+X
+
+(Θ◦k − θ∞ )
+
+= O{n1/(p∧2) },
+
+k=1
+
+p
+
+which proves the stationary version of (110). Corollary 2(iii) of Wu [2007] gives (111): its projectivetail condition (9) follows from exponential physical dependence. The ergodic strong law gives
+(112). Theorem 2(i) of the same paper gives the coordinatewise law-of-the-iterated-logarithm bound
+(113); exponential tails satisfy its projective summability condition. These are applications of those
+probability theorems, not new general strong laws.
+It remains to remove stationary initialization. Under any of the contraction hypotheses, coordinate equivalence and synchronous coupling imply
+∥Θk − Θ◦k ∥p ≤ C0 rk .
+Therefore
+
+n
+X
+
+(Θk − Θ◦k )
+
+k=1
+
+≤
+p
+
+∞
+X
+
+C0 rk < ∞,
+
+(114)
+
+(115)
+
+k=1
+
+P
+◦
+◦
+k≥1 E |Θk − Θk | < ∞, so Tonelli’s theorem gives
+k≥1 |Θk − Θk | < ∞
+
+P
+
+uniformly in n. Moreover,
+almost surely. Dividing by n transfers the stationary moment and almost-sure results to every
+deterministic initial pair.
+For p = 2, define the long-run covariance
+Σγ,β =
+
+X
+
+Cov(Θ◦0 , Θ◦j ).
+
+(116)
+
+j∈Z
+
+The sum is absolutely convergent entrywise under exponential physical dependence.
+Theorem 9.3 (Initialization-robust central limit theorem). Suppose the conditions of Proposition 9.1
+hold with p = 2. Then
+n−1/2
+
+n
+X
+
+(Θ◦k − θ∞ ) ⇒ N (0, Σγ,β ).
+
+(117)
+
+k=1
+
+For every deterministic initial pair (Θ−1 , Θ0 ) ∈ R2d ,
+√
+
+n(Θ̄n − θ∞ ) ⇒ N (0, Σγ,β ).
+
+(118)
+
+More generally, the joint CLT holds for any finite collection of step-size/momentum pairs driven by
+the same data stream, provided each pair satisfies its contraction condition.
+Proof. Exponential physical dependence verifies the projective summability criterion for Theorem 3
+of Wu [2011]; see equations (44) and (48) there for the projection and long-run covariance formulations. Applying the Cramér–Wold device proves (117). Equation (115) shows that the difference
+between the stationary and arbitrarily initialized partial sums is OL2 (1), hence oP (n1/2 ), proving
+28
+
+(118). Stacking finitely many parameter pairs preserves exponential physical dependence and gives
+the joint result.
+Remark 9.4 (Use of the word “quenched”). Classical quenched limit theory conditions on a random
+environment or on the infinite past. Here the practically important statement is slightly different: the
+same limit holds under the law Pz for every deterministic initial state z = (Θ−1 , Θ0 ). We therefore
+use “initial-state quenched” only as shorthand and state the deterministic-initialization property
+explicitly. Theorem 5 of Chen and Wu [2016] already treats a zero-past initialized autoregression,
+centered by its time-dependent expectations. Here (114) additionally gives
+X
+
+|EΘk − θ∞ | ≤
+
+k≥1
+
+X
+
+∥Θk − Θ◦k ∥1 < ∞,
+
+k≥1
+
+which justifies stationary-mean centering for every deterministic initial pair. This is an explicit
+consequence of geometric forgetting, not a new general initialization principle.
+Theorem 9.5 (Strong Gaussian approximation). Suppose Proposition 3.3, Theorem 4.1, or
+Theorem 5.5 supplies order-p GMC for some p > 2, or Corollary 7.2 or Theorem 7.3 supplies
+pathwise contraction with a finite pth anchor moment. Assume Σγ,β is positive definite. On an
+enriched probability space there exist random vectors with the same finite-dimensional distributions
+as the stationary centered Nesterov process and i.i.d. N (0, Id ) vectors (Zk ) such that
+max
+
+1≤j≤n
+
+j
+X
+
+j
+1/2 X
+
+(Θ◦k − θ∞ ) − Σγ,β
+
+k=1
+
+Zk = oP (n1/p ).
+
+(119)
+
+k=1
+
+The same approximation rate holds for the recursion started from every deterministic initial pair.
+Proof. The coupling in (119) is the dependent-process analogue of the Komlós–Major–Tusnády
+embedding [Komlós et al., 1975, 1976, Berkes et al., 2014]. Equation (107) implies that for every
+A > 0 and every χ > 0,
+Θm,p = O{m−χ (log m)−A }.
+We verify the remaining hypotheses of Theorem 2.2(i) of Karmakar and Wu [2020], using its
+stationary specialization (as in equation (3.4) there). The finite pth moment and stationarity imply
+uniform integrability of the pth powers, their condition (2.A). Write Cj = Cov(Θ◦0 , Θ◦j ). Exponential
+P
+physical dependence and the projection decomposition imply j∈Z |j|∥Cj ∥ < ∞. Consequently
+
+
+Var 
+
+t+ℓ
+X
+
+
+
+(Θ◦k − θ∞ ) − ℓΣγ,β ≤ 2
+
+X
+
+|j|∥Cj ∥ = O(1),
+
+j∈Z
+
+k=t+1
+
+uniformly in t. Since Σγ,β ≻ 0, their block covariance lower bound (2.B) holds for all sufficiently
+large ℓ. Exponential tails allow any χ above their critical exponent and any positive logarithmic
+exponent in condition (2.3). Thus Theorem 2.2(i) gives (119) for the stationary process. Its
+conclusion is the in-probability approximation (1.4), not an almost-sure o(n1/p ) rate. For an
+arbitrary initialization,
+max
+j≤n
+
+j
+X
+
+(Θk − Θ◦k )
+
+k=1
+
+≤
+p
+
+29
+
+n
+X
+k=1
+
+∥Θk − Θ◦k ∥p
+
+≤C
+
+∞
+X
+
+rk = O(1),
+
+k=1
+
+which is o(n1/p ). Adding this discrepancy to the stationary coupling proves the claim.
+Remark 9.6 (Moment order and the meaning of “strong”). The all-momentum mean-square
+theorem is sufficient for the CLT, but by itself is not sufficient for an order-p > 2 Gaussian
+approximation. Theorem 5.5 supplies such an order at each fixed momentum after reducing the
+step size according to (67); it does not upgrade an already selected L2 step. Alternatively, a verified
+samplewise common norm permits every finite anchor moment at the same certified step. “Strong
+Gaussian approximation” here refers to a coupling on an enriched space with the displayed uniform
+error in probability. We do not assert an almost-sure rate from the cited multivariate theorem.
+Theorem 6 of Chen and Wu [2016] already gives a scalar almost-sure o(n1/p ) approximation under
+its autoregressive lag conditions. In dimension one those conditions are satisfied by the finite-lag
+criterion (23); that scalar result is not a multivariate almost-sure theorem.
+Corollary 9.7 (Functional central limit theorem). Under the assumptions of Theorem 9.5, for
+every deterministic initialization,
+
+
+
+
+
+
+
+⌊nt⌋
+
+n−1/2
+
+X
+
+(Θk − θ∞ ) : 0 ≤ t ≤ 1
+
+n
+
+1/2
+
+o
+
+⇒ Σγ,β B(t) : 0 ≤ t ≤ 1
+
+(120)
+
+
+
+k=1
+
+in D([0, 1], Rd ), where B is standard d-dimensional Brownian motion.
+
+10
+
+Exact additive-quadratic theory
+
+The global contraction conditions are sufficient, not necessary. The classical linear-systems description of Nesterov on quadratics provides a benchmark for their conservatism; see Can et al.
+[2019], Assran and Rabbat [2020]. The calculations below are included as explicit benchmarks and
+inferential interpretations, not as new general AR(2) theory.
+Assume
+G(θ, Xk ) = H(θ − θ⋆ ) − ξk ,
+(121)
+where H = H T ≻ 0 and (ξk ) are i.i.d. For the mean and covariance statements we assume Eξk = 0
+and E |ξk |2 < ∞ with covariance Ω; the causal-stationarity statement below only needs a logarithmic
+moment. The subsequent stable-domain-of-attraction subsection replaces the finite-variance and
+centering assumptions explicitly. Let ek = Θk − θ⋆ . Then
+ek+1 = (Id − γH){(1 + β)ek − βek−1 } + γξk+1 .
+
+(122)
+
+Theorem 10.1 (Exact quadratic stability). Let 0 ≤ β < 1. The deterministic part of (122) is
+Schur stable if and only if
+2(1 + β)
+0<γ<
+.
+(123)
+(1 + 2β)λmax (H)
+Under (123) and E log(1 + |ξ0 |) < ∞, (122) has a unique causal strictly stationary solution. If
+E |ξ0 |p < ∞ for some p > 0, then the stationary solution has a finite pth moment and the recursion
+is pathwise geometrically contracting in an equivalent norm.
+30
+
+Proof. Diagonalize H = U diag(h1 , . . . , hd )U T . Each scalar eigenmode satisfies
+(h)
+
+(h)
+
+(h)
+
+(h)
+
+ek+1 = (1 + β)rh ek − βrh ek−1 + γξk+1 ,
+
+rh = 1 − γh.
+
+(124)
+
+The characteristic polynomial is
+λ2 − (1 + β)rh λ + βrh .
+
+(125)
+
+For a real quadratic polynomial λ2 − aλ + b, the Jury conditions are
+|b| < 1,
+
+1 − a + b > 0,
+
+1 + a + b > 0.
+
+Here they become
+|βrh | < 1,
+1 − rh = γh > 0,
+1 + (1 + 2β)rh > 0.
+The last inequality is γh < 2(1 + β)/(1 + 2β). On this interval, rh ∈ (−1/(1 + 2β), 1), so |βrh | < 1
+is automatic. Requiring the condition for every eigenvalue gives (123). Schur stability gives
+geometrically decaying moving-average coefficients. To justify convergence under the logarithmic
+P
+moment, for each a > 0, j≥1 P{log(1 + |ξ−j |) > aj} < ∞ by the integral tail test. Borel–Cantelli
+makes the innovations subexponential along the past, so the exponentially weighted series converges
+absolutely almost surely. A finite pth moment gives Lp convergence by Minkowski for p ≥ 1 and
+subadditivity for 0 < p < 1. Finally, the usual discrete Lyapunov series for the deterministic
+companion matrix gives an equivalent contraction norm. These arguments prove the stationary,
+moment, and contraction conclusions.
+Corollary 10.2 (Exact scalar stationary variance). In dimension one, let H = h > 0 and
+Var(ξk ) = σ 2 . Under (123),
+Var(Θ◦0 − θ⋆ ) =
+
+γσ 2 {1 + β(1 − γh)}
+.
+h{1 − β(1 − γh)}{1 + (1 + 2β)(1 − γh)}
+
+(126)
+
+Proof. Write r = 1 − γh, a = (1 + β)r, c = −βr, and q = γ 2 σ 2 . The scalar recursion is
+ek+1 = aek + cek−1 + γξk+1 . If v = Ee2k and r1 = E(ek ek−1 ), the Yule–Walker equations give
+r1 =
+
+a
+v
+1−c
+
+and
+v = a2 v + c2 v + 2acr1 + q.
+Solving,
+v=
+
+q(1 − c)
+.
+(1 + c){(1 − c)2 − a2 }
+
+(127)
+
+Substituting a, c, q and using 1 − r = γh reduces (127) to (126).
+Remark 10.3 (Small-step and high-momentum limits do not commute). For every fixed β < 1,
+
+31
+
+expansion of (126) gives
+γσ 2
+,
+2h(1 − β)
+
+Var(Θ◦0 − θ⋆ ) ∼
+
+γ ↓ 0.
+
+This confirms the γ/(1 − β) dependence of Theorem 8.1 in its small-step regime. It does not imply
+divergence as β ↑ 1 with γ fixed. For fixed 0 < γh < 4/3, the exact variance instead tends to
+σ 2 (2 − γh)
+.
+h2 (4 − 3γh)
+The latter is positive and finite, and tends to σ 2 /(2h2 ) when γ ↓ 0 afterwards. Reversing the two
+limits gives zero. Thus the small-step expansion is nonuniform near unit momentum; neither the
+explicit stationary bound nor the fixed-β expansion is asserted uniformly there.
+The stationary process has the matrix moving-average representation
+ek =
+
+∞
+X
+
+Bj ξk−j ,
+
+(128)
+
+j=0
+
+with transfer function
+h
+
+B(z) = γ Id − (1 + β)(Id − γH)z + β(Id − γH)z 2
+
+i−1
+
+.
+
+(129)
+
+Theorem 10.4 (Momentum-invariant long-run covariance). Under (123) and E |ξ0 |2 < ∞, the
+long-run covariance of the stationary quadratic Nesterov iterates is
+Σγ,β = H −1 ΩH −1 .
+
+(130)
+
+In particular, it is independent of the step size and momentum parameter throughout the stability
+region.
+Proof. For a stable linear process, the long-run covariance is the zero-frequency spectral matrix
+Σγ,β = B(1)ΩB(1)T .
+At z = 1,
+Id − (1 + β)(Id − γH) + β(Id − γH) = Id − (Id − γH)
+= γH.
+Hence B(1) = γ(γH)−1 = H −1 , proving (130).
+Remark 10.5 (Bias–variance interpretation). Momentum changes the transient roots and the onetime stationary variance (126), but it does not change the zero-frequency variance of the averaged
+quadratic process. Thus fixed-parameter Nesterov acceleration can trade faster forgetting against
+larger short-run fluctuations without improving the first-order asymptotic covariance of the full
+iterate average. This complements sample-complexity comparisons such as Ganesh et al. [2023].
+
+32
+
+10.1
+
+A stable limit under infinite-variance innovations
+
+Assume now that (ξk ) are i.i.d. and belong to the multivariate domain of attraction of an α-stable
+vector Sα , 0 < α < 2: for some an ↑ ∞ and centering bn when needed,
+a−1
+n
+
+n
+X
+
+!
+
+ξk − bn
+
+⇒ Sα .
+
+(131)
+
+k=1
+
+Theorem 10.6 (Exact quadratic stable limit). Under (123) and (131),
+a−1
+n
+
+( n
+X
+
+)
+
+(Θ◦k − θ⋆ ) − H −1 bn
+k=1
+
+⇒ H −1 Sα .
+
+(132)
+
+The same limit holds from every deterministic initial pair.
+Proof. Schur stability makes the coefficients in (128) geometrically summable and
+∞
+X
+
+Bj = B(1) = H −1 .
+
+j=0
+
+P
+
+P
+
+Let Cj = ℓ>j Bℓ and define the stationary series vk = j≥0 Cj ξk−j , which converges because (Cj )
+decays geometrically and regularly varying random vectors have a finite logarithmic moment. The
+Beveridge–Nelson identity is
+ek = H −1 ξk + vk−1 − vk .
+(133)
+Summing gives
+
+n
+X
+k=1
+
+ek = H −1
+
+n
+X
+
+ξk + v 0 − v n .
+
+k=1
+
+The stationary endpoint difference is tight, while an → ∞, so (v0 − vn )/an → 0 in probability.
+Equation (131) and Slutsky’s theorem prove (132). For deterministic initialization, the difference
+from a stationary orbit is the deterministic companion matrix to the kth power applied to the finite
+random initial discrepancy. Its absolute sum is finite almost surely by Schur stability, even when
+the stationary initial state has no first moment. Dividing this tight discrepancy by an transfers the
+limit.
+Remark 10.7 (What GMC alone does not imply). Fractional-moment GMC controls memory but
+does not itself imply regular variation. For a general nonlinear Nesterov recursion, a stable limit
+additionally requires joint regular variation, anti-clustering, and a negligible-small-jump condition
+for the stationary state; see Basrak and Segers [2009], Bartkiewicz et al. [2011], Basrak et al. [2012],
+Mikosch and Wintenberger [2014], Mirek [2011]. The quadratic theorem is useful because all these
+issues collapse to the innovation domain-of-attraction assumption through the exact linear filter.
+
+10.2
+
+Rigidity and an exact random-curvature benchmark
+
+The scalar examples below separate three questions: whether a particular metric contracts, whether
+a particular admissible recursion is mean-square stable, and whether all recursions obeying the
+assumptions are stable. These are not equivalent questions.
+
+33
+
+Proposition 10.8 (Rigidity when L2 = µ). Under Assumptions 2.1–2.2 at p = 2 with L2 = µ, for
+every deterministic pair θ, ϑ,
+G(θ, X) − G(ϑ, X) = µ(θ − ϑ)
+
+almost surely.
+
+If the sample maps are continuous, the identity holds simultaneously for every pair on an event of
+probability one. Thus G(θ, X) = µ(θ − θ⋆ ) + G(θ⋆ , X) on that event.
+Proof. Put v = θ − ϑ and H = G(θ, X) − G(ϑ, X). For v ̸= 0,
+µ|v|2 ≤ ⟨v, EH⟩ ≤ |v||EH| ≤ |v|∥H∥2 ≤ µ|v|2 .
+Equality throughout implies EH = µv and E|H − EH|2 = 0. A countable dense set and continuity
+give simultaneous validity. The case v = 0 is immediate.
+In particular, at µ = L2 the gap between (46) and the exact quadratic boundary is entirely
+a loss in the certificate, not a consequence of random curvature. At β = 0.9 and µ = L2 = 1,
+these boundaries are approximately 0.01163 and 1.35714, a ratio of 116.7; at β = 0.99 the ratio
+is approximately 1.31 × 104 . “Optimal” in Proposition 5.3 means only optimal for its fixed slow
+coordinate and its displayed scalar inequalities.
+For a genuinely random-curvature comparison, let
+G(θ, Xk ) = Ak (θ − θ⋆ ) − ξk ,
+
+EA2k = L2 ,
+
+EAk = µ > 0,
+
+(134)
+
+where (Ak , ξk ) are i.i.d., Eξk = 0, and the anchor has a finite second moment. The scalar position
+recursion is a finite-lag random-coefficient autoregression of the type in Example 7 of Chen and Wu
+[2016]:
+ek+1 = (1 − γAk+1 ){(1 + β)ek − βek−1 } + γξk+1 .
+Proposition 3.3 gives a sufficient condition (1 + 2β)∥1 − γA0 ∥p < 1 whenever the multiplier and
+anchor have the stated pth moments. The exact second-moment calculation below instead retains
+the signed covariance terms; its boundary is not asserted to follow from that coefficient-sum
+condition. Synchronous differences do not involve ξk . In dimension one, set
+t = 1 − µγ,
+
+v = 1 − 2µγ + L2 γ 2 .
+
+Their second-moment vector mk = (Ex2k , Exk xk−1 , Ex2k−1 )T obeys mk+1 = Tγ,β mk , where
+
+
+
+
+(1 + β)2 v −2β(1 + β)v β 2 v
+
+
+Tγ,β =  (1 + β)t
+−βt
+0 .
+1
+0
+0
+
+(135)
+
+Theorem 10.9 (Exact scalar multiplicative-curvature region). For 0 < β < 1, define
+c0 = 2µ(1 − β 2 ),
+c1 = 2β(1 + 2β)µ2 − (1 + β)L2 ,
+c2 = β(1 + 2β)µL2 ,
+
+34
+
+(136)
+
+Γsc (β) =
+
+c1 +
+
+q
+
+c21 + 4c2 c0
+
+2c2
+
+.
+
+(137)
+
+The scalar difference recursion is L2 GMC if and only if
+ρ(Tγ,β ) < 1
+
+⇐⇒
+
+0 < γ < Γsc (β).
+
+(138)
+
+For β = 0, the boundary is 2µ/L2 . When the boundary case β = 1 is considered solely for this
+scalar model, a nonempty mean-square stable interval exists exactly when L2 < 3µ2 , and it is
+0<γ<
+
+2(3µ2 − L2 )
+.
+3µL2
+
+(139)
+
+Proof. Independence of the current multiplier and the past gives (135). In covariance-matrix
+notation the same operator is C 7→ E[Aγ,β (Ak )CAγ,β (Ak )T ]. It preserves the cone of positive
+semidefinite matrices. Its powers decay geometrically if its spectral radius is below one. Conversely,
+GMC for every deterministic initial vector implies geometric decay on every rank-one covariance and
+hence on their linear span, the full space of symmetric matrices. This proves the first equivalence.
+Equivalently, when ρ(T ) < 1, the adjoint series
+P =
+
+∞
+X
+
+(T ∗ )j (I2 )
+
+j=0
+
+converges and satisfies E[AT P A] = P − I2 , giving a quadratic contraction norm.
+We verify the spectral-radius boundary explicitly. Direct expansion yields
+det(I3 − Tγ,β ) = γ(c0 + c1 γ − c2 γ 2 ).
+
+(140)
+
+At γ = 0, the eigenvalues are 1, β, β 2 . For β < 1, the simple eigenvalue at one has derivative
+−2µ/(1−β), as follows by differentiating f (λ, γ) = det(λI3 −Tγ,β ): at (λ, γ) = (1, 0), fγ = 2µ(1−β 2 )
+and fλ = (1 − β)(1 − β 2 ). The other two eigenvalues remain strictly inside the unit disk for small
+γ, so ρ(T ) < 1 for sufficiently small positive γ. A positive linear map on the positive-semidefinite
+cone has its spectral radius as a nonnegative real eigenvalue; a proof of this finite-dimensional fact
+is included in Lemma E.1. Therefore any first exit from ρ(T ) < 1 must satisfy det(I3 − T ) = 0.
+Since c0 , c2 > 0, the polynomial c0 + c1 γ − c2 γ 2 has exactly one positive zero, namely (137). There
+is no exit before it. Beyond it, the determinant is negative, whereas det(I3 − T ) > 0 for a real
+Schur-stable matrix: real eigenvalue factors are positive and nonreal factors occur in conjugate
+pairs. This proves (138). At β = 0, the only nonzero eigenvalue is v, giving the stated boundary.
+At β = 1,
+det(I3 − Tγ,1 ) = γ 2 {2(3µ2 − L2 ) − 3µL2 γ}.
+If L2 < 3µ2 and (139) holds, continuity from β < 1 gives ρ(Tγ,1 ) ≤ 1. The positive determinant
+and the cone Perron property exclude equality. Outside this interval the determinant is nonpositive,
+which precludes strict Schur stability. This also proves that no positive interval exists when
+L2 ≥ 3µ2 .
+
+35
+
+Corollary 10.10 (Three high-momentum regimes in the scalar model). As β ↑ 1,
+
+2(3µ2 − L2 )
+
+
+,
+
+
+2
+
+3µL
+
+ p
+2
+Γsc (β) ∼
+1 − β,
+
+3µ
+
+
+
+
+2µ
+
+
+(1 − β),
+
+L2 − 3µ2
+
+L2 < 3µ2 ,
+L2 = 3µ2 ,
+
+(141)
+
+L2 > 3µ2 .
+
+Proof. In (136), c0 ∼ 4µ(1 − β), c2 → 3µL2 , and c1 → 2(3µ2 − L2 ). For a positive limiting c1 , the
+positive root tends to c1 /c2 ; for a negative limiting
+c , it is asymptotic to c0 /(−c1 ). At L2 = 3µ2 ,
+p 1
+c1 = O(1 − β) and the root is asymptotic to c0 /c2 . These are exactly the three displayed
+expressions.
+The instance (134) saturates the two mean-only assumptions. Thus its stability region is a
+necessary upper envelope for any sufficient condition valid uniformly over that class. It is not
+proved to be the worst case,√and (137) is not a sufficient nonlinear or multivariate theorem. The
+exact transition is L/µ = 3, √
+rather than an approximate numerical threshold. The nonzero
+interval at β = 1 when L/µ < 3 reflects Nesterov’s look-ahead damping. Heavy ball at β = 1
+has deterministic companion determinant one, and even its mean recursion cannot be Schur stable;
+mean-square contraction would imply mean contraction, so it is impossible there.
+
+11
+
+Numerical illustrations and checked certificates
+
+The experiments distinguish a sufficient condition, an exact model-specific boundary, a numerically
+verified matrix certificate, and an observed Monte Carlo rate. These are different objects. The
+accompanying script uses NumPy, SciPy, and Matplotlib, with root seed 20260923, and saves the
+numerical values and full-precision matrices used below. No experiment is presented as a benchmark
+for large-scale neural-network training.
+
+11.1
+
+What is lost by the explicit metric?
+
+First set µ = L = h = 1. Proposition 10.8 shows that this is deterministic scalar curvature plus
+additive noise, not random curvature. The direct mean-square condition has boundary γ = 2(1 − β)
+for β < 1/2, whereas the explicit quadratic metric gives (46). The exact Schur boundary is
+2(1 + β)/(1 + 2β). A freely chosen single-mode Lyapunov matrix recovers every strictly stable point,
+by the discrete Lyapunov series. Thus the gap in Figure 1 is entirely a certificate loss. Optimizing
+a single weight with the slow coordinate fixed does not eliminate it.
+For genuinely random curvature, compare the exact scalar benchmark of Theorem 10.9 with
+the same sufficient bound, at µ = 1 and L = 1.5 or L = 3. Table 2 and Figures 2–3 quantify the
+difference. The scalar boundary is a necessary upper envelope for a universal mean-only theorem,
+not a sufficient region for the nonlinear class. The distinction matters: the small-L/µ scalar example
+has a nonvanishing limiting region at unit momentum, while the fixed-coordinate certificate always
+vanishes quadratically.
+
+36
+
+Deterministic curvature: μ = L = 1
+2.00
+
+Slow-coordinate sufficient bound
+Exact quadratic / optimized single-mode metric
+Direct Perron bound
+
+1.75
+
+Learning rate γ
+
+1.50
+1.25
+1.00
+0.75
+0.50
+0.25
+0.00
+0.0
+
+0.2
+
+0.4
+0.6
+Momentum β
+
+0.8
+
+1.0
+
+Figure 1: Deterministic curvature, µ = L = h = 1. The exact quadratic curve is also the supremum
+obtainable by a freely chosen single-mode quadratic norm. The much smaller slow-coordinate curve
+is not an intrinsic stability limit.
+
+Table 2: Exact scalar random-curvature boundaries versus the explicit slow-coordinate sufficient
+bound, µ = 1. Ratios compare model-specific stability with a universal sufficient certificate.
+L
+
+β
+
+Γsc
+
+ΓNAG
+
+Ratio
+
+1.5
+1.5
+1.5
+1.5
+1.5
+3
+3
+3
+3
+3
+
+0.50
+0.80
+0.90
+0.95
+0.99
+0.50
+0.80
+0.90
+0.95
+0.99
+
+0.566242
+0.404160
+0.334987
+0.289680
+0.239403
+0.119297
+0.055083
+0.029835
+0.015689
+0.003290
+
+0.222222
+0.024024
+0.005168
+0.001198
+0.000045
+0.055556
+0.006006
+0.001292
+0.000299
+0.000011
+
+2.5
+16.8
+64.8
+241.8
+5306.3
+2.1
+9.2
+23.1
+52.4
+291.7
+
+37
+
+Mean-only benchmark: μ = 1, L = 1.5
+10
+
+0
+
+Learning rate γ
+
+10−1
+
+10−2
+
+10−3
+
+10−4
+
+Exact scalar random-curvature boundary
+Slow-coordinate sufficient bound
+
+0.0
+
+0.2
+
+0.4
+0.6
+Momentum β
+
+0.8
+
+1.0
+
+Figure 2: Mean-only comparison for µ = 1, L = 1.5. The scalar exact boundary tends to 2/9 as
+β ↑ 1, whereas the explicit slow-coordinate bound tends to zero.
+
+Mean-only benchmark: μ = 1, L = 3.0
+
+Learning rate γ
+
+10−1
+
+10−2
+
+10−3
+
+10−4
+
+10
+
+Exact scalar random-curvature boundary
+Slow-coordinate sufficient bound
+
+−5
+
+0.0
+
+0.2
+
+0.4
+0.6
+Momentum β
+
+0.8
+
+1.0
+
+Figure 3: Mean-only comparison for µ = 1, L = 3. The exact scalar boundary decays linearly in
+1 − β, not quadratically. No sufficiency claim for general nonlinear models is made for the upper
+curve.
+
+38
+
+11.2
+
+Endpoint and mean-only quadratic certificates
+
+For the samplewise sectors [1, 1.5] and [1, 3], we optimize a trace-one 2 × 2 matrix in the endpoint
+inequalities of Theorem 7.3. The code maximizes a common eigenvalue slack using SLSQP, then
+independently recomputes all eigenvalues of the candidate matrix and residuals. Only positiveslack candidates are reported as certificates. This is a small semidefinite feasibility problem
+mathematically; the numerical implementation does not require a dedicated semidefinite solver.
+Failure of the search is not a proof of infeasibility, and a reported upper edge is not proved globally
+optimal.
+The search locates a strictly verified step approximately 0.923076 for [1, 1.5], β = 0.8, compared
+with the per-mode Schur upper bound 0.923077 and the explicit bound 0.024024. For [1, 3], β = 0.9,
+it locates approximately 0.434862, compared with 0.452381 and 0.001292. These improvements are
+factors of approximately 38 and 337 over the explicit sufficient steps. The per-mode upper bound
+is necessary for a common quadratic certificate; it is not by itself sufficient under time-varying
+curvature.
+Samplewise sector [1, 1.5]
+100
+
+Learning rate γ
+
+10−1
+
+10−2
+
+10−3
+
+Largest endpoint-LMI step located (verified)
+Slow-coordinate sufficient bound
+Per-mode Schur upper bound
+
+10−4
+
+0.0
+
+0.2
+
+0.4
+0.6
+Momentum β
+
+0.8
+
+1.0
+
+Figure 4: Samplewise sector [1, 1.5]. Dots are the largest strictly verified steps located by the
+specified grid and local refinement; connecting lines are visual guides, not certification of every
+intervening parameter value. The upper curve is the per-mode Schur bound.
+For reproducibility, the following rounded matrices satisfy the endpoint inequalities with the
+displayed squared factor ϱ, in the two-iterate coordinates (xk , xk−1 ). Full precision is in the
+numerical output:
+(β, γ, [µs , Ls ], ϱ) = (0.8, 0.9, [1, 1.5], 0.87),
+!
+
+P0 =
+
+0.90771236 −0.25957077
+,
+−0.25957077 0.09228764
+
+39
+
+(142)
+
+Samplewise sector [1, 3]
+100
+
+Learning rate γ
+
+10−1
+
+10−2
+
+10−3
+
+10−4
+Largest endpoint-LMI step located (verified)
+Slow-coordinate sufficient bound
+Per-mode Schur upper bound
+
+10−5
+0.0
+
+0.2
+
+0.4
+0.6
+Momentum β
+
+0.8
+
+1.0
+
+Figure 5: Samplewise sector [1, 3]. The optimized common metric substantially improves the fixed
+slow-coordinate metric. These dots do not assert that every smaller step is feasible for a common
+quadratic norm; no monotonicity of feasible steps is assumed.
+(β, γ, [µs , Ls ], ϱ) = (0.9, 0.42, [1, 3], 0.97),
+!
+
+0.75669343 −0.25348634
+.
+−0.25348634 0.24330657
+
+P0 =
+
+(143)
+
+The minimum of the eigenvalues of P0 and both endpoint residuals ϱP0 − A(h)T P0 A(h) exceeds
+0.0026 and 0.0040, respectively; the rounding does not consume these margins. The accompanying
+symbolic-check script treats these printed decimals as exact rational numbers and verifies positive
+leading principal minors of P0 and both residuals. Thus these two displayed certificates do not rely
+on a solver status or on floating-point eigenvalue signs.
+The mean-only S-procedure is different because it does not assume a positive samplewise sector.
+At (µ, L, β, γ) = (1, 1.5, 0.8, 0.03), a trace-one certificate at ϱ = 1 is
+!
+
+P =
+
+0.09779322 0.11092930
+,
+0.11092930 0.90220678
+
+λ1 = 0.03246927,
+
+λ2 = 0.00787110.
+
+The positive eigenvalue slack at ϱ = 1 exceeds 0.0018, including after rounding. More strongly,
+the symbolic-check script verifies positive leading principal minors of the negative 3 × 3 residual
+using the printed rational decimals at ϱ = 0.999. Theorem 7.5 therefore gives the explicit squared
+factor 0.999; this step is larger than 0.024024. This is an exhibited improvement, not a claim that
+the general mean-only LMI reaches the scalar upper envelope or attains optimal high-momentum
+scaling.
+An additional caution emerged from the parameter search. For β = 0.99 and sector [1, 3],
+positive certificates are found near both γ = 10−4 and γ = 0.3, while the implementation does
+
+40
+
+not certify several intermediate steps. Accordingly the search scans the step range before local
+refinement rather than assuming monotone feasibility in γ. The negative searches do not prove a
+gap and do not justify interpreting the plotted largest-found steps as certificates of all smaller steps.
+
+11.3
+
+Certified and observed forgetting in a nonlinear sector model
+
+Consider
+G(θ, ξ) = θ + 12 tanh θ + ξ,
+
+(144)
+
+with i.i.d. Student-t3 innovations. The sample Jacobian is deterministic and lies in [1, 1.5]. Thus this
+experiment exercises the samplewise-sector theory, not the extra scope of the mean-only theorem.
+We use β = 0.8 and compare the initial pair (10, 10) with (0, 0) using shared innovations in each of
+1800 independent replications.
+At γ = 0.015, the explicit slow-coordinate energy has certified squared factor 0.9979116. An
+endpoint certificate improves this to 0.8252862 in its own equivalent norm. A log-linear fit of the
+observed Euclidean squared separation over iterations 50–200 gives 0.78156 per step. Figure 6
+compares each normalized metric with its own bound; it does not compare an unadjusted Euclidean
+distance with a bound stated in another norm. The explicit rate is conservative even well inside its
+stable region.
+Nonlinear sector model: β = 0.8, γ = 0.015
+
+Normalized squared separation
+
+10−2
+10−6
+10−10
+10−14
+10−18
+10−22
+10−26
+
+Observed mean squared LMI-norm separation
+Verified endpoint bound (0.8253)k
+
+10−30
+
+Observed slow-metric energy (normalized)
+Slow-metric bound (0.99791)k
+
+10
+
+−34
+
+0
+
+100
+
+200
+
+300
+
+400
+
+500
+
+Iteration k
+
+Figure 6: Nonlinear model, β = 0.8, γ = 0.015. Each observed squared metric is normalized by its
+initial value and compared with the corresponding certified factor. Late flattening near machine
+precision is floating-point round-off, not a nonzero mathematical coupling error.
+The same model is also run at γ = 0.9, justified by the verified endpoint matrix (142), far beyond
+the slow-coordinate interval. Its computed worst endpoint squared factor is 0.8665990 < 0.87.
+Figure 7 shows synchronous forgetting at this larger step. Trajectories eventually coalesce in
+floating-point arithmetic; no observed asymptotic slope is fitted after that event. The experiment
+41
+
+demonstrates applicability of the improved certificate, not optimality of γ = 0.9 for inference or
+optimization.
+Nonlinear sector model: β = 0.8, γ = 0.9
+Observed mean squared LMI-norm separation
+
+Normalized squared separation
+
+10−2
+
+Verified endpoint bound (0.8666)k
+
+10−6
+10−10
+10−14
+10−18
+10−22
+10−26
+10−30
+10−34
+
+0
+
+100
+
+200
+
+300
+
+400
+
+500
+
+Iteration k
+
+Figure 7: The same nonlinear sector model at γ = 0.9, certified by the endpoint LMI rather than the
+explicit slow-coordinate bound. Values below the plotting range or equal to zero after floating-point
+coalescence are not used to estimate a decay rate.
+
+11.4
+
+A genuinely mean-only random-curvature experiment
+
+√
+Let Ak = 1 + 1.25 εk , where εk is symmetric on {−1, 1}. Then EAk = 1, EA2k = 2.25, and the
+two sample slopes are approximately −0.1180 and 2.1180. Thus the mean-only assumptions hold
+with (µ, L2 ) = (1, 1.5), but no positive samplewise curvature lower bound holds. Set β = 0.8,
+γ = 0.015 and start the synchronous two-iterate difference at (1, 1). Additive innovations cancel in
+this difference recursion and need not be simulated.
+We compare 60000 Monte Carlo difference trajectories with the exact second-moment map (135).
+Its spectral radius is 0.8258465, compared with the explicit theorem’s squared factor 0.9979116.
+Figure 8 shows both the substantial rate conservatism and the agreement of the finite-sample
+moment estimate with the exact recursion over most of the range. Very small late moments are
+sensitive to rare multiplicative paths, so empirical agreement is not asserted at arbitrary relative
+precision.
+
+42
+
+Normalized expected Lyapunov energy
+
+Random curvature: μ = 1, L = 1.5, β = 0.8, γ = 0.015
+10−3
+10−9
+10−15
+10−21
+10−27
+10−33
+Monte Carlo synchronous moment
+Exact second-moment recursion
+Slow-coordinate theorem bound
+
+10−39
+
+0
+
+100
+
+200
+
+300
+
+400
+
+500
+
+Iteration k
+
+Figure 8: Mean-only example with a negative sample slope of positive probability. The exact
+second-moment recursion is available independently of Monte Carlo sampling and gives a modelspecific benchmark for the theorem’s bound.
+
+11.5
+
+Fractional moments with infinite-variance innovations
+
+Use (144) with symmetric Pareto innovations satisfying P(|ξ| > x) = x−1.5 for x ≥ 1. They have
+mean zero and a finite 1.4th moment, but infinite variance. We choose p = 1.4, β = 0.1, γ = 0.003
+and use 6000 independent shared-noise pairs initialized at (10, 10) and (0, 0). The direct Perron
+calculation gives
+rγ,β,p = 0.9980599484,
+ηγ,β,p = 0.0111351141.
+The empirical product distance ∥yk ∥1.4 + η∥sk ∥1.4 and its theoretical upper bound are shown in
+Figure 9. This experiment checks the direct fractional-moment theorem at a permitted small
+momentum. It does not numerically validate the tiny large-momentum interval of Theorem 5.5;
+that theorem is established by its proof and algebraic checks, not by extrapolating this experiment.
+
+43
+
+Symmetric Pareto noise: α = 1.5, p = 1.4, β = 0.1
+Normalized product moment distance
+
+Empirical product L 1.4 distance
+Perron upper bound (0.998060)k
+
+10−1
+
+10−3
+
+10−5
+
+10−7
+
+10−9
+
+0
+
+1000
+
+2000
+
+3000
+
+4000
+
+5000
+
+Iteration k
+
+Figure 9: Fractional-moment synchronous coupling under infinite-variance Pareto noise. The finite
+pth moment is p = 1.4 < 1.5; no variance estimate is used in the displayed product distance.
+
+11.6
+
+The full-orbit central limit theorem from separated initial pairs
+
+For the scalar additive quadratic model take h = 1, γ = 0.4, β = 0.9, and independent Rademacher
+innovations ξk ∈ {−1, 1}. Its long-run variance is exactly one. Across 3000 independent streams,
+√
+compute n Θ̄n with n = 40000 for initial pairs (−30, −30), (0, 0) and (30, 30), retaining every
+iterate in the average. The three starts share a stream within a replication; different replications
+are independent. For efficiency the code adds the exact homogeneous transient to the zero-start
+orbit, which is algebraically identical to running three separate linear recursions.
+Table 3: Full-orbit quadratic CLT experiment: n = 40000, 3000 replications, and known long-run
+variance one. Coverage uses ±z0.975 on the standardized statistic.
+Initial pair
+
+Mean
+
+Standard deviation
+
+Exact initial shift
+
+Coverage
+
+(−30, −30)
+(0, 0)
+(30, 30)
+
+-0.0165
+0.0060
+0.0285
+
+1.0080
+1.0080
+1.0080
+
+-0.0225
+0.0000
+0.0225
+
+0.9463
+0.9483
+0.9477
+
+Figure 10 and Table 3 show the normal approximation and the small remaining deterministic
+shifts, whose exact standardized values are −0.0225, 0, and 0.0225. This illustrates initialization
+robustness without deleting burn-in. The coverage calculation uses the known asymptotic long-run
+variance, not an estimated standard error; it is not a validation of a new confidence-interval
+estimator.
+
+44
+
+Full-orbit CLT, without burn-in deletion
+3
+
+Initial pair (-30.0, -30.0)
+Initial pair (0.0, 0.0)
+Initial pair (30.0, 30.0)
+Standard normal quantiles
+
+Quantile of √ n Θn
+
+2
+
+1
+
+0
+
+−1
+
+−2
+
+−3
+
+−3
+
+−2
+
+−1
+0
+1
+Standard normal quantile
+
+2
+
+3
+
+Figure 10: Normal quantile comparison for full-orbit averages from three separated initial pairs.
+The innovations are non-Gaussian; the normal comparison concerns the iterate average. No initial
+iterates are discarded.
+
+11.7
+
+Marginal variance versus long-run variance
+
+Take h = σ = 1, γ = 0.4 and Gaussian additive innovations. For each of six momentum values, use
+12 independent runs of 400000 retained observations following 5000 burn-in steps. The marginal
+variance is estimated by the usual sample variance. The long-run variance is estimated by 1000 times
+the sample variance of 400 nonoverlapping batch means; standard errors across the 12 independent
+runs describe Monte Carlo variation. Burn-in deletion in this stationary-moment experiment is
+separate from the full-orbit CLT experiment above.
+Table 4: Quadratic marginal and long-run variance estimates. Parentheses contain Monte Carlo
+standard errors across 12 independent runs; the exact long-run variance equals one.
+β
+
+Exact marginal variance
+
+Estimated marginal variance
+
+Estimated long-run variance
+
+0.00
+0.30
+0.50
+0.70
+0.90
+0.95
+
+0.25000
+0.29368
+0.33766
+0.40136
+0.49968
+0.53302
+
+0.24997 (0.00029)
+0.29371 (0.00028)
+0.33746 (0.00046)
+0.40157 (0.00033)
+0.50043 (0.00066)
+0.53283 (0.00047)
+
+0.9931 (0.0163)
+1.0110 (0.0220)
+1.0196 (0.0199)
+1.0003 (0.0141)
+1.0475 (0.0172)
+0.9540 (0.0187)
+
+Figure 11 reproduces the increase in marginal variance, while Figure 12 displays the very
+different behavior of the long-run variance, whose population value is one for every displayed
+45
+
+momentum. Empirical long-run estimates deviate by a few percent owing to Monte Carlo variation
+and finite-batch effects; the error bars quantify sampling variability across runs, not all sources of
+estimator bias. We do not require every bar to cover the exact value. The contrast illustrates the
+zero-frequency statement of Theorem 10.4, rather than claiming that momentum leaves the full
+spectrum unchanged. Recursive alternatives for long-run variance estimation are developed by Wu
+[2009], Zhu et al. [2023].
+Marginal stationary variance (h = σ = 1, γ = 0.4)
+0.55
+
+Exact formula
+Monte Carlo mean and 1.96 SE
+
+0.50
+
+Variance
+
+0.45
+
+0.40
+
+0.35
+
+0.30
+
+0.25
+0.0
+
+0.2
+
+0.4
+0.6
+Momentum β
+
+0.8
+
+1.0
+
+Figure 11: Marginal stationary variance for the additive quadratic model: exact formula and Monte
+Carlo means with 1.96 standard errors across independent runs.
+
+46
+
+Long-run variance of iterate averages (h = σ = 1, γ = 0.4)
+Exact formula
+Monte Carlo mean and 1.96 SE
+
+1.075
+
+Long-run variance
+
+1.050
+1.025
+1.000
+0.975
+0.950
+0.925
+0.0
+
+0.2
+
+0.4
+0.6
+Momentum β
+
+0.8
+
+1.0
+
+Figure 12: Long-run variance for the same parameters, estimated by nonoverlapping batch means.
+The exact value is one for every momentum, although the marginal variance in Figure 11 changes
+substantially.
+
+12
+
+Discussion and extensions
+
+The theory separates moment assumptions, momentum parameters, and the information available
+about curvature. The direct Perron theorem has a restrictive momentum range, but provides a
+simple finite-p criterion. The explicit quadratic theorem covers every fixed momentum in mean
+square, with a conservative step interval. The power-Lyapunov theorem supplies finite-p contraction
+for arbitrary fixed momentum without adding a second moment when p < 2, but its quantitative
+interval can be very small. General quadratic certificates improve some of these ranges; under
+samplewise sectors, verified endpoint matrices can make the difference particularly large. No
+sufficient certificate is identified with the true nonlinear stability boundary.
+The exact scalar random-curvature calculation
+helps distinguish certificate loss from genuine
+√
+instability. Its phase transition at L2 /µ = 3 and its constant, square-root, and linear highmomentum scales are properties of that admissible scalar model. They are necessary benchmarks
+for a universal theorem, not a solution of the worst-case nonlinear or multivariate stability problem.
+In particular, the favorable scalar behavior at β = 1 does not extend the general GMC theorems to
+unit momentum.
+The statistical results use the following established mechanism, developed for nonlinear autoregressions by Chen and Wu [2016], after the algorithm-specific contraction has been verified:
+GMC =⇒ causal stationarity and physical dependence =⇒ limit theory for the observed orbit.
+The central limit theorem requires a second-moment contraction. The sharper Gaussian coupling
+requires the stated higher moment and its own contraction condition. These conclusions center at
+the invariant mean, which need not equal the optimizer for a fixed nonzero step. They concern
+initialization robustness, not a conditional limit theorem given an arbitrary random environment.
+47
+
+Several questions remain quantitatively important. Useful all-momentum regions under only a
+fractional moment would improve on the existence interval of Theorem 5.5. Optimizing a general
+mean-only metric, richer quadratic constraints, or multistep contraction may improve the highmomentum scaling. A look-ahead coefficient ν ∈ [0, 1] interpolates between heavy ball and Nesterov
+through
+Yk = Θk + νβ(Θk − Θk−1 ),
+
+Θk+1 = Θk + β(Θk − Θk−1 ) − γG(Yk , Xk+1 );
+
+its optimal certificates need not interpolate linearly. Parameter-derivative processes and invariantbias expansions could support Richardson–Romberg corrections, complementing stochastic modifiedequation and continuous-time analyses [Li et al., 2019, Sirignano and Spiliopoulos, 2020, Liu et al.,
+2021, Jin et al., 2025]. Online covariance estimation is another natural application of the dependence
+bounds [Wu, 2009, Zhu et al., 2023]. Proximal or projected recursions would require checking
+nonexpansiveness in the augmented contraction metric, which is not automatic from Euclidean
+nonexpansiveness. Nonconvex extensions would need additional recurrence and communication
+assumptions before global uniqueness could be asserted; see related work on benign nonconvex
+acceleration [Gupta and Wojtowytsch, 2024].
+Finally, the exact quadratic calculations distinguish transient acceleration from first-order
+statistical efficiency. Momentum changes the transient roots, marginal variance, and nonzerofrequency spectrum, but the long-run covariance of the full average remains H −1 ΩH −1 . This
+distinction, together with the nonuniformity of the small-step expansion near unit momentum, is
+essential when selecting momentum for online inference.
+
+48
+
+A
+
+Power inequalities and proof of Proposition 2.3
+
+For completeness, we reproduce the analytic inequalities underlying the ordinary-SGD module.
+They are the part of the GMC argument that permits noninteger p and infinite variance.
+Lemma A.1 (Euclidean power remainders). For x, y ∈ Rd :
+(i) if p ≥ 2,
+|x + y|p − |x|p − p |x|p−2 ⟨x, y⟩ ≤ (|x| + |y|)p − |x|p − p |x|p−1 |y| ;
+
+(145)
+
+|x + y|p ≤ |x|p + p |x|p−2 ⟨x, y⟩ + 22−p |y|p .
+
+(146)
+
+(ii) if 1 < p < 2,
+
+Proof. For p ≥ 2, rotate coordinates so that x = δe1 and decompose y = aδe1 + be2 . With R = |y|
+and aδ = Ru, u ∈ [−1, 1], the centered remainder equals
+f (u) = (δ 2 + 2δRu + R2 )p/2 − δ p − pδ p−1 Ru.
+Differentiation shows that f decreases and then increases, and its largest absolute value on [−1, 1]
+is attained at u = 1. This gives (145).
+For 1 < p < 2, after dividing by |y|p when x, y ̸= 0, put ω = |x| / |y| and ρ = ⟨x, y⟩ /(|x| |y|).
+The normalized remainder is
+ψ(ω, ρ) = (ω 2 + 1 + 2ωρ)p/2 − ω p − pω p−1 ρ.
+Maximizing over ρ ∈ [−1, 1] gives either the interior point ρ = −1/(2ω) or the endpoint ρ = −1.
+If ω ≥ 1/2, the interior maximum is (p/2)ω p−2 ≤ p21−p ≤ 22−p . If 0 < ω < 1/2, the maximum is
+(1 − ω)p − ω p + pω p−1 , bounded by 22−p using Proposition 1.8 of Pinelis [2015]. The constant 22−p
+is a convenient valid upper bound, not the best constant for a fixed p. Multiplying back by |y|p
+proves (146).
+Proof of Proposition 2.3. Fix θ, ϑ, set
+x = θ − ϑ,
+
+y = −γ{G(θ, X0 ) − G(ϑ, X0 )}.
+
+When p ≥ 2, first justify the scalar expected-remainder step. For fixed a ≥ 0, put
+ϕa (t) = (a + t1/p )p − ap − pap−1 t1/p ,
+
+t ≥ 0.
+
+For t > 0, writing u = t1/p gives ϕ′a (t) = (1 + a/u)p−1 − (a/u)p−1 . As u increases this derivative
+decreases: the function r 7→ (1 + r)p−1 − rp−1 is nondecreasing for p ≥ 2. Thus ϕa is concave,
+extends continuously at zero, and Jensen’s inequality yields
+E{(a + |y|)p − ap − pap−1 |y|} ≤ (a + ∥y∥p )p − ap − pap−1 ∥y∥p .
+
+(147)
+
+(The case a = 0 is linear.) This is the required justification; it is not obtained by simply substituting
+an Lp norm in the negative linear term. Lemma A.1(i), mean monotonicity, and (147) now give
+E |x + y|p ≤ |x|p − pµγ |x|p
+49
+
++ E(|x| + |y|)p − |x|p − p |x|p−1 E |y|
+≤ {(1 + γLp )p − pγLp − pµγ} |x|p .
+For 1 < p < 2, Lemma A.1(ii) yields
+E |x + y|p ≤ |x|p − pµγ |x|p + 22−p γ p Lpp |x|p .
+Taking pth roots gives (12) with (9). The step-size characterizations follow by elementary monotonicity of the right-hand sides.
+
+B
+
+Additional details for the iterated-random-function construction
+
+This appendix records a general lemma used implicitly in the main proofs.
+Lemma B.1 (Backward construction in a product Lp metric). Let ΦX : E → E be an i.i.d. random
+recursion on a finite-dimensional normed space. Suppose there is a complete metric Dp on Lp (E),
+equivalent to the componentwise Lp norm, and an r < 1 such that for any past-measurable U, V
+independent of a fresh X,
+Dp {ΦX (U ), ΦX (V )} ≤ rDp (U, V ).
+(148)
+If Dp (ΦX (z0 ), z0 ) < ∞ for one deterministic anchor z0 , then there is a unique causal stationary
+solution with finite pth moment, and forward synchronous coupling decays at rate rk .
+Proof. Let
+Bn (z0 ) = ΦX0 ◦ ΦX−1 ◦ · · · ◦ ΦX−n+1 (z0 ).
+The first n maps in Bn+1 and Bn are common, so (148) gives
+Dp {Bn+1 (z0 ), Bn (z0 )} ≤ rn Dp {ΦX−n (z0 ), z0 }.
+The right-hand side has constant finite expectation and is summable in n. Hence Bn (z0 ) is Cauchy
+in Lp and converges to a causal limit Z0◦ . Shift covariance gives a stationary sequence satisfying
+the recursion. Starting the backward composition from any other deterministic point changes the
+result by at most rn times the initial distance, so the limit is anchor-independent. If Z ◦ and Ze ◦ are
+two stationary solutions under common innovations, then
+◦
+◦
+Dp (Z0◦ , Ze0◦ ) ≤ rn Dp (Z−n
+, Ze−n
+) = rn Dp (Z0◦ , Ze0◦ ),
+
+forcing equality to zero. The forward bound follows by iterating (148).
+
+C
+
+Algebraic verification of the all-β energy
+
+For reference, we collect the exact transformations behind Theorem 5.1. From (19),
+uk+1 = xk+1 +
+
+β
+sk+1
+dβ
+
+= xk + βsk − γhk+1 +
+
+50
+
+β
+(βsk − γhk+1 )
+dβ
+
+= xk +
+
+β
+γ
+sk − hk+1 .
+dβ
+dβ
+
+Also
+uk = xk +
+
+β
+β2
+sk = yk + sk .
+dβ
+dβ
+
+For arbitrary a > 0,
+Vk+1 (a) − Vk (a) = −
+
+2γ
+⟨uk , hk+1 ⟩ − 2aβγ ⟨sk , hk+1 ⟩
+dβ
+
+2
+2
+2
++ γ 2 (d−2
+β + a) |hk+1 | − a(1 − β ) |sk | .
+
+All coefficients in Theorem 5.1 and Proposition 5.3 follow by taking conditional expectations,
+inserting u = y + β 2 s/dβ , and using (55)–(57).
+
+D
+
+Further quadratic formulas
+
+For the scalar model, the lag-one correlation is
+(1 + β)(1 − γh)
+Cov(ek , ek−1 )
+=
+.
+Var(ek )
+1 + β(1 − γh)
+
+(149)
+
+This follows from r1 = av/(1 − c) in the proof of Corollary 10.2. The spectral density is
+fe (ω) =
+
+−2
+γ 2σ2
+1 − (1 + β)(1 − γh)e−iω + β(1 − γh)e−2iω
+.
+2π
+
+(150)
+
+At frequency zero, 2πfe (0) = σ 2 /h2 , in agreement with Theorem 10.4. At nonzero frequencies, both
+γ and β alter the spectrum; the invariance is specifically a zero-frequency statement relevant to full
+iterate averaging.
+
+E
+
+A positivity fact for the covariance operator
+
+Lemma E.1 (Spectral radius of a positive covariance operator). Let T be a linear map on the real
+symmetric m × m matrices such that C ⪰ 0 implies T (C) ⪰ 0. Its spectral radius is a nonnegative
+real eigenvalue with a nonzero positive-semidefinite eigenmatrix.
+Proof. For ϵ > 0, put Tϵ (C) = T (C) + ϵ tr(C)Im . This maps every nonzero positive-semidefinite
+matrix to a positive-definite matrix. On the compact convex set {C ⪰ 0 : tr C = 1}, the continuous
+map
+Tϵ (C)
+C 7−→
+tr{Tϵ (C)}
+has a fixed point by the finite-dimensional fixed-point theorem. Thus there are Pϵ ≻ 0, tr Pϵ = 1, and
+λϵ > 0 with Tϵ (Pϵ ) = λϵ Pϵ . For every symmetric C there is a finite aC such that −aC Pϵ ⪯ C ⪯ aC Pϵ .
+Positivity and iteration give
+−aC λnϵ Pϵ ⪯ Tϵn (C) ⪯ aC λnϵ Pϵ .
+
+51
+
+Applying this to a finite basis bounds the operator norm of Tϵn by a fixed constant times λnϵ .
+Hence ρ(Tϵ ) ≤ λϵ , and the reverse inequality follows from the eigenmatrix. Along a sequence
+ϵ ↓ 0, compactness gives a limit P ⪰ 0 with tr P = 1. Continuity of the spectral radius for
+finite-dimensional matrices and of the map gives T (P ) = ρ(T )P . This proves the claim, including
+the case of zero spectral radius.
+
+References
+Assyr Abdulle, Gilles Vilmart, and Konstantinos C. Zygalakis. High Order Numerical Approximation
+of the Invariant Measure of Ergodic SDEs. SIAM Journal on Numerical Analysis, 52(4):1600–1622,
+2014.
+Sunyoung An and Xiaoming Huo. A Polyak–Ruppert Central Limit Theorem for SA-Adam with
+Momentum and Non-Convergent Adaptive Preconditioning. arXiv preprint arXiv:2606.17364,
+2026.
+Mahmoud Assran and Michael Rabbat. On the Convergence of Nesterov’s Accelerated Gradient
+Method in Stochastic Settings. In Proceedings of the 37th International Conference on Machine
+Learning, volume 119 of Proceedings of Machine Learning Research, pages 410–420, 2020.
+Amit Attia and Tomer Koren. Algorithmic Instabilities of Accelerated Gradient Descent. In
+Advances in Neural Information Processing Systems, volume 34, pages 1204–1214, 2021.
+Necdet Serhat Aybat, Alireza Fallah, Mert Gürbüzbalaban, and Asuman Ozdaglar. A Universally
+Optimal Multistage Accelerated Stochastic Gradient Method. In Advances in Neural Information
+Processing Systems, volume 32, pages 8523–8534, 2019.
+Necdet Serhat Aybat, Alireza Fallah, Mert Gürbüzbalaban, and Asuman Ozdaglar. Robust
+Accelerated Gradient Methods for Smooth Strongly Convex Functions. SIAM Journal on
+Optimization, 30(1):717–751, 2020.
+Francis Bach. Adaptivity of Averaged Stochastic Gradient Descent to Local Strong Convexity for
+Logistic Regression. Journal of Machine Learning Research, 15:595–627, 2014.
+Anas Barakat, Pascal Bianchi, Walid Hachem, and Sholom Schechtman. Stochastic Optimization
+with Momentum: Convergence, Fluctuations, and Traps Avoidance. Electronic Journal of
+Statistics, 15(2):3892–3947, 2021.
+Michael F. Barnsley, John H. Elton, and Douglas P. Hardin. Recurrent Iterated Function Systems.
+Constructive Approximation, 5:3–31, 1989.
+Katarzyna Bartkiewicz, Adam Jakubowski, Thomas Mikosch, and Olivier Wintenberger. Stable
+Limits for Sums of Dependent Infinite Variance Random Variables. Probability Theory and
+Related Fields, 150(3–4):337–372, 2011. doi: 10.1007/s00440-010-0276-9.
+Bojan Basrak and Johan Segers. Regularly Varying Multivariate Time Series. Stochastic Processes
+and their Applications, 119(4):1055–1080, 2009.
+Bojan Basrak, Danijel Krizmanić, and Johan Segers. A Functional Limit Theorem for Dependent
+Sequences with Infinite Variance Stable Limits. Annals of Probability, 40(5):2008–2033, 2012.
+doi: 10.1214/11-AOP669.
+52
+
+István Berkes, Weidong Liu, and Wei Biao Wu. Komlós–Major–Tusnády Approximation under
+Dependence. Annals of Probability, 42(2):794–817, 2014.
+Jose Blanchet, Aleksandar Mijatović, and Wenhao Yang. Limit Theorems for Stochastic Gradient
+Descent with Infinite Variance. arXiv preprint arXiv:2410.16340, 2025.
+Jose Blanchet, Peter Glynn, and Wenhao Yang. Statistical Inference for Stochastic Gradient
+Descent: Beyond Finite Variance. arXiv preprint arXiv:2605.26000, 2026.
+Léon Bottou, Frank E. Curtis, and Jorge Nocedal. Optimization Methods for Large-Scale Machine
+Learning. SIAM Review, 60(2):223–311, 2018.
+Stephen Boyd, Laurent El Ghaoui, Eric Feron, and Venkataramanan Balakrishnan. Linear Matrix
+Inequalities in System and Control Theory, volume 15 of Studies in Applied Mathematics. SIAM,
+1994. URL https://web.stanford.edu/~boyd/lmibook/.
+Dariusz Buraczewski, Ewa Damek, and Mariusz Mirek. Asymptotics of Stationary Solutions of
+Multivariate Stochastic Recursions with Heavy Tailed Inputs and Related Limit Theorems.
+Stochastic Processes and their Applications, 122(1):42–67, 2012.
+Bugra Can, Mert Gürbüzbalaban, and Lingjiong Zhu. Accelerated Linear Convergence of Stochastic
+Momentum Methods in Wasserstein Distances. In Proceedings of the 36th International Conference
+on Machine Learning, volume 97 of Proceedings of Machine Learning Research, pages 891–901,
+2019.
+Likai Chen and Wei Biao Wu. Stability and Asymptotics for Autoregressive Processes. Electronic
+Journal of Statistics, 10(2):3723–3751, 2016. doi: 10.1214/16-EJS1213.
+Xi Chen, Jason D. Lee, Xin T. Tong, and Yichen Zhang. Statistical Inference for Model Parameters
+in Stochastic Gradient Descent. Annals of Statistics, 48(1):251–273, 2020.
+Zaiwei Chen, Shancong Mou, and Siva Theja Maguluri. Stationary Behavior of Constant Stepsize SGD Type Algorithms: An Asymptotic Characterization. Proceedings of the ACM on
+Measurement and Analysis of Computing Systems, 6(1):1–24, 2022. doi: 10.1145/3508039.
+Michael Cohen, Jelena Diakonikolas, and Lorenzo Orecchia. On Acceleration with Noise-Corrupted
+Gradients. In Proceedings of the 35th International Conference on Machine Learning, volume 80
+of Proceedings of Machine Learning Research, pages 1019–1028, 2018.
+Christophe Cuny and Florence Merlevède. On Martingale Approximations and the Quenched Weak
+Invariance Principle. Annals of Probability, 42(2):760–793, 2014.
+Ewa Damek and Sebastian Mentemeier. Analysing Heavy-Tail Properties of Stochastic Gradient
+Descent by Means of Stochastic Recurrence Equations. Journal of Applied Probability, 63(2):
+459–483, 2026. doi: 10.1017/jpr.2025.10036.
+Thanh Dang, Melih Barsbey, A. K. M. Rokonuzzaman Sonet, Mert Gürbüzbalaban, Umut Simsekli,
+and Lingjiong Zhu. Algorithmic Stability of Stochastic Gradient Descent with Momentum under
+Heavy-Tailed Noise. arXiv preprint arXiv:2502.00885, 2025.
+Persi Diaconis and David Freedman. Iterated Random Functions. SIAM Review, 41(1):45–76, 1999.
+53
+
+Aymeric Dieuleveut, Alain Durmus, and Francis Bach. Bridging the Gap between Constant Step
+Size Stochastic Gradient Descent and Markov Chains. Annals of Statistics, 48(3):1348–1382,
+2020.
+Lester E. Dubins and David A. Freedman. Invariant Probabilities for Certain Markov Processes.
+Annals of Mathematical Statistics, 37(4):837–848, 1966.
+Marie Duflo. Random Iterative Models. Springer, Berlin, 1997.
+Mathieu Even, Raphaël Berthier, Francis Bach, Nicolas Flammarion, Hadrien Hendrikx, Pierre
+Gaillard, Laurent Massoulié, and Adrien Taylor. Continuized Accelerations of Deterministic and
+Stochastic Gradient Descents, and of Gossip Algorithms. In Advances in Neural Information
+Processing Systems, volume 34, pages 28054–28066, 2021.
+Václav Fabian. On Asymptotic Normality in Stochastic Approximation. Annals of Mathematical
+Statistics, 39(4):1327–1332, 1968.
+Yasong Feng, Yifan Jiang, Tianyu Wang, and Zhiliang Ying. The Anytime Convergence of
+Stochastic Gradient Descent with Momentum: From a Continuous-Time Perspective. arXiv
+preprint arXiv:2310.19598, 2023.
+Yuanyuan Feng, Tingran Gao, Lei Li, Jian-Guo Liu, and Yulong Lu. Uniform-in-Time Weak Error
+Analysis for Stochastic Gradient Descent Algorithms via Diffusion Approximation. Communications in Mathematical Sciences, 18(1):163–188, 2020.
+Sébastien Gadat, Fabien Panloup, and Sofiane Saadane. Stochastic Heavy Ball. Electronic Journal
+of Statistics, 12(1):461–529, 2018.
+Davide Gallon and Arnulf Jentzen. Strong Error Analysis for the Stochastic Momentum Optimizer.
+arXiv preprint arXiv:2608.04245, 2026.
+Swetha Ganesh, Rohan Deb, Gugan Thoppe, and Amarjit Budhiraja. Does Momentum Help in
+Stochastic Optimization? A Sample Complexity Analysis. In Proceedings of the 39th Conference
+on Uncertainty in Artificial Intelligence, volume 216 of Proceedings of Machine Learning Research,
+pages 602–612, 2023.
+Benjamin Gess and Sebastian Kassing. Exponential Convergence Rates for Momentum Stochastic
+Gradient Descent in the Overparametrized Setting. Mathematical Programming, 2026. doi:
+10.1007/s10107-025-02308-y.
+Euhanna Ghadimi, Hamid Reza Feyzmahdavian, and Mikael Johansson. Global Convergence of
+the Heavy-Ball Method for Convex Optimization. In 2015 European Control Conference, pages
+310–315, 2015.
+Saeed Ghadimi and Guanghui Lan. Optimal Stochastic Approximation Algorithms for Strongly
+Convex Stochastic Composite Optimization, II: Shrinking Procedures and Optimal Algorithms.
+SIAM Journal on Optimization, 23(4):2061–2089, 2013.
+Igor Gitman, Hunter Lang, Pengchuan Zhang, and Lin Xiao. Understanding the Role of Momentum in Stochastic Gradient Methods. In Advances in Neural Information Processing Systems,
+volume 32, pages 9633–9643, 2019.
+54
+
+Eduard Gorbunov, Marina Danilova, and Alexander Gasnikov. Stochastic Optimization with
+Heavy-Tailed Noise via Accelerated Gradient Clipping. In Advances in Neural Information
+Processing Systems, volume 33, pages 15042–15053, 2020.
+Kanan Gupta and Stephan Wojtowytsch. Nesterov Acceleration in Benignly Non-Convex Landscapes.
+arXiv preprint arXiv:2410.08395, 2024.
+Kanan Gupta, Jonathan W. Siegel, and Stephan Wojtowytsch. Nesterov Acceleration Despite
+Very Noisy Gradients. In Advances in Neural Information Processing Systems, volume 37, pages
+20694–20744, 2024.
+Mert Gürbüzbalaban, Umut Simsekli, and Lingjiong Zhu. The Heavy-Tail Phenomenon in SGD. In
+Proceedings of the 38th International Conference on Machine Learning, volume 139 of Proceedings
+of Machine Learning Research, pages 3964–3975, 2021.
+Liam Hodgkinson and Michael W. Mahoney. Multiplicative Noise and Heavy Tails in Stochastic
+Optimization. In Proceedings of the 38th International Conference on Machine Learning, volume
+139 of Proceedings of Machine Learning Research, pages 4262–4274, 2021.
+Bin Hu and Laurent Lessard. Dissipativity Theory for Nesterov’s Accelerated Method. In Proceedings
+of the 34th International Conference on Machine Learning, volume 70 of Proceedings of Machine
+Learning Research, pages 1549–1557, 2017.
+Aukosh Jagannath, Taj Jones-McCormick, and Varnan Sarangian. High-Dimensional Limit Theorems for SGD: Momentum and Adaptive Step-Sizes. In International Conference on Learning
+Representations, 2026.
+Prateek Jain, Sham M. Kakade, Rahul Kidambi, Praneeth Netrapalli, and Aaron Sidford. Accelerating Stochastic Gradient Descent for Least Squares Regression. Proceedings of Machine
+Learning Research, 75:545–604, 2018.
+Kexin Jin, Jonas Latz, Chenguang Liu, and Alessandro Scagliotti. Losing Momentum in ContinuousTime Stochastic Optimisation. Journal of Machine Learning Research, 26(148):1–55, 2025.
+Ruinan Jin, Xingkang He, Lang Chen, Difei Cheng, and Vijay Gupta. Revisit Last-Iterate
+Convergence of mSGD under Milder Requirement on Step Size. In Advances in Neural Information
+Processing Systems, volume 35, 2022.
+Yu. M. Kaniovskii. Behaviour in the Limit of Iterations of the Stochastic Two-Step Method. USSR
+Computational Mathematics and Mathematical Physics, 23(1):8–13, 1983.
+Sayar Karmakar and Wei Biao Wu. Optimal Gaussian Approximation for Multiple Time Series.
+Statistica Sinica, 30(3):1399–1417, 2020.
+Rahul Kidambi, Praneeth Netrapalli, Prateek Jain, and Sham Kakade. On the Insufficiency of
+Existing Momentum Schemes for Stochastic Optimization. In 2018 IEEE Information Theory
+and Applications Workshop, pages 1–9, 2018.
+János Komlós, Péter Major, and Gábor Tusnády. An Approximation of Partial Sums of Independent
+Random Variables, and the Sample Distribution Function. I. Zeitschrift für Wahrscheinlichkeitstheorie und Verwandte Gebiete, 32:111–131, 1975.
+55
+
+János Komlós, Péter Major, and Gábor Tusnády. An Approximation of Partial Sums of Independent
+Random Variables, and the Sample Distribution Function. II. Zeitschrift für Wahrscheinlichkeitstheorie und Verwandte Gebiete, 34:33–58, 1976.
+Andrei Kulunchakov and Julien Mairal. A Generic Acceleration Framework for Stochastic Composite
+Optimization. In Advances in Neural Information Processing Systems, volume 32, 2019.
+Maxime Laborde and Adam Oberman. A Lyapunov Analysis for Accelerated Gradient Methods:
+From Deterministic to Stochastic Case. In Proceedings of the Twenty Third International
+Conference on Artificial Intelligence and Statistics, volume 108 of Proceedings of Machine
+Learning Research, pages 602–612, 2020.
+Guanghui Lan. An Optimal Method for Stochastic Composite Optimization. Mathematical
+Programming, 133:365–397, 2012.
+Yunwen Lei, Zimeng Wang, and Xiaoming Yuan. Stochastic Gradient Descent with Momentum is
+Algorithmically Stable. arXiv preprint arXiv:2605.28517, 2026.
+Laurent Lessard, Benjamin Recht, and Andrew Packard. Analysis and Design of Optimization
+Algorithms via Integral Quadratic Constraints. SIAM Journal on Optimization, 26(1):57–95,
+2016.
+Jiaqi Li, Zhipeng Lou, Stefan Richter, and Wei Biao Wu. Stochastic Gradient Descent: A
+Nonlinear Time Series Perspective. Revised manuscript supplied by the authors; public listing
+at https://jiaqili97.github.io/research.html, 2026. URL https://jiaqili97.github.
+io/research.html.
+Qianxiao Li, Cheng Tai, and Weinan E. Stochastic Modified Equations and Dynamics of Stochastic
+Gradient Algorithms I: Mathematical Foundations. Journal of Machine Learning Research, 20
+(40):1–47, 2019.
+Tiejun Li, Tiannan Xiao, and Guoguo Yang. Revisiting the Central Limit Theorems for the
+SGD-Type Methods. arXiv preprint arXiv:2207.11755, 2023.
+Chaoyue Liu and Mikhail Belkin. Accelerating SGD with Momentum for Over-Parameterized
+Learning. In International Conference on Learning Representations, 2020.
+Tianyi Liu, Zhehui Chen, Enlu Zhou, and Tuo Zhao. A Diffusion Approximation Theory of
+Momentum Stochastic Gradient Descent in Nonconvex Optimization. Stochastic Systems, 11(4):
+307–323, 2021.
+Yanli Liu, Yuan Gao, and Wotao Yin. An Improved Analysis of Stochastic Gradient Descent
+with Momentum. In Advances in Neural Information Processing Systems, volume 33, pages
+18261–18271, 2020.
+Nicolas Loizou and Peter Richtárik. Momentum and Stochastic Momentum for Stochastic Gradient,
+Newton, Proximal Point and Subspace Descent Methods. Computational Optimization and
+Applications, 77(3):653–710, 2020.
+Zhipeng Lou, Wanrong Zhu, and Wei Biao Wu. Beyond Sub-Gaussian Noises: Sharp Concentration
+Analysis for Stochastic Gradient Descent. Journal of Machine Learning Research, 23(46):1–22,
+2022.
+56
+
+Jerry Ma and Denis Yarats. Quasi-Hyperbolic Momentum and Adam for Deep Learning. In
+International Conference on Learning Representations, 2019.
+Ibrahim Merad and Stéphane Gaïffas. Convergence and Concentration Properties of Constant
+Step-Size SGD through Markov Chains. arXiv preprint arXiv:2306.11497, 2023.
+Thomas Mikosch and Olivier Wintenberger. The Cluster Index of Regularly Varying Sequences
+with Applications to Limit Theory for Functions of Multivariate Markov Chains. Probability
+Theory and Related Fields, 159(1–2):157–196, 2014. doi: 10.1007/s00440-013-0504-1.
+Mariusz Mirek. Heavy Tail Phenomenon and Convergence to Stable Laws for Iterated Lipschitz
+Maps. Probability Theory and Related Fields, 151(3–4):705–734, 2011.
+Wenlong Mou, Chris Junchi Li, Martin J. Wainwright, Peter L. Bartlett, and Michael I. Jordan.
+On Linear Stochastic Approximation: Fine-Grained Polyak–Ruppert and Non-Asymptotic Concentration. In Proceedings of the 33rd Conference on Learning Theory, volume 125 of Proceedings
+of Machine Learning Research, pages 2947–2997, 2020.
+Eric Moulines and Francis Bach. Non-Asymptotic Analysis of Stochastic Approximation Algorithms
+for Machine Learning. In Advances in Neural Information Processing Systems, volume 24, pages
+451–459, 2011.
+Yurii Nesterov. Introductory Lectures on Convex Optimization: A Basic Course. Kluwer Academic
+Publishers, 2004.
+Yurii E. Nesterov. A Method for Solving the Convex Programming Problem with Convergence
+Rate O(1/k 2 ). Soviet Mathematics Doklady, 27:372–376, 1983.
+Antonio Orvieto, Jonas Köhler, and Aurélien Lucchi. The Role of Memory in Stochastic Optimization.
+In Proceedings of the 35th Conference on Uncertainty in Artificial Intelligence, volume 115 of
+Proceedings of Machine Learning Research, pages 356–366, 2020.
+Hristo Papazov, Scott Pesme, and Nicolas Flammarion. Leveraging Continuous Time to Understand
+Momentum When Training Diagonal Linear Networks. In Proceedings of the 27th International
+Conference on Artificial Intelligence and Statistics, volume 238 of Proceedings of Machine Learning
+Research, pages 3556–3564, 2024.
+Georg Ch. Pflug. Stochastic Minimization with Constant Step-Size: Asymptotic Laws. SIAM
+Journal on Control and Optimization, 24(4):655–666, 1986.
+Iosif Pinelis. Best Possible Bounds of the von Bahr–Esseen Type. Annals of Functional Analysis, 6
+(4):1–29, 2015.
+Boris T. Polyak. Some Methods of Speeding up the Convergence of Iteration Methods. USSR
+Computational Mathematics and Mathematical Physics, 4(5):1–17, 1964.
+Boris T. Polyak. Introduction to Optimization. Optimization Software, New York, 1987.
+Boris T. Polyak and Anatoli B. Juditsky. Acceleration of Stochastic Approximation by Averaging.
+SIAM Journal on Control and Optimization, 30(4):838–855, 1992.
+
+57
+
+Ali Ramezani-Kebrya, Kimon Antonakopoulos, Volkan Cevher, Ashish Khisti, and Ben Liang.
+On the Generalization of Stochastic Gradient Descent with Momentum. Journal of Machine
+Learning Research, 25(22):1–56, 2024.
+Herbert Robbins and Sutton Monro. A Stochastic Approximation Method. Annals of Mathematical
+Statistics, 22(3):400–407, 1951.
+David Ruppert. Efficient Estimations from a Slowly Convergent Robbins–Monro Process. Technical
+Report 781, Cornell University, Operations Research and Industrial Engineering, 1988.
+Othmane Sebbouh, Robert M. Gower, and Aaron Defazio. Almost Sure Convergence Rates for
+Stochastic Gradient Descent and Stochastic Heavy Ball. In Proceedings of the 34th Conference
+on Learning Theory, volume 134 of Proceedings of Machine Learning Research, pages 3935–3971,
+2021.
+Umut Şimşekli, Lingjiong Zhu, Yee Whye Teh, and Mert Gürbüzbalaban. Fractional Underdamped
+Langevin Dynamics: Retargeting SGD with Momentum under Heavy-Tailed Gradient Noise. In
+Proceedings of the 37th International Conference on Machine Learning, volume 119 of Proceedings
+of Machine Learning Research, pages 8970–8980, 2020.
+Justin Sirignano and Konstantinos Spiliopoulos. Stochastic Gradient Descent in Continuous Time:
+A Central Limit Theorem. Stochastic Systems, 10(2):124–151, 2020.
+Örjan Stenflo. A Survey of Average Contractive Iterated Function Systems. Journal of Difference
+Equations and Applications, 18(8):1355–1380, 2012.
+Weijie Su, Stephen Boyd, and Emmanuel J. Candès. A Differential Equation for Modeling Nesterov’s
+Accelerated Gradient Method: Theory and Insights. Journal of Machine Learning Research, 17
+(153):1–43, 2016.
+Ilya Sutskever, James Martens, George Dahl, and Geoffrey Hinton. On the Importance of Initialization and Momentum in Deep Learning. In Proceedings of the 30th International Conference on
+Machine Learning, volume 28 of Proceedings of Machine Learning Research, pages 1139–1147,
+2013.
+Kejie Tang, Weidong Liu, Yichen Zhang, and Xi Chen. Acceleration of Stochastic Gradient Descent
+with Momentum by Averaging: Finite-Sample Rates and Asymptotic Normality. arXiv preprint
+arXiv:2305.17665, 2023.
+Zimeng Wang and Alp Yurtsever. Generalized Stochastic Gradient Descent with Momentum
+Methods for Smooth Optimization. arXiv preprint arXiv:2602.23444, 2026.
+Andre Wibisono, Ashia C. Wilson, and Michael I. Jordan. A Variational Perspective on Accelerated
+Methods in Optimization. Proceedings of the National Academy of Sciences, 113(47):E7351–E7358,
+2016.
+Wei Biao Wu. Nonlinear System Theory: Another Look at Dependence. Proceedings of the National
+Academy of Sciences, 102(40):14150–14154, 2005.
+Wei Biao Wu. Strong Invariance Principles for Dependent Random Variables. Annals of Probability,
+35(6):2294–2320, 2007.
+58
+
+Wei Biao Wu. Recursive Estimation of Time-Average Variance Constants. The Annals of Applied
+Probability, 19(4):1529–1552, 2009. doi: 10.1214/09-AAP594.
+Wei Biao Wu. Asymptotic Theory for Stationary Processes. Statistics and Its Interface, 4(2):
+207–226, 2011.
+Wei Biao Wu and Xiaofeng Shao. Limit Theorems for Iterated Random Functions. Journal of
+Applied Probability, 41(2):425–436, 2004.
+Ryusei Yamada, Naoki Sato, and Hideaki Iiduka. Vanilla SGD with Momentum Survives HeavyTailed Noise: Convergence Analysis without Gradient Clipping or Normalization. In Proceedings
+of the 42nd Conference on Uncertainty in Artificial Intelligence, volume 337 of Proceedings of
+Machine Learning Research, pages 7670–7700, 2026.
+Yan Yan, Tianbao Yang, Zhe Li, Qihang Lin, and Yi Yang. A Unified Analysis of Stochastic
+Momentum Methods for Deep Learning. In Proceedings of the Twenty-Seventh International
+Joint Conference on Artificial Intelligence, pages 2955–2961, 2018.
+Tianbao Yang, Qihang Lin, and Zhe Li. Unified Convergence Analysis of Stochastic Momentum
+Methods for Convex and Non-Convex Optimization. arXiv preprint arXiv:1604.03257, 2016.
+Lu Yu, Krishnakumar Balasubramanian, Stanislav Volgushev, and Murat A. Erdogdu. An Analysis
+of Constant Step Size SGD in the Non-Convex Regime: Asymptotic Normality and Bias. Advances
+in Neural Information Processing Systems, 34:4234–4248, 2021.
+Yaxin Yu, Long Chen, and Minfu Feng. SHANG++: Robust Stochastic Acceleration under
+Multiplicative Noise. arXiv preprint arXiv:2603.09355, 2026.
+Kun Yuan, Bicheng Ying, and Ali H. Sayed. On the Influence of Momentum Acceleration on Online
+Learning. Journal of Machine Learning Research, 17(192):1–66, 2016.
+Ming-Kun Zhang. Delayed Supermartingale Convergence Lemmas for Stochastic Approximation
+with Nesterov Momentum. arXiv preprint arXiv:2406.06018, 2024.
+Wanrong Zhu, Xi Chen, and Wei Biao Wu. Online Covariance Matrix Estimation in Stochastic
+Gradient Descent. Journal of the American Statistical Association, 118(541):393–404, 2023.
+
+59
+
+

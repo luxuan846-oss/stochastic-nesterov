@@ -1,0 +1,2273 @@
+Accelerated Reflected Splitting with Degenerate
+Preconditioning for Monotone Inclusions∗
+Jiahong Li†
+
+Defeng Sun‡
+
+Hailing Wang§
+
+Liping Zhang¶
+
+Wei Zhao‖
+
+arXiv:2611.36293v1 [math.OC] 26 Nov 2026
+
+Abstract
+We introduce SHARP, a Structure-exploiting Halpern-Accelerated Reflected splitting method
+with Preconditioning, for monotone inclusions involving a monotone Lipschitz operator and a maximal monotone operator. SHARP accommodates possibly degenerate preconditioners and requires
+one forward evaluation and one generalized backward step per iteration, without a separate linear
+solve with the preconditioner. Under suitable step-size and range conditions, SHARP achieves an
+O(1/k) bound on the last-iterate natural residual and converges in the induced seminorm. Local
+continuity of the generalized backward map further ensures strong convergence in the original
+Hilbert space. For affine forward operators in finite dimensions, a product-space Halpern representation gives the same residual rate and strong convergence under weaker step-size and range
+conditions. For structured problems, we construct tailored preconditioners to simplify the generalized backward step and improve convergence in practice. Numerical experiments on large-scale
+structured problems demonstrate the computational efficiency of the proposed method.
+
+Key words. Monotone inclusion, Halpern acceleration, Degenerate preconditioning, Operator splitting, Structure-exploiting algorithms, Large-scale structured programs
+MSC codes. 47H05, 49J40, 65K15, 90C25
+
+1
+
+Introduction
+
+In this paper, we consider the monotone inclusion problem in a real Hilbert space H:
+find x ∈ H
+
+such that
+
+0 ∈ F (x) + B(x),
+
+(1)
+
+where F : H → H is monotone and Lipschitz continuous with constant L > 0, and B : H ⇒ H is
+maximal monotone. We assume throughout that the solution set S := (F + B)−1 (0) is nonempty.
+Problem (1) arises naturally from optimality conditions for convex optimization and convex–concave
+saddle-point problems, as well as from equilibrium conditions in monotone games [13].
+For the special case F = 0, preconditioned proximal-point methods [6,24] use problem-specific, possibly degenerate preconditioners [5] to improve the scaling of the iteration and simplify the backward
+step. The resulting algorithms can be further accelerated by Halpern iteration [15, 16, 28], which takes
+a convex combination of the initial point and the evaluation of the underlying nonexpansive operator.
+With appropriate anchoring weights, Halpern iteration achieves both explicit O(1/k) fixed-point residual bounds [20, 26] and strong convergence [31]. Combining Halpern acceleration with preconditioned
+proximal-point methods has proven effective in practice, as demonstrated by HPR-LP [11], which has
+emerged as a leading GPU-based solver for large-scale Linear Programming (LP) [22].
+∗ The research of Defeng Sun was supported in part by the Hong Kong RGC Senior Research Fellow Scheme under
+Grant No. SRFS2223-5S02 and by the Research Centre for Intelligent Operations Research. The research of Liping
+Zhang was supported in part by the National Natural Science Foundation of China under Grant No. 12571323.
+† Department of Applied Mathematics, The Hong Kong Polytechnic University, Hung Hom, Kowloon, Hong Kong.
+E-mail: jiahong24.li@polyu.edu.hk.
+‡ Department of Applied Mathematics, The Hong Kong Polytechnic University, Hung Hom, Kowloon, Hong Kong.
+E-mail: defeng.sun@polyu.edu.hk.
+§ Department of Applied Mathematics, The Hong Kong Polytechnic University, Hung Hom, Kowloon, Hong Kong.
+E-mail: hailing.wang@polyu.edu.hk.
+¶ Department of Mathematical Sciences, Tsinghua University, Beijing 100084, China.
+E-mail: lipingzhang@tsinghua.edu.cn.
+‖ Department of Mathematical Sciences, Tsinghua University, Beijing 100084, China.
+E-mail: zhaow22@mails.tsinghua.edu.cn.
+
+1
+
+Achieving accelerated convergence with structured preconditioning is more challenging when F ̸= 0.
+Applying an accelerated proximal-point method directly to F + B generally requires evaluating the
+resolvent of their sum, which can be expensive even when the resolvent of B is easy to compute. This
+difficulty motivates the use of splitting methods that treat F explicitly while preserving a backward
+step involving B. However, retaining the computational advantages of preconditioning in this setting
+depends on how the preconditioner enters both the forward and backward steps.
+For a bounded, self-adjoint, uniformly positive definite preconditioner P , the direct preconditioned
+formulation of the Modified Forward–Backward Splitting (MFBS) method of Tseng [30] takes the form
+
+
+yk = (P + γB)−1 P xk − γF (xk ) ,
+xk+1 = yk − γP −1 F (yk ) − F (xk ) .
+As in the case F = 0, the preconditioner P can be chosen to simplify the generalized backward
+step. However, the correction step requires a separate application of P −1 , which may involve solving
+a coupled linear system and offset the computational benefits of preconditioning. Moreover, this
+formulation does not directly accommodate degenerate preconditioners. These limitations motivate
+the use of the Forward–Reflected–Backward (FRB) method of Malitsky and Tam [21], whose direct
+preconditioned iteration eliminates the separate correction step and takes the form
+
+xk+1 = (P + γB)−1 P xk − 2γF (xk ) + γF (xk−1 ) .
+Since P appears only in P xk and (P + γB)−1 , the iteration remains well defined with a degenerate P
+whenever the backward step has a unique solution. A concrete example is the symmetric Gauss–Seidel
+(sGS) based alternating proximal augmented Lagrangian method of Sun, Wang, and Zhao [27], which
+can be written as an FRB iteration with a degenerate preconditioner when the subproblems are solved
+exactly and the dual step-size is one.
+While FRB accommodates flexible preconditioning, it does not achieve the accelerated O(1/k)
+last-iterate rate of Halpern-type methods [14]. A representative splitting method that attains this
+rate is composite Fast Extra-Gradient (composite-FEG) [8, 18], which incorporates Halpern anchoring
+into an extra-gradient iteration [17]. For a uniformly positive definite preconditioner P , the direct
+preconditioned iteration starts from an arbitrary x0 with d0 = 0 and computes, for k ≥ 0,
+ 
+
+
+k
+γk
+1
+k
+1
+−1
+−1
+x0 +
+xk −
+P dk ,
+xk+1 = (P + γB)
+P
+x0 +
+xk − γF (yk ) ,
+yk =
+k+1
+k+1
+k+1
+k+1
+k+1
+
+
+1
+k
+x0 + k+1
+xk − xk+1 + F (xk+1 ) − F (yk ) ∈ (F + B)(xk+1 ). Composite-FEG
+where dk+1 := γ1 P k+1
+evaluates F twice per iteration. Its prediction step for yk requires a separate application of P −1 ,
+limiting the direct formulation to invertible preconditioners and potentially offsetting the benefits of
+structured preconditioning.
+In the monotone setting, the Accelerated Reflected Gradient (ARG) method of Cai and Zheng [9]
+admits a direct preconditioned formulation that retains the same main update xk+1 as composite-FEG,
+while updating the predictor via y0 = x0 and
+yk = 2xk − xk−1 +
+
+1
+1
+(x0 − xk ) − (x0 − xk−1 ),
+k+1
+k
+
+k ≥ 1.
+
+This affine prediction avoids a separate inverse-preconditioner operation and eliminates the need to
+evaluate F (xk ) for the next prediction. Each iteration therefore requires one forward evaluation and
+one generalized backward step, making ARG a promising candidate for accelerated splitting with lowcost, possibly degenerate preconditioning. However, for the identity preconditioner P = Id, its
+√ original
+analysis establishes an O(1/k) last-iterate natural-residual bound only for 0 < γ ≤ 1/(2 6L). It
+also does not establish convergence of the entire iterate sequence to a solution. A larger step-size
+range and convergence of the iterates are obtained by the Fast Reflected Forward–Backward (Fast
+RFB) method of Boţ, Nguyen, and Zong [4], which also admits a preconditioned formulation with one
+forward evaluation and one generalized
+ backward step per iteration. Specifically, given z0 , u0 , w0 ∈ H,
+set z1 = (P + γB)−1 P u0 − γF (w0 ) and compute, for k ≥ 1,
+
+
+k
+c
+uk = zk +
+(zk − zk−1 ) + 1 −
+(uk−1 − zk ),
+k+α
+k+α
+
+wk = zk + uk − uk−1 ,
+zk+1 = (P + γB)−1 P uk − γF (wk ) .
+2
+
+For P = Id and 0 < γ < 1/(2L), the original analysis establishes weak convergence to a solution and
+asymptotic o(1/k) decay of the last-iterate natural residual under the prescribed conditions on α and
+c. This asymptotic rate alone, however, does not yield an explicit bound on the natural residual in
+terms of the iteration count and the step-size.
+These developments motivate the search for a method that combines explicit last-iterate naturalresidual bounds and strong convergence with a computational structure suitable for low-cost, possibly
+degenerate preconditioning. To this end, we introduce SHARP, a Structure-exploiting HalpernAccelerated Reflected splitting method with Preconditioning. Each iteration evaluates F once at a
+reflected predictor and performs one generalized backward step with Halpern anchoring. The preconditioner P enters only through multiplication and the generalized backward map.
+Our main contributions are as follows.
+(i) An accelerated reflected splitting method with possibly degenerate preconditioning.
+We introduce SHARP and, under mild conditions, establish an explicit O(1/k) bound on the
+last-iterate natural residual and convergence of the iterates in the seminorm induced by the
+fixed preconditioner. Local continuity of the generalized backward map further yields strong
+convergence in the original Hilbert space. In a finite-dimensional space with P = Id, SHARP
+can match the best-known forward-oracle complexity bound for attaining a given tolerance on
+the natural residual.
+(ii) A product-space Halpern representation for affine forward operators. For affine forward operators in finite dimensions, we represent SHARP as a Halpern iteration on a product
+space equipped with a seminorm. This representation yields an explicit O(1/k) bound on the
+last-iterate natural residual and strong convergence, including at the step-size endpoint, under a
+relaxed range condition that allows F to take values outside ran P .
+(iii) Structured preconditioners and numerical applications. We exploit the block coupling
+in quadratic recourse games and the shared network structure in multicommodity-flow linear
+programs to construct preconditioners based on sGS decomposition and Schur-complement elimination, respectively. These designs simplify the generalized backward step through block-wise
+computation and reusable matrix factorizations. Numerical experiments on these problems and
+zero-sum network games demonstrate the efficiency of SHARP and the proposed preconditioners.
+The remainder of this paper is organized as follows. Section 2 analyzes SHARP with the identity
+preconditioner. Section 3 extends the analysis to possibly degenerate preconditioners through a rangespace reduction. Section 4 develops the product-space analysis for affine forward operators. Sections 5
+and 6 present structured preconditioners and numerical experiments, respectively. Section 7 concludes
+the paper.
+Notation. For a nonempty closed convex set C, ΠC denotes the metric projection onto C, and
+dist(x, C) := ∥x − ΠC x∥ is the distance from x to C. We write NC for the normal cone operator of
+C. The d × d identity matrix is denoted by Id . For γ > 0, JγB := (Id +γB)−1 denotes the resolvent of
+γB.
+
+2
+
+SHARP with the Identity Metric
+
+We first introduce SHARP with the identity metric and establish an O(1/k) last-iterate natural-residual
+bound as well as strong convergence. These results provide the basis for studying the preconditioned
+method in Section 3. Throughout this section, we impose the following assumption.
+Assumption 2.1. F : H → H is monotone and Lipschitz continuous with constant L > 0, B : H ⇒ H
+is maximal monotone, and the solution set S of (1) is nonempty.
+SHARP evaluates F at a reflected predictor and incorporates Halpern-type anchoring into the main
+update. The resulting iteration is presented in Algorithm 1.
+
+3
+
+Algorithm 1 SHARP with the Identity Metric for Solving (1)
+1: Input: Initial point x0 ∈ H and step-size γ > 0.
+2: Initialization: Set x−1 = x0 and k = 0.
+3: Step 1: Compute the reflected predictor:
+yk = xk +
+
+k−1
+(xk − xk−1 ).
+k+1
+
+(2)
+
+4: Step 2: Compute the main update:
+
+
+xk+1 = JγB
+
+
+k
+1
+x0 +
+xk − γF (yk ) .
+k+1
+k+1
+
+(3)
+
+Set k ← k + 1 and return to Step 1.
+5: Output: The sequence {(xk , yk )}k≥0 .
+
+Each iteration of Algorithm 1 requires one evaluation of F and one application of JγB . Under
+Assumption 2.1, the resolvent JγB is everywhere defined, single-valued, and firmly nonexpansive for
+every γ > 0 [2], which ensures that the iteration is well defined.
+To measure the last-iterate accuracy, we use the natural residual rnat (x) := ∥x − JB (x − F (x))∥,
+which satisfies rnat (x) = 0 if and only if x ∈ S. For convenience in the analysis, we introduce the
+following residual vector associated with the main update (3):
+
+
+k
+1
+x0 +
+xk − xk+1 + F (xk+1 ) − F (yk ) ∈ (F + B)(xk+1 ),
+dk+1 := γ −1
+k ≥ 0.
+(4)
+k+1
+k+1
+Since JB is nonexpansive and xk = JB (xk − F (xk ) + dk ), we have rnat (xk ) ≤ ∥dk ∥ for all k ≥ 1. Our
+analysis relies on the Lyapunov inequality established in the following lemma.
+Lemma 2.2. Suppose that Assumption 2.1 holds. For the sequences {(xk , yk )}k≥0 generated by Algorithm 1 and {dk }k≥1 defined as in (4), set L0 := 0 and define
+Lk :=
+
+γ 2 k2
+2
+2
+∥dk ∥ + ∥F (xk ) − F (yk−1 )∥ + γk ⟨dk , xk − x0 ⟩ ,
+2
+
+k ≥ 1.
+
+(5)
+
+Then, for every k ≥ 0,
+
+Lk − Lk+1 ≥
+
+
+1
+2
+2 2
+− γ L (k + 1)2 ∥xk+1 − yk ∥ .
+4
+
+(6)
+
+Proof. We first prove (6) for k = 0. The initialization x−1 = x0 and (2) give y0 = x0 , so definition (4)
+yields γd1 = x0 − x1 + γ(F (x1 ) − F (x0 )). Substituting this identity into (5) and expanding, we obtain
+1
+2
+2
+L1 = − ∥x1 − x0 ∥ + γ 2 ∥F (x1 ) − F (x0 )∥ .
+2
+Hence, by the L-Lipschitz continuity of F and L0 = 0, we have
+
+
+
+
+1
+1
+2
+2
+L0 − L 1 ≥
+− γ 2 L2 ∥x1 − y0 ∥ ≥
+− γ 2 L2 ∥x1 − y0 ∥ ,
+2
+4
+which establishes the initial case.
+Now fix k ≥ 1. It follows from the identity (4) that, for all ℓ ≥ 0,
+
+xℓ − x0 = −(ℓ + 1)(xℓ+1 − xℓ ) − γ(ℓ + 1) dℓ+1 − F (xℓ+1 ) + F (yℓ ) .
+Subtracting the identities for ℓ = k and ℓ = k − 1 yields
+
+
+γk dk − F (xk ) + F (yk−1 ) − γ(k + 1) dk+1 − F (xk+1 ) + F (yk )
+= (k + 1)(xk+1 − xk ) − (k − 1)(xk − xk−1 ) = (k + 1)(xk+1 − yk ),
+4
+
+(7)
+
+(8)
+
+where the second equality follows from (2).
+Expanding Lk − Lk+1 and using (7) to eliminate the inner-product terms involving x0 , we obtain
+Lk − Lk+1 = γk(k + 1) ⟨dk+1 − dk , xk+1 − xk ⟩
+γ2
+2
+∥kdk − (k + 1)dk+1 + (k + 1)(F (xk+1 ) − F (yk ))∥
+2
+γ 2 k2
+2
+2
++
+∥F (xk ) − F (yk−1 )∥ − γ 2 (k + 1)2 ∥F (xk+1 ) − F (yk )∥ .
+2
+
++
+
+2
+
+By (8), the second term can be rewritten as 12 ∥(k + 1)(xk+1 − yk ) + γk(F (xk ) − F (yk−1 ))∥ . Completing the square then gives
+Lk − Lk+1 = γk(k + 1) ⟨dk+1 − dk , xk+1 − xk ⟩
+1
+2
++ ∥(k + 1)(xk+1 − yk ) + 2γk(F (xk ) − F (yk−1 ))∥
+4
+(k + 1)2
+2
+2
+∥xk+1 − yk ∥ − γ 2 (k + 1)2 ∥F (xk+1 ) − F (yk )∥ .
++
+4
+By (4) and the monotonicity of F + B, the first term is nonnegative. Dropping the first two terms and
+using the L-Lipschitz continuity of F , we conclude that
+
+
+1
+2
+− γ 2 L2 (k + 1)2 ∥xk+1 − yk ∥ ,
+Lk − Lk+1 ≥
+4
+which proves (6).
+We next establish an O(1/k) last-iterate natural-residual bound and strong convergence of the
+iterates. Inspired by the merging path property of Yoon and Ryu [32], we compare the SHARP
+iterates with a reference sequence converging to ΠS x0 and show that the distance between the two
+sequences tends to zero.
+Theorem 2.3. Suppose that Assumption 2.1 holds. Then the sequences {(xk , yk )}k≥0 generated by
+Algorithm 1 and {dk }k≥1 defined as in (4) satisfy the following properties.
+(i) If 0 < γ ≤ 1/(2L), it holds that
+rnat (xk ) ≤ ∥dk ∥ ≤
+
+2 dist(x0 , S)
+,
+γk
+
+k ≥ 1.
+
+(9)
+
+(ii) If 0 < γ < 1/(2L), then xk , yk → x̄ := ΠS x0 strongly in H.
+Proof. (i) Suppose that 0 < γ ≤ 1/(2L). By Lemma 2.2, Lk ≤ L0 = 0 for every k ≥ 1. For any
+s ∈ S, since dk ∈ (F + B)(xk ) and 0 ∈ (F + B)(s), the monotonicity of F + B gives ⟨dk , xk − s⟩ ≥ 0.
+Combining these inequalities with (5) yields
+γk
+2
+∥dk ∥ ≤ ⟨dk , x0 − xk ⟩ ≤ ⟨dk , x0 − s⟩ ,
+2
+
+s ∈ S,
+
+k ≥ 1.
+
+(10)
+
+Under Assumption 2.1, F +B is maximal monotone and its zero set S is closed and convex [2]. Set x̄ :=
+ΠS x0 . Taking s = x̄ in (10) and applying Cauchy–Schwarz gives γk ∥dk ∥ ≤ 2 ∥x0 − x̄∥ = 2 dist(x0 , S).
+Together with rnat (xk ) ≤ ∥dk ∥, this proves (9).
+(ii) Suppose now that 0 < γ < 1/(2L). We first establish a uniform lower bound for Lk . Using the
+equality (5) and the monotonicity inequality ⟨dk , xk − x̄⟩ ≥ 0, we obtain
+2
+
+Lk ≥
+
+γ 2 k2
+∥x0 − x̄∥
+2
+∥dk ∥ + γk ⟨dk , x̄ − x0 ⟩ ≥ −
+.
+2
+2
+
+Summing (6) from k = 0 to k = N − 1, we obtain
+
+
+1
+− γ 2 L2
+4
+
+ NX
+−1
+
+2
+
+(k + 1)2 ∥xk+1 − yk ∥ ≤ L0 − LN ≤
+
+k=0
+
+5
+
+1
+2
+∥x0 − x̄∥ .
+2
+
+P∞
+2
+Since γ < 1/(2L), letting N → ∞ yields k=0 (k + 1)2 ∥xk+1 − yk ∥ < ∞. Consequently, we have
+(k + 1) ∥xk+1 − yk ∥ → 0.
+We define the reference sequence {x̃k }k≥0 by
+
+
+k
+1
+x0 +
+x̃k ,
+k ≥ 0.
+(11)
+x̃0 = x0 ,
+x̃k+1 = Jγ(F +B)
+k+1
+k+1
+1
+Set ak := (x0 +kx̃k )/(k+1). Then a0 = x0 , x̃k+1 = Jγ(F +B) (ak ), and ak+1 = k+2
+a0 + k+1
+k+2 Jγ(F +B) (ak ),
+for all k ≥ 0. Thus, {ak }k≥0 is a Halpern iteration for the nonexpansive map Jγ(F +B) , whose fixed-point
+set is S. By Wittmann’s theorem [31, Theorem 2], this sequence converges strongly to x̄. Combining
+this with the nonexpansiveness of Jγ(F +B) , we then obtain x̃k → x̄ strongly.
+It remains to show that ∥xk − x̃k ∥ → 0. For all k ≥ 0, the backward update (3) can be rewritten
+as
+
+
+
+k
+1
+x0 +
+xk + γ F (xk+1 ) − F (yk ) .
+xk+1 = Jγ(F +B)
+k+1
+k+1
+
+Comparing the above identity with the reference iteration (11) and using the nonexpansiveness of
+Jγ(F +B) and the L-Lipschitz continuity of F , we obtain
+(k + 1) ∥xk+1 − x̃k+1 ∥ ≤ k ∥xk − x̃k ∥ + γL(k + 1) ∥xk+1 − yk ∥ .
+Summing these inequalities from k = 0 to k = N − 1 and dividing by N , we have
+N −1
+
+∥xN − x̃N ∥ ≤
+
+γL X
+(k + 1) ∥xk+1 − yk ∥ ,
+N
+
+N ≥ 1.
+
+k=0
+
+Since (k + 1) ∥xk+1 − yk ∥ → 0, the right-hand side tends to zero, which implies ∥xN − x̃N ∥ → 0.
+Together with x̃k → x̄, we conclude that xk converges strongly to x̄ in H. The reflected update (2)
+then gives yk → x̄ strongly in H.
+Remark 2.4 (Analysis of forward-oracle complexity). In a finite-dimensional space with P = Id, let
+{uk }k≥0 denote the composite-FEG iterates initialized at u0 = x0 . The analysis in [8, Section 4.1]
+yields the last-iterate natural residual bound
+uk − JB uk − F (uk )
+
+
+
+≤
+
+2 dist(x0 , S)
+,
+γk
+
+k ≥ 1,
+
+0<γ≤
+
+1
+.
+L
+
+With γ = 1/L and two forward evaluations
+reaches a prescribed tolerance
+ per iteration, composite-FEG
+
+ε > 0 on the natural residual within 2 2L dist(x0 , S)/ε forward evaluations. To the best of our
+knowledge, composite-FEG gives the lowest bound among prior first-order splitting methods for this
+class of monotone inclusions. For SHARP,
+γ = 1/(2L) and counting one forward
+ applying (9) with
+
+evaluation per iteration gives the bound 4L dist(x0 , S)/ε for reaching the same tolerance, which is
+no larger than the corresponding bound for composite-FEG.
+Remark 2.5 (Relation to anchored FRBS). For k ≥ 1, the updates in Algorithm 1 fit the anchored
+FRBS framework of Tran-Dinh and Nguyen-Trung [29, Equation (22)], with τk = 1/(k + 1), ηbk =
+γ(1 − τk ), and βk = 0. However, the convergence
+result in [29, Corollary 4.2] assumes τk = 1/(k + ν)
+√
+with ν > 2 and a step-size of at most 1/(2 2L), so it does not directly apply to Algorithm 1 with
+γ ∈ (0, 1/(2L)].
+
+3
+
+SHARP with Possibly Degenerate Preconditioners
+
+We now study SHARP with a fixed, possibly degenerate preconditioner. In addition to Assumption 2.1,
+we impose the following conditions to ensure that the generalized backward step is well defined.
+Assumption 3.1. Let P : H → H be a nonzero, bounded, self-adjoint, positive semidefinite linear
+operator with closed range. For the chosen step-size γ > 0, we assume that
+(i) ran F ⊆ ran P .
+
+6
+
+(ii) (P + γB)−1 is everywhere defined and single-valued on ran P .
+Assumption 3.1(ii) is equivalent to requiring that P be admissible for γB in the sense of [5, Definition 2.1]. The iteration of SHARP is presented in Algorithm 2. By Assumption 3.1(i), the input
+to the backward step (13) belongs to ran P . Assumption 3.1(ii) then ensures that xk+1 is uniquely
+determined.
+Algorithm 2 SHARP with Degenerate Preconditioning for Solving (1)
+1: Input: Initial point x0 ∈ H, step-size γ > 0, and preconditioner P .
+2: Initialization: Set x−1 = x0 and k = 0.
+3: Step 1: Compute the reflected predictor:
+yk = xk +
+
+k−1
+(xk − xk−1 ).
+k+1
+
+(12)
+
+4: Step 2: Compute the preconditioned main update:
+
+ 
+xk+1 = (P + γB)−1 P
+
+1
+k
+x0 +
+xk
+k+1
+k+1
+
+
+
+
+− γF (yk ) .
+
+(13)
+
+Set k ← k + 1 and return to Step 1.
+5: Output: The sequence {(xk , yk )}k≥0 .
+
+As in the identity-metric setting, rearranging the update (13) yields the residual vector
+
+
+1
+k
+−1
+dk+1 := γ P
+x0 +
+xk − xk+1 + F (xk+1 ) − F (yk ) ∈ (F + B)(xk+1 ),
+k ≥ 0. (14)
+k+1
+k+1
+Following the reduced-space approach of [5], we work on the closed subspace V := ran P = (ker P )⊥ .
+Since P has closed range by Assumption 3.1, the restriction PV := P |V is self-adjoint, uniformly
+positive, and boundedly invertible on V. We equip V with the inner product ⟨z, w⟩V := PV−1 z, w .
+−1/2
+
+The induced norm ∥z∥V = PV
+
+z satisfies
+
+∥z∥
+p
+≤ ∥z∥V ≤
+∥P ∥
+
+q
+
+PV−1 ∥z∥ ,
+
+z ∈ V.
+
+These bounds and the closedness of V imply that (V, ⟨·, ·⟩V ) is a Hilbert space. Write ∥h∥P :=
+for the seminorm induced by P . By self-adjointness of P , for b ∈ V and h ∈ H,
+⟨b, P h⟩V = P PV−1 b, h = ⟨b, h⟩ ,
+
+(15)
+p
+
+⟨P h, h⟩
+
+∥P h∥V = ∥h∥P .
+
+(16)
+
+The following lemma relates the original inclusion to its reduction on (V, ⟨·, ·⟩V ).
+Lemma 3.2. Suppose that Assumptions 2.1 and 3.1 hold. Then the following statements hold:
+(i) Let FV : V → V be defined by FV := F ◦ PV−1 . Then FV (P x) = F (x) for every x ∈ H. Moreover,
+FV is monotone and admits a Lipschitz constant LP with 0 < LP ≤ L PV−1 .
+(ii) Define BV : V ⇒ V by BV (z) := (B ◦ P −1 )(z) ∩ V, where P −1 denotes the set-valued inverse of
+P . Set Rγ := (P + γB)−1 |V . Then BV is maximal monotone and JγBV = P Rγ .
+(iii) The reduced solution set SV := (FV + BV )−1 (0) = P S is nonempty, closed, and convex. The map
+s 7→ P s is a bijection from S onto SV with inverse z 7→ Rγ (z − γFV (z)).
+Proof. (i) We first show that F (x) = F (y) whenever P x = P y. For any h ∈ H and t > 0, the
+monotonicity of F gives
+0 ≤ ⟨F (y + th) − F (x), y + th − x⟩ = t ⟨F (y + th) − F (x), h⟩ ,
+
+7
+
+where the equality uses y − x ∈ ker P = V ⊥ and ran F ⊆ V. Dividing by t and letting t ↓ 0, we obtain
+⟨F (y) − F (x), h⟩ ≥ 0 for all h ∈ H, which implies F (y) = F (x). Taking y = PV−1 (P x) gives P y = P x
+and hence FV (P x) = F (y) = F (x).
+For any z = P x and w = P y in V, (16) and the monotonicity of F give
+⟨FV (z) − FV (w), z − w⟩V = ⟨F (x) − F (y), x − y⟩ ≥ 0.
+−1
+−1
+To derive the Lipschitz bound,
+q choose the representatives x = PV z and y = PV w in V. Using
+−1/2
+
+PV−1 b = PV
+
+−1/2
+
+PV
+
+b ≤
+
+PV−1 ∥b∥V for b = z − w ∈ V together with (15), we obtain
+
+∥FV (z) − FV (w)∥V ≤
+
+q
+
+PV−1 L ∥x − y∥ ≤ L PV−1 ∥z − w∥V .
+
+(ii) Take b ∈ BV (z) and c ∈ BV (w), with representatives x, y ∈ H satisfying P x = z, P y = w, b ∈ B(x),
+and c ∈ B(y). By (16) and the monotonicity of B, we have ⟨b − c, z − w⟩V = ⟨b − c, x − y⟩ ≥ 0. It
+follows that BV is monotone in (V, ⟨·, ·⟩V ). For any q ∈ V, set p = Rγ (q). Since q, P p ∈ V, the inclusion
+q ∈ (P + γB)(p) implies (q − P p)/γ ∈ B(p) ∩ V, and hence
+q ∈ (IdV +γBV )(P p).
+Thus ran(IdV +γBV ) = V. Minty’s theorem [2] therefore yields the maximal monotonicity of BV and
+the resolvent identity JγBV = P Rγ .
+(iii) By part (i) and (ii), z ∈ SV if and only if there exists s ∈ H such that P s = z and −FV (z) =
+−F (s) ∈ B(s), hence SV = P S. Every such s ∈ S satisfies
+z − γFV (z) = P s − γF (s) ∈ (P + γB)(s),
+and Assumption 3.1(ii) uniquely determines s = Rγ (z−γFV (z)). Finally, since FV is continuous, monotone, and everywhere defined on V and BV is maximal monotone, FV + BV is maximal monotone [2].
+Its zero set SV is therefore closed and convex, and it is nonempty because S ̸= ∅.
+We now write the iteration in V. For the iterates of Algorithm 2, set zk := P xk and vk := P yk ,
+with z−1 = z0 . By Lemma 3.2, the reduced updates for k ≥ 0 are
+vk = zk +
+
+k−1
+(zk − zk−1 ),
+k+1
+
+qk =
+
+z0 + kzk
+− γFV (vk ),
+k+1
+
+zk+1 = JγBV (qk ).
+
+(17)
+
+The original iterate is recovered as xk+1 = Rγ (qk ). The pairs (zk , vk ) follow the identity-metric
+SHARP iteration for 0 ∈ (FV + BV )(z) in (V, ⟨·, ·⟩V ). Moreover, its residual vector coincides with the
+vector dk+1 defined in (14):
+dk+1 = γ −1 (qk − zk+1 ) + FV (zk+1 ) ∈ (FV + BV )(zk+1 ),
+
+k ≥ 0.
+
+In particular, ∥dk+1 ∥V is well defined.
+We now establish the main result of this section by applying the identity-metric analysis to the
+reduced iteration on V.
+Theorem 3.3. Suppose that Assumptions 2.1 and 3.1 hold. Let LP > 0 be a Lipschitz constant of FV
+in ∥·∥V , and let {(xk , yk )}k≥0 be generated by Algorithm 2 from x0 ∈ H. Set ρP,0 := inf s∈S ∥x0 − s∥P .
+Then the following statements hold:
+(i) If 0 < γ ≤ 1/(2LP ), then, for every k ≥ 1, ∥dk ∥V ≤ 2ρP,0 /(γk) and
+n
+o 2p∥P ∥ ρ
+p
+1
+P,0
+rnat (xk ) ≤
+inf ∥P (x0 − s)∥ + ∥P ∥ ∥x0 − s∥P ≤
+.
+γk s∈S
+γk
+
+(18)
+2
+
+(ii) If 0 < γ < 1/(2LP ), then xk and yk converge in ∥·∥P to the unique minimizer x̄ of ∥x − x0 ∥P
+over x ∈ S.
+(iii) Under the conditions of part (ii), if Rγ is continuous at P x̄ − γF (x̄) in the ambient norm, then
+xk and yk converge strongly to x̄ in H.
+8
+
+Proof. By Lemma 3.2 and (17), Theorem 2.3 applies to {(zk , vk )}k≥0 in (V, ⟨·, ·⟩V ). Moreover, (16)
+and SV = P S give
+inf ∥P x0 − z∥V = inf ∥x0 − s∥P = ρP,0 .
+z∈SV
+
+s∈S
+
+(i) Theorem 2.3(i) gives ∥dk ∥V ≤ 2ρP,0 /(γk). For any s ∈ S, applying (10) to the reduced iteration
+with P s ∈ SV and multiplying by γk gives
+γ 2 k2
+2
+∥dk ∥V − γk ⟨dk , P (x0 − s)⟩V ≤ 0,
+2
+
+s ∈ S.
+
+Completing the square and taking square roots, we arrive at
+∥γkdk − P (x0 − s)∥V ≤ ∥x0 − s∥P ,
+
+s ∈ S.
+
+Combining this with (15) and the triangle inequality, we have
+p
+p
+γk ∥dk ∥ ≤ ∥P (x0 − s)∥ + ∥P ∥ ∥x0 − s∥P ≤ 2 ∥P ∥ ∥x0 − s∥P .
+Finally, taking the infimum over s ∈ S and utilizing rnat (xk ) ≤ ∥dk ∥ gives the bounds (18).
+(ii) Let z̄ be the projection of z0 onto SV with respect to ∥·∥V . By Theorem 2.3(ii), zk and vk converge
+2
+2
+to z̄ in ∥·∥V . Lemma 3.2(iii) gives a unique x̄ ∈ S such that P x̄ = z̄. Since ∥x − x0 ∥P = ∥P x − z0 ∥V
+2
+by (16), x̄ is the unique minimizer of ∥x − x0 ∥P over x ∈ S. The same norm identity gives
+∥xk − x̄∥P = ∥zk − z̄∥V −→ 0,
+
+∥yk − x̄∥P = ∥vk − z̄∥V −→ 0.
+
+(iii) Part (ii) gives zk , vk → z̄ = P x̄ in ∥·∥V . The definition of qk in (17) and the continuity of FV yield
+qk → q̄ in the same norm, where q̄ := z̄ − γFV (z̄) = P x̄ − γF (x̄). By (15), qk → q̄ also holds in the
+ambient norm. Continuity of Rγ at q̄ and Lemma 3.2(iii) give
+xk+1 = Rγ (qk ) −→ Rγ (q̄) = x̄
+
+in H.
+
+The reflected update (12) then yields yk → x̄ in H.
+
+4
+
+SHARP with Affine Forward Operators
+
+In this section, we consider the structured setting where H = Rn and F is affine. In this special case,
+we relax the range requirement ran F ⊆ ran P and establish an explicit O(1/k) last-iterate naturalresidual bound and strong convergence, with equality allowed in the step-size condition. Throughout
+this section, we impose the following assumption.
+Assumption 4.1. Suppose that Assumption 2.1 holds in H = Rn with an affine operator F (x) =
+Ax + c, where A ∈ Rn×n and c ∈ Rn . Let P ∈ Rn×n be a symmetric positive semidefinite matrix.
+For the chosen step-size γ > 0, we assume that there exists a symmetric positive semidefinite matrix
+Σ ∈ Rn×n such that PΣ := P + γ2 Σ is nonzero and the following conditions hold:
+(i) F + B − Σ is monotone.
+(ii) (P + γB)−1 is everywhere defined and single-valued on ran PΣ − {γc}.
+From Assumption 4.1(i), we notice that Σ provides a monotonicity lower bound for F + B, while
+PΣ combines this bound with the preconditioner P . The backward input in Algorithm 2 has the form
+P u − γAw − γc. By Assumption 4.1(ii), the backward step is uniquely solvable whenever P u − γAw ∈
+ran PΣ . To guarantee this range inclusion and establish nonexpansiveness of the product-space map,
+we impose the step-size condition
+2γ|⟨Au, v⟩| ≤ ∥u∥PΣ ∥v∥PΣ ,
+where ∥x∥PΣ :=
+
+u, v ∈ Rn ,
+
+p
+⟨x, PΣ x⟩ denotes the seminorm induced by PΣ .
+
+9
+
+(19)
+
+4.1
+
+Halpern Representation and Nonexpansiveness
+
+To reveal the hidden Halpern structure of Algorithm 2 when F is affine, we introduce the product-space
+mapping Tγ : Rn × Rn → Rn × Rn by
+ 
+Tγ (u, v) := (P + γB)−1 P u − γF (2u − v) , u .
+(20)
+Then the iteration of the preconditioned reflected forward–backward method [10] satisfies (wk+1 , wk ) =
+Tγ (wk , wk−1 ) with w−1 = w0 . The identity F (2u − v) = 2F (u) − F (v) shows that Tγ also gives
+the preconditioned forward–reflected–backward update [21]. The following lemma establishes wellposedness of Algorithm 2 and a Halpern representation of an auxiliary sequence generated by SHARP.
+Lemma 4.2. Suppose that Assumption 4.1 and (19) hold. Then the following statements hold:
+(i) The map Tγ defined in (20) is everywhere defined and single-valued on Rn × Rn , and the update
+formulas of Algorithm 2 generate a unique sequence {(xk , yk )}k≥0 for every initial point x0 ∈ Rn .
+(ii) Let {(xk , yk )}k≥0 be generated by Algorithm 2, and define auxiliary sequences
+uk :=
+
+k
+1
+x0 +
+xk ,
+k+1
+k+1
+
+vk := 2uk − yk ,
+
+k ≥ 0.
+
+Then (u0 , v0 ) = (x0 , x0 ), and the sequence {(uk , vk )}k≥0 satisfies the following Halpern recursion:
+(uk+1 , vk+1 ) =
+
+k+1
+1
+(x0 , x0 ) +
+Tγ (uk , vk ),
+k+2
+k+2
+
+k ≥ 0.
+
+(21)
+
+Proof. (i) Noting that P, Σ ⪰ 0, we have
+ker PΣ = ker P ∩ ker Σ,
+
+ran P ⊆ ran PΣ .
+
+(22)
+
+For z ∈ ker PΣ , condition (19) gives ⟨Az, u⟩ = ⟨Au, z⟩ = 0 for every u ∈ Rn . Hence,
+Az = A⊤ z = 0,
+
+z ∈ ker PΣ ,
+
+(23)
+
+and therefore ran A ⊆ (ker PΣ )⊥ = ran PΣ . It follows that
+P u − γF (w) ∈ ran PΣ − {γc},
+
+u, w ∈ Rn .
+
+Assumption 4.1(ii) now establishes the claimed well-posedness.
+(ii) The initialization gives u0 = v0 = x0 . Since yk = 2uk − vk , the backward update yields
+Tγ (uk , vk ) = (xk+1 , uk ),
+
+k ≥ 0.
+
+(24)
+
+The reflected update also gives
+vk+1 =
+
+k
+1
+k+1
+2
+x0 +
+xk =
+x0 +
+uk
+k+2
+k+2
+k+2
+k+2
+
+Combining this identity with the definition of uk+1 proves (21).
+The Halpern representation (21) remains valid for general F whenever the backward steps are well
+defined. For affine F (x) = Ax + c, define the symmetric matrix M by
+2
+
+⟨(a, b), M (a, b)⟩ = ∥a∥P +γΣ − 2γ ⟨a, A(a − b)⟩ +
+
+1
+2
+∥a − b∥PΣ .
+2
+
+(25)
+
+The following lemma shows that M is positive semidefinite and that Tγ is nonexpansive in the induced
+seminorm. The range-space construction of Section 3 then yields a nonexpansive operator on the
+Hilbert space associated with ran M .
+Lemma 4.3. Suppose that Assumption 4.1 and (19) hold. Then the following statements hold:
+(i) The matrix M is positive semidefinite, with ker M = ker PΣ × ker PΣ .
+10
+
+(ii) For every u, v, û, v̂ ∈ Rn , we have
+∥Tγ (u, v) − Tγ (û, v̂)∥M ≤ ∥(u, v) − (û, v̂)∥M .
+
+(26)
+
+(iii) Set W := ran M = (ran PΣ )2 and MW := M |W . Equip W with the inner product
+−1
+⟨ξ, η⟩W := MW
+ξ, η ,
+
+ξ, η ∈ W,
+
+
+and let ∥·∥W denote the induced norm. Then Teγ M (u, v) := M Tγ (u, v) defines a nonexpansive
+operator on (W, ⟨·, ·⟩W ). Moreover, s 7→ M (s, s) is a bijection from S onto Fix Teγ .
+Proof. (i) Since P +γΣ ⪰ PΣ , the definition (25) and the step-size condition (19) give, for all a, b ∈ Rn ,
+1
+2
+∥a − b∥PΣ
+2
+2
+1
+1
+2
+= ∥a∥PΣ + ∥a∥PΣ − ∥a − b∥PΣ ≥ 0.
+2
+2
+2
+
+⟨(a, b), M (a, b)⟩ ≥ ∥a∥PΣ − ∥a∥PΣ ∥a − b∥PΣ +
+
+It follows that M ⪰ 0 and ker M ⊆ ker PΣ × ker PΣ . Conversely, if a, b ∈ ker PΣ , then all terms in (25)
+vanish by (22) and (23). Thus, ker M = ker PΣ × ker PΣ .
+(ii) Let (p, u) = Tγ (u, v) and (p̂, û) = Tγ (û, v̂), and write
+∆u := u − û,
+
+∆v := v − v̂,
+
+∆p := p − p̂.
+
+The two backward inclusions and the monotonicity of F + B − Σ give
+2
+
+⟨∆p, P (∆u − ∆p)⟩ − γ ⟨∆p, A(2∆u − ∆v − ∆p)⟩ ≥ γ ∥∆p∥Σ .
+
+(27)
+
+Expanding (25) and using (27) together with PΣ − P = γΣ/2, we obtain
+1
+1
+2
+2
+2
+2
+∥(∆p, ∆u)∥M − ∥(∆u, ∆v)∥M ≤ − ∥∆u − ∆p∥PΣ − ∥∆u − ∆v∥PΣ
+2
+2
+γ
+2
++ 2γ ⟨∆u − ∆p, A(∆u − ∆v)⟩ − ∥∆u + ∆p∥Σ ≤ 0,
+2
+where the last inequality follows from (19) and Young’s inequality. This proves (26).
+(iii) By part (i), the range-space construction of Section 3, applied to M , makes W a Hilbert space
+and gives
+∥M h∥W = ∥h∥M ,
+h ∈ R2n .
+(28)
+Part (ii) therefore shows that Teγ is well defined and nonexpansive.
+Let ξ = M (u, v) be a fixed point, and write (p, u) = Tγ (u, v). Then (p − u, u − v) ∈ ker M =
+(ker PΣ )2 . Since P and A vanish on ker PΣ , we have P u = P p and F (2u − v) = F (p). The backward
+inclusion thus gives p ∈ S, and ξ = M (p, p). Conversely, every s ∈ S satisfies Tγ (s, s) = (s, s),
+so M (s, s) ∈ Fix Teγ . Finally, if M (s, s) = M (t, t) for s, t ∈ S, then s − t ∈ ker PΣ and hence
+P s − γF (s) = P t − γF (t). Assumption 4.1(ii) gives s = t.
+
+4.2
+
+Residual Bounds and Convergence
+
+We now establish a natural-residual bound and convergence of the SHARP iterates.
+Theorem 4.4. Suppose that Assumption 4.1 and the step-size condition (19) hold. Let {(xk , yk )}k≥0
+be generated by the update formulas of Algorithm 2 from x0 ∈ Rn . Then the following statements hold:
+(i) The natural residual satisfies
+p
+∥PΣ ∥
+rnat (xk ) ≤
+inf ∥x0 − s∥P +γΣ ,
+s∈S
+γk
+2
+
+11
+
+k ≥ 1.
+
+(29)
+
+(ii) The sequences {xk }k≥0 and {yk }k≥0 converge to some x̄ ∈ S in the Euclidean norm. Moreover,
+x̄ is the unique minimizer of
+2
+min ∥x − x0 ∥P .
+(30)
+x∈S
+
+Proof. Set ξk := M (uk , vk ) for k ≥ 0. By Lemmas 4.2(ii) and 4.3(iii),
+ξk+1 =
+
+1
+k+1e
+ξ0 +
+Tγ (ξk ),
+k+2
+k+2
+
+ξ0 = M (x0 , x0 ).
+
+Moreover, (25) and (28) give
+∥ξ0 − M (s, s)∥W = ∥x0 − s∥P +γΣ ,
+
+s ∈ S.
+
+(31)
+
+(i) Fix k ≥ 1. By (24), we have (xk , uk−1 ) = Tγ (uk−1 , vk−1 ). Lieder’s bound [20, Theorem 2.1],
+together with (31), yields
+R := ξk−1 − Teγ (ξk−1 )
+
+W
+
+= ∥(uk−1 , vk−1 ) − Tγ (uk−1 , vk−1 )∥M ≤
+
+2
+inf ∥x0 − s∥P +γΣ .
+k s∈S
+
+Set a := uk−1 − xk and h := yk−1 − xk . Then we have R = ∥(a, a − h)∥M and dk = γ −1 P a − Ah ∈
+(F + B)(xk ). For any z ∈ Rn , substituting the expressions for R2 and γdk yields
+2
+
+γ
+1
+2
+2
+∥z∥Σ + ∥h∥PΣ − 2γ ⟨a − z, Ah⟩
+2
+2
+1
+γ
+γ
+2
+2
+2
+≥ ∥a − z∥P + ∥a∥Σ + ∥a + z∥Σ ≥ 0.
+2
+2
+4
+2
+
+2
+
+R2 − 2γ ⟨dk , z⟩ + ∥z∥PΣ = ∥a − z∥P + γ ∥a∥Σ +
+
+2
+
+The first inequality follows from (19), which gives 2γ ⟨a − z, Ah⟩ ≤ ∥a − z∥PΣ ∥h∥PΣ ≤ 12 ∥a − z∥PΣ +
+p
+2
+2
+2 
+∥h∥PΣ . Taking z = γdk / ∥PΣ ∥ and using ∥z∥PΣ ≤ ∥PΣ ∥ ∥z∥ gives ∥dk ∥ ≤ ∥PΣ ∥R/γ. Combining
+this estimate with rnat (xk ) ≤ ∥dk ∥ yields (29).
+(ii) By Wittmann’s theorem [31, Theorem 2], ξk converges in W to the metric projection ξ¯ of ξ0
+onto Fix Teγ . Lemma 4.3(iii) gives ξ¯ = M (x̄, x̄) for a unique x̄ ∈ S. By (31), x̄ uniquely minimizes
+2
+2
+∥x0 − s∥P +γΣ over s ∈ S. For s, t ∈ S, monotonicity of F + B − Σ gives 0 ≤ − ∥s − t∥Σ . Since Σ ⪰ 0,
+2
+we have Σs = Σt, so ∥x0 − s∥Σ is constant on S. Thus, x̄ is also the unique minimizer of (30).
+Since P and A vanish on ker PΣ and ker M = (ker PΣ )2 , the backward input P u−γF (2u−v) depends
+only on M (u, v) and induces a continuous affine map on W. Applying this map to ξk → ξ¯ = M (x̄, x̄)
+gives
+qk := P uk − γF (2uk − vk ) −→ q̄ := P x̄ − γF (x̄).
+Let G := P + γB. Since P is continuous and monotone and B is maximal monotone, the sum
+theorem [2] implies that G and its inverse are maximal monotone. The backward update gives xk+1 ∈
+G−1 (qk ). Since x̄ ∈ S, Lemma 4.2(i) gives G−1 (q̄) = {x̄}. By [25, Theorem 12.63(c)], G−1 is continuous
+at q̄, and hence xk+1 → x̄. The reflected update (12) then gives yk → x̄.
+Remark 4.5. Suppose that F is affine on Rn and Assumption 3.1 holds. With Σ = 0, F +B is monotone
+and ran PΣ − {γc} = ran P since c = F (0) ∈ ran P . Hence Assumption 4.1 holds. By Lemma 3.2(i)
+and (16),
+|⟨Au, v⟩| = ⟨FV (P u) − FV (0), P v⟩V ≤ LP ∥u∥P ∥v∥P ,
+u, v ∈ Rn .
+Thus (19) holds for 0 < γ ≤ 1/(2LP ). In this range, Theorem 4.4 gives the second upper bound in (18)
+and convergence in the Euclidean norm, including at γ = 1/(2LP ).
+To illustrate the relaxed range condition, take
+P = diag(1, 0),
+
+A = diag(0, 1),
+
+B(x) = diag(0, 3)x,
+
+c = 0.
+
+With Σ = diag(0, 4), we have F + B − Σ = 0, PΣ = diag(1, 2γ), and P + γB = diag(1, 3γ). Assumption 4.1 and (19) hold for every γ > 0. Since ran F = {0} × R and ran P = R × {0}, we have
+ran F ̸⊆ ran P .
+
+12
+
+5
+
+Structure-Exploiting Preconditioner Design
+
+The preceding convergence analysis provides a general framework for SHARP, offering flexibility in
+the choice of preconditioners. To translate this flexibility into computational efficiency, the preconditioner should be tailored to the structure of the problem. We illustrate this principle through two
+examples: a quadratic recourse game using a preconditioner derived from the sGS decomposition and a
+multicommodity-flow linear program using a block preconditioner with Schur-complement elimination.
+Both problems are considered in the numerical experiments of Section 6.
+
+5.1
+
+An sGS-Based Preconditioner for Quadratic Recourse Games
+
+We consider a two-stage quadratic game with p players, m locations, and S scenarios, each with
+probability 1/S, following the framework in [12, Section 4]. Each player i ∈ {1, . . . , p} chooses a firststage production vector xi ∈ [0, x̄]m before the scenario is observed, and a second-stage adjustment
+vector yis ∈ [−b, b]m once scenario s ∈ {1, . . . , S} is realized, where x̄, b > 0. Given the production
+plans and scenario adjustments of the other players, player i solves
+S
+
+min m
+
+xi ∈[0,x̄]
+yis ∈[−b,b]m , s=1,...,S
+
+qi⊤ xi +
+
+i
+κ
+1 X hω
+∥Dis xi + Ryis − ais ∥2 + ∥yis ∥2
+S s=1 2
+2
+
+"
+#
+S
+X
+1X
++
+(Kint )ij ⟨xi , xj ⟩ +
+⟨yis , yjs ⟩ .
+S s=1
+j̸=i
+
+In scenario s, Dis xi is the scenario-dependent production and ais ∈ Rm is the demand target, with
+Dis ≻ 0 diagonal. The recourse matrix R ∈ Rm×m has unit diagonal and entries −1 on its first
+subdiagonal, yielding Ry = (y1 , y2 − y1 , . . . , ym − ym−1 )⊤ . For a chain of m locations, Ry gives the
+net supply adjustment at each location, with y1 , . . . , ym−1 capturing bidirectional transfers between
+adjacent locations and ym representing an external adjustment at location m. The vector qi ∈ Rm
+++
+specifies the production costs, and ω, κ > 0 weight the demand-mismatch and adjustment costs,
+respectively. The skew-symmetric matrix Kint ∈ Rp×p describes interactions among players.
+Let x and ys denote the stacked production and scenario-adjustment vectors of all players, √
+respectively. Set n = pm and N = (S + 1)n, and introduce the scaled scenario variables Ys = ys / S for
+s = 1, . . . , S. This scaling removes the factor 1/S from the quadratic and interaction terms involving
+only the scenario adjustments. Writing u = (x; Y1 ; . . . ; YS ) ∈ RN , we define
+Ds = Diag(D1s , . . . , Dps ),
+
+R = Ip ⊗ R,
+
+K = IS+1 ⊗ (Kint ⊗ Im ).
+
+Since each player’s objective is convex in its own decision variables, the joint first-order optimality
+conditions characterize a Nash equilibrium and take the form of the monotone inclusion
+0 ∈ G(u) + NX (u),
+G(u) = Ku + Qu + c,
+(32)
+√
+where X = [0, x̄]n × [−b/ S, b/ S]Sn . With Y = (Y1 ; . . . ; YS ), the quadratic and affine terms are
+
+
+ω
+Qxx
+E
+Q :=
+,
+c := (cx ; cY1 ; . . . ; cYS ),
+E := √ (D1⊤ R, . . . , DS⊤ R),
+E ⊤ QY Y
+S
+√
+
+with
+
+S
+
+Qxx :=
+
+ωX ⊤
+D Ds ,
+S s=1 s
+
+QY Y := IS ⊗ (κIn + ωR⊤ R),
+
+S
+
+cx := q −
+
+ωX ⊤
+D as ,
+S s=1 s
+
+ω
+cYs := − √ R⊤ as ,
+S
+
+where q and as stack P
+the corresponding
+player vectors. Combining κ > 0 and Ds ≻ 0 with the identity
+√
+S
+u⊤ Qu = κ∥Y ∥2 + ω s=1 ∥Ds x/ S + RYs ∥2 shows that Q ≻ 0. Since K is skew-symmetric, G is
+continuous and strongly monotone. Because X is nonempty, compact, and convex, the inclusion (32)
+admits a unique solution u⋆ , corresponding to the unique Nash equilibrium of the game.
+13
+
+A direct resolvent evaluation of Qu+c+NX (u) in (32) requires solving a box-constrained quadratic
+problem. Although it separates across players, the block E couples each player’s production plan xi
+with its adjustments across all scenarios. Even with xi fixed, each scenario subproblem retains box
+constraints and a tridiagonal Hessian Im + γ(κIm + ωR⊤ R). Following the variable-splitting technique
+in [27, Section 3], we separate
+coupling by introducing an
+√
+√ the box constraint from the quadratic
+auxiliary variable z ∈ Z := βX with β > 0 and enforcing z = βu via a multiplier λ ∈ RN . Setting
+w = (z; u) and v = (w; λ), we obtain the lifted inclusion 0 ∈ F (v) + B(v), where
+
+ 
+
+0
+NZ (z) −√λ
++ βλ .
+(33)
+F (v) = Ku ,
+B(v) = Qu + c√
+z − βu
+0
+Eliminating z and λ recovers (32), so the two inclusions are equivalent. The lifted inclusion (33) has
+the unique solution
+p
+p
+v⋆ = ( βu⋆ ; u⋆ ; −G(u⋆ )/ β).
+Here, F is linear and skew-symmetric, while B is the sum of the subdifferential of the proper closed
+convex function δZ (z) + 12 u⊤ Qu + c⊤ u and a continuous linear skew-symmetric operator, so B is
+maximal monotone.
+√
+Fix β, τ, γ > 0 and set C = (−IN , βIN ) and Q̄ = Diag(0, Q). Define
+H := Diag(0, τ IN ) + γ(Q̄ + C ⊤ C).
+√
+The quadratic form w⊤ Hw = τ ∥u∥2 + γu⊤ Qu + γ∥ βu − z∥2 shows that H ≻ 0. Decompose H =
+D + U + U ⊤ in the three-block order (z, x, Y ), where D is block diagonal and U is strictly block upper
+triangular:
+D = Diag(γIN , Dx , DY ),
+
+Dx = τ In + γ(Qxx + βIn ),
+
+DY = τ ISn + γ(QY Y + βISn ).
+
+Following the sGS decomposition in [19], we introduce the sGS correction T := U D−1 U ⊤ and the
+regularized matrix HsGS := H + T , and define the preconditioner by
+
+
+HsGS − γ Q̄ −γC ⊤
+PsGS =
+.
+(34)
+−γC
+γIN
+Let r = (rz ; ru ; rλ ) and v + = (w+ ; λ+ ). In the block of r ∈ (PsGS + γB)(v + ) corresponding to
+w , the terms −γ Q̄w+ and −γC ⊤ λ+ in PsGS v + cancel the corresponding terms in γB(v + ). Setting
+hz = rz and (hx ; hY ) = ru − γc, we obtain the equivalent system
++
+
+(hz ; hx ; hY ) ∈ HsGS w+ + γNZ×RN (w+ ),
+
+λ+ = rλ /γ + 2Cw+ .
+
+(35)
+
+Since HsGS = H + U D−1 U ⊤ = (D + U )D−1 (D + U ⊤ ) ≻ 0 and the normal cone acts only on the
+first block z, the sGS decomposition theorem [19, Theorem 1] allows w+ to be computed exactly by a
+backward sweep over (Y, x), a box projection onto Z, and a forward sweep over (x, Y ). Partitioning
+z + = (zx+ ; zY+ ) conformably with u+ = (x+ ; Y + ), we obtain
+p
+
+x; Ye ) ,
+Ye = DY−1 hY ,
+x
+e = Dx−1 (hx − γE Ye ),
+z + = ΠZ hz /γ + β(e
+p
+p +
+
+x+ = x
+e + γ β Dx−1 zx+ ,
+Y + = Ye + γD−1
+β z − E ⊤ x+ .
+Y
+
+Y
+
+The multiplier λ+ is then recovered from (35). Note that Dx is diagonal, while DY consists of pS
+identical positive-definite tridiagonal blocks (τ + γ(β + κ))Im + γωR⊤ R. Each generalized backward
+step therefore requires one box projection, two diagonal solves with Dx , two batches of tridiagonal
+solves with DY , and sparse matrix–vector products. The common tridiagonal factorization is reused
+across players, scenarios, and iterations.
+We now verify the assumptions of Theorem 4.4 with P = PsGS and Σ = 0. For v = (z; u; λ) with
+z = (zx ; zY ), a direct expansion of (34) yields
+p
+∥v∥2PsGS = τ ∥u∥2 + γ∥λ − Cw∥2 + γ 2 β∥zx ∥2D−1 + γ 2 ∥ βzY − E ⊤ x∥2D−1 .
+(36)
+x
+Y
+
+14
+
+If this expression vanishes, the first term gives u = 0, the last two terms give z = 0, and the second
+term then gives λ = 0, which implies PsGS ≻ 0. Since B is maximal monotone, (PsGS + γB)−1 is
+everywhere defined and single-valued. Together with the monotonicity of F + B and the existence
+of v⋆ , this verifies Assumption 4.1 with Σ = 0. Moreover, using ∥v∥2PsGS ≥ τ ∥u∥2 from (36) and
+b
+∥K∥2 = ∥Kint ∥2 , we obtain for all v = (z; u; λ) and vb = (b
+z; u
+b; λ),
+|⟨F (v), vb⟩| = |⟨Ku, u
+b⟩| ≤ ∥K∥2 ∥u∥∥b
+u∥ ≤ LP ∥v∥PsGS ∥b
+v ∥PsGS ,
+
+LP :=
+
+∥Kint ∥2
+.
+τ
+
+Thus, Theorem 4.4 applies whenever 2γ∥Kint ∥2 ≤ τ .
+
+5.2
+
+A Block Preconditioner with Schur-Complement Elimination
+
+As a second example, we consider a multicommodity-flow problem on a directed graph with N nodes
+and E edges, whose underlying undirected graph is connected. Let D ∈ RN ×E be the incidence matrix.
+Since the graph is connected, ker D⊤ = span{1N } and ran D = 1⊥
+N . Thus, the graph Laplacian
+E
+LG := DD⊤ is singular on RN but positive definite on 1⊥
+N . For commodity i = 1, . . . , K, let fi ∈ R ,
+⊥
+E
+di ∈ 1N , and ci ∈ R denote its flow, demand, and cost vectors, respectively. With a common edgecapacity vector a > 0 and a nonnegative slack vector s representing unused capacity, the problem
+is
+(K
+)
+K
+X
+X
+min
+⟨ci , fi ⟩ : Dfi = di (i = 1, . . . , K),
+fi + s = a, fi , s ≥ 0 .
+(37)
+i=1
+
+i=1
+
+We assume that the LP (37) is feasible. The capacity constraints and nonnegativity imply 0 ≤
+fi , s ≤ a componentwise; hence imposing these box bounds does not change the feasible set. Set
+x = (f1 ; . . . ; fK ; s),
+
+ℓ = 0,
+
+u = (a; . . . ; a),
+
+where u contains K + 1 copies of a, and define
+
+D
+
+..
+
+.
+A=
+
+IE · · ·
+
+c = (c1 ; . . . ; cK ; 0),
+
+D
+IE
+
+b = (d1 ; . . . ; dK ; a),
+
+
+0
+.. 
+.
+.
+0
+IE
+
+Then, the LP (37) is equivalently written as
+min ⟨c, x⟩
+
+subject to
+
+Ax = b.
+
+x∈[ℓ,u]
+
+Let y = (y1 ; . . . ; yK ; λ) denote the multipliers associated with the flow-balance and capacity constraints. Since D⊤ 1N = 0, adding a constant multiple of 1N to any yi leaves the KKT conditions
+K
+E
+unchanged. We remove this ambiguity by restricting the multipliers to Y := (1⊥
+N ) × R . Indeed,
+⊥
+⊤
+⊥
+ran D = 1N and the block structure of A imply ran A = Y and ker A = Y . The KKT conditions
+can therefore be written in the normalized form
+
+
+
+
+c + N[ℓ,u] (x)
+−A⊤ y
+0 ∈ F (x, y) + B(x, y),
+F (x, y) =
+,
+B(x, y) =
+.
+−b + NY (y)
+Ax
+Here, F is linear and skew-symmetric, and B is maximally monotone. Since Ax − b ∈ Y and NY (y) =
+Y ⊥ for y ∈ Y, the second inclusion enforces precisely Ax = b and y ∈ Y, preserving the original KKT
+conditions up to the multiplier normalization.
+We use a scalar primal block to obtain a box projection in the backward step and choose the dual
+block to measure the multiplier through the coupling term A⊤ y. This gives
+
+Pβ := Diag βI(K+1)E , β −1 AA⊤ ,
+β > 0.
+2
+
+2
+
+The induced seminorm satisfies ∥(x, y)∥Pβ = β ∥x∥ + β −1 A⊤ y
+preconditioner Pβ is only positive semidefinite.
+15
+
+2
+
+. Since ker(AA⊤ ) = Y ⊥ , the
+
+For any γ > 0 and input r = (rx , ry ), the generalized backward step (x+ , y + ) = (Pβ + γB)−1 r
+takes the form
+
+
+
+rx − γc
++
+x = Π[ℓ,u]
+, and AA⊤ y + = β ΠY ry + γb , y + ∈ Y.
+(38)
+β
+Since AA⊤ is positive definite on Y, the backward step is uniquely defined for every input despite the
+degeneracy of Pβ . Moreover, the dual component of each backward input in Algorithm 2 belongs to
+ran A = Y, so the projection ΠY can be omitted.
+We next verify the convergence conditions. Since the feasible set of (37) is nonempty and compact,
+linear programming duality guarantees the existence of a KKT point. Together with the maximal
+monotonicity of B and the well-defined backward step (38), this verifies Assumption 4.1. Moreover,
+for w = (x; y) and w
+b = (b
+x; yb), the weighted Cauchy–Schwarz inequality gives
+⟨F (w), b
+w⟩ =
+
+x, A⊤ yb − A⊤ y, x
+b
+
+≤ ∥w∥Pβ ∥ b
+w∥Pβ .
+
+Thus, the step-size condition (19) holds for 0 < γ ≤ 1/2, independently of β. For fixed β > 0 and
+0 < γ ≤ 1/2, Theorem 4.4 establishes an O(1/k) last-iterate natural-residual bound for the normalized
+KKT inclusion and strong convergence of the unrestarted SHARP iterates to a normalized KKT point,
+including at the boundary γ = 1/2.
+We now derive an efficient Schur-complement realization of the generalized backward step (38).
+Given an input r = (rx ; ry ), write ry = (r1 ; . . . ; rK ; rλ ) and set
+
+gi = β Π1⊥
+r
++
+γd
+, i = 1, . . . , K,
+t = β(rλ + γa).
+i
+i
+N
+The dual system in (38) then takes the block form
+LG yi+ + Dλ+ = gi ,
+
+i = 1, . . . , K,
+
+D⊤
+
+K
+X
+
+yi+ + (K + 1)λ+ = t.
+
+i=1
++
+Applying
+PK D to the second equation and subtracting the sum of the first K equations gives Dλ =
+Dt − i=1 gi . Substitution yields the Schur-complement realization
+
+LG yi+ = gi +
+
+K
+X
+
+gj − Dt,
+
++
+1⊤
+N yi = 0,
+
+j=1
+
+1
+i = 1, . . . , K and λ =
+K +1
++
+
+t−D
+
+⊤
+
+K
+X
+
+!
+yi+
+
+.
+
+(39)
+
+i=1
+
+For each i, the right-hand side of the Laplacian equation in (39) lies in 1⊥
+N , on which LG is positive
+definite. We obtain the unique zero-mean solution by fixing the potential at a reference node to zero,
+solving the grounded Laplacian system, and subtracting the mean of the resulting N -vector. Direct
+evaluation of (39) uses K Laplacian solves with a shared factorization.
+
+6
+
+Numerical Experiments
+
+In this section, we evaluate SHARP on three problem families: zero-sum network games, quadratic
+recourse games, and multicommodity-flow linear programs. For the first two problem families, we
+compare SHARP with the forward-reflected-backward (FRB) method [21] to examine the effects of acceleration and structure-exploiting preconditioning. For the multicommodity-flow LPs, we implement
+SHARP using the block preconditioner developed in Section 5.2 and compare the resulting implementation with leading LP solvers HPR-LP-C [11] and MOSEK [23] to show the computational efficiency
+of our method.
+We conducted all experiments on a Linux server with Intel Xeon Platinum 8470Q processors, using
+an allocation of 64 CPU cores and 128 GB of host memory. SHARP, FRB, and HPR-LP-C ran on an
+NVIDIA GeForce RTX 5090 GPU with 32 GB of device memory, whereas MOSEK ran on the CPU.
+We implemented SHARP and FRB in C++17 and CUDA 12.8.
+For the following experiments, we use SHARP as given in Algorithm 2 with γLP = 1/2, where LP
+is the Lipschitz constant of FV in the range-space norm ∥ · ∥V . The forward operator F is affine in
+
+16
+
+all three problem families, and Theorem 4.4 permits this endpoint for the preconditioners used below.
+For the first two families, the FRB iteration is
+
+xk+1 = (P + γB)−1 P xk − γ(2F (xk ) − F (xk−1 )) ,
+x−1 = x0 .
+We use γLP = 0.49 for FRB to satisfy the strict step-size condition γLP < 1/2 in its convergence
+guarantee [21, Corollary 2.6], applied in the range space.
+To improve the practical performance of SHARP, we use an adaptive restart strategy based on the
+norm of the residual vector dj defined in (14). Let j denote the iteration index within the current
+restart cycle and k the total iteration count. We use ∥d1 ∥ as the reference value for each cycle and check
+for a restart every Ncheck = 150 iterations. Following the approach of Applegate et al. [1, Section 3.2],
+we use the following three restart conditions.
+(i) Sufficient decrease: ∥dj ∥ ≤ α1 ∥d1 ∥.
+(ii) Necessary decay and no local progress: ∥dj ∥ ≤ α2 ∥d1 ∥ and ∥dj ∥ < ∥dj+Ncheck ∥.
+(iii) Long inner loop: j ≥ α3 k.
+We set (α1 , α2 , α3 ) = (0.1, 0.6, 0.2). In cases (i) and (iii), we restart from the current iterate xj .
+Condition (ii) is evaluated after computing dj+Ncheck ; if it holds, we restart from the stored iterate xj .
+In each case, the selected iterate becomes the new anchor.
+We assess solution accuracy using relative natural residuals for the two game families and relative
+feasibility, stationarity, and gap residuals for the LPs. The residuals used in each experiment are
+defined in the corresponding subsection. The tolerance is set to 10−6 for all methods. In all three
+experiments, we impose a time limit of 3600 seconds per run and for SHARP, FRB and HPR-LP-C
+we check the stopping criterion every 150 iterations.
+
+6.1
+
+Zero-Sum Network Games
+
+We first consider zero-sum polymatrix games [7] on a star graph with p players. The central player
+0 interacts with players 1, . . . , p − 1, and each player chooses a mixed strategy from the simplex
+∆m := {v ∈ Rm : v ≥ 0, 1⊤ v = 1}. For each edge (0, a), let Ra ∈ Rm×m be the payoff matrix.
+Each player maximizes its own payoff while holding the other players’ strategies fixed. The central
+and peripheral players therefore solve, respectively,
+!
+p−1
+X
+⊤
+a = 1, . . . , p − 1.
+max −
+x0 Rb xb ,
+max x⊤
+0 Ra xa ,
+x0 ∈∆m
+
+xa ∈∆m
+
+b=1
+
+Let x = (x0 , . . . , xp−1 ) and X = ∆pm . Since each player’s optimization problem is linear over a simplex, its first-order optimality condition is both necessary and sufficient. Combining these conditions
+shows that finding a Nash equilibrium is equivalent to solving the monotone inclusion
+0 ∈ F (x) + B(x),
+where
+
+
+
+0
+ −R1⊤
+
+G= .
+ ..
+
+⊤
+−Rp−1
+
+F (x) = Gx,
+R1
+0
+..
+.
+0
+
+B = NX ,
+
+
+· · · Rp−1
+···
+0 
+
+..  .
+..
+.
+. 
+···
+0
+
+Since G⊤ = −G, the forward operator F is linear and monotone, while B is maximal monotone.
+The central player participates in p − 1 interactions, while each peripheral player participates in
+only one. This imbalance motivates a preconditioner based on node degrees. We compare SHARP
+and FRB with the identity preconditioner and the node-degree preconditioner
+
+Pid = Ipm ,
+Pdeg = Diag (p − 1)Im , Im , . . . , Im .
+
+17
+
+Both are positive definite. For a block-diagonal preconditioner P = Diag(d0 Im , . . . , dp−1 Im ) with
+da > 0, the generalized backward step reduces to independent simplex projections:
+
+
+
+
+γ
+−1
+a = 0, . . . , p − 1.
+(P + γNX ) (P v − γf ) a = Π∆m va − fa ,
+da
+Thus, the two preconditioners require the same projection operations, but assign different effective
+step-sizes to the players. The identity preconditioner uses da = 1 for every player, whereas the nodedegree preconditioner uses d0 = p − 1 and da = 1 for a ≥ 1.
+1
+1
+For either preconditioner, the Lipschitz constant entering the step-size rule is LP = ∥P − 2 GP − 2 ∥2 .
+The block structure of G yields
+v
+!
+u
+p−1
+u
+X
+Lid
+Ldeg = √
+.
+Lid = ∥G∥2 = tλmax
+Ra Ra⊤ ,
+p−1
+a=1
+Both constants are therefore obtained from the largest eigenvalue of the same m × m Gram matrix.
+At the same normalized step-size γLP , node-degree preconditioning
+decreases the coefficient γ/da of
+√
+the forward term for the central player by a factor of p − 1 and increases those for the peripheral
+players by the same factor, relative to the identity preconditioner.
+For each edge, we generate a matrix with independent standard Gaussian entries and divide it by
+a power-method estimate of its spectral norm to obtain Ra . The problem sizes are listed in Table 1.
+All methods start from the uniform strategy xa,0 = 1/m for a = 0, . . . , p − 1. The relative natural
+residual used in the stopping criterion is ∥x − ΠX (x − Gx)∥2 /(1 + ∥x∥∞ + ∥Gx∥∞ ).
+Table 1: Zero-sum network games: running times after warm-up and iteration counts of SHARP and
+FRB with identity and node-degree preconditioners. T denotes termination at the 3600-second time
+limit. The reported times include the spectral computation for the chosen preconditioner and one full
+solver call.
+Problem size
+
+FRB–Identity
+
+SHARP–Identity
+
+FRB–Degree
+
+SHARP–Degree
+
+(p, m)
+
+Time (s)
+
+Iterations
+
+Time (s)
+
+Iterations
+
+Time (s)
+
+Iterations
+
+Time (s)
+
+Iterations
+
+(1024, 32)
+(2048, 32)
+(4096, 32)
+(8192, 32)
+(16384, 32)
+(32768, 32)
+(65536, 32)
+
+90.80
+140.63
+385.62
+723.48
+2320.80
+T
+T
+
+1 131 150
+954 450
+1 385 250
+1 335 750
+1 438 350
+—
+—
+
+136.42
+246.60
+689.04
+1238.60
+T
+T
+T
+
+2 134 800
+1 861 800
+2 674 950
+2 612 550
+—
+—
+—
+
+12.64
+22.09
+45.88
+111.40
+299.47
+605.83
+1266.39
+
+158 700
+149 700
+162 000
+205 050
+185 100
+184 350
+194 550
+
+5.59
+7.52
+13.85
+17.99
+52.53
+120.71
+218.20
+
+86 700
+56 700
+53 700
+37 800
+36 300
+40 650
+36 750
+
+Table 1 shows that node-degree preconditioning improves both methods, with particularly large
+gains for SHARP. At (p, m) = (8192, 32), it reduces the running times of SHARP and FRB by factors
+of 68.9 and 6.5, respectively. With the node-degree preconditioner, both methods solve all seven
+instances, and SHARP requires fewer iterations and achieves time speedups of 2.26–6.19 over FRB.
+The larger gains for SHARP suggest that its accelerated iteration may be more sensitive to scaling than
+the FRB iteration. These results highlight the benefit of combining SHARP with structure-exploiting
+preconditioning on these unbalanced networks.
+
+6.2
+
+Quadratic Recourse Games
+
+We next consider the quadratic recourse game introduced in Section 5.1. We apply SHARP and FRB
+to the lifted inclusion (33) and compare block-Jacobi and sGS preconditioning as the numbers of
+locations and scenarios increase.
+We fix the number of players at p = 128 and define their interactions through the skew-symmetric
+matrix
+
+
+0
+Wr
+Kint =
+,
+r = p/2,
+−Wr⊤ 0
+18
+
+where Wr ∈ Rr×r has unit diagonal and entries −1 on its first subdiagonal, with all other entries
+zero. Consequently, ∥K∥2 = ∥Kint ∥2 = 2 cos(π/(p + 1)). The location-coupling matrix R retains its
+unit-difference structure as m increases, and thus increasing m extends the location network rather
+than refining a fixed spatial domain.
+We generate the production efficiencies and demand targets by combining player–location-specific
+characteristics with scenario-dependent perturbations:
+(Dis )jj = 1 + δij + εis,j ,
+
+δij , εis,j ∼ U[−1/4, 1/4],
+
+ais,j = āij + 0.1ξis,j ,
+
+āij ∼ U[0.5, 0.9],
+
+ξis,j ∼ N (0, 1).
+
+Here, δij and āij are sampled once for each player–location pair and shared across scenarios, whereas
+εis,j and ξis,j are generated independently across scenarios. The production-cost coefficients are given
+by qi,j = 0.1(0.5 + Ui,j ), where Ui,j ∼ U[0, 1]. We fix κ = 10−5 , ω = 10, x̄ = 1.5, and b = 1
+across all problem sizes. We consider five problem sizes with m = S = 32, 64, 128, 256, 512, increasing
+the numbers of locations and scenarios simultaneously. The dimension of the original game is N =
+pm(S + 1), ranging from 135 168 to 33 619 968. For each size, all four configurations use the same
+generated instance and are initialized at zero.
+For both preconditioners, we set β = 0.1 and τ = 2∥K∥2 . Motivated by [3], a block-Jacobi
+preconditioner for solving 0 ∈ F (v) + B(v) is obtained by replacing HsGS in (34) with
+HJ = Diag (2γIN , Dx + γ(βIn + Qxx ), DY + γ(βISn + QY Y − κISn )) .
+This preconditioner is positive definite and admits the same Lipschitz bound LP = ∥K∥2 /τ = 1/2 as
+sGS. Following the common step-size rule, we use γ = 1 for SHARP and γ = 0.98 for FRB, constructing
+each preconditioner with the corresponding step-size. The backward step under this Jacobi metric can
+be evaluated using one box projection and independent solves of diagonal and tridiagonal systems.
+For all four configurations, we evaluate the relative natural residual ∥u − ΠX (u − G(u))∥2 /(1 +
+∥u∥∞ + ∥G(u)∥∞ ) of the unlifted inclusion (32) in the scaled variables u = (x; Y1 ; . . . ; YS ). Each
+configuration is run in a separate process. After warm-up, we record the time of a single complete
+solver call. This time includes solver setup, iterations, and solution recovery, but excludes instance
+generation and warm-up.
+Table 2: Quadratic recourse games: full-call times (s) after warm-up and iteration counts.
+Problem size
+
+FRB–Jacobi
+
+SHARP–Jacobi
+
+FRB–sGS
+
+SHARP–sGS
+
+(p, m, S)
+
+Time (s)
+
+Iterations
+
+Time (s)
+
+Iterations
+
+Time (s)
+
+Iterations
+
+Time (s)
+
+Iterations
+
+(128, 32, 32)
+(128, 64, 64)
+(128, 128, 128)
+(128, 256, 256)
+(128, 512, 512)
+
+2.76
+16.40
+113.39
+504.57
+2355.91
+
+107 100
+248 400
+347 400
+340 800
+375 150
+
+1.37
+3.26
+16.30
+72.84
+316.86
+
+45 750
+43 800
+44 400
+45 150
+46 800
+
+4.14
+20.80
+133.71
+604.29
+2762.19
+
+97 200
+198 900
+261 600
+267 000
+288 150
+
+0.69
+1.48
+7.49
+33.55
+149.14
+
+14 400
+13 050
+13 500
+13 950
+14 700
+
+Table 2 shows that SHARP–sGS achieves the lowest full-call time at every tested size, with speedups
+of 1.99–2.20 over SHARP–Jacobi. Its iteration counts remain between 13 050 and 14 700 across all five
+instances. For SHARP, sGS preconditioning reduces the iteration count by more than a factor of three
+relative to block Jacobi, offsetting the cost of the additional round of x- and Y -block solves. The FRB
+results provide a useful contrast to these gains. Although FRB–sGS requires fewer iterations than
+FRB–Jacobi on all five instances, it has longer full-call times in every case. These results suggest that
+SHARP can more effectively translate the problem structure exploited by the sGS preconditioner into
+computational gains on the quadratic recourse games.
+
+6.3
+
+Multicommodity-Flow LP Comparison
+
+We consider the multicommodity-flow LP (37) introduced in Section 5.2. The underlying network has
+nodes 0, . . . , N −1 and E = 2N −3 directed edges, consisting of chain edges (i, i+1) for i = 0, . . . , N −2
+
+19
+
+and chord edges (i, i + 2) for i = 0, . . . , N − 3. We use the full node-edge incidence matrix D ∈ RN ×E ,
+as in Section 5.2.
+For each commodity i = 1, . . . , K, we sample a source node uniformly from {0, . . . , N −3} and a sink
+node uniformly from the nodes with larger indices. The demand magnitude θi is sampled uniformly
+from [0.5, 1.5). Let fbi denote the flow that routes θi units along the chain path from its source to its
+sink, and set di = Dfbi . The edge capacities are generated as
+(
+K
+(0)
+X
+ae ,
+e is a chain edge,
+(0)
+ae =
+(fbi )e + 0.05(0.5 + Ve ),
+ae =
+(0)
+(K/1024)a
+,
+e is a chord edge,
+e
+i=1
+where the Ve are independent uniform random variables on [0, 1). This construction ensures the
+feasibility of the resulting LP.
+All commodities share the same edge-cost vector ce ∈ RE , with cee = 1 for chain edges and cee =
+1.875−0.125We for chord edges, where the We are independent uniform random variables on [0, 1). We
+consider two sequences of instances, K = 2N and N = 2K, each involving (K + 1)E primal variables.
+For SHARP, we use the degenerate block preconditioner Pβ developed in Section 5.2. The corresponding weighted Lipschitz bound is LPβ = 1 for every fixed β > 0, and we choose the endpoint stepsize γ = 1/2. The generalized backward step is computed using the Schur-complement formula (39),
+with the zero-mean Laplacian systems solved through a banded factorization of a positive-definite
+grounded principal minor of DD⊤ . This factorization is independent of β and can be reused across
+commodities, iterations, and restarts.
+We initialize β = 1 and keep it fixed within each restart cycle. At a restart, let (∆x, ∆y) denote the
+displacement from the current anchor to the selected restart point. Motivated by the P -distance term
+in (18), we use this displacement as an estimate of the displacement from the anchor to a solution.
+To balance the primal and dual contributions to ∥(∆x, ∆y)∥2Pβ , we minimize β∥∆x∥2 + β −1 ∥A⊤ ∆y∥2
+over β ∈ [10−8 , 108 ] and obtain
+
+
+
+∥A⊤ ∆y∥
+.
+βnew = min 108 , max 10−8 ,
+∥∆x∥
+If either ∥∆x∥ or ∥A⊤ ∆y∥ is numerically zero, or if the resulting ratio is not finite, we retain the
+current value of β.
+We compare SHARP with the official HPR-LP-C implementation [11] and the MOSEK 11.2.4
+interior-point solver [23]. SHARP starts from zero, while HPR-LP-C and MOSEK use their default
+initializations.
+For each returned primal–dual point (x, y, z), the primal and dual objective values for the original
+LP are given by
+pobj = c⊤ x,
+dobj = b⊤ y + u⊤ z− ,
+where z− = min{z, 0} componentwise. The relative KKT residuals including primal feasibility, dual
+stationarity, and the primal–dual gap are defined by
+rp =
+
+max{∥Ax − b∥, ∥x − Π[0,u] (x)∥}
+,
+1 + ∥b∥
+
+rd =
+
+∥c − A⊤ y − z∥
+,
+1 + ∥c∥
+
+rg =
+
+|pobj − dobj |
+.
+1 + |pobj | + |dobj |
+
+For SHARP, we recover z = c − A⊤ y, which enforces dual stationarity, and terminate when
+max{rp , rd , rg } ≤ 10−6 . The comparison solvers retain their native stopping rules. We report full-call
+times after warm-up, including model construction, solver setup, iterations, and solution recovery, but
+excluding instance generation and warm-up.
+Under the reported configurations, Table 3 shows that SHARP solves all eight instances, compared
+with four for HPR-LP-C and six for MOSEK. MOSEK solves three of these instances in presolve,
+with zero interior-point iterations. On the instances solved by each comparator, SHARP achieves
+speedups of approximately 68.9–127.0 over HPR-LP-C and 11.9–19.2 over MOSEK. Moreover, only
+SHARP solves the two largest instances, each containing approximately 2.68 × 108 variables, for which
+HPR-LP-C and MOSEK reach the GPU and host memory limits, respectively.
+These results highlight the benefits of exploiting the shared network structure through the degenerate block preconditioner. The simplified backward step, reusable factorization, and matrix-free
+operator evaluations reduce computational and storage costs, helping SHARP solve the largest tested
+instances within the available memory.
+20
+
+Table 3: Multicommodity-flow LP comparison: full-call times (s) after warm-up and iteration counts.
+T denotes the 3600-second native time limit, and M denotes memory exhaustion.
+Problem size
+
+SHARP
+
+HPR-LP-C
+
+MOSEK
+
+(N, K)
+
+Time (s)
+
+Iterations
+
+Time (s)
+
+Iterations
+
+Time (s)
+
+Iterations
+
+(1 024, 2 048)
+(2 048, 4 096)
+(4 096, 8 192)
+(8 192, 16 384)
+
+0.96
+5.22
+24.44
+111.40
+
+1 950
+2 250
+2 400
+2 700
+
+66.05
+438.29
+T
+M
+
+189 300
+693 150
+—
+—
+
+11.97
+66.04
+468.60
+M
+
+0
+8
+10
+—
+
+(2 048, 1 024)
+(4 096, 2 048)
+(8 192, 4 096)
+(16 384, 8 192)
+
+0.95
+4.18
+21.39
+94.37
+
+1 800
+1 650
+1 950
+2 100
+
+82.44
+530.70
+T
+M
+
+309 150
+831 150
+—
+—
+
+12.76
+49.87
+276.93
+M
+
+0
+0
+9
+—
+
+7
+
+Conclusions
+
+In this paper, we developed SHARP, an accelerated reflected splitting method for monotone inclusions
+that accommodates problem-tailored, possibly degenerate preconditioners. A reduced-space analysis
+yields an explicit O(1/k) last-iterate natural-residual bound and convergence in the preconditionerinduced seminorm, with strong convergence in the original space under an additional continuity condition. For affine forward operators in finite dimensions, an equivalent product-space Halpern representation provides convergence guarantees under alternative assumptions, which relax the forward range
+requirement and permit equality in the step-size condition. Building on these results, we constructed
+symmetric Gauss–Seidel and block Schur preconditioners to simplify the generalized backward step.
+Numerical experiments demonstrated the computational benefits of combining SHARP with problemtailored preconditioners on the tested problem families. These results motivate the development of
+splitting algorithms and preconditioners tailored to other classes of structured monotone inclusions,
+which we leave for future work.
+
+References
+[1] David Applegate, Mateo Dı́az, Oliver Hinder, Haihao Lu, Miles Lubin, Brendan O’Donoghue,
+and Warren Schudy. Practical large-scale linear programming using primal-dual hybrid gradient.
+In Advances in Neural Information Processing Systems, volume 34, pages 20243–20257, 2021.
+NeurIPS 2021.
+[2] Heinz H. Bauschke and Patrick L. Combettes. Convex Analysis and Monotone Operator
+Theory in Hilbert Spaces. Springer, Cham, 2 edition, 2017. https://doi.org/10.1007/
+978-3-319-48311-5.
+[3] Eike Börgens and Christian Kanzow. A distributed regularized jacobi-type admm-method for
+generalized nash equilibrium problems in hilbert spaces. Numerical Functional Analysis and
+Optimization, 39(12):1316–1349, 2018.
+[4] Radu Ioan Boţ, Dang-Khoa Nguyen, and Chunxiang Zong. Fast reflected forward–backward algorithm: Achieving fast convergence rates for convex optimization with linear cone constraints. Journal of Scientific Computing, 105(3):73, 2025. https://doi.org/10.1007/s10915-025-03103-9.
+[5] Kristian Bredies, Enis Chenchene, Dirk A. Lorenz, and Emanuele Naldi. Degenerate preconditioned proximal point algorithms. SIAM Journal on Optimization, 32(3):2376–2401, 2022.
+https://doi.org/10.1137/21M1448112.
+[6] James V. Burke and Maijian Qian. A variable metric proximal point algorithm for monotone
+operators. SIAM Journal on Control and Optimization, 37(2):353–375, 1999. https://doi.org/
+10.1137/S0363012992235547.
+21
+
+[7] Yang Cai, Ozan Candogan, Constantinos Daskalakis, and Christos Papadimitriou. Zero-sum
+polymatrix games: A generalization of minmax. Mathematics of Operations Research, 41(2):648–
+655, 2016. https://doi.org/10.1287/moor.2015.0745.
+[8] Yang Cai, Argyris Oikonomou, and Weiqiang Zheng. Accelerated algorithms for constrained
+nonconvex–nonconcave min–max optimization and comonotone inclusion. In Proceedings of the
+41st International Conference on Machine Learning, volume 235 of Proceedings of Machine Learning Research, pages 5312–5347, 2024. PMLR 235.
+[9] Yang Cai and Weiqiang Zheng. Accelerated single-call methods for constrained min-max optimization. In The Eleventh International Conference on Learning Representations, 2023. OpenReview:HRwN7IQLUKA.
+[10] Volkan Cevher and Bàng Công Vũ. A reflected forward–backward splitting method for monotone
+inclusions involving Lipschitzian operators. Set-Valued and Variational Analysis, 29:163–174,
+2021. https://doi.org/10.1007/s11228-020-00542-4.
+[11] Kaihuang Chen, Defeng Sun, Yancheng Yuan, Guojun Zhang, and Xinyuan Zhao. HPR-LP: An
+implementation of an HPR method for solving linear programming. Mathematical Programming
+Computation, 18:183–210, 2026. https://doi.org/10.1007/s12532-025-00292-0.
+[12] Xiaojun Chen, Alexander Shapiro, and Hailin Sun. Convergence analysis of sample average
+approximation of two-stage stochastic generalized equations. SIAM Journal on Optimization,
+29(1):135–161, 2019.
+[13] Francisco Facchinei and Jong-Shi Pang. Finite-Dimensional Variational Inequalities and Complementarity Problems, volume I. Springer, New York, 2003. https://doi.org/10.1007/b97543.
+[14] Noah Golowich, Sarath Pattathil, and Constantinos Daskalakis. Tight last-iterate convergence
+rates for no-regret learning in multi-player games. In Advances in Neural Information Processing
+Systems, volume 33, pages 20766–20778, 2020.
+[15] Benjamin Halpern. Fixed points of nonexpanding maps. Bulletin of the American Mathematical
+Society, 73(6):957–961, 1967. https://doi.org/10.1090/S0002-9904-1967-11864-0.
+[16] Donghwan Kim. Accelerated proximal point method for maximally monotone operators. Mathematical Programming, 190:57–87, 2021. https://doi.org/10.1007/s10107-021-01643-0.
+[17] Galina M. Korpelevich. The extragradient method for finding saddle points and other problems. Ekonomika i Matematicheskie Metody, 12(4):747–756, 1976. https://cs.uwaterloo.ca/
+~y328yu/classics/extragrad.pdf.
+[18] Sucheol Lee and Donghwan Kim. Fast extra gradient methods for smooth structured nonconvex–
+nonconcave minimax problems. In Advances in Neural Information Processing Systems, volume 34,
+pages 22588–22600, 2021. NeurIPS 2021.
+[19] Xudong Li, Defeng Sun, and Kim-Chuan Toh. A block symmetric Gauss–Seidel decomposition
+theorem for convex composite quadratic programming and its applications. Mathematical Programming, 175(1–2):395–418, 2019. https://doi.org/10.1007/s10107-018-1247-7.
+[20] Felix Lieder. On the convergence rate of the Halpern-iteration. Optimization Letters, 15:405–418,
+2021. https://doi.org/10.1007/s11590-020-01617-9.
+[21] Yura Malitsky and Matthew K. Tam. A forward–backward splitting method for monotone inclusions without cocoercivity. SIAM Journal on Optimization, 30(2):1451–1472, 2020. https:
+//doi.org/10.1137/18M1207260.
+[22] Hans D. Mittelmann. LPfeas benchmark (find PD feasible point) and addendum, 2026. https:
+//plato.asu.edu/ftp/lpfeas.html. Benchmark dated September 16, 2026.
+[23] MOSEK ApS. MOSEK Optimizer API for Python 11.2.4, 2026. Version 11.2.4.
+
+22
+
+[24] R. Tyrrell Rockafellar. Monotone operators and the proximal point algorithm. SIAM Journal on
+Control and Optimization, 14(5):877–898, 1976. https://doi.org/10.1137/0314056.
+[25] R. Tyrrell Rockafellar and Roger J.-B. Wets. Variational Analysis. Springer, 1998.
+[26] Shoham Sabach and Shimrit Shtern. A first order method for solving convex bilevel optimization
+problems. SIAM Journal on Optimization, 27(2):640–660, 2017. https://doi.org/10.1137/
+16M105592X.
+[27] Defeng Sun, Hailing Wang, and Wei Zhao. A symmetric Gauss–Seidel based alternating proximal
+ALM for generalized Nash equilibrium problems in Banach spaces, 2026. arXiv:2606.13198.
+[28] Defeng Sun, Yancheng Yuan, Guojun Zhang, and Xinyuan Zhao. Accelerating preconditioned
+ADMM via degenerate proximal point mappings. SIAM Journal on Optimization, 35(2):1165–
+1193, 2025. https://doi.org/10.1137/24M1650053.
+[29] Quoc Tran-Dinh and Nghia Nguyen-Trung. Accelerated extragradient-type methods: Generalization and unified convergence analysis, 2025. arXiv:2501.04585v2.
+[30] Paul Tseng. A modified forward–backward splitting method for maximal monotone mappings.
+SIAM Journal on Control and Optimization, 38(2):431–446, 2000. https://doi.org/10.1137/
+S0363012998338806.
+[31] Rainer Wittmann. Approximation of fixed points of nonexpansive mappings. Archiv der Mathematik, 58:486–491, 1992. https://doi.org/10.1007/BF01190119.
+[32] TaeHo Yoon and Ernest K. Ryu. Accelerated minimax algorithms flock together. SIAM Journal
+on Optimization, 35(1):180–209, 2025. https://doi.org/10.1137/22M1504597.
+
+23
+
+

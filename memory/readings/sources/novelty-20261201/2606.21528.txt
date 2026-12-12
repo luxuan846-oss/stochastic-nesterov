@@ -1,0 +1,4575 @@
+Accelerated and Stable Convergence with Anchored Generalized Optimistic Method
+
+Motahareh Sohrabi 1 2 Jianxin You 1 Simon Lacoste-Julien 1 2 3 Eduard Gorbunov 4 Gauthier Gidel 1 2 3
+
+arXiv:2606.21528v2 [math.OC] 3 Aug 2026
+
+Abstract
+
+ever, (i) EG requires two gradient evaluations per iteration,
+which is computationally expensive and makes it impractical
+in online or stochastic environments (Golowich et al., 2020).
+Moreover, subsequent work revealed that (ii) EG may fail
+in adversarial or stochastic regimes, motivating two-timescale methods, such as DSEG algorithm (Hsieh et al., 2020).
+Above all (iii) EG has a last-iterate convergence guarantee
+of O(1/k) for Monotone and Lipschitz operator in terms of
+squared operator norm, which is not optimal.
+
+We study first-order methods for solving monotone variational inequalities arising in min-max
+optimization. Classical approaches such as the
+extragradient method rely on two gradient queries
+per iteration, which limits their analysis and applicability in the online and stochastic settings.
+We propose a family of Generalized Optimistic
+Methods with Anchoring (GOMA), which combine two-time-scale optimistic updates with an
+anchoring term inspired by Halpern iteration. In
+the deterministic setting, GOMA achieves the
+optimal accelerated last-iterate rate O(1/k 2 ) on
+the squared gradient norm for monotone Lipschitz operators. In the stochastic setting with unbounded variance, a simplified single-call variant
+of GOMA
+√ achieves a last-iterate convergence rate
+of O(1/ k) on the squared gradient norm. To
+the best of our knowledge, this is the first such
+guarantee for stochastic monotone Lipschitz variational inequalities in the unconstrained setting
+without variance reduction or growing batches.
+
+The optimistic method (Popov, 1980) reduces the periteration cost to a single gradient call by leveraging past
+gradients, alleviating the computational burden of EG. Generalized optimistic methods further improve robustness in
+adversarial and stochastic regimes through a two-time-scale
+design. Meanwhile, anchoring, inspired by the Halpern
+fixed-point iteration (Halpern, 1967; Lieder, 2020), has
+emerged as an effective mechanism for accelerating VI algorithms and improving last-iterate convergence guarantees.
+We therefore introduce the Generalized Optimistic Method
+with Anchoring (GOMA), which combines these ideas to
+achieve low per-iteration complexity, robustness, and accelerated last-iterate convergence.
+Our contributions are:
+
+1. Introduction
+
+• We introduce GOMA, combining two-time-scale optimistic updates with Halpern-type anchoring.
+
+Minimax optimization and more generally, Variational Inequality (VI) problems, naturally arise in adversarial training (Goodfellow et al., 2014; Madry et al., 2017), constrained optimization (Facchinei & Pang, 2003) and multiagent reinforcement learning (Sidahmed & Chavdarova,
+2024), where the goal is to find equilibrium solutions under structured interaction of agents or competing objectives.
+When solving VIs classical gradient descent fails to converge even in simple bilinear games (Mertikopoulos et al.,
+2019). A breakthrough came with the extragradient method
+(EG) of Korpelevich (1976), which introduces a correction
+step and guarantees convergence under monotonicity. How-
+
+• In the deterministic setting with monotone Lipschitz operators, we prove that GOMA attains an accelerated lastiterate convergence rate of O(1/k 2 ) in the squared operator norm, matching the complexity lower bound.
+• In the stochastic setting, we prove that a simplified variant of GOMA
+achieves a last-iterate convergence rate
+√
+of O(1/ k) on the squared operator norm under statedependent noise. To the best of our knowledge, this is the
+first last-iterate guarantee in squared operator norm for
+stochastic monotone Lipschitz VIs in the unconstrained
+setting without variance reduction or growing batches.
+
+1
+Université de Montréal 2 Mila - Quebec AI Institute 3 CIFAR
+AI Chair 4 Mohammed Bin Zayed University of Artificial Intelligence. Correspondence to: Motahareh Sohrabi <motahareh.sohrabi@mila.quebec>.
+
+2. Preliminaries
+Given a vector field G : Rd → Rd , we study unconstrained
+variational inequality (VI) problems defined as:
+
+Proceedings of the 43 rd International Conference on Machine
+Learning, Seoul, South Korea. PMLR 306, 2026. Copyright 2026
+by the author(s).
+
+find x⋆ ∈ Rd
+1
+
+such that
+
+G(x⋆ ) = 0.
+
+(VI)
+
+Accelerated and Stable Convergence with Anchored Generalized Optimistic Method
+
+Throughout the paper, we measure convergence using the
+last-iterate squared residual ∥G(xk )∥2 .
+
+rate is optimal and matches the lower bound of Ω(1/k)from
+Nemirovski (2004).
+
+Assumptions. G is monotone and L-Lipschitz:
+
+However, a method may have an ergodic convergence rate
+but no last-iterate convergence: finite regret ensures convergence of the ergodic averages, while the iterates themselves
+may cycle indefinitely and not converge (Bailey et al., 2020).
+
+⟨G(x) − G(y), x − y⟩ ≥ 0,
+∥G(x) − G(y)∥ ≤ L∥x − y∥,
+
+∀x, y ∈ Rd ,
+∀x, y ∈ Rd .
+
+The last-iterate convergence rate of extragradient in terms
+of squared operator norm for the same class of operators is
+O(1/k) (Gorbunov et al., 2022b). This rate is not optimal,
+as the lower bound for this class is O(1/k 2 ) (Yoon & Ryu,
+2021). As a result there exist several accelerated methods
+that achieve a rate of O(1/k 2 ) (Yoon et al., 2024; Lee &
+Kim, 2021; Tran-Dinh & Luo, 2021).
+
+These assumptions characterize the standard class of monotone variational inequalities studied in first-order methods
+(Korpelevich, 1976; Nemirovski, 2004).
+Saddle-point problems. A central example of (VI) arises
+from saddle-point (min–max) optimization. We consider
+min max f (x, y),
+
+x∈Rd y∈Rd
+
+Despite their favorable convergence properties, extragradient methods rely on two operator evaluations per iteration. This is misaligned with the online-learning setting,
+which provides only a single gradient at the chosen action
+(Golowich et al., 2020). Optimistic gradient methods address this limitation by using extrapolation from past gradients rather than additional oracle queries (Golowich et al.,
+2020; Popov, 1980).
+
+where f : Rd × Rd → R is continuously differentiable.
+Define z = (x, y) ∈ Rd × Rd , and introduce the gradient
+operator
+
+
+∇x f (x, y)
+G(z) :=
+.
+−∇y f (x, y)
+Under the monotonicity of G (equivalently, f convex–concave), z ⋆ = (x⋆ , y ⋆ ) is a saddle point if and only if
+G(z ⋆ ) = 0. So, solving the saddle-point problem is equivalent to solving the variational inequality problem (VI).
+
+yk = xk − ηk G(yk−1 )
+xk+1 = xk − ηk G(yk ).
+
+In modern machine-learning applications of saddle-point
+problems, the variables z = (x, y) parameterize neural networks and the saddle point lies in unbounded Euclidean space, making the squared operator norm ∥G(zk )∥2
+the de facto stationarity measure. By contrast, classical
+algorithmic-game-theory settings with intrinsic bounded
+strategy spaces (e.g., matrix games on the simplex) use the
+gap function GAP(z) = supz′ ∈X ⟨G(z), z ′ − z⟩ (Nesterov,
+2007) as the progress measure. The gap function requires
+a bounded domain, since the supremum diverges on Rd ,
+gives rise to fundamentally different analyses (Cai et al.,
+2022b; Abe et al., 2025) and is suitable for constrained
+games’ convergence analysis.
+
+The optimistic gradient method achieves an O(1/k) lastiterate convergence rate for monotone Lipschitz operators
+(Gorbunov et al., 2022c; Cai et al., 2022b). Several works
+have proposed ways to accelerate this rate, including TranDinh & Luo (2021); Sedlmayer et al. (2023); Cai & Zheng
+(2023). Our work contributes to this line of research by
+studying last-iterate acceleration for a class of optimistic
+gradient based methods and providing stochastic convergence analysis.
+3.2. Two-Time-Scale Methods
+To improve last-iterate convergence and stability, two-timescale strategies were introduced for extragradient-type dynamics in stochastic regimes where single-scale methods
+may fail to converge. In particular, Hsieh et al. (2020)
+showed that, in the stochastic setting, using a larger step
+size for the extrapolation step than for the correction step
+prevents the failure of convergence of extragradient and
+yields almost sure last-iterate convergence at a rate of up to
+O(1/k) in affine problems.
+
+3. Related Work
+3.1. Algorithms for Solving Variational Inequalities
+Solving variational inequalities (VI), with standard gradient descent can exhibit oscillatory behavior (Platt & Barr,
+1987; Gidel et al., 2019b). A classical algorithm for addressing this behavior is the extragradient method (Korpelevich,
+1976), given by
+yk = xk − ηk G(xk )
+xk+1 = xk − ηk G(yk ).
+
+(OM)
+
+Subsequently, Lee & Kim (2021) proposed the Fast Extragradient (FEG), which extends the two-time-scale idea to
+smooth problems under a negative comonotonicity assumption, achieving an accelerated O(1/k 2 ) rate and stochastic
+convergence guarantees with growing batch-size. These results show that time-scale decoupling is an effective mechanism for stabilizing and accelerating extragradient methods.
+
+(EG)
+
+For monotone Lipschitz operators, (EG) achieves an ergodic
+(average) rate of O(1/k) duality gap (Nesterov, 2007). This
+2
+
+Accelerated and Stable Convergence with Anchored Generalized Optimistic Method
+
+e k is βk -strongly monotone, i.e.,
+where, G
+αk
+
+The same principle can be applied to optimistic, single-query
+methods. Accordingly, Mokhtari et al. (2020) introduced
+the generalized optimistic method, which allows separate
+step sizes for the prediction and correction steps,
+yk = xk − γk G(yk−1 ),
+xk+1 = xk − ηk G(yk ).
+
+e k (x) − G
+e k (y), x − y⟩
+⟨G
+= ⟨G(x) − G(y), x − y⟩ + αβkk ∥x − y∥2 ≥ αβkk ∥x − y∥2 .
+Thus, the anchoring term endows the operator with an artificial strong monotonicity that accelerates convergence. As
+βk ↓ 0, this regularization vanishes, recovering the original monotone problem while providing acceleration in the
+transient regime.
+
+(Generalized OM)
+
+In parallel, Stooke et al. (2020) and Sohrabi et al. (2024)
+showed the effectiveness of proportional–integral (PI) controllers for solving the Lagrangian saddle-point formulation
+of constrained optimization problems. Sohrabi et al. (2024)
+further showed that this PI-controller dynamics is equivalent to the generalized optimistic method of Mokhtari et al.
+(2020), revealing two-time-scale optimistic algorithms as
+an effective feedback-control system.
+
+Connection to weight decay. The regularizer αβkk (z − z0 ) in
+e k is an ℓ2 (weight-decay) penalty (Krogh & Hertz, 1991;
+G
+Loshchilov & Hutter, 2019), but centered at the initialization z0 rather than the origin and applied with a vanishing
+coefficient. A constant weight-decay coefficient would shift
+the fixed point and bias the solution toward z0 ; the decay
+βk ↓ 0 instead removes this bias asymptotically. Anchoring
+therefore provides the transient stabilization of weight decay,
+the artificial strong monotonicity noted above, while still
+converging to a solution G(z ⋆ ) = 0 of the original problem.
+
+3.3. Halpern-Type Acceleration
+A principal mechanism for accelerating first-order methods
+in monotone variational inequalities is Halpern-type anchoring. The Halpern method (Halpern, 1967) was originally
+proposed for solving fixed-point problems
+
+Anchoring mechanism has emerged as the key mechanism
+for last-iterate acceleration of variational inequalities. Methods like Extra Anchored Gradient (EAG) algorithm (Yoon
+& Ryu, 2021), Fast Extragradient (FEG) algorithm (Lee &
+Kim, 2021), and Anchored Popov (Tran-Dinh & Luo, 2021)
+all use anchoring mechanism to achieve acceleration. The
+last-iterate behavior of anchored (simultaneous) gradient
+descent-ascent has likewise been studied (Ryu et al., 2019;
+Surina et al., 2026).
+
+z = T (z),
+where T : Rd → Rd is a nonexpansive operator. Its classical
+iteration is
+zk+1 = βk z0 + (1 − βk ) T (zk ),
+where βk ∈ (0, 1) decreases to zero. To solve monotone
+variational inequalities G(z) = 0, with G(z) is the gradient
+operator, a standard construction is to take T = (I +αG)−1 ,
+the resolvent of G, which is firmly nonexpansive when G
+is monotone (Bauschke & Combettes, 2020). However,
+computing the resolvent is generally significantly more expensive than an explicit update using G and therefore is
+outside the scope of this paper, which is focused on firstorder methods.
+
+Anchoring has also been applied in reinforcement learning, where it provides stability and accelerates convergence.
+Sokota et al. (2023) shows that anchoring connects RL,
+quantal response equilibria, and zero-sum games by damping oscillations and guiding updates toward equilibria. More
+recently, anchoring has been used to accelerate value iteration (Lee & Ryu, 2023), yielding faster convergence without
+sacrificing optimality. These results highlight anchoring as a
+general mechanism for stabilizing and accelerating learning
+in sequential decision-making.
+
+Modern algorithms therefore use a Halpern-type anchoring
+written directly in terms of the operator G:
+zk+1 = zk − αk G(zk ) + βk (z0 − zk ).
+
+(Anchoring)
+
+This formulation can be viewed as a first-order realization of
+the classical Halpern iteration, as explained in (Diakonikolas, 2020) which is the anchoring mechanism used throughout this paper.
+
+4. Generalized Optimistic Method with
+Anchoring (GOMA)
+In this section, we introduce the Generalized Optimistic
+Method with Anchoring (GOMA), a family of algorithms
+that equips classical optimistic gradient method (OM) with
+two-time-scale update (Generalized OM) and the anchoring
+mechanism (Anchoring).
+
+Why anchoring helps. The anchoring update can be interpreted as a gradient step on a regularized operator:
+e k (z) = G(z) + βk (z − z0 ).
+G
+αk
+
+Generalized Optimistic Method with Anchoring:
+
+Then (Anchoring) can be written as a forward step with
+ek :
+respect to G
+
+yk = βk x0 + (1 − βk )xk − γk G(yk−1 ),
+
+e k (zk ),
+zk+1 = zk − αk G
+
+xk+1 = βk x0 + (1 − βk )xk − ηk G(yk ).
+3
+
+(GOMA)
+
+Accelerated and Stable Convergence with Anchored Generalized Optimistic Method
+
+Here, γk and ηk denote the step sizes for the exploration
+and update steps, respectively. The coefficient βk ∈ [0, 1)
+is the anchoring parameter, which gradually decays to zero
+as k → ∞. Throughout this paper, we assume
+βk =
+
+a
+k+b
+
+for
+
+We prove that the potential function (1) is decreasing if the
+step size ηk satisfies the following conditions:
+
+b > a ≥ 0.
+
+1 − 2M ηk2 (1 − βk )2 − M ηk2 βk2 ≥ 0,
+
+Several well-known algorithms arise as special cases of
+GOMA:
+
+ηk+1 ≤
+
+Theorem 1. [Proof in Appx. A.2.] Suppose G is monotone and L-Lipschitz continuous. Consider the updates of
+Eq. (△) With the parameter choices
+
+
+2
+βk =
+, η∗ ∈ 0, 2√13L ,
+k+6
+
+4.1. Proof Outline
+To prove the convergence of (GOMA), we follow the standard potential-based analysis and construct the potential
+function Eq. (1), which will serve as the basis for the descent argument of ∥G(xk )∥.
+
+b0 η∗
+(k + 4)(k + 5)(k + 6),
+80
+b0
+bk =
+(k + 4)(k + 5)
+20
+the potential function’s decrease from Lemma 1 implies the
+bound
+ak = ck =
+
+(1)
+
+bk
+k ηk
+where ak = ck = b2β
+, and bk+1 = 1−β
+.
+k
+k
+
+∥G(xk )∥2 ≤
+
+To simplify hyperparameter tuning while preserving the benefits of a two-time-scale design, we consider two parameter
+setups: (I) we fix the update step size to η∗ and set the exploration step size to γk = (1 − βk )η∗ ; and (II) we fix the
+exploration step size to γ∗ and set the update step size to
+ηk = (1 − βk )γ∗ . Each setup may be preferable depending
+on whether a larger exploration step size or a larger update
+step size is desired.
+
+16/η∗2 + 72L2
+∥x0 − x⋆ ∥2 .
+(k + 6)2
+
+(5)
+
+Moreover, the constant 16/η∗2 + 72L2 is decreasing in η∗ ,
+so it is smallest at the largest step; as η∗ → 2√13L it gives
+∥G(xk )∥2 ≤
+
+264L2
+∥x0 − x⋆ ∥2 .
+(k + 6)2
+
+(6)
+
+The bound (5) gives an O(1/k 2 ) decay of the residual
+∥G(xk )∥2 with explicit constants and a single scalar hyperparameter η∗ .
+
+Case I: larger update step.
+We first study the schedule with a larger update step size,
+ηk = η∗ and exploration scaled by (1 − βk ). The next
+lemma states that the one-step potential function decrease
+holds whenever (ηk , βk ) satisfy three elementary conditions
+that arise from bounding Lipschitz and monotonicity crossterms.
+
+Case II: larger exploration step. We next analyze the
+complementary schedule with a larger exploration step size,
+keeping the update scaled by (1 − βk ). This variant can be
+preferable when exploration requires a larger look-ahead
+while updates must remain conservative.
+
+Lemma 1 (One-step potential decrease). [Proof in
+Appx. A.1.] Let G be monotone and L-Lipschitz, and consider the iterates
+
+xk+1 = βk x0 + (1 − βk )xk − η∗ G(yk ).
+
+i
+k
+k
+k
+k
+ηk , (4)
+1 − 2M ηk2 (1 − βk )2 − M ηk2 βk2
+
+Conditions of Eq. (2), Eq. (3), Eq. (4) are satisfied, with
+constant step size ηk = η∗ ∈ (0, 2√13L ), and the choice of
+2
+βk = k+6
+.
+
+• Setting both βk = 0 and γk = ηk reduces the scheme
+to classical Popov method (Popov, 1980), also known
+as the optimistic method or past extragradient (PEG).
+
+yk = βk x0 + (1 − βk )xk − η∗ (1 − βk )G(yk−1 ),
+
+(3)
+
+h 2(1 − β 2 ) − 4M η 2 (1 − β )2 − β 2
+
+Vk − Vk+1 ≥ cek+1 L2 ∥xk+1 − yk ∥2 .
+
+• Setting γk = ηk yields the anchored Popov algorithm
+(Tran-Dinh & Luo, 2021).
+
++ ck L2 ∥xk − yk−1 ∥2 ,
+
+βk+1
+2 βk (1 − βk )
+
+(2)
+
+for M := 2L2 (1 + θ) and θ ≥ 0. With cek+1 ≥ 0 for θ = 2,
+these give:
+
+• Setting βk = 0 recovers the generalized optimistic
+method (Mokhtari et al., 2020).
+
+Vk = ak ∥G(xk )∥2 + bk ⟨G(xk ), xk − x0 ⟩
+
+βk+1
+,
+2M ηk βk (1 − βk )
+
+ηk+1 ≤
+
+Lemma 2. [Proof in Appx. A.3.] Let G be monotone and
+L-Lipschitz, and consider the iterates
+yk = βk x0 + (1 − βk )xk − γ∗ G(yk−1 ),
+
+(△)
+
+xk+1 = βk x0 + (1 − βk )xk − (1 − βk )γ∗ G(yk ).
+4
+
+(□)
+
+Accelerated and Stable Convergence with Anchored Generalized Optimistic Method
+
+5. Variant of GOMA for Stochastic Settings
+
+The potential in (1) is non-increasing for the algorithm if
+the following conditions are satisfied:
+
+5.1. Background
+
+2
+
+γk+1 ≤
+
+βk+1
+(1 − βk )
+,
+2M βk γk (1 − βk+1 )
+
+1 − 2M γk2 − M βk2 γk2 ≥ 0,
+
+While first-order methods such as extragradient and optimistic gradient enjoy strong guarantees for deterministic
+variational inequalities, their behavior can fundamentally
+change in stochastic settings. In particular, under unbiased
+stochastic oracles, both may fail to converge, even for simple
+monotone problems (Hsieh et al., 2020).
+
+(7)
+
+(8)
+
+
+
+γk+1
+βk+1
+4M γk2 + βk4 − 2βk3 + 3βk2 − 2
+≤
+,
+γk
+2 βk (1 − βk+1 )
+M (βk2 + 2)γk2 − 1
+(9)
+for M := 2L2 (1 + θ) and θ ≥ 0. With cek+1 ≥ 0 for θ = 2,
+these give:
+
+This limitation has motivated approaches that modify the
+algorithmic dynamics to recover last-iterate convergence in
+stochastic settings. Hsieh et al. (2020) showed that introducing a two-time-scale scheme by using a larger step size
+for the extrapolation step restores almost sure last-iterate
+convergence of stochastic extragradient for affine problems.
+
+Vk − Vk+1 ≥ cek+1 L2 ∥xk+1 − yk ∥2 .
+Conditions of Eq. (7), Eq. (8),
+(9) are
+ Eq. q
+ satisfied, with
+1
+constant step size γk = γ∗ ∈ 0, 3L
+
+5
+26
+
+, and the choice
+
+2
+of βk = k+6
+.
+
+Beyond the affine case, last-iterate guarantees for general
+monotone Lipschitz VIs rely on one of two mechanisms,
+each with its own cost. The first is growing batch sizes (Lee
+& Kim, 2021), which suppress the noise by drawing more
+samples each iteration. As a result, the per-iteration cost
+grows without bound and breaks the one-sample-per-round
+online model; in finite-sum problems it eventually reverts to
+full-batch gradients. By contrast, variance reduction (Alacaoglu & Malitsky, 2022; Cai et al., 2022a; Chen & Luo,
+2024) keeps the batch fixed but recomputes periodic largebatch snapshots and stores a reference gradient within multiphase schedules. Moreover, its empirical advantage over
+plain stochastic methods is reportedly limited for deep networks (Defazio & Bottou, 2019). We therefore ask whether
+last-iterate convergence is attainable with a single stochastic
+sample per iteration and constant, non-vanishing noise.
+
+Theorem 2. [Proof in Appx. A.4.] Suppose G is monotone
+and L-Lipschitz, and let x⋆ satisfy G(x⋆ ) = 0. Consider the
+update of (□). If the step size γ and anchoring coefficient
+βk satisfy the conditions of Lemma 2, then the potential
+function of Eq. (1) is decreasing. This implies the bound
+∥G(xk )∥2 ≤
+
+16/γ∗2 + 32L2
+∥x0 − x⋆ ∥2 .
+(k + 4)2
+
+(10)
+
+Moreover, the constant 16/γ∗2 + 32L2 is decreasing in γ∗ ,
+so q
+it is smallest at the largest admissible step; as γ∗ →
+1
+3L
+
+5
+26 it gives
+
+∥G(xk )∥2 ≤
+
+780.8 L2
+∥x0 − x⋆ ∥2 .
+(k + 4)2
+
+A line of research (Nemirovski et al., 2009; Juditsky et al.,
+2011; Gorbunov et al., 2022a; Beznosikov et al., 2023;
+Sadiev et al., 2023; Gorbunov et al., 2024) establishes convergence guarantees for ergodic (time-averaged) iterates of
+stochastic VI algorithms. However, ergodic convergence
+does not imply convergence of the actual iterates, which may
+cycle indefinitely despitefinite regret (Bailey et al., 2020).
+
+(11)
+
+5.2. Method
+
+Summary. In the deterministic monotone Lipschitz setting,
+the optimal O(1/k 2 ) last-iterate rate is already attained by
+several accelerated methods, including EAG (Yoon & Ryu,
+2021), FEG (Lee & Kim, 2021), and anchored Popov (TranDinh & Luo, 2021). GOMA matches this optimal rate under
+both schedules (fixed η∗ and fixed γ∗ ). Beyond matching
+the rate, our analysis yields a pseudo fixed-step size scheme:
+hyperparameter tuning reduces to adjusting only η∗ or γ∗ ,
+with the two-time-scale structure maintained via the (1−βk )
+factor. This is simpler than the changing-step size argument
+required by anchored Popov (Tran-Dinh & Luo, 2021) for
+a similar method. The main novelty of our work lies in the
+stochastic setting (Section 5).
+
+We consider a simplified variant of (GOMA) in which γk =
+0, leading to the following single–query update:
+yk = βk x0 + (1 − βk )xk ,
+xk+1 = yk − ηk G(yk ).
+
+(⋄)
+
+This method evaluates the operator at an anchored interpolation between the current iterate and the initial point, and
+then applies a single forward step at this interpolated point.
+Unlike optimistic or extragradient-type methods, this variation of GOMA does not reuse past gradients, which removes
+a key source of instability under stochastic noise. The up5
+
+Accelerated and Stable Convergence with Anchored Generalized Optimistic Method
+
+date can be interpreted as an extreme form of time-scale
+separation, where extrapolation is replaced by anchoring
+to a fixed reference point, yielding a stable single-query
+method in regimes where classical approaches fail. In the
+deterministic regime this simplification is slower: (⋄) attains
+only an O(1/k) last-iterate rate on ∥G(xk )∥2 (Theorem 5),
+rather than the accelerated O(1/k 2 ) of the general GOMA
+(Section 4). We nonetheless adopt it because this structure
+is what enables stochastic last-iterate convergence.
+
+i.e. state-dependent noise whose second moment grows with
+∥G∥2 ; prior single-call stochastic VI guarantees (E-Halpern,
+RAIN++) and FEG require bounded variance (κ = 1).
+Under Assumption 3, we analyze (⋄) with a stochastic oracle
+b in place of G:
+G
+yk = βk x0 + (1 − βk )xk ,
+b k , ξk ).
+xk+1 = yk − ηk G(y
+
+Equation (⋄) can also be written in the equivalent form:
+
+(14)
+
+Proof strategy. Our analysis separates the deterministic
+and stochastic components of the dynamics. We compare
+the noisy iterates to a deterministic reference trajectory,
+obtained by running the same method (⋄) with the exact
+operator and the same schedules:
+
+xk+1 = xk +βk (x0 −xk )−ηk G(xk +βk (x0 −xk )) . (12)
+This formulation closely resembles Nesterov’s momentum
+method (Nesterov, 1983):
+xk+1 = xk +βk (xk −xk−1 )−ηk G(xk +βk (xk −xk−1 )) .
+(13)
+
+x̄0 = x0 ,
+
+ȳk = βk x0 + (1 − βk ) x̄k ,
+
+x̄k+1 = ȳk − ηk G(ȳk ).
+
+The key difference is that (12) anchors the extrapolation to
+the fixed point x0 , whereas Nesterov’s method (13) anchors
+it to the previous iterate xk−1 . Moreover, the anchoring
+directions are opposite: replacing x0 by xk−1 in (⋄) yields
+an update that matches Nesterov’s momentum only when
+the momentum coefficient is negative.
+
+(15)
+
+By L-Lipschitzness, ∥G(xN )∥2 ≤ 2∥G(x̄N )∥2 +
+2L2 ∥xN − x̄N ∥2 , so it suffices to bound the residual along
+the reference trajectory and the mean-square deviation of
+the stochastic iterates from it. The first ingredient is purely
+deterministic: with the more conservative, κ-dependent step
+size required by √
+the stochastic setting, the noiseless method
+retains an O(1/ k) last-iterate guarantee, both at the iterates x̄k and at the query points ȳk . Its proof is a potentialbased analysis along the reference trajectory, analogous to
+the deterministic case.
+
+An earlier work (Gidel et al., 2019a) showed the effectiveness of Polyak’s heavy-ball method (Polyak, 1964) with
+negative momentum for game dynamics. We will further
+compare this approach with GOMA empirically, demonstrating the effectiveness of GOMA in stochastic settings.
+
+Lemma 3 (Deterministic reference bound). [Proof in
+Appx. B.2.] Let G be monotone and L-Lipschitz with
+G(x⋆ ) = 0, and let (x̄k , ȳk ) be given by (15) with βk =
+1
+√ 1
+k+2 , ηk = L κ(k+2)3/4 , and κ ≥ 1. Then for all N ≥ 1
+and all k ≥ 0,
+
+We now turn to the convergence analysis of the stochastic
+variant (⋄). In what follows, we state the assumptions under
+which last-iterate convergence can be established, and then
+present the corresponding rate guarantees.
+b ξ) is an unbiased
+Assumption 3. We assume that G(x,
+stochastic oracle for G(x), i.e.,
+
+33 L2 κ ∥x0 − x⋆ ∥2
+√
+,
+N +1
+94 L2 κ ∥x0 − x⋆ ∥2
+√
+∥G(ȳk )∥2 ≤
+.
+k+1
+
+∥G(x̄N )∥2 ≤
+
+b ξ) | x] = G(x),
+Eξ [G(x,
+and that, for some σ ≥ 0, κ > 0, the noise satisfies the
+second moment conditional bound
+h
+i
+b ξ)∥2 | x ≤ σ 2 + κ∥G(x)∥2 .
+Eξ ∥G(x,
+
+(16)
+(17)
+
+The bound (17) at the query points is the technically important addition: under Assumption 3 the second moment of
+the oracle grows with ∥G(yk )∥2 , so controlling the noise
+injected at step k requires a residual bound along the entire
+trajectory, not only at the final iterate. The second ingredient
+shows that the noisy iterates track the reference trajectory.
+
+This assumption is similar to (Hsieh et al., 2019, Assump. 2)
+and holds under mild conditions. We take κ ≥ 1, without
+loss of generality.1 Crucially, our analysis covers any κ ≥ 1,
+1
+
+Indeed, by unbiasedness and the decomposition
+Eξ [∥ b
+G(x, ξ)∥2 | x] = ∥G(x)∥2 + hEξ [∥ b
+G(x, ξ) − G(x)∥2 |i x],
+b ξ) − G(x)∥2 | x ≤
+Assumption 3 implies that 0 ≤ Eξ ∥G(x,
+
+Lemma 4 (Stochastic stability). [Proof in Appx. B.3.] In
+b satisfy Assumption 3, let (xk )
+the setting of Lemma 3, let G
+be given by (14), and set ek := xk − x̄k . Then for all
+N ≥ 0,
+ 2
+
+1
+4σ
+2
+⋆ 2
+E ∥eN ∥ ≤ √
++ 752 κ ∥x0 − x ∥ .
+N + 1 L2 κ
+(18)
+
+2
+
+σ
+σ 2 + (κ − 1)∥G(x)∥2 . If κ < 1, it follows that ∥G(x)∥2 ≤ 1−κ
+d
+for all x ∈ R , i.e., G(x) is bounded. Furthermore, if Assumption 3 holds for some pair of constants (σ, κ0 ), then it also holds
+for every κ ≥ κ0 with the same σ. Hence, any admissible κ0 < 1
+can be replaced by κ = 1.
+
+6
+
+Accelerated and Stable Convergence with Anchored Generalized Optimistic Method
+Table 1. Last-iterate convergence guarantees on monotone Lipschitz VIs. Rates are last-iterate, reported on E∥G(xk )∥, i.e. the square
+root of the rates in Theorem 4, unless explicitly marked “(gap)”, in which case they are on E[GAP] (not directly comparable to E∥G∥
+rates); “(affine)” marks a guarantee that holds only for affine operators. “Unbounded domain” indicates the method’s analysis applies on
+Rd ; “Single-call” = one operator evaluation per iteration. GOMA is the only method that is single-call, free of variance reduction and
+growing batches, and convergent under unbounded noise.
+Unbounded
+domain
+
+Single-call
+
+Deterministic
+rate
+
+Stochastic
+rate
+
+No variance
+reduction
+
+No growing
+batch
+
+Unbounded
+noise (κ > 1)
+
+DSEG (Hsieh et al., 2020)
+FEG (Lee & Kim, 2021)
+E-Halpern (Cai et al., 2022a)
+RAIN++ (Chen & Luo, 2024)
+GABP (Abe et al., 2025)
+
+✓
+✓
+✓
+✓
+×
+
+×
+×
+✓
+×
+✓
+
+O(k−1/2 )
+O(k−1 )
+O(k−1 )
+O(k−1 )
+Õ(k−1 ) (gap)
+
+O(k−1/2 ) (affine)
+O(k−1 )
+O(k−1/3 )
+Õ(k−1/2 )
+Õ(k−1/7 ) (gap)
+
+✓
+✓
+×
+×
+✓
+
+✓
+×
+✓
+✓
+✓
+
+×
+×
+×
+×
+×
+
+GOMA simplified (γk = 0)
+
+✓
+
+✓
+
+O(k−1/2 )
+
+O(k−1/4 )
+
+Thm 5
+
+Thm 4
+
+✓
+
+✓
+
+✓
+
+Method
+
+The two terms in (18) mirror the two noise sources in Assumption 3: the additive variance σ 2 and the state-dependent
+part κ∥G∥2 , the latter controlled through (17). The key
+mechanism is that anchoring contracts the deviation: the
+interpolation toward x0 multiplies the error by (1 − βk ) at
+every step, which yields a contraction rate of 1 − Θ(1/k)
+in the error recursion. This contraction
+√ is strong enough to
+keep the accumulated noise at O(1/ N ) with a single sample per iteration, without variance reduction. Combining
+the two lemmas through the Lipschitz decomposition above
+yields our main stochastic guarantee.
+
+a constant batch size and non-vanishing noise.
+E-Halpern (Cai et al., 2022a) builds on anchored Popov
+with recursive variance reduction (PAGE) to obtain a singlecall algorithm with SFO complexity O(1/ε3 ) on E∥G∥, at
+the additional cost of assuming Lipschitz continuity of the
+stochastic oracle in expectation; GOMA removes both the
+variance reduction and this oracle assumption, at a slower
+O(1/ε4 ) complexity.
+RAIN/RAIN++ (Chen & Luo, 2024) combine anchoring
+with recursive variance reduction to obtain near-optimal
+stochastic first-order oracle (SFO) complexity for smooth
+convex–concave minimax problems, matching the lower
+bound they derive up to logarithmic factors, but through
+a multi-phase scheme with restarting schedules whose returned point is an iterate sampled uniformly along the trajectory rather than the last one, while GOMA uses a single-call,
+single-phase update and provably returns the last iterate.
+
+Theorem 4 (Last-iterate bound for stochastic GOMA).
+[Proof in Appx. B.4.] Let G : Rd → Rd be monotone
+and L-Lipschitz and b
+G(x, ξ) be a stochastic oracle following Assumption 3. Then for the updates described in (14)
+1
+1
+with βk = k+2
+and ηk = L√κ(k+2)
+3/4 , we have for all
+N ≥ 0,
+E∥G(xN )∥2 ≤
+
+1570L2 κ∥x0 − x⋆ ∥2
+8 σ2
+√
++ √
+.
+N +1
+κ N +1
+
+Most recently, Alacaoglu & Kim (2026) remove the
+bounded-variance assumption entirely, allowing the variance to grow with ∥z∥2 , and reach an Õ(1/ε4 ) residual complexity using multilevel Monte Carlo or STORM variance
+reduction together with growing batches, again reporting
+a randomly selected iterate; GOMA attains its last-iterate
+guarantee without variance reduction or growing batches.
+
+Theorem 4 establishes, to the best of our knowledge, the
+first last-iterate convergence guarantee in the squared operator norm E∥G(xN )∥2 for unconstrained stochastic monotone Lipschitz VIs, without variance reduction or growing batch sizes and the guarantee holds for every κ ≥ 1,
+covering state-dependent noise whose variance can grow
+unboundedly with ∥G(xN )∥2 . Concretely, GOMA attains
+E∥G(xN )∥2 ≤ ε in N = O(1/ε2 ) iterations.
+
+A separate line of work targets the constrained regime with
+the gap function as progress measure. Abe et al. (2025)
+propose GABP, a single-call payoff-perturbed algorithm
+with periodic anchor restarts, and prove E[GAP(π T +1 )] =
+Õ(1/T 1/7 ) under bounded-variance noise on a compact domain X, with a uniform operator bound valid only on compact X. This setting is not directly comparable to our unconstrained Rd , squared-operator-norm regime (Section 2 explains why these measures are not interchangeable); within
+these complementary regimes GOMA is faster, O(1/T 1/4 )
+on E∥G(xT )∥ versus their Õ(1/T 1/7 ) on E[GAP].
+
+We now place our stochastic guarantees in context by comparing them to existing last-iterate results.
+Comparison with existing methods. FEG (Lee & Kim,
+2021) performs two operator evaluations per iteration, and
+its stochastic guarantee requires the per-iteration variance
+to decay as σk = O(1/k); under constant noise the error
+term accumulates as O(k), so the bound no longer vanishes
+and the last-iterate guarantee is lost unless growing minibatches enforce the decay, whereas GOMA converges with
+
+Summary. As Table 1 shows, GOMA occupies a distinc-
+
+7
+
+Accelerated and Stable Convergence with Anchored Generalized Optimistic Method
+DSEG
+EG
+
+tive point in this design space: it is the only method that
+guarantees last-iterate convergence in the squared operator
+norm using a single operator evaluation per iteration, a constant batch size, and no variance reduction or restarts, while
+tolerating state-dependent noise whose variance grows with
+∥G∥2 . The other methods achieve faster rates, but only
+through variance reduction or growing batches that reduce
+or eliminate the noise terms complicating stochastic lastiterate analysis, and several return an averaged or randomly
+selected iterate rather than the √
+last. Concretely, GOMA attains a last-iterate rate of O(1/ k) on E∥G(xk )∥2 (equivalently O(1/k 1/4 ) on E∥G(xk )∥), i.e. an SFO complexity of
+O(1/ε4 ). This does not match the optimal rate of Õ(1/k)
+on E∥G(xk )∥2 (Õ(1/ε2 ) SFO complexity), which Chen &
+Luo (2024) establish as a lower bound and which variancereduced, growing-batch methods attain; closing this gap
+without such mechanisms remains an open question. Within
+the class of methods that use neither variance reduction
+nor growing batches, GOMA provides the first and best
+stochastic last-iterate guarantee on monotone Lipschitz VIs.
+
+EAG-C
+EAG-V
+
+FEG
+Anchored Popov
+
+Nesterov
+GOMA
+
+108
+
+F(zk ) 2
+
+104
+100
+10 4
+10 8
+
+10 12
+10 16
+10 20 0
+10
+
+101
+
+102
+
+103
+
+Gradient Calls
+
+104
+
+105
+
+Figure 1. Quadratic experiment in the deterministic setting §6.1.
+Only GOMA and FEG converge. GOMA converges without
+oscillations, unlike FEG’s dynamics.
+
+smaller residuals than FEG by an approximately constant
+factor, with near-parallel log–log curves indicating the same
+asymptotic rate but a better constant.
+
+6. Experiments
+
+6.2. Stochastic Games
+
+6.1. Negative-Comonotone Quadratic Saddle Point
+(Deterministic)
+
+We consider two stochastic settings. The first is a lowdimensional toy problem (d = 2) that satisfies the additive
+Gaussian noise assumption (κ = 1). The second is a finitesum saddle-point problem (d = 10) with state-dependent
+multiplicative noise (κ > 1). Theorem 4 provides guarantees in both regimes, while the stochastic theory of FEG,
+E-Halpern, and RAIN++ applies only to the first.
+
+Setup. We performed a toy experiment on a simple
+quadratic function also used in (Lee & Kim, 2021),
+√
+
+f (x, y) = − 16 x2 + 2 3 2 xy + 61 y 2 .
+
+(19)
+
+This instance is ρ-comonotone with ρ = −1/3 < 0 (i.e.,
+negative comonotone), which lies outside the scope of our
+theory (our analysis requires monotonicity, ρ ≥ 0). We
+include it for direct comparison with prior work (Lee & Kim,
+2021), and provide an additional experiment on a monotone
+instance covered by our theory, which is in Appendix C.5.
+
+Methods. We compare GOMA (⋄) against DSEG, FEG,
+E-Halpern (with PAGE variance reduction), RAIN++, and
+Nesterov’s accelerated method (with negative momentum,
+following (Gidel et al., 2019a)). GOMA is run with a single
+stochastic sample per iteration, matching the constantbatch setting of Theorem 4; we use no variance reduction
+and no growing batch size. Several of the baselines (EHalpern, RAIN++) rely on variance reduction by design,
+and we use their authors’ recommended implementations.
+
+Methods. We compare several first-order methods on
+this problem, including EG, DSEG, EAG-C, EAG-V, Nesterov, FEG, anchored Popov, and our proposed GOMA.
+For GOMA, we use a constant step size η = 0.2 and
+2
+γk = 0.8(1 − βk ) with βk = k+6
+. All methods are
+evaluated by plotting the squared operator norm ∥F (zk )∥2
+against the number of gradient calls.
+
+6.2.1. C ASE I: B OUNDED VARIANCE (κ = 1)
+Setup. We consider the stochastic bilinear game
+
+Hyperparameter selection. All baseline methods are run
+under the identical experimental setting of Figure 2 in (Lee
+& Kim, 2021), including the same initialization, step size
+rules, and algorithmic parameters. This allows for a direct
+and fair comparison with the original results, to which we
+additionally include our proposed GOMA.
+
+f (x, y) = Lxy,
+
+L = 1,
+
+(20)
+
+with saddle operator F (z) = F (x, y) = (Ly, −Lx) and
+solution z ⋆ = (0, 0). The stochastic oracle is given by
+Fb(z, ξ) = F (z) + ξ, where ξ ∼ N (0, σ 2 I) with σ = 0.5.
+Since the noise is state-independent, this setting satisfies
+Assumption 3 with κ = 1. We initialize at z0 = (1, 1) and
+run all methods for 103 gradient calls. The details about the
+hyperparameter selection are deferred to Appendix C.3.
+
+Results. See Figure 1. GOMA and FEG converge with
+an accelerated rate, whereas EG, DSEG, EAG-C, EAGV, Anchored Popov and Nesterov diverge. Moreover, on
+this instance (under our tuning), GOMA yields uniformly
+
+Results. Figure 2 (left) compares the convergence of
+8
+
+Accelerated and Stable Convergence with Anchored Generalized Optimistic Method
+GOMA (Thm 4)
+GOMA ( k step-size)
+102
+
+DSEG
+FEG
+
+Nesterov
+E-Halpern
+
+RAIN
+
+GOMA (Thm 4)
+GOMA ( k step-size)
+
+DSEG
+FEG
+
+Nesterov
+E-Halpern
+
+RAIN++
+
+101
+
+100
+10 1
+10 2
+10 3
+10 4101
+
+F(zk ) 2
+
+F(zk ) 2
+
+101
+
+102
+Gradient Calls
+
+100
+10 1
+10 2100
+
+103
+
+101
+
+102
+Gradient Calls
+
+103
+
+Figure 2. Stochastic experiments §6.2. Norm of the gradient operator vs. the number of gradient calls. Left: Stochastic bilinear example
+with additive noise (σ = 0.5), §6.2.1. Right: Finite-sum saddle-point problem with multiplicative noise, §6.2.2. Stochastic GOMA
+consistently outperforms the baselines in both tasks, despite using a milder hyperparameter search and simpler setup.
+
+the squared operator norm under additive noise. GOMA
+achieves the fastest convergence, reaching a residual nearly
+an order of magnitude smaller than all baselines within 103
+gradient calls. E-Halpern exhibits steady progress due to its
+variance-reduction mechanism; however, it converges more
+slowly and plateaus around 10−1 .
+
+in Appendix C.2, its theory predicts arbitrarily slow convergence in higher dimensions, which is consistent with this
+behavior.
+Overall, these results show that GOMA converges in this
+multiplicative noise regime as guaranteed by Theorem 4,
+while the bounded-variance baselines (FEG, E-Halpern)
+exit their theoretical regime and diverge.
+
+The two-time-scale extragradient-type methods, DSEG and
+FEG, show little to no convergence, remaining close to their
+initial values throughout the experiment. RAIN displays
+highly unstable behavior with large oscillations and fails
+to converge. These results highlight the effectiveness of
+combining anchoring with single-call stochastic gradients:
+GOMA achieves the best convergence without relying
+on variance reduction or multi-point oracle evaluations.
+
+7. Discussion
+Our results show that anchoring, when combined with generalized optimistic dynamics, offers a principled approach to
+addressing three central challenges in variational inequality
+algorithms: per-iteration efficiency, robustness to stochasticity, and last-iterate acceleration.
+
+6.2.2. C ASE II: S TATE -D EPENDENT VARIANCE (κ > 1)
+
+In particular, GOMA attains the optimal O(1/k 2 ) deterministic last-iterate rate using
+√ a single gradient evaluation per
+iteration, and a O(1/ k) stochastic last-iterate rate without the variance reduction or growing batches that prior
+last-iterate guarantees depend on. This shows that strong
+last-iterate guarantees are compatible with the one-sample
+online model, and our experiments confirm that GOMA is
+the most robust method under unbounded-variance noise.
+
+Setup. We consider the finite-sum saddle problem
+n
+
+1 X ⊤
+θ bi + θ⊤ Ai φ + c⊤
+φ
+,
+i
+θ∈Rd φ∈Rd n
+i=1
+
+min max
+
+with saddle operator
+F (θ, φ) = [b̄ + Āφ; −(Ā⊤ θ + c̄)],
+P
+where Ā = n1 i Ai and b̄, c̄ are the sample means. We
+set n = d = 10 and Ai = diag(0, . . . , λi , . . . , 0) with
+λi equally spaced in [τ, 1], τ = 0.1. The SFO returns
+Fi (θ, φ) = [bi + Ai φ; −(A⊤
+i θ + ci )], sampling i uniformly.
+
+The most important open direction for the stochastic theory
+is to close the gap between the O(1/ε4 ) SFO complexity of
+GOMA and the Õ(1/ε2 ) SFO lower bound established by
+Chen & Luo (2024), without resorting to variance reduction
+or growing batches. Last-iterate convergence of GOMA
+in the constrained setting, where the convergence measure
+changes from ∥G∥2 to the gap function, remains open. Beyond the monotone setting, extending the analysis to broader
+operator classes such as negative comonotone operators is
+another natural direction. Finally, applying these methods
+at scale in reinforcement learning and adversarial training,
+where stochasticity, stability, and gradient efficiency are
+central concerns, is an exciting practical direction.
+
+Hyperparameter selection.
+For GOMA, we use βk =
+√
+1/(k + 2) and ηk = c βk with c selected via grid search.
+Full details are provided in Appendix C.4.
+Results. Figure 2 (right) illustrates the convergence behavior of the squared operator norm under multiplicative
+noise. This setting is covered by Theorem 4 but falls outside
+the bounded-variance assumptions of FEG, E-Halpern, and
+RAIN++. Both RAIN++ and GOMA exhibit convergence
+empirically. In contrast, DSEG stagnates at a high plateau
+(around 10−1 ) and fails to make further progress. As shown
+9
+
+Accelerated and Stable Convergence with Anchored Generalized Optimistic Method
+
+Impact Statement
+
+Research, pp. 391–407. PMLR, 09–12 Jul 2020. (Cit. on
+p. 2, 5)
+
+This paper presents work aimed at advancing the field of
+Variational Inequality Problems. Our work being focused
+on the theoretical aspect, we do not foresee any direct societal impact. Regarding indirect impact, while a common
+positive, foreseeable impact of such research aiming to find
+better optimisation algorithms is the more efficient use of
+computing resources, it is important to be mindful that,
+across history, cost-lowering technological improvements
+have nevertheless often led to an increase in consumption
+due to the Jevons paradox.
+
+Bauschke, H. H. and Combettes, P. L. Correction to: convex
+analysis and monotone operator theory in hilbert spaces.
+In Convex analysis and monotone operator theory in
+Hilbert spaces, pp. C1–C4. Springer, 2020. (Cit. on p. 3)
+Beznosikov, A., Polyak, B., Gorbunov, E., Kovalev, D., and
+Gasnikov, A. Smooth monotone stochastic variational
+inequalities and saddle point problems: A survey. European Mathematical Society Magazine, (127):15–28, 2023.
+(Cit. on p. 5)
+Cai, X., Song, C., Guzmán, C., and Diakonikolas, J. Stochastic halpern iteration with variance reduction for stochastic
+monotone inclusions. Advances in Neural Information
+Processing Systems, 35:24766–24779, 2022a. (Cit. on p.
+5, 7)
+
+Acknowledgements
+This research was partially supported by the Canada CIFAR
+AI Chair program (Mila), Simon Lacoste-Julien is a CIFAR
+Associate Fellow in the Learning in Machines & Brains
+program.
+
+Cai, Y. and Zheng, W. Accelerated single-call methods
+for constrained min-max optimization. In The Eleventh
+International Conference on Learning Representations,
+2023. (Cit. on p. 2)
+
+We would like to thank Zichu Liu, Juan David Guerra and
+Mehran Shakerinava for their feedbacks on the initial draft
+of this paper.
+We also acknowledge the use of AI assistants during this
+work. ChatGPT (OpenAI) and Claude Code (Anthropic)
+helped identify errors in intermediate steps while we were
+developing the proofs of our main theorems. In particular,
+ChatGPT (OpenAI, Pro mode) found a sign error that invalidated an earlier version of our stochastic analysis and
+proposed the corrected proof strategy for Theorem 4, based
+on a deterministic reference trajectory and a stochastic stability argument.
+
+Cai, Y., Oikonomou, A., and Zheng, W. Tight last-iterate
+convergence of the extragradient and the optimistic gradient descent-ascent algorithm for constrained monotone
+variational inequalities. arXiv preprint arXiv:2204.09228,
+2022b. (Cit. on p. 2)
+
+References
+
+Defazio, A. and Bottou, L. On the ineffectiveness of variance reduced optimization for deep learning. In Wallach,
+H., Larochelle, H., Beygelzimer, A., d'Alché-Buc, F., Fox,
+E., and Garnett, R. (eds.), Advances in Neural Information Processing Systems, volume 32. Curran Associates,
+Inc., 2019. (Cit. on p. 5)
+
+Chen, L. and Luo, L. Near-optimal algorithms for making
+the gradient small in stochastic minimax optimization.
+Journal of Machine Learning Research, 25(387):1–44,
+2024. (Cit. on p. 5, 7, 8, 9, 34)
+
+Abe, K., Sakamoto, M., Ariu, K., and Iwasaki, A. Boosting
+perturbed gradient ascent for last-iterate convergence in
+games. In The Thirteenth International Conference on
+Learning Representations, 2025. (Cit. on p. 2, 7)
+Alacaoglu, A. and Kim, J.-H. Solving stochastic variational
+inequalities without the bounded variance assumption.
+arXiv preprint arXiv:2602.05531, 2026. (Cit. on p. 7)
+
+Diakonikolas, J. Halpern iteration for near-optimal and
+parameter-free monotone inclusion and strong solutions
+to variational inequalities. In Abernethy, J. and Agarwal, S. (eds.), Proceedings of Thirty Third Conference on
+Learning Theory, volume 125 of Proceedings of Machine
+Learning Research, pp. 1428–1451. PMLR, 09–12 Jul
+2020. (Cit. on p. 3)
+
+Alacaoglu, A. and Malitsky, Y. Stochastic variance reduction for variational inequality methods. In Loh, P.-L. and
+Raginsky, M. (eds.), Proceedings of Thirty Fifth Conference on Learning Theory, volume 178 of Proceedings of
+Machine Learning Research, pp. 778–816. PMLR, 02–05
+Jul 2022. (Cit. on p. 5)
+
+Facchinei, F. and Pang, J.-S. Finite-dimensional variational
+inequalities and complementarity problems. Springer,
+2003. (Cit. on p. 1)
+
+Bailey, J. P., Gidel, G., and Piliouras, G. Finite regret
+and cycles with fixed step-size via alternating gradient
+descent-ascent. In Abernethy, J. and Agarwal, S. (eds.),
+Proceedings of Thirty Third Conference on Learning Theory, volume 125 of Proceedings of Machine Learning
+
+Gidel, G., Askari, R., Pezeshki, M., LePriol, R., Huang, G.,
+Lacoste-Julien, S., and Mitliagkas, I. Negative Momentum for Improved Game Dynamics. In AISTATS, 2019a.
+(Cit. on p. 6, 8)
+10
+
+Accelerated and Stable Convergence with Anchored Generalized Optimistic Method
+
+Gidel, G., Berard, H., Vignoud, G., Vincent, P., and LacosteJulien, S. A Variational Inequality Perspective on Generative Adversarial Networks. In ICLR, 2019b. (Cit. on p.
+2)
+
+extragradient methods with variable stepsize scaling. In
+Advances in Neural Information Processing Systems, volume 33, pp. 16223–16234. Curran Associates, Inc., 2020.
+(Cit. on p. 1, 2, 5, 7, 34, 35, 36)
+
+Golowich, N., Pattathil, S., and Daskalakis, C. Tight lastiterate convergence rates for no-regret learning in multiplayer games. In Advances in Neural Information Processing Systems, volume 33, pp. 20766–20778. Curran
+Associates, Inc., 2020. (Cit. on p. 1, 2)
+
+Juditsky, A., Nemirovski, A., and Tauvel, C. Solving
+variational inequalities with stochastic mirror-prox algorithm. Stochastic Systems, 1(1):17 – 58, 2011. doi:
+10.1214/10-SSY011. (Cit. on p. 5)
+Korpelevich, G. M. The extragradient method for finding
+saddle points and other problems. Matecon, 12:747–756,
+1976. (Cit. on p. 1, 2)
+
+Goodfellow, I. J., Shlens, J., and Szegedy, C. Explaining and harnessing adversarial examples. arXiv preprint
+arXiv:1412.6572, 2014. (Cit. on p. 1)
+
+Krogh, A. and Hertz, J. A simple weight decay can improve
+generalization. In Moody, J., Hanson, S., and Lippmann,
+R. (eds.), Advances in Neural Information Processing
+Systems, volume 4. Morgan-Kaufmann, 1991. (Cit. on p.
+3)
+
+Gorbunov, E., Danilova, M., Dobre, D., Dvurechenskii, P.,
+Gasnikov, A., and Gidel, G. Clipped stochastic methods for variational inequalities with heavy-tailed noise.
+Advances in Neural Information Processing Systems, 35:
+31319–31332, 2022a. (Cit. on p. 5)
+
+Lee, J. and Ryu, E. Accelerating value iteration with anchoring. In Oh, A., Naumann, T., Globerson, A., Saenko,
+K., Hardt, M., and Levine, S. (eds.), Advances in Neural
+Information Processing Systems, volume 36, pp. 53924–
+53963. Curran Associates, Inc., 2023. (Cit. on p. 3)
+
+Gorbunov, E., Loizou, N., and Gidel, G. Extragradient
+method: O(1/k) last-iterate convergence for monotone
+variational inequalities and connections with cocoercivity.
+In International Conference on Artificial Intelligence and
+Statistics, pp. 366–402. PMLR, 2022b. (Cit. on p. 2)
+
+Lee, S. and Kim, D. Fast extra gradient methods for smooth
+structured nonconvex-nonconcave minimax problems.
+In Advances in Neural Information Processing Systems,
+2021. (Cit. on p. 2, 3, 5, 7, 8, 35, 36)
+
+Gorbunov, E., Taylor, A., and Gidel, G. Last-iterate convergence of optimistic gradient method for monotone variational inequalities. In Koyejo, S., Mohamed, S., Agarwal,
+A., Belgrave, D., Cho, K., and Oh, A. (eds.), Advances in
+Neural Information Processing Systems, volume 35, pp.
+21858–21870. Curran Associates, Inc., 2022c. (Cit. on p.
+2)
+
+Lieder, F. On the convergence rate of the halpern-iteration.
+Optimization Letters, 15(2):405–418, 2020. ISSN 18624480. (Cit. on p. 1)
+Loshchilov, I. and Hutter, F. Decoupled weight decay regularization. In International Conference on Learning
+Representations, 2019. (Cit. on p. 3)
+
+Gorbunov, E., Sadiev, A., Danilova, M., Horváth, S., Gidel,
+G., Dvurechensky, P., Gasnikov, A., and Richtárik, P.
+High-probability convergence for composite and distributed stochastic minimization and variational inequalities with heavy-tailed noise. In International Conference
+on Machine Learning, pp. 15951–16070. PMLR, 2024.
+(Cit. on p. 5)
+
+Madry, A., Makelov, A., Schmidt, L., Tsipras, D., and
+Vladu, A. Towards deep learning models resistant to
+adversarial attacks. arXiv preprint arXiv:1706.06083,
+2017. (Cit. on p. 1)
+
+Halpern, B. Fixed points of nonexpanding maps. Bulletin of
+the American Mathematical Society, 73:957–961, 1967.
+(Cit. on p. 1, 3)
+
+Mertikopoulos, P., Lecouat, B., Zenati, H., Foo, C.-S., Chandrasekhar, V., and Piliouras, G. Optimistic mirror descent
+in saddle-point problems: Going the extra(-gradient) mile.
+In International Conference on Learning Representations,
+2019. (Cit. on p. 1)
+
+Hsieh, Y.-G., Iutzeler, F., Malick, J., and Mertikopoulos, P. On the convergence of single-call stochastic
+extra-gradient methods. In Wallach, H., Larochelle, H.,
+Beygelzimer, A., d'Alché-Buc, F., Fox, E., and Garnett,
+R. (eds.), Advances in Neural Information Processing
+Systems, volume 32. Curran Associates, Inc., 2019. (Cit.
+on p. 6)
+
+Mokhtari, A., Ozdaglar, A., and Pattathil, S. A unified
+analysis of extra-gradient and optimistic gradient methods
+for saddle point problems: Proximal point approach. In
+Proceedings of the Twenty Third International Conference
+on Artificial Intelligence and Statistics, volume 108 of
+Proceedings of Machine Learning Research, pp. 1497–
+1507. PMLR, 26–28 Aug 2020. (Cit. on p. 3, 4)
+
+Hsieh, Y.-G., Iutzeler, F., Malick, J., and Mertikopoulos, P.
+Explore aggressively, update conservatively: Stochastic
+11
+
+Accelerated and Stable Convergence with Anchored Generalized Optimistic Method
+
+Nemirovski, A. Prox-method with rate of convergence
+O(1/t) for variational inequalities with lipschitz continuous monotone operators and smooth convex-concave
+saddle point problems. SIAM Journal on Optimization,
+15(1):229–251, 2004. (Cit. on p. 2)
+
+In Salakhutdinov, R., Kolter, Z., Heller, K., Weller, A.,
+Oliver, N., Scarlett, J., and Berkenkamp, F. (eds.), Proceedings of the 41st International Conference on Machine
+Learning, volume 235 of Proceedings of Machine Learning Research, pp. 45922–45954. PMLR, 21–27 Jul 2024.
+(Cit. on p. 3)
+
+Nemirovski, A., Juditsky, A., Lan, G., and Shapiro, A. Robust stochastic approximation approach to stochastic programming. SIAM Journal on Optimization, 19(4):1574–
+1609, 2009. doi: 10.1137/070704277. (Cit. on p. 5)
+
+Sokota, S., D’Orazio, R., Kolter, J. Z., Loizou, N., Lanctot,
+M., Mitliagkas, I., Brown, N., and Kroer, C. A unified approach to reinforcement learning, quantal response equilibria, and two-player zero-sum games. In The Eleventh
+International Conference on Learning Representations,
+2023. (Cit. on p. 3)
+
+Nesterov, Y. Dual extrapolation and its applications to solving variational inequalities and related problems. Mathematical Programming, 109(2):319–344, 2007. (Cit. on p.
+2)
+
+Stooke, A., Achiam, J., and Abbeel, P. Responsive Safety
+in Reinforcement Learning by PID Lagrangian Methods.
+In ICML, 2020. (Cit. on p. 3)
+
+Nesterov, Y. E. A method of solving a convex
+ programming problem with convergence rate o k12 . In Doklady Akademii Nauk, volume 269, pp. 543–547. Russian
+Academy of Sciences, 1983. (Cit. on p. 6)
+
+Surina, A., Suggala, A., Tsoukalas, G., Kovsharov, A., Shirobokov, S., Ruiz, F. J., Kohli, P., and Chaudhuri, S. An
+improved last-iterate convergence rate for anchored gradient descent ascent. arXiv preprint arXiv:2604.03782,
+2026. (Cit. on p. 3)
+
+Platt, J. C. and Barr, A. H. Constrained Differential Optimization. In NeurIPS, 1987. (Cit. on p. 2)
+Polyak, B. T. Some methods of speeding up the convergence
+of iteration methods. USSR Computational Mathematics
+and Mathematical Physics, 4(5):1–17, 1964. (Cit. on p.
+6)
+
+Tran-Dinh, Q. and Luo, Y. Halpern-type accelerated and
+splitting algorithms for monotone inclusions. 2021. (Cit.
+on p. 2, 3, 4, 5, 13)
+Yoon, T. and Ryu, E. K. Accelerated algorithms for smooth
+convex-concave minimax problems with O(1/k 2 ) rate
+on squared gradient norm. In Proceedings of the 38th
+International Conference on Machine Learning, volume
+139 of Proceedings of Machine Learning Research, pp.
+12098–12109. PMLR, 18–24 Jul 2021. (Cit. on p. 2, 3, 5,
+35, 36)
+
+Popov, L. D. A modification of the arrow-hurwicz method
+for search of saddle points. Mathematical notes of the
+Academy of Sciences of the USSR, 28(5):845–848, 1980.
+(Cit. on p. 1, 2, 4)
+Ryu, E. K., Yuan, K., and Yin, W. Ode analysis of stochastic
+gradient methods with optimism and anchoring for minimax problems. arXiv preprint arXiv:1905.10899, 2019.
+(Cit. on p. 3)
+
+Yoon, T., Kim, J., Suh, J. J., and Ryu, E. K. Optimal
+acceleration for minimax and fixed-point problems is not
+unique, 2024. (Cit. on p. 2)
+
+Sadiev, A., Danilova, M., Gorbunov, E., Horváth, S., Gidel,
+G., Dvurechensky, P., Gasnikov, A., and Richtárik, P.
+High-probability bounds for stochastic optimization and
+variational inequalities: the case of unbounded variance.
+In International conference on machine learning, pp.
+29563–29648. PMLR, 2023. (Cit. on p. 5)
+Sedlmayer, M., Nguyen, D.-K., and Bot, R. I. A fast optimistic method for monotone variational inequalities.
+In International Conference on Machine Learning, pp.
+30406–30438. PMLR, 2023. (Cit. on p. 2)
+Sidahmed, B. A. and Chavdarova, T. Addressing rotational
+learning dynamics in multi-agent reinforcement learning.
+arXiv preprint arXiv:2410.07976, 2024. (Cit. on p. 1)
+Sohrabi, M., Ramirez, J., Zhang, T. H., Lacoste-Julien,
+S., and Gallego-Posada, J. On PI controllers for updating lagrange multipliers in constrained optimization.
+12
+
+Accelerated and Stable Convergence with Anchored Generalized Optimistic Method
+
+Appendix
+A. Proof of Section 4
+Generalized Optimistic Method with Anchoring (GOMA):
+yk = βk x0 + (1 − βk )xk − γk G(yk−1 )
+xk+1 = βk x0 + (1 − βk )xk − ηk G(yk ).
+
+(GOMA)
+
+Define the potential function:
+Vk = ak ∥G(xk )∥2 + bk ⟨G(xk ), xk − x0 ⟩ + ck L2 ∥xk − yk−1 ∥2 ,
+
+(1)
+
+bk
+k ηk
+, and bk+1 = 1−β
+.
+where ak = ck = b2β
+k
+k
+
+A.1. Proof of Lemma 1
+This proof is inspired by the proof of anchored Popov from Tran-Dinh & Luo (2021).
+Lemma 1. Let G be monotone and L-Lipschitz, and consider the iterates
+yk = βk x0 + (1 − βk )xk − η∗ (1 − βk )G(yk−1 ),
+xk+1 = βk x0 + (1 − βk )xk − η∗ G(yk ).
+
+(△)
+
+We prove that the potential function (1) is decreasing if the step-size ηk satisfies the following conditions:
+ηk+1 ≤
+
+βk+1
+.
+2M ηk βk (1 − βk )
+
+1 − 2M ηk2 (1 − βk )2 − M ηk2 βk2 ≥ 0.
+h 2(1 − β 2 ) − 4M η 2 (1 − β )2 − β 2 i
+βk+1
+k
+k
+k
+k
+ηk+1 ≤
+ηk .
+2 βk (1 − βk ) 1 − 2M ηk2 (1 − βk )2 − M ηk2 βk2
+
+(2)
+(3)
+(4)
+
+for M := 2L2 (1 + θ) and θ ≥ 0. With cek+1 ≥ 0 for θ = 2, these give:
+Vk − Vk+1 ≥ cek+1 L2 ∥xk+1 − yk ∥2 .
+Proof. First, from the update equations we obtain the three key difference identities:
+xk+1 − xk = βk (x0 − xk ) − ηk G(yk ),
+βk
+ηk
+xk+1 − xk =
+(x0 − xk+1 ) −
+G(yk ),
+1 − βk
+1 − βk
+
+
+xk+1 − yk = −ηk G(yk ) − (1 − βk )G(yk−1 ) .
+Next, monotonicity of G gives
+⟨G(xk+1 ) − G(xk ), xk+1 − xk ⟩ ≥ 0
+⟨G(xk+1 ), xk+1 − xk ⟩ ≥ ⟨G(xk ), xk+1 − xk ⟩
+Using Eq. (21) and Eq. (22), we write:
+⟨G(xk+1 ),
+
+ηk
+βk
+(x0 − xk+1 ) −
+G(yk )⟩ ≥ ⟨G(xk ), βk (x0 − xk ) − ηk G(yk )⟩
+1 − βk
+1 − βk
+13
+
+(21)
+(22)
+(23)
+
+Accelerated and Stable Convergence with Anchored Generalized Optimistic Method
+
+Rearranging:
+βk
+ηk
+⟨G(xk+1 ), x0 − xk+1 ⟩ ≥ βk ⟨G(xk ), x0 − xk ⟩ − ηk ⟨G(xk ), G(yk )⟩ +
+⟨G(xk+1 ), G(yk )⟩
+1 − βk
+1 − βk
+bk
+:
+Multiplying this inequality by βbkk and taking bk+1 = 1−β
+k
+
+bk η k
+bk η k
+bk ⟨G(xk ), xk − x0 ⟩ − bk+1 ⟨G(xk+1 ), xk+1 − x0 ⟩ ≥
+⟨G(xk+1 ), G(yk )⟩ −
+⟨G(xk ), G(yk )⟩.
+|
+{z
+} βk (1 − βk )
+βk
+T [1]
+
+=bk+1 ηk ⟨G(xk+1 ), G(yk )⟩ +
+
+bk ηk
+⟨G(xk+1 ) − G(xk ), G(yk )⟩.
+βk
+
+Adding the ak -terms and the ck -terms gives
+
+Vk − Vk+1 ≥ak ∥G(xk )∥2 − ak+1 ∥G(xk+1 )∥2 + T [1] + ck L2 ∥xk − yk−1 ∥2 − ck+1 L2 ∥xk+1 − yk ∥2
+≥ak ∥G(xk )∥2 − ak+1 ∥G(xk+1 )∥2
+bk η k
+⟨G(xk+1 ) − G(xk ), G(yk )⟩
++ bk+1 ηk ⟨G(xk+1 ), G(yk )⟩ +
+βk
++ ck L2 ∥xk − yk−1 ∥2 − ck+1 L2 ∥xk+1 − yk ∥2
+
+(24)
+
+Next, we upper bound ∥G(yk ) − G(yk−1 )∥2 as follow:
+∥G(yk ) − G(yk−1 )∥2 = ∥G(yk ) − G(xk ) + G(xk ) − G(yk−1 )∥2
+≤ 2∥G(xk ) − G(yk )∥2 + 2∥G(xk ) − G(yk−1 )∥2
+≤ 2∥G(xk )∥2 − 4⟨G(xk ), G(yk )⟩ + 2∥G(yk )∥2 + 2L2 ∥xk − yk−1 ∥2 .
+
+(25)
+
+Where we used the Lipschitz inequality between xk and yk−1 in the last inequality.
+We consider the following and use Lipschitzness between xk+1 and yk and Eq. (23) to bound the left-hand side
+
+∥G(xk+1 ) − G(yk )∥2 + θL2 ∥xk+1 − yk ∥2 ≤ (1 + θ)L2 ∥xk+1 − yk ∥2
+≤ (1 + θ)L2 ηk2
+
+G(yk ) − (1 − βk ) G(yk−1 )
+
+(26)
+2
+
+(27)
+
+We can upper bound the right-hand side. We first use the inequality ∥a + b∥2 ≤ 2∥a∥2 + 2∥b∥2 . Then we use the bound in
+the upper bound on ∥G(yk ) − G(yk−1 )∥2 .
+
+(1 + θ)L2 ηk2 G(yk ) − (1 − βk ) G(yk−1 )
+
+2
+
+≤ 2L2 (1 + θ)(1 − βk )2 ηk2 G(yk ) − G(yk−1 )
+
+2
+
++ 2L2 (1 + θ) ηk2 βk2 ∥G(yk )∥2
+
+(25)
+
+≤ 4L2 (1 + θ) ηk2 (1 − βk )2 ∥G(xk )∥2 − 2⟨G(xk ), G(yk )⟩ + ∥G(yk )∥2 )
+
++ 4L4 (1 + θ) ηk2 (1 − βk )2 ∥xk − yk−1 ∥2 + 2L2 (1 + θ) ηk2 βk2 ∥G(yk )∥2
+Now we expand the quadratic in the left-hand side of Eq. (27) and also substitute the right-hand side from above.
+14
+
+(28)
+
+Accelerated and Stable Convergence with Anchored Generalized Optimistic Method
+
+∥G(xk+1 )∥2 − 2⟨G(xk+1 ), G(yk )⟩ + ∥G(yk )∥2 + θL2 ∥xk+1 − yk ∥2
+≤ 4L2 (1 + θ) ηk2 (1 − βk )2 ∥G(xk )∥2 − 2⟨G(xk ), G(yk )⟩ + ∥G(yk )∥2 )
++ 4L4 (1 + θ) ηk2 (1 − βk )2 ∥xk − yk−1 ∥2 + 2L2 (1 + θ) ηk2 βk2 ∥G(yk )∥2
+Rearranging and setting M := 2L2 (1 + θ), we get:
+
+∥G(xk+1 )∥2 − 2⟨G(xk+1 ), G(yk )⟩ − 2M ηk2 (1 − βk )2 ∥G(xk )∥2 + 4M ηk2 (1 − βk )2 ⟨G(xk ), G(yk )⟩
++ [1 − 2M ηk2 (1 − βk )2 − M ηk2 βk2 ] ∥G(yk )∥2 + θL2 ∥xk+1 − yk ∥2
+− 2L2 M ηk2 (1 − βk )2 ∥xk − yk−1 ∥2 ≤ 0.
+Combine terms to get G(xk+1 ) − G(xk ):
+∥G(xk+1 )∥2 − 2(1 − 2M ηk2 (1 − βk )2 )⟨G(xk+1 ), G(yk )⟩ − 2M ηk2 (1 − βk )2 ∥G(xk )∥2
+− 4M ηk2 (1 − βk )2 ⟨G(xk+1 ) − G(xk ), G(yk )⟩ + [1 − 2M ηk2 (1 − βk )2 − M ηk2 βk2 ] ∥G(yk )∥2
++ θL2 ∥xk+1 − yk ∥2 − 2L2 M ηk2 (1 − βk )2 ∥xk − yk−1 ∥2 ≤ 0.
+k
+We multiply this equation by 2M η2 a(1−β
+2 and add it to right-hand side of Eq. (24) get:
+k)
+k
+
+Vk − Vk+1 ≥
+
+
+
+ak
+− ak+1
+2M ηk2 (1 − βk )2
+
+
+
+{z
+
+}
+
+|
+
+Sk11
+
+∥G(xk+1 )∥2
+
+ a (1 − 2M η 2 (1 − β )2 ) b
+
+k
+k
+k+1 ηk
+k
++2 −
++
+⟨G(xk+1 ), G(yk )⟩
+2M ηk2 (1 − βk )2
+2
+|
+{z
+}
+Sk12
+
++
+
+
+
+ak
+(1 − 2M ηk2 (1 − βk )2 − M ηk2 βk2 )
+2M ηk2 (1 − βk )2
+
+
+
+{z
+
+}
+
+|
+
+Sk22
+
+∥G(yk )∥2
+
+
+bk ηk 
+⟨G(xk+1 ) − G(xk ), G(yk )⟩
++ −2ak +
+β
+{z k }
+|
+Sk23
+
+
+
+
++ L2 ck − ak ∥xk − yk−1 ∥2
+| {z }
+ek
+c
+
++ L2
+
+
+
+ak θ
+− ck+1
+2M ηk2 (1 − βk )2
+
+
+
+|
+
+{z
+
+}
+
+ek+1
+c
+
+∥xk+1 − yk ∥2 .
+
+(29)
+
+k ηk
+We set ak = b2β
+and get Sk23 = 0. Also we set ck = ak , then c̃k = 0.
+k
+
+Now, in order to prove the right-hand side is greater than zero, it is sufficient to show that c̃k+1 ≥ 0, and Sk ⪰ 0, where:
+
+Sk =
+
+Sk11
+
+Sk12
+
+Sk12
+
+Sk22
+
+15
+
+!
+.
+
+Accelerated and Stable Convergence with Anchored Generalized Optimistic Method
+bk
+k ηk
+We simplify Skij further using that ak = b2β
+and bk+1 = 1−β
+:
+k
+k
+
+Sk11 :=
+
+ak
+− ak+1
+2M ηk2 (1 − βk )2
+
+bk
+bk ηk+1
+−
+,
+(30)
+4M ηk βk (1 − βk )2
+2βk+1 (1 − βk )
+
+bk 1 − 2M ηk2 (1 − βk )
+,
+(31)
+=−
+4M ηk βk (1 − βk )2
+bk
+=
+(1 − 2M ηk2 (1 − βk )2 − M ηk2 βk2 ).
+4M ηk βk (1 − βk )2
+(32)
+=
+
+ak (1 − 2M ηk2 (1 − βk )2 ) bk+1 ηk
++
+2M ηk2 (1 − βk )2
+2
+ak
+Sk22 :=
+(1 − 2M ηk2 (1 − βk )2 − M ηk2 βk2 )
+2M ηk2 (1 − βk )2
+
+Sk12 := −
+
+We need Sk11 ≥ 0, Sk22 ≥ 0, and Sk11 Sk22 ≥ (Sk12 )2 .
+
+Sk11 ≥ 0 ⇐⇒
+
+bk ηk+1
+bk
+βk+1
+−
+≥ 0 ⇐⇒ ηk+1 ≤
+,
+2
+4M ηk βk (1 − βk )
+2βk+1 (1 − βk )
+2M ηk βk (1 − βk )
+
+1
+Sk22 ≥ 0 ⇐⇒ 1 − 2M ηk2 (1 − βk )2 − M ηk2 βk2 ≥ 0, ⇐⇒ ηk ≤ p
+M [2(1 − βk )2 + βk2 ]
+
+(33)
+
+(34)
+
+Sk11 Sk22 ≥ (Sk12 )2 ⇐⇒
+
+
+
+bk
+bk ηk+1
+bk
+−
+(1 − 2M ηk2 (1 − βk )2 − M ηk2 βk2 )
+2
+4M ηk βk (1 − βk )
+2βk+1 (1 − βk ) 4M ηk βk (1 − βk )2
+ b 1 − 2M η 2 (1 − β ) 2
+k
+k
+k
+≥
+4M ηk βk (1 − βk )2
+
+
+2M ηk βk (1 − βk )
+ηk+1 (1 − 2M ηk2 (1 − βk )2 − M ηk2 βk2 )
+⇐⇒ 1 −
+βk+1
+2
+2
+≥ 1 − 2M ηk (1 − βk )
+2
+1 − 2M ηk2 (1 − βk )
+2M ηk βk (1 − βk )
+≥
+⇐⇒ 1 −
+ηk+1
+2
+2
+2
+2
+1 − 2M ηk (1 − βk ) − M ηk βk
+βk+1
+2
+
+1 − 2M ηk2 (1 − βk )
+βk+1
+1−
+≥ ηk+1 .
+(35)
+⇐⇒
+2M ηk βk (1 − βk )
+1 − 2M ηk2 (1 − βk )2 − M ηk2 βk2
+
+We further simplify Eq. (35):
+"
+#
+βk+1
+2M ηk2 (1 − βk2 ) − 4M 2 ηk4 (1 − βk )2 − M ηk2 βk2
+ηk+1 ≤
+2M ηk βk (1 − βk )
+1 − 2M ηk2 (1 − βk )2 − M ηk2 βk2
+"
+#
+βk+1
+2(1 − βk2 ) − 4M ηk2 (1 − βk )2 − βk2
+=
+ηk
+2 βk (1 − βk )
+1 − 2M ηk2 (1 − βk )2 − M ηk2 βk2
+(36)
+If all these three condition hold, we will have:
+Vk − Vk+1 ≥ L2
+
+
+
+ak θ
+2 (1−β )2
+2M ηk
+k
+
+
+− ak+1 ∥xk+1 − yk ∥2 .
+
+We show the positivity of the term on the right-hand side, along with the three conditions in Lemma 1.
+16
+
+Accelerated and Stable Convergence with Anchored Generalized Optimistic Method
+
+Next, we show that conditions of Eq. (2), Eq. (3), Eq. (4) are satisfied, with constant step-size ηk = η∗ ∈ (0, 2√13L ), and the
+2
+.
+choice of βk = k+6
+
+1
+2
+Let ηk ≡ η ∈ 0, √2M
+.
+and βk = k+6
+Condition (3).
+
+We compute
+
+
+1 − 2M η 2 (1 − βk )2 − M η 2 βk2 = 1 − M η 2 2(1 − βk )2 + βk2 .
+
+For βk ∈ [0, 1], we have 2(1 − βk )2 + βk2 ∈ [3/4, 2]. Thus
+
+1 − M η 2 2(1 − β)2 + β 2 ≥ 1 − 2M η 2 > 0
+
+since M η 2 < 12 .
+
+Hence (3) holds.
+Condition (2).
+
+With ηk+1 = ηk = η, condition (2) reads
+2M η 2 ≤
+
+βk+1
+.
+βk (1 − βk )
+
+2
+For βk = k+6
+we compute
+
+βk+1
+=
+βk (1 − βk )
+
+2
+
+(k + 6)2
+ k+7
+=
+≥ 1.
+2
+2
+(k + 7)(k + 4)
+1
+−
+k+6
+k+6
+
+√
+1
+, suffices. This is satisfied since η < 1/ 2M .
+Thus 2M η 2 ≤ 1, i.e. η 2 ≤ 2M
+Condition (4).
+
+With ηk+1 = ηk = η and t := M η 2 , condition (4) reduces to
+1 ≤
+
+βk+1
+2(1 − βk2 ) − 4t(1 − βk )2 − βk2
+.
+2βk (1 − βk )
+1 − 2t(1 − βk )2 − tβk2
+
+2
+For βk = k+6
+, the prefactor simplifies to
+
+(k + 6)2
+1
+βk+1
+=
+=
+.
+2βk (1 − βk )
+2(k + 7)(k + 4)
+(2 + βk )(1 − βk )
+Setting β := βk , the inequality is equivalent to
+2 − 3β 2 − 4t(1 − β)2
+≥ (2 + β)(1 − β).
+1 − 2t(1 − β)2 − tβ 2
+Define
+F (t) :=
+
+2 − 3β 2 − 4t(1 − β)2
+− (2 + β)(1 − β).
+1 − 2t(1 − β)2 − tβ 2
+
+A derivative check shows ∂t F (t) < 0 on t ∈ (0, 12 ), so the worst case is at t = 12 . Plugging in t = 12 , we get
+4β − 5β 2
+4 − 5β
+=
+≥ (2 + β)(1 − β) = 2 − β − β 2 .
+2β − 32 β 2
+2 − 23 β
+This inequality is equivalent to
+0 ≥ − 21 β 2 + 23 β 3 = 12 β 2 (−1 + 3β),
+which holds for β ≤ 31 . Since βk ≤ 13 , condition (4) follows.
+17
+
+(⋆)
+
+Accelerated and Stable Convergence with Anchored Generalized Optimistic Method
+
+Positivity of the potential function decrease. With ck+1 = ak+1 , the residual coefficient derived in (29) is cek+1 =
+ak θ
+2M η 2 (1−βk )2 − ak+1 , so
+
+
+ak θ
+2
+Vk − Vk+1 ≥ L2 2M
+−
+a
+k+1 ∥xk+1 − yk ∥ .
+η2
+ak θ
+ak θ
+kθ
+Since (1 − βk )2 ≤ 1 gives 2M η2a(1−β
+2 ≥ 2M η 2 , it suffices to enforce the stronger condition 2M η 2 − ak+1 ≥ 0. For this
+k)
+bk η
+bk
+coefficient we use the schedule ak = 2β
+with bk+1 = 1−β
+(and constant η), which yields
+k
+k
+
+ak+1
+bk+1 βk
+βk
+=
+=
+.
+ak
+bk βk+1
+βk+1 (1 − βk )
+Therefore
+
+ak θ
+− ak+1 ≥ 0
+2M η 2
+
+2M η 2 ≤ θ
+
+⇐⇒
+
+βk+1 (1 − βk )
+.
+βk
+
+2
+we have
+With the specific choice βk = k+6
+
+βk+1 (1 − βk )
+=
+βk
+
+2
+k+7
+
+
+
+2
+1 − k+6
+2
+k+6
+
+
+=
+
+k+4
+,
+k+7
+
+which takes its minimum at k = 0 and hence a sufficient condition is
+4θ
+.
+2M η 2 ≤
+7
+Since we know that 2M η 2 ≤ 1, we can be sure that with the choice of θ = 2, this condition is satisfied.
+
+
+With this choice of θ, we have M = 6L2 . Therefore, the admissible range of η is η ∈ 0, 2√13L , as stated in the lemma.
+
+A.2. Proof of Theorem 1
+Theorem 1. Suppose G is monotone and L-Lipschitz continuous. Consider the updates of Eq. (△) With the parameter
+choices
+
+
+2
+βk =
+, η∗ ∈ 0, 2√13L ,
+k+6
+b0 η∗
+(k + 4)(k + 5)(k + 6),
+ak = ck =
+80
+b0
+bk =
+(k + 4)(k + 5).
+20
+the potential function decrease from Lemma 1 implies the bound
+∥G(xk )∥2 ≤
+
+16/η∗2 + 72L2
+∥x0 − x⋆ ∥2 .
+(k + 6)2
+
+(5)
+
+Also, since the constant is smallest at the largest admissible step, as η∗ → 2√13L we get the bound:
+∥G(xk )∥2 ≤
+
+264L2
+∥x0 − x⋆ ∥2 .
+(k + 6)2
+
+1
+Proof. Let Hk := ak ∥G(xk )∥2 + bk ⟨G(xk ), xk − x0 ⟩. Then using the Young’s inequality ⟨a, b⟩ ≤ α2 ∥a∥2 + 2α
+∥b∥2 with
+α = ak , we have
+
+Hk = ak ∥G(xk )∥2 + bk ⟨G(xk ) − G(x⋆ ), xk − x⋆ ⟩ + bk ⟨G(xk ), x⋆ − x0 ⟩
+ak
+b2
+∥G(xk )∥2 − k ∥x0 − x⋆ ∥2
+2
+2ak
+2
+ak
+b
+=
+∥G(xk )∥2 − k ∥x0 − x⋆ ∥2 .
+2
+2ak
+
+≥ ak ∥G(xk )∥2 −
+
+18
+
+(37)
+
+Accelerated and Stable Convergence with Anchored Generalized Optimistic Method
+
+Finally, from Eq. (37), we have
+ak
+b2
+∥G(xk )∥2 ≤ Hk + k ∥x0 − x⋆ ∥2 ,
+2
+2ak
+leading to
+ak
+b2
+∥G(xk )∥2 + ck L2 ∥xk − yk−1 ∥2 ≤ Vk + k ∥x0 − x⋆ ∥2 .
+2
+2ak
+
+(38)
+
+We replace the values of ak , bk , ck . Using y−1 = x0 , the estimate in Eq. (38), by induction, we can show that
+(k + 4)(k + 5)(k + 6) η∗ b0
+L2 (k + 4)(k + 5)(k + 6) η∗ b0
+∥G(xk )∥2 +
+∥xk − yk−1 ∥2
+160
+80
+b2
+≤ Vk + k ∥x0 − x⋆ ∥2
+2ak
+(k + 4)(k + 5)
+≤ V0 + b0
+∥x0 − x⋆ ∥2
+10η∗ (k + 6)
+3b0 η∗
+(k + 4)(k + 5)
+=
+∥G(x0 )∥2 + b0
+∥x0 − x⋆ ∥2
+2
+10η∗ (k + 6)
+3b0 η∗ L2
+(k + 4)(k + 5)
+≤
+∥x0 − x⋆ ∥2 + b0
+∥x0 − x⋆ ∥2
+2
+10η∗ (k + 6)
+160
+and noting that (k + 4)(k + 5)(k + 6) ≥ 59 (k + 6)3 (with equality at k = 0),
+b0 η∗ (k + 4)(k + 5)(k + 6)
+1
+1
+9 1
+1
+3
+1
+so that (k+4)(k+5)(k+6)
+≤ 59 · (k+6)
+3 ≤ 5 · 6 · (k+6)2 = 10 · (k+6)2 , gives:
+Multiplying by
+
+240 L2
+16
+∥x0 − x⋆ ∥2 + 2
+∥x0 − x⋆ ∥2
+(k + 4)(k + 5)(k + 6)
+η∗ (k + 6)2
+16/η∗2 + 72L2
+≤
+∥x0 − x⋆ ∥2 .
+(k + 6)2
+
+∥G(xk )∥2 ≤
+
+Also if we pick the largest admissible constant stepsize η∗ = 2√13L we get the bound:
+
+∥G(xk )∥2 ≤
+
+264L2
+∥x0 − x⋆ ∥2 .
+(k + 6)2
+
+A.3. Proof of Lemma 2
+Lemma 2. Let G be monotone and L-Lipschitz, and consider the iterates
+yk = βk x0 + (1 − βk )xk − γ∗ G(yk−1 ),
+xk+1 = βk x0 + (1 − βk )xk − (1 − βk )γ∗ G(yk ).
+
+(□)
+
+The potential in (1) is non-increasing for the algorithm if the following conditions are satisfied.
+γk+1 ≤
+
+βk+1
+(1 − βk )2
+,
+2M βk γk (1 − βk+1 )
+
+1 − 2M γk2 − M βk2 γk2 ≥ 0,
+19
+
+(7)
+
+(8)
+
+Accelerated and Stable Convergence with Anchored Generalized Optimistic Method
+
+
+
+βk+1
+4M γk2 + βk4 − 2βk3 + 3βk2 − 2
+γk+1 ≤
+γk .
+2 βk (1 − βk+1 )
+M (βk2 + 2)γk2 − 1
+With cek+1 ≥ 0 for θ = 2, these give:
+
+(9)
+
+Vk − Vk+1 ≥ cek+1 L2 ∥xk+1 − yk ∥2 .
+
+Proof. The structure follows Lemma 1, with only the coupling changed.
+
+xk+1 − xk = βk (x0 − xk ) − ηk G(yk ),
+
+(39)
+
+βk
+ηk
+xk+1 − xk = 1−β
+(x0 − xk+1 ) − 1−β
+G(yk ),
+k
+k
+
+(40)
+
+
+
+xk+1 − yk = −γk (1 − βk )G(yk ) − G(yk−1 ) .
+
+(41)
+
+and, using ηk = (1 − βk )γk ,
+
+Monotonicity yields
+⟨G(xk+1 ), xk+1 − xk ⟩ ≥ ⟨G(xk ), xk+1 − xk ⟩.
+bk
+gives
+Substituting (39)–(40), rearranging, and multiplying by bk /βk with bk+1 = 1−β
+k
+
+bk ⟨G(xk ), xk − x0 ⟩ − bk+1 ⟨G(xk+1 ), xk+1 − x0 ⟩ ≥ bk+1 ηk ⟨G(xk+1 ), G(yk )⟩ + bkβηkk ⟨G(xk+1 ) − G(xk ), G(yk )⟩.
+
+Vk − Vk+1 ≥ ak ∥G(xk )∥2 − ak+1 ∥G(xk+1 )∥2 + ck L2 ∥xk − yk−1 ∥2 − ck+1 L2 ∥xk+1 − yk ∥2
++ bk+1 ηk ⟨G(xk+1 ), G(yk )⟩ + bkβηkk ⟨G(xk+1 ) − G(xk ), G(yk )⟩.
+
+(42)
+
+From Lipschitzness and (41), for any θ > 0 we have
+∥G(xk+1 ) − G(yk )∥2 + θL2 ∥xk+1 − yk ∥2 ≤ (1 + θ)L2 ∥xk+1 − yk ∥2
+= (1 + θ)L2 γk2 ∥(1 − βk )G(yk ) − G(yk−1 )∥2
+≤ 2(1 + θ)L2 γk2 ∥G(yk ) − G(yk−1 )∥2 + 2βk2 (1 + θ)L2 γk2 ∥G(yk )∥2 . (43)
+Where we using ∥u + v∥2 ≤ 2∥u∥2 + 2∥v∥2 to get the last inequality,
+∥(1 − βk )G(yk ) − G(yk−1 )∥2 ≤ 2∥G(yk ) − G(yk−1 )∥2 + 2βk2 ∥G(yk )∥2 .
+
+(44)
+
+Using Lipschitzness between xk and yk−1 we have:
+∥G(yk ) − G(yk−1 )∥2 = ∥G(yk ) − G(xk ) + G(xk ) − G(yk−1 )∥2
+≤ 2∥G(xk ) − G(yk )∥2 + 2∥G(xk ) − G(yk−1 )∥2
+≤ 2∥G(xk )∥2 − 4⟨G(xk ), G(yk )⟩ + 2∥G(yk )∥2 + 2L2 ∥xk − yk−1 ∥2 .
+Expanding the left-hand side square of (43),
+∥G(xk+1 ) − G(yk )∥2 = ∥G(xk+1 )∥2 − 2⟨G(xk+1 ), G(yk )⟩ + ∥G(yk )∥2 ,
+we obtain
+∥G(xk+1 )∥2 − 2⟨G(xk+1 ), G(yk )⟩ + ∥G(yk )∥2 + θL2 ∥xk+1 − yk ∥2
+
+
+≤ 4L2 (1 + θ) γk2 ∥G(xk )∥2 − 2⟨G(xk ), G(yk )⟩ + ∥G(yk )∥2
++ 4L4 (1 + θ) γk2 ∥xk − yk−1 ∥2 + 2L2 (1 + θ) γk2 βk2 ∥G(yk )∥2 .
+20
+
+(45)
+
+Accelerated and Stable Convergence with Anchored Generalized Optimistic Method
+
+Setting M := 2L2 (1 + θ) and rearranging, we obtain the compact residual inequality
+∥G(xk+1 )∥2 − 2⟨G(xk+1 ), G(yk )⟩ − 2M γk2 ∥G(xk )∥2 + 4M γk2 ⟨G(xk ), G(yk )⟩
+
++ 1 − 2M γk2 − M γk2 βk2 ∥G(yk )∥2 + θL2 ∥xk+1 − yk ∥2 − 2L2 M γk2 ∥xk − yk−1 ∥2 ≤ 0.
+
+(46)
+
+Combine terms to isolate G(xk+1 ) − G(xk ):
+
+∥G(xk+1 )∥2 − 2 1 − 2M γk2 ⟨G(xk+1 ), G(yk )⟩ − 2M γk2 ∥G(xk )∥2
+
+− 4M γk2 ⟨G(xk+1 ) − G(xk ), G(yk )⟩ + 1 − 2M γk2 − M γk2 βk2 ∥G(yk )∥2
++ θL2 ∥xk+1 − yk ∥2 − 2L2 M γk2 ∥xk − yk−1 ∥2 ≤ 0.
+ak
+and add it to Eq. (42). We get
+2M γk2
+ a
+
+k
+Vk − Vk+1 ≥
+−
+a
+∥G(xk+1 )∥2
+k+1
+2M γk2
+|
+{z
+}
+
+Multiply the inequality obtained above by
+
+Sk11
+
+−2
+
+ a (1 − 2M γ 2 )
+k
+
+k
+
+2M γk2
+|
+
++
+
+{z
+
+Sk12
+
+−
+
+bk+1 ηk 
+⟨G(xk+1 ), G(yk )⟩
+2
+}
+
+ a 
+
+k
+2
+2 2
+1
+−
+2M
+γ
+−
+M
+γ
+β
+∥G(yk )∥2
+k
+k k
+2M γk2
+{z
+}
+|
+Sk22
+
+bk η k 
++ −2ak +
+⟨G(xk+1 ) − G(xk ), G(yk )⟩
+β
+|
+{z k }
+
+
+Sk23
+
+
+
++ L2 ck − ak ∥xk − yk−1 ∥2
+| {z }
+ek
+c
+
++ L2
+
+ a θ
+
+
+2
+−
+c
+k+1 ∥xk+1 − yk ∥ .
+2M γk2
+{z
+}
+|
+k
+
+ek+1
+c
+
+With the choice of ak =
+
+bk
+bk ηk
+, and ck = ak , (and bk+1 =
+) we have Sk23 = 0, and c̃k = 0.
+2βk
+1 − βk
+
+From (47), to guarantee Vk − Vk+1 ≥ 0 it suffices to enforce cek ≥ 0, cek+1 ≥ 0 and
+ 11
+
+Sk Sk12
+Sk =
+⪰ 0, i.e., Sk11 ≥ 0, Sk22 ≥ 0, Sk11 Sk22 ≥ (Sk12 )2 .
+Sk12 Sk22
+bk
+k ηk
+With ak = b2β
+, bk+1 = 1−β
+, and ηk = (1 − βk )γk , the entries were
+k
+k
+
+ak
+bk (1 − βk )2
+bk
+ηk+1
+−
+a
+=
+−
+,
+k+1
+2M γk2
+4M βk
+ηk
+2(1 − βk ) βk+1
+
+
+ak (1 − 2M γk2 ) bk+1 ηk
+bk
+(1 − βk )2
+bk
+12
+Sk =
+−
+=
+− 2M ηk −
+ηk ,
+2
+2M γk
+2
+4M βk
+ηk
+2(1 − βk )
+i
+h
+i
+ak h
+bk
+2
+2 2
+2
+2
+2
+Sk22 =
+1
+−
+2M
+γ
+−
+M
+γ
+β
+=
+(1
+−
+β
+)
+−
+M
+η
+(2
++
+β
+)
+.
+k
+k
+k
+k
+k
+k
+2M γk2
+4M βk ηk
+Sk11 =
+
+21
+
+(47)
+
+Accelerated and Stable Convergence with Anchored Generalized Optimistic Method
+
+Sk11 ≥ 0 ⇐⇒
+
+ηk+1
+βk+1
+(1 − βk )2
+≥
+⇐⇒ ηk+1 ≤
+(1 − βk )3 .
+4M βk ηk
+2βk+1 (1 − βk )
+2M βk ηk
+
+(48)
+
+In the γ-variables (using ηk = (1 − βk )γk and ηk+1 = (1 − βk+1 )γk+1 ), this is equivalent to
+γk+1 ≤
+
+βk+1
+(1 − βk )2
+.
+2M βk γk (1 − βk+1 )
+
+Sk22 ≥ 0 ⇐⇒ (1 − βk )2 − M ηk2 (2 + βk2 ) ≥ 0 ⇐⇒ ηk ≤ p
+
+(49)
+
+1 − βk
+.
+M (2 + βk2 )
+
+(50)
+
+In γ-variables, this condition becomes
+1 − 2M γk2 − M βk2 γk2 ≥ 0.
+
+(51)
+
+Assuming Sk22 ≥ 0 and after rearrangement, we get the bound
+Sk11 Sk22 ≥ (Sk12 )2 ⇐⇒
+
+ (1 − β )2
+
+
+ηk+1 ≤
+
+
+2M βk 2
+ηk 
+ηk
+1 − βk
+.
+
+(1 − βk )2
+− M (2 + βk2 ) ηk
+ηk
+k
+
+2
+βk+1 (1 − βk ) 
+ (1 − βk ) −
+
+2M βk
+ηk
+
+− 2M ηk −
+
+(52)
+
+This simplifies to
+
+βk+1 ηk 4M ηk2 − (1 − βk )3 βk3 − βk2 + 2βk + 2
+ηk+1 ≤
+.
+2βk 1 − βk
+M (2 + βk2 ) ηk2 − (1 − βk )2
+
+(53)
+
+In the γ-variables, γk := ηk /(1 − βk ), (53) becomes
+γk+1 ≤
+
+4M γk2 + βk4 − 2βk3 + 3βk2 − 2
+βk+1
+γk .
+2 βk (1 − βk+1 )
+M (βk2 + 2)γk2 − 1
+
+(54)
+
+ak θ
+Conditions (49), (51), and (54), together with cek+1 = 2M
+− ck+1 ≥ 0, complete the proof of the one-step potential
+γk2
+function decrease.
+q 
+
+1
+5
+Next, we show that conditions of Eq. (7), Eq. (8), Eq. (9) are satisfied, with constant step-size γk = γ∗ ∈ 0, 3L
+26 , and
+2
+the choice of βk = k+6
+.
+
+1
+2
+Let γk ≡ γ ∈ 0, √3M
+and βk = k+6
+.
+
+Condition (8).
+
+We need
+1 − 2M γ 2 − M βk2 γ 2 = 1 − M γ 2 (2 + βk2 ) ≥ 0.
+
+For βk ∈ [0, 1], the right-hand side is minimized at βk = 1, hence it suffices to require
+M γ2 ≤
+Thus (8) holds for all k whenever M γ 2 ≤ 31 .
+22
+
+1
+.
+3
+
+Accelerated and Stable Convergence with Anchored Generalized Optimistic Method
+
+Condition (7).
+
+With γk+1 = γk = γ, the condition (7) reads
+(1 − βk+1 ) γ ≤
+
+βk+1
+(1 − βk )2
+2M βk γ
+
+⇐⇒
+
+2M γ 2 ≤
+
+βk+1 (1 − βk )2
+.
+βk (1 − βk+1 )
+
+2
+k+5
+2
+we have 1 − βk = k+4
+For the schedule βk = k+6
+k+6 , βk+1 = k+7 , and 1 − βk+1 = k+7 . Hence
+
+
+2
+2
+k+4
+βk+1 (1 − βk )2
+(k + 4)2
+k+7 k+6
+
+ =
+=
+< 1,
+2
+k+5
+βk (1 − βk+1 )
+(k + 5)(k + 6)
+k+6 k+7
+8
+which is increasing in k, with minimum 15
+at k = 0 and limit 1 as k → ∞. Therefore
+
+2M γ 2 ≤
+
+8
+15
+
+suffices for (7) to hold for all k. This is the binding requirement on the step-size.
+Condition (9).
+
+With γk+1 = γk = γ the inequality (9) becomes
+1 ≤
+
+βk+1
+4M γ 2 + βk4 − 2βk3 + 3βk2 − 2
+.
+2 βk (1 − βk+1 )
+M (βk2 + 2)γ 2 − 1
+
+2
+,
+Let t := M γ 2 ∈ (0, 13 ], β = βk , β + = βk+1 , and p(β) := β 4 − 2β 3 + 3β 2 − 2. For the schedule βk = k+6
+
+Pk :=
+
+i
+
+β+
+k+6
+1 3
+,
+=
+∈
+2 5 ,
+2β(1 − β + )
+2(k + 5)
+
+Pk ↓ 12 .
+
+On [0, 13 ] the polynomial p is increasing and nonpositive; since t ≤ 13 , both 4t + p(β) and t(β 2 + 2) − 1 are strictly negative,
+so
+4t + p(βk )
+−p(βk ) − 4t
+Qk (t) :=
+=
+> 0.
+t(βk2 + 2) − 1
+1 − (βk2 + 2)t
+Condition (9) reads Pk Qk (t) ≥ 1. Since the coefficient of t is positive, this is equivalent to
+
+Pk −p(βk ) − 1
+t ≤
+,
+4Pk − βk2 − 2
+whose right-hand side is increasing in k and hence minimized at k = 0. There β0 = 31 , P0 = 35 , and p( 13 ) = − 140
+81 , so
+t ≤
+
+1
+3 140
+5 · 81 − 1
+27
+=
+2
+1
+13
+5 − 9
+45
+
+=
+
+5
+.
+39
+
+5
+.
+Thus condition (9) holds for all k whenever t = M γ 2 ≤ 39
+
+Positivity of the potential function decrease.
+
+We had
+
+
+ak θ
+Vk − Vk+1 ≥ L2 2M
+−
+a
+∥xk+1 − yk ∥2 ,
+2
+k+1
+γ
+k
+
+bk
+k ηk
+, bk+1 = 1−β
+, and ηk = (1 − βk )γ with constant γ. Then
+Recall ak = b2β
+k
+k
+
+ak+1
+bk+1 ηk+1
+βk
+βk (1 − βk+1 )
+=
+·
+·
+=
+.
+ak
+bk
+ηk
+βk+1
+βk+1 (1 − βk )2
+Hence the residual coefficient is nonnegative iff
+ak+1
+βk (1 − βk+1 )
+θ
+≥
+=
+.
+2
+2M γ
+ak
+βk+1 (1 − βk )2
+23
+
+Accelerated and Stable Convergence with Anchored Generalized Optimistic Method
+2
+For the schedule βk = k+6
+we have
+
+ak+1
+(k + 5)(k + 6)
+,
+=
+ak
+(k + 4)2
+
+whose supremum is
+
+15
+at k = 0.
+8
+
+Therefore it suffices to require
+2M γ 2 ≤
+
+8
+θ.
+15
+
+In particular by choosing θ = 2, this condition can be satisfied, giving M = 2L2 (1 + θ) = 6L2 . Collecting the step-size
+requirements with θ = 2, M = 6L2 ,
+8
+2M γ 2 ≤ 15
+,
+|
+{z
+}
+(7)
+
+M γ2 ≤ 1 ,
+| {z 3}
+(8)
+
+M γ2 ≤ 5 ,
+| {z 39}
+(9)
+
+8
+2M γ 2 ≤ 15
+θ = 16
+15 ,
+|
+{z
+}
+residual
+
+5
+5
+1
+the binding constraint is (9), i.e. γ 2 ≤ 39M
+= 234L
+2 . This yields the step-size range γ∗ ∈ 0, 3L
+
+q
+
+5
+26
+
+
+
+.
+
+A.4. Proof of Theorem 2
+Theorem 2. Suppose G is monotone and L-Lipschitz, and let x⋆ satisfy G(x⋆ ) = 0. Consider the update of (□). If
+the step-size γ and anchoring coefficient βk satisfy the conditions of Lemma 2, then the potential function of Eq. (1) is
+decreasing. This implies the bound
+∥G(xk )∥2 ≤
+
+16/γ∗2 + 32L2
+∥x0 − x⋆ ∥2 .
+(k + 4)2
+
+(10)
+
+q
+1
+5
+Moreover, the constant 16/γ∗2 + 32L2 is decreasing in γ∗ , so it is smallest at the largest admissible step; as γ∗ → 3L
+26
+it gives
+780.8 L2
+∥x0 − x⋆ ∥2 .
+(11)
+∥G(xk )∥2 ≤
+(k + 4)2
+Proof. Similar to the proof of theorem 1 define
+Hk := ak ∥G(xk )∥2 + bk ⟨G(xk ), xk − x0 ⟩.
+1
+By monotonicity and Young’s inequality ⟨a, b⟩ ≤ α2 ∥a∥2 + 2α
+∥b∥2 with α = ak , we obtain
+
+Hk = ak ∥G(xk )∥2 + bk ⟨G(xk ) − G(x⋆ ), xk − x⋆ ⟩ + bk ⟨G(xk ), x⋆ − x0 ⟩
+ak
+b2
+∥G(xk )∥2 − k ∥x0 − x⋆ ∥2
+2
+2ak
+2
+ak
+b
+=
+∥G(xk )∥2 − k ∥x0 − x⋆ ∥2 .
+2
+2ak
+
+≥ ak ∥G(xk )∥2 −
+
+(55)
+
+From Eq. (55), it follows that
+ak
+b2
+∥G(xk )∥2 ≤ Hk + k ∥x0 − x⋆ ∥2 ,
+2
+2ak
+which implies
+ak
+b2
+∥G(xk )∥2 + ck L2 ∥xk − yk−1 ∥2 ≤ Vk + k ∥x0 − x⋆ ∥2 .
+2
+2ak
+24
+
+(56)
+
+Accelerated and Stable Convergence with Anchored Generalized Optimistic Method
+
+Since Vk is decreasing by Lemma 2, we have Vk ≤ V0 . Substituting the explicit expressions for ak , bk , ck and using
+y−1 = x0 , inequality Eq. (56) yields
+b0 γ ∗
+b2
+(k + 5)(k + 4)2 ∥G(xk )∥2 ≤ V0 + k ∥x0 − x⋆ ∥2
+160
+2ak
+b0 (k + 5)
+= V0 +
+∥x0 − x⋆ ∥2 .
+10 γ∗
+Bounding the initial potential by V0 = a0 ∥G(x0 )∥2 = b0 γ∗ ∥G(x0 )∥2 ≤ b0 γ∗ L2 ∥x0 − x⋆ ∥2 and multiplying both sides by
+160
+gives
+b0 γ∗ (k + 5)(k + 4)2
+∥G(xk )∥2 ≤
+Using
+
+160L2
+16
+∥x0 − x⋆ ∥2 .
+∥x0 − x⋆ ∥2 + 2
+(k + 4)2 (k + 5)
+γ∗ (k + 4)2
+
+160L2
+32L2
+, which holds for every k ≥ 0 (with equality at k = 0), we obtain
+≤
+(k + 4)2 (k + 5)
+(k + 4)2
+∥G(xk )∥2 ≤
+
+1
+which establishes Eq. (10). Finally, taking γ∗ → 3L
+
+q
+
+16/γ∗2 + 32L2
+∥x0 − x⋆ ∥2 ,
+(k + 4)2
+5
+2
+2
+26 gives 16/γ∗ → 748.8L , hence
+
+∥G(xk )∥2 ≤
+
+780.8 L2
+∥x0 − x⋆ ∥2 .
+(k + 4)2
+
+A.5. Analysis of the Bilinear Game
+Example. Let f (x, y) = Lxy, with operator G(x, y) = (Ly, −Lx) and solution x⋆ = (0, 0). Fix a, b > 0 with b > a,
+1
+a
+constant step size η⋆ = θL
+(θ > 0), and anchoring coefficient βk = k+b
+. For any (p, q) ∈ R2 , initialize (△) at
+aθ
+x0 = b−a (−q, p). Then
+
+(aθL)2
+∥G(xk )∥2 =
+∥x0 − x⋆ ∥2 1 + o(1) .
+(57)
+2
+(k + b − a)
+Proof. The bilinear operator satisfies the two elementary identities
+∥G(v)∥ = L ∥v∥,
+
+G2 = −L2 I,
+
+v ∈ R2 ,
+
+(P)
+
+both immediate from G(x, y) = (Ly, −Lx).
+Multiplying the two lines of (△) by (k + b) and using (k + b)βk = a, (k + b)(1 − βk ) = k + b − a, then setting the scaled
+variables x̃k := (k + b − a)xk and ỹk := (k + b)yk , linearity of G gives the exact system
+ỹk = x̃k + ax0 − η⋆ k+b−a
+k+b−1 G(ỹk−1 ),
+k+b
+k+b−a+1 x̃k+1 = x̃k + ax0 − η⋆ G(ỹk ).
+
+(58)
+(59)
+
+Both prefactors tend to 1 (and equal 1 for all k iff a = 1), so the limiting system is time-invariant with fixed point
+x̃k = ỹk ≡ x̃ given by η⋆ G(x̃) = ax0 .
+Hence G(x̃) = aθL x0 , and taking norms via ∥G(x̃)∥ = L∥x̃∥ from (P),
+∥x̃∥ = aθ ∥x0 ∥.
+
+(60)
+
+It remains to show x̃k → x̃. With dk := x̃k − x̃ and A := η⋆ G (so A2 = −g 2 I, g := η⋆ L = 1/θ, by (P)), the deviation
+obeys dk+1 = (I − 2A)dk + A dk−1 (subtracting the fixed point from the limiting system gives ek = dk − Aek−1 and
+25
+
+Accelerated and Stable Convergence with Anchored Generalized Optimistic Method
+
+dk+1 = dk − Aek with ek := ỹk − x̃; eliminate
+ek using A−1 = −g −2 A).. Since {I, A} commute and A2 = −g 2 I, the
+√
+1±
+
+1−4g 2
+
+characteristic roots have |λ± |2 = r± :=
+. Any admissible step η⋆ ≤ 2√13L gives 4g 2 ≤ 13 < 1, hence r± ∈ (0, 1)
+2
+and |λ± | < 1: the homogeneous map is a contraction. As the prefactors in (58)–(59) differ from 1 by O(1/k) → 0, it stays
+a contraction for large k, so dk → 0.
+Finally, from xk = x̃k /(k + b − a), x̃k → x̃, ∥G(xk )∥ = L∥xk ∥, and (60),
+∥G(xk )∥2 =
+
+(aθL)2
+L2 ∥x̃k ∥2
+−→
+∥x0 ∥2 ,
+(k + b − a)2
+(k + b − a)2
+
+which is (57) since x⋆ = 0.
+√
+Comparison with the general guarantee. With a = 2, b = 6 and the largest admissible step η⋆ = 2√13L (θ = 2 3), we
+2
+
+48L
+⋆ 2
+have k + b − a = k + 4 and (aθL)2 = 48L2 , so ∥G(xk )∥2 = (k+4)
+2 ∥x0 − x ∥ (1 + o(1)). The universal bound (6), with
+2
+
+264L
+2
+2
+1/η⋆2 = θ2 L2 , equals (k+6)
+2 . Both decay as L /k , and the ratio of leading constants is independent of k:
+
+16θ2 + 72
+18 θ=2√3 11
+=
+4
++
+−−−−−→
+= 5.5.
+(aθ)2 a=2
+θ2
+2
+So on this hard instance the universal analysis is tight up to a constant factor at most 5.5.
+
+B. Proof of Section 5
+B.1. Setup
+b ξ) satisfies Assumption 3, where,
+Throughout this section, G is monotone and L-Lipschitz with G(x⋆ ) = 0, and G(x,
+as argued after Assumption 3, we may take κ ≥ 1 without loss of generality. We write d0 := ∥x0 − x⋆ ∥ and let
+Fk := σ(x0 , ξ0 , . . . , ξk−1 ) denote the natural filtration of the algorithm, so that xk , yk ∈ Fk . We consider the stochastic
+updates (14) with the schedules
+1
+1
+βk =
+,
+ηk = √
+,
+(61)
+k+2
+L κ (k + 2)3/4
+for which
+L2 ηk2 =
+
+1
+1
+≤
+,
+3/2
+κ(k + 2)
+(k + 2)3/2
+
+X
+
+L2 ηk2 ≤
+
+k≥0
+
+2
+1 X −3/2
+m
+≤ ≤ 2,
+κ
+κ
+
+(62)
+
+m≥2
+
+together with the deterministic reference trajectory (x̄k , ȳk ) defined in (15). Since ∥G(xN )∥2 ≤ 2∥G(x̄N )∥2 + 2L2 ∥xN −
+x̄N ∥2 by L-Lipschitzness, Theorem 4 follows from Lemma 3 (proved in Appx. B.2) and Lemma 4 (proved in Appx. B.3),
+both stated in Section 5.
+B.2. Proof of Lemma 3 (deterministic reference bound)
+1
+Lemma 3. Let G be monotone and L-Lipschitz with G(x⋆ ) = 0, and let (x̄k , ȳk ) be given by (15) with βk = k+2
+,
+1
+√
+ηk = L κ(k+2)3/4 , and κ ≥ 1. Then for all N ≥ 1 and all k ≥ 0,
+
+33 L2 κ ∥x0 − x⋆ ∥2
+√
+,
+N +1
+94 L2 κ ∥x0 − x⋆ ∥2
+√
+∥G(ȳk )∥2 ≤
+.
+k+1
+
+∥G(x̄N )∥2 ≤
+
+(16)
+(17)
+
+Proof. Step 1: Potential function and one-step decrease. Consider the two-term anchored potential function evaluated
+along the reference trajectory, namely the analogue of the deterministic potential (1) in which the extrapolation term
+ck L2 ∥xk − yk−1 ∥2 is dropped, since the simplified variant sets γk = 0 and does not reuse past gradients:
+Hk := ak ∥G(x̄k )∥2 + bk ⟨G(x̄k ), x̄k − x0 ⟩,
+
+ak+1 =
+26
+
+bk η k
+,
+2βk (1 − βk )
+
+bk+1 =
+
+bk
+.
+1 − βk
+
+(63)
+
+Accelerated and Stable Convergence with Anchored Generalized Optimistic Method
+
+The first term is the residual we control; the second is an anchoring cross-term coupling the gradient with the displacement
+from the reference point x0 . For the schedules (61), normalizing b0 = 1,
+bk = k + 1,
+
+ak =
+
+(k + 1)5/4
+√
+2L κ
+
+(k ≥ 1),
+
+and
+
+b1 η0 = a1 .
+
+(64)
+
+From (15) we have the identities
+ηk
+βk
+(x0 − x̄k+1 ) − 1−β
+G(ȳk ).
+x̄k+1 − x̄k = 1−β
+k
+k
+
+x̄k+1 − x̄k = βk (x0 − x̄k ) − ηk G(ȳk ),
+Monotonicity of G gives
+⟨G(x̄k+1 ) − G(x̄k ), x̄k+1 − x̄k ⟩ ≥ 0,
+
+⟨G(x̄k+1 ), x̄k+1 − x̄k ⟩ ≥ ⟨G(x̄k ), x̄k+1 − x̄k ⟩.
+
+i.e.
+
+We substitute the second identity on the left-hand side and the first identity on the right-hand side:
+E
+D
+ηk
+βk
+(x
+−
+x̄
+)
+−
+G(ȳ
+)
+≥ G(x̄k ), βk (x0 − x̄k ) − ηk G(ȳk ) .
+G(x̄k+1 ), 1−β
+0
+k+1
+k
+1−βk
+k
+Expanding both inner products gives
+βk
+ηk
+1−βk ⟨G(x̄k+1 ), x0 − x̄k+1 ⟩ − 1−βk ⟨G(x̄k+1 ), G(ȳk )⟩ ≥ βk ⟨G(x̄k ), x0 − x̄k ⟩ − ηk ⟨G(x̄k ), G(ȳk )⟩.
+
+Moving the anchoring cross-terms (the x0 − x̄ inner products) to the left-hand side and the G(ȳk ) cross-terms to the
+right-hand side,
+βk
+ηk
+1−βk ⟨G(x̄k+1 ), x0 − x̄k+1 ⟩ − βk ⟨G(x̄k ), x0 − x̄k ⟩ ≥ 1−βk ⟨G(x̄k+1 ), G(ȳk )⟩ − ηk ⟨G(x̄k ), G(ȳk )⟩.
+bk
+Multiplying by bk /βk , using bk+1 = 1−β
+on the G(x̄k+1 ) term and ⟨G(x̄), x0 − x̄⟩ = −⟨G(x̄), x̄ − x0 ⟩ on both anchoring
+k
+terms, yields
+b k ηk
+bk ⟨G(x̄k ), x̄k − x0 ⟩ − bk+1 ⟨G(x̄k+1 ), x̄k+1 − x0 ⟩ ≥ βk (1−β
+⟨G(x̄k+1 ), G(ȳk )⟩ − bkβηkk ⟨G(x̄k ), G(ȳk )⟩.
+k)
+
+(65)
+
+By L-Lipschitzness and x̄k+1 − ȳk = −ηk G(ȳk ),
+
+∥G(x̄k+1 )∥2 − 2⟨G(x̄k+1 ), G(ȳk )⟩ + 1 − L2 ηk2 ∥G(ȳk )∥2 ≤ 0.
+
+(66)
+
+Adding the ak -terms to (65) and then adding ak+1 ×(66), the ∥G(x̄k+1 )∥2 terms and the ⟨G(x̄k+1 ), G(ȳk )⟩ terms cancel
+bk ηk
+(using βk (1−β
+= 2ak+1 ), leaving the one-step inequality
+k)
+
+Hk − Hk+1 ≥ ak ∥G(x̄k )∥2 − 2ak+1 (1 − βk )⟨G(x̄k ), G(ȳk )⟩ + ak+1 1 − L2 ηk2 ∥G(ȳk )∥2 .
+
+The right-hand side of (67) is a quadratic form in ∥G(x̄k )∥, ∥G(ȳk )∥ and is nonnegative provided
+
+ak ak+1 1 − L2 ηk2 ≥ a2k+1 (1 − βk )2 ,
+
+1 − L2 ηk2 ≥
+
+(67)
+
+ k + 1 3/4
+
+,
+(68)
+k+2
+5/4
+3/4
+1
+3
+using ak+1 /ak = (k + 2)/(k + 1)
+from (64). By the tangent bound 1 − k+2
+≤ 1 − 4(k+2)
+(concavity of
+i.e.
+
+3
+t 7→ t3/4 ) and L2 ηk2 ≤ (k + 2)−3/2 from (62), condition (68) holds as soon as (k + 2)−3/2 ≤ 4(k+2)
+, i.e. (k + 2)1/2 ≥ 43 ,
+which is true for every k ≥ 0. Hence Hk+1 ≤ Hk for all k ≥ 1, so
+
+HN ≤ H1
+
+(N ≥ 1).
+
+(69)
+
+(Starting the telescoping at k = 1 sidesteps the a0 = 0 boundary step entirely.)
+Step 2: lower bound on HN . Since G(x⋆ ) = 0, monotonicity gives ⟨G(x̄N ), x̄N − x⋆ ⟩ ≥ 0, so writing x̄N − x0 =
+(x̄N − x⋆ ) + (x⋆ − x0 ) and applying Cauchy-Schwarz and then Young’s inequalities,
+HN ≥ aN ∥G(x̄N )∥2 − bN ∥G(x̄N )∥ d0 ≥
+27
+
+aN
+b2
+∥G(x̄N )∥2 − N d20 .
+2
+2aN
+
+(70)
+
+Accelerated and Stable Convergence with Anchored Generalized Optimistic Method
+
+Combining (69) and (70),
+∥G(x̄N )∥2 ≤
+
+2H1  bN 2 2
++
+d0 ,
+aN
+aN
+
+ b 2
+N
+
+aN
+
+4L2 κ
+.
+=√
+N +1
+
+(71)
+
+Step 3: the term H1 /aN is of lower order. Since β0 = 12 and x̄0 = x0 , we have ȳ0 = x0 and x̄1 = x0 − η0 G(x0 ). As
+Lη0 ≤ 1 by (62), Lipschitzness gives ∥G(x̄1 )∥ ≤ (1 + Lη0 )∥G(x0 )∥ ≤ 2Ld0 , and
+⟨G(x̄1 ), x̄1 − x0 ⟩ = −η0 ⟨G(x̄1 ), G(x0 )⟩ ≤ η0 ∥G(x̄1 )∥ ∥G(x0 )∥ ≤ 2η0 L2 d20 .
+With b1 η0 = a1 this yields H1 ≤ 4a1 L2 d20 + 2b1 η0 L2 d20 = 6a1 L2 d20 , and since a1 /aN = 2/(N + 1)
+
+5/4
+
+2H1
+12 · 25/4 L2 d20
+≤
+,
+aN
+(N + 1)5/4
+
+,
+(72)
+
+Plugging (72) into (71) with κ ≥ 1 proves (16).
+Step 4: boundedness of the reference iterates. Since x̄k+1 = ȳk − ηk G(ȳk ), monotonicity and Lipschitzness (with
+G(x⋆ ) = 0) give
+
+∥x̄k+1 − x⋆ ∥2 = ∥ȳk − x⋆ ∥2 − 2ηk ⟨G(ȳk ), ȳk − x⋆ ⟩ + ηk2 ∥G(ȳk )∥2 ≤ 1 + L2 ηk2 ∥ȳk − x⋆ ∥2 .
+⋆
+⋆
+Together with ∥ȳk −
+convex combination keeps ∥ȳk − x⋆ ∥ no larger than
+ x ∥ ≤ βk d0 + (1 − βk )∥x̄k − x ∥, this
+⋆
+max d0 , ∥x̄k − x⋆ ∥ , so each iteration inflates the
+distance
+to
+x
+by
+at most the factor (1 + L2 ηk2 )1/2 . Accumulating these
+P
+factors from x̄0 = x0 , and using 1 + t ≤ et with j≥0 L2 ηj2 ≤ 2 from (62), gives, for all k,
+
+∥x̄k − x⋆ ∥ ≤
+
+Y
+
+1 + L2 ηj2
+
+1/2
+
+1
+
+d0 ≤ e 2
+
+P
+
+j L
+
+2 2
+ηj
+
+d0 ≤ e d0 ,
+
+∥ȳk − x⋆ ∥ ≤ e d0 ,
+
+(73)
+
+j≥0
+
+and consequently
+∥ȳk − x̄k ∥ = βk ∥x0 − x̄k ∥ ≤ (1 + e)βk d0 .
+
+(74)
+
+Step 5: residual bound at ȳk . For k ≥ 1, Lipschitzness, the bound (16) applied with N = k, and (74) give
+
+66 + 2(1 + e)2 L2 κd20
+66L2 κd20
+2(1 + e)2 L2 d20
+2
+2
+2
+2
+√
+∥G(ȳk )∥ ≤ 2∥G(x̄k )∥ + 2L ∥ȳk − x̄k ∥ ≤ √
++
+≤
+,
+(k + 2)2
+k+1
+k+1
+√
+since (k + 2)2 ≥ k + 1 and κ ≥ 1. For k = 0, ȳ0 = x0 and ∥G(x0 )∥2 ≤ L2 d20 . This proves (17) with 66 + 2(1 + e)2 ≤
+94.
+B.3. Proof of Lemma 4 (stochastic stability)
+b satisfy Assumption 3, let (xk ) be given by (14), and set ek := xk − x̄k . Then
+Lemma 4. In the setting of Lemma 3, let G
+for all N ≥ 0,
+ 2
+
+1
+4σ
+⋆ 2
++
+752
+κ
+∥x
+−
+x
+∥
+.
+(18)
+E ∥eN ∥2 ≤ √
+0
+N + 1 L2 κ
+b k , ξk ) − G(yk ), so E[nk | Fk ] = 0 and, by Assumption 3 and unbiasedness,
+Proof. Step 1: error recursion. Let nk := G(y
+
+
+
+
+E ∥nk ∥2 | Fk = E ∥ b
+G(yk , ξk )∥2 | Fk − ∥G(yk )∥2 ≤ σ 2 + κ∥G(yk )∥2 .
+(75)
+Subtracting the reference update (15) from the stochastic update (14), and using yk − ȳk = (1 − βk )ek ,
+
+ek+1 = (1 − βk )ek − ηk G(yk ) − G(ȳk ) − ηk nk .
+
+(76)
+
+The first two terms on the right-hand side are Fk -measurable, so taking conditional expectations and using E[nk | Fk ] = 0,
+
+
+ 2
+
+
+E ∥ek+1 ∥2 | Fk = (1 − βk )ek − ηk G(yk ) − G(ȳk )
++ ηk2 E ∥nk ∥2 | Fk .
+28
+
+(77)
+
+Accelerated and Stable Convergence with Anchored Generalized Optimistic Method
+
+Step 2: the drift term is contractive. By monotonicity, ⟨G(yk ) − G(ȳk ), yk − ȳk ⟩ ≥ 0, and since yk − ȳk = (1 − βk )ek
+with βk < 1,
+⟨G(yk ) − G(ȳk ), ek ⟩ ≥ 0.
+(78)
+By Lipschitzness, ∥G(yk ) − G(ȳk )∥ ≤ L(1 − βk )∥ek ∥. Expanding the square and using (78) to drop the cross term,
+ 2
+
+(1 − βk )ek − ηk G(yk ) − G(ȳk )
+≤ (1 − βk )2 1 + L2 ηk2 ∥ek ∥2 .
+(79)
+Moreover, again by Lipschitzness,
+∥G(yk )∥2 ≤ 2∥G(ȳk )∥2 + 2L2 (1 − βk )2 ∥ek ∥2 .
+Step 3: one-step inequality. Combining (77)–(80) with (75),
+
+
+E ∥ek+1 ∥2 | Fk ≤ qk ∥ek ∥2 + ηk2 σ 2 + 2κηk2 ∥G(ȳk )∥2 ,
+
+
+
+qk := (1 − βk )2 1 + (1 + 2κ)L2 ηk2 .
+
+(80)
+
+(81)
+
+Since κ ≥ 1 implies (1 + 2κ)/κ ≤ 3, the schedule (61) gives (1 + 2κ)L2 ηk2 ≤ 3(k + 2)−3/2 , hence, with m := k + 2 ≥ 2,
+
+3
+1 2 
+3 
+qk ≤ 1 −
+1 + 3/2 ≤ 1 −
+.
+(82)
+m
+4m
+m
+The second inequality in (82) is elementary: it is equivalent to g(m) := 3m−1/2 (1 − 1/m)2 + 1/m ≤ 45 , which holds
+for m ≥ 9 since then 3m−1/2 ≤ 1 and 1/m ≤ 91 , and is verified directly for m ∈ {2, . . . , 8} (its maximum there is
+g(3) ≤ 1.11).
+Step 4: solving the recursion. Let rk := E∥ek ∥2 , so r0 = 0. Taking total expectations in (81), with ηk2 σ 2 = σ 2 / L2 κ(k +
+√
+
+2)3/2 and, by (17) and k + 1 ≥ 1,
+2κηk2 ∥G(ȳk )∥2 ≤
+
+2κ
+94L2 κd20
+188κd20
+√
+·
+≤
+,
+L2 κ(k + 2)3/2
+(k + 2)3/2
+k+1
+
+we obtain
+
+
+σ2
+3
+S
+,
+S := 2 + 188κd20 .
+(83)
+rk +
+3/2
+4(k + 2)
+L κ
+(k + 2)
+√
+We claim that (83) with r0 = 0 implies rk ≤ 4S/ k + 2 for all k ≥ 0. The base case is immediate; if rk ≤ 4S m−1/2 with
+m = k + 2, then
+
+4S
+4S
+3  4S
+S
+2S
+√ + 3/2 = √ − 3/2 ≤ √
+rk+1 ≤ 1 −
+,
+4m
+m m
+m m
+m+1
+where the last step uses
+1
+1
+1
+1
+√ −√
+√
+.
+=√ √
+≤
+√
+m
+2m3/2
+m+1
+m m + 1 ( m + m + 1)
+
+rk+1 ≤ 1 −
+
+4S
+This proves rN ≤ √N
+, which is exactly (18).
++1
+
+B.4. Proof of Theorem 4
+Theorem 4. Let G : Rd → Rd be monotone and L-Lipschitz and b
+G(x, ξ) be a stochastic oracle following Assumption 3.
+1
+1
+Then for the updates described in (14) with βk = k+2
+and ηk = L√κ(k+2)
+3/4 , we have for all N ≥ 0,
+E∥G(xN )∥2 ≤
+
+1570L2 κ∥x0 − x⋆ ∥2
+8 σ2
+√
++ √
+.
+N +1
+κ N +1
+
+Proof of Theorem 4. For N = 0 the bound holds trivially: ∥G(x0 )∥2 ≤ L2 d20 ≤ 1570L2 κd20 since κ ≥ 1. Let N ≥ 1. By
+L-Lipschitzness of G,
+∥G(xN )∥2 ≤ 2∥G(x̄N )∥2 + 2L2 ∥xN − x̄N ∥2 .
+Taking expectations and applying Lemma 3 and Lemma 4,
+
+ 2
+66L2 κd20
+2L2
+4σ
+1570L2 κd20
+8σ 2
+2
+2
+√
+√
+√
+√
+=
+E ∥G(xN )∥ ≤
++
++
+752κd
++
+.
+0
+N +1
+N + 1 L2 κ
+N +1
+κ N +1
+
+29
+
+Accelerated and Stable Convergence with Anchored Generalized Optimistic Method
+
+B.5. Proof of Non-stochastic Rate of (⋄)
+Theorem 5. Assume G is monotone and L-Lipschitz. Consider
+yk = βk x0 + (1 − βk )xk ,
+
+xk+1 = yk − ηk G(yk ),
+
+bk
+k ηk
+with (y−1 = x0 ). Potential of (1) with the coefficients ak+1 = 2βkb(1−β
+and bk+1 = 1−β
+, ck = ak , and the choice of
+k)
+k
+parameters:
+r
+c βk
+1
+1
+ηk =
+, c ∈ (0, √ ] , βk =
+,
+L
+2
+k+2
+2
+
+admits, with cek+1 ≥ 0 for θ = 1, the one-step decrease Vk − Vk+1 ≥ cek+1 L2 ∥xk+1 − yk ∥2 , hence Vk+1 ≤ Vk for all
+k ≥ 1. Consequently, for all k ≥ 1,
+∥G(xk )∥2 ≤
+
+Cinit L2
+C⋆ L2
+∥x0 − x⋆ ∥2 +
+∥x0 − x⋆ ∥2 .
+3/2
+k+1
+(k + 1)
+
+In particular, ∥G(xk )∥2 = O(1/(k + 1)).
+Proof. From the update rules we obtain:
+xk+1 − xk = βk (x0 − xk ) − ηk G(yk ),
+βk
+ηk
+xk+1 − xk =
+(x0 − xk+1 ) −
+G(yk ),
+1 − βk
+1 − βk
+xk+1 − yk = −ηk G(yk ).
+
+(84)
+(85)
+(86)
+
+By monotonicity of G:
+⟨G(xk+1 ) − G(xk ), xk+1 − xk ⟩ ≥ 0,
+⟨G(xk+1 ), xk+1 − xk ⟩ ≥ ⟨G(xk ), xk+1 − xk ⟩.
+Using Eq. (84) and Eq. (85), we write:
+⟨G(xk+1 ),
+
+βk
+ηk
+(x0 − xk+1 ) −
+G(yk )⟩ ≥ ⟨G(xk ), βk (x0 − xk ) − ηk G(yk )⟩.
+1 − βk
+1 − βk
+
+Rearranging:
+βk
+ηk
+⟨G(xk+1 ), x0 − xk+1 ⟩ ≥ βk ⟨G(xk ), x0 − xk ⟩ − ηk ⟨G(xk ), G(yk )⟩ +
+⟨G(xk+1 ), G(yk )⟩.
+1 − βk
+1 − βk
+bk
+Multiplying this inequality by βbkk and taking bk+1 = 1−β
+:
+k
+
+bk ⟨G(xk ), xk − x0 ⟩ − bk+1 ⟨G(xk+1 ), xk+1 − x0 ⟩ ≥
+
+bk η k
+bk η k
+⟨G(xk+1 ), G(yk )⟩ −
+⟨G(xk ), G(yk )⟩.
+βk (1 − βk )
+βk
+
+(87)
+
+Recall:
+Vk = ak ∥G(xk )∥2 + bk ⟨G(xk ), xk − x0 ⟩ + ck L2 ∥xk − yk−1 ∥2 .
+Adding ak and ck terms to Eq. (87) gives
+Vk − Vk+1 ≥ ak ∥G(xk )∥2 − ak+1 ∥G(xk+1 )∥2 +
+
+bk η k
+bk ηk
+⟨G(xk+1 ), G(yk )⟩ −
+⟨G(xk ), G(yk )⟩
+βk (1 − βk )
+βk
+
++ ck L2 ∥xk − yk−1 ∥2 − ck+1 L2 ∥xk+1 − yk ∥2 .
+
+(88)
+
+Using Lipschitz continuity and Eq. (86), we have
+∥G(xk+1 ) − G(yk )∥2 + θL2 ∥xk+1 − yk ∥2 ≤ (1 + θ)L2 ∥xk+1 − yk ∥2
+= (1 + θ)L2 ∥ − ηk G(yk )∥2 .
+30
+
+(89)
+
+Accelerated and Stable Convergence with Anchored Generalized Optimistic Method
+
+Expanding the left-hand side
+∥G(xk+1 ) − G(yk )∥2 + θL2 ∥xk+1 − yk ∥2 = ∥G(xk+1 )∥2 − 2⟨G(xk+1 ), G(yk )⟩ + ∥G(yk )∥2 + θL2 ∥xk+1 − yk ∥2 ,
+and setting M := L2 (1 + θ), inequality (89) is equivalent to
+
+∥G(xk+1 )∥2 − 2⟨G(xk+1 ), G(yk )⟩ + 1 − M ηk2 ∥G(yk )∥2 + θL2 ∥xk+1 − yk ∥2 ≤ 0.
+
+(90)
+
+Recall
+Vk − Vk+1 ≥ ak ∥G(xk )∥2 − ak+1 ∥G(xk+1 )∥2 +
+−
+
+bk ηk
+⟨G(xk+1 ), G(yk )⟩
+βk (1 − βk )
+
+bk ηk
+⟨G(xk ), G(yk )⟩ + ck L2 ∥xk − yk−1 ∥2 − ck+1 L2 ∥xk+1 − yk ∥2 .
+βk
+
+(91)
+
+k ηk
+Multiply (90) by 2βkb(1−β
+> 0 and add the result to the right-hand side of (91) to obtain:
+k)
+
+Vk − Vk+1 ≥ ak ∥G(xk )∥2
+
+
+2
+k ηk
++ 2βkb(1−β
+−
+a
+k+1 ∥G(xk+1 )∥
+k)
+− bkβkηk ⟨G(xk ), G(yk )⟩
+
+k ηk
+1 − M ηk2 ∥G(yk )∥2
++ 2βkb(1−β
+k)
+h
+
+
+i
+bk ηk
+2
+−
+c
++ L2 ck ∥xk − yk−1 ∥2 + 2βθk (1−β
+∥x
+−
+y
+∥
+.
+k+1
+k+1
+k
+k)
+k ηk
+We set ak+1 = 2βkb(1−β
+, implying that
+k)
+
+
+
+b k ηk
+2βk (1−βk ) − ak+1
+
+
+
+(92)
+
+bk
+. Define the
+∥G(xk+1 )∥2 = 0. Also, we have bk+1 = 1−β
+k
+
+2 × 2 quadratic form of (∥G(xk )∥, ∥G(yk )∥) with the following matrix:
+ 11
+
+Sk Sk12
+Sk =
+,
+Sk12 Sk22
+Sk11 = ak ,
+
+k ηk
+Sk12 = − b2β
+,
+k
+
+
+k ηk
+Sk22 = 2βkb(1−β
+1 − M ηk2 .
+k)
+
+Thus, sufficient conditions for Vk − Vk+1 ≥ 0 are:
+
+Sk ⪰ 0 ⇐⇒ Sk11 ≥ 0, Sk22 ≥ 0, Sk11 Sk22 ≥ (Sk12 )2 ,
+θ bk ηk
+≥ ck+1 ≥ 0.
+(ii)
+2βk (1 − βk )
+(i)
+
+q
+1
+We set ηk = c βMk with βk = k+2
+. We choose and check if all conditions work:
+Sk11 = ak ,
+
+bk c
+Sk12 = − √
+,
+2 M βk
+
+
+bk c
+1 − c 2 βk .
+Sk22 = √
+2 M βk (1 − βk )
+
+1
+Condition (i) We take 0 < c ≤ √12 , so that c2 ≤ 12 . Since βk = k+2
+≤ 12 , this gives 1 − c2 βk ≥ 1 − 41 > 0, hence
+Sk22 > 0 (and Sk11 = ak ≥ 0). It remains to check the determinant condition Sk11 Sk22 ≥ (Sk12 )2 , that is,
+
+ak ≥
+
+(Sk12 )2
+bk c
+1 − βk
+= √
+·
+.
+22
+Sk
+2 M βk 1 − c2 βk
+31
+
+Accelerated and Stable Convergence with Anchored Generalized Optimistic Method
+
+Using ak = √
+2
+
+bk−1 c
+bk
+, canceling c, M > 0, and using bk−1
+= 1−β1k−1 , this is equivalent to
+M βk−1 (1−βk−1 )
+
+s
+
+βk
+1 − βk
+≥
+.
+βk−1
+1 − c 2 βk
+
+(*)
+
+p
+Since c2 ≤ 12 we have 1 − c2 βk ≥ 1 − 12 βk , so it suffices to prove βk /βk−1 ≥ (1 − βk )/(1 − 12 βk ). Writing x := k + 2,
+1
+so that βk = x1 and βk−1 = x−1
+, this reads
+r
+x−1
+x−1
+≥
+.
+(∗∗)
+x
+x − 12
+Squaring and cross-multiplying (all terms are positive), then cancelling x − 1 > 0, reduces (∗∗) to
+x − 12
+
+2
+
+≥ x(x − 1),
+
+i.e.
+
+1
+4 ≥ 0,
+
+which always holds. This verifies the determinant condition Sk11 Sk22 ≥ (Sk12 )2 for every k ≥ 1, where ak =
+√ bk−1 c
+> 0. The boundary step k = 0 is excluded: there a0 = 0, so S011 = 0 while S012 ̸= 0, and the
+2
+
+M βk−1 (1−βk−1 )
+
+determinant condition cannot hold. (Note the formula for a0 would require β−1 = 1, i.e. division by zero, so a0 is not fixed
+by the recursion.) We handle k = 0 separately by telescoping from k = 1.
+Condition (ii)
+
+If we set ck = ak , then using
+ak+1 =
+
+bk η k
+,
+2βk (1 − βk )
+
+and choosing θ = 1, the condition (ii) will be satisfied.
+Let Hk := ak ∥G(xk )∥2 + bk ⟨G(xk ), xk − x0 ⟩. We rewrite xk − x0 = (xk − x⋆ ) + (x⋆ − x0 ). By monotonicity of G and
+the fact that G(x⋆ ) = 0,
+⟨G(xk ), xk − x⋆ ⟩ ≥ 0.
+Hence,
+
+Hk ≥ ak ∥G(xk )∥2 + bk ⟨G(xk ), x⋆ − x0 ⟩
+b2
+ak
+∥G(xk )∥2 − k ∥x0 − x⋆ ∥2
+2
+2ak
+2
+b
+ak
+∥G(xk )∥2 − k ∥x0 − x⋆ ∥2 ,
+=
+2
+2ak
+≥ ak ∥G(xk )∥2 −
+
+where the second inequality follows from Young’s inequality. Therefore,
+ak
+b2
+b2
+∥G(xk )∥2 ≤ Hk + k ∥x0 − x⋆ ∥2 ≤ Vk + k ∥x0 − x⋆ ∥2 .
+2
+2ak
+2ak
+The PSD condition (i) requires Sk11 = ak > 0, which holds for every k ≥ 1 but fails at k = 0 (where a0 = 0). We therefore
+telescope the one-step decrease from k = 1: Vk+1 ≤ Vk for all k ≥ 1, so Vk ≤ V1 for all k ≥ 1. (Starting the telescoping
+at k = 1 sidesteps the a0 = 0 boundary step entirely, exactly as in the proof of Lemma 3.) Combining Vk ≤ V1 with
+b2k
+ak
+2
+⋆ 2
+2 ∥G(xk )∥ ≤ Vk + 2ak ∥x0 − x ∥ and dividing by ak /2 gives, for all k ≥ 1,
+∥G(xk )∥2 ≤
+
+ b 2
+2V1
+k
++2
+∥x0 − x⋆ ∥2 .
+ak
+ak
+
+1
+With βk = k+2
+, we have 1 − βk = k+1
+k+2 , and the recursion bk+1 = bk /(1 − βk ) telescopes to
+
+bk = b0
+
+k−1
+Y t+2
+1
+= b0
+= b0 (k + 1).
+1 − βt
+t+1
+t=0
+t=0
+
+k−1
+Y
+
+32
+
+(93)
+
+Accelerated and Stable Convergence with Anchored Generalized Optimistic Method
+k ηk
+Substituting into ak+1 = 2βkb(1−β
+with ηk = Lc
+k)
+
+q
+
+b0 c
+ak+1 = √
+(k + 2)3/2 ,
+2 2L
+Hence
+
+βk
+2 yields
+
+b0 c
+ak = √
+(k + 1)3/2
+2 2L
+
+i.e.
+
+ b 2
+16L2
+k
+2
+= 2
+,
+ak
+c (k + 1)
+
+(k ≥ 1).
+
+√
+a1
+2 2
+.
+=
+ak
+(k + 1)3/2
+
+It remains to bound V1 . Since β0 = 12 and y0 = x0 , we have x1 = x0 − η0 G(x0 ) with Lη0 = 2c ≤ 1, so Lipschitzness
+2
+gives ∥G(x1 )∥ ≤ (1 + 2c )∥G(x0 )∥ and ∥x1 − y0 ∥ = η0 ∥G(x0 )∥. Using c1 = a1 , the identity b1 η0 = a1 , L2 η02 = c4 , and
+∥G(x0 )∥ ≤ L∥x0 − x⋆ ∥,
+h
+i
+2
+V1 = a1 ∥G(x1 )∥2 +b1 ⟨G(x1 ), x1 −x0 ⟩+a1 L2 ∥x1 −x0 ∥2 ≤ a1 (1+ 2c )2 +(1+ 2c )+ c4 L2 ∥x0 −x⋆ ∥2 ≤ 4 a1 L2 ∥x0 −x⋆ ∥2 ,
+the last step using c ≤ 1. Therefore
+
+√
+2V1
+16 2 L2
+2 a1
+⋆ 2
+∥x0 − x⋆ ∥2 ,
+≤ 8L
+∥x0 − x ∥ =
+ak
+ak
+(k + 1)3/2
+
+and substituting into (93),
+
+√
+16 2 L2
+16 L2
+⋆ 2
+∥x0 − x⋆ ∥2 ,
+∥G(xk )∥ ≤
+∥x
+−
+x
+∥
++
+0
+c2 (k + 1)
+(k + 1)3/2
+√
+which is the claimed bound with Cinit = 16 2 and C⋆ = 16/c2 . Taking the largest step c = √12 gives
+√
+16 2 L2
+32 L2
+2
+⋆ 2
+∥x0 − x⋆ ∥2 ,
+∥G(xk )∥ ≤
+∥x
+−
+x
+∥
++
+0
+k+1
+(k + 1)3/2
+2
+
+which proves the rate ∥G(xk )∥2 = O((k + 1)−1 ).
+
+C. Experimental Detail
+C.1. Negative comonotonicity example §6.1
+
+1
+, ∞ the field F satisfies
+we define ρ-Comonotonicity, for some ρ ∈ − 2L
+⟨F z − F z ′ , z − z ′ ⟩ ≥ ρ ∥F z − F z ′ ∥2 ,
+
+∀ z, z ′ ∈ Rd .
+
+where L is the lipschitz constant. ρ < 0 is referred to as negative comonotonicity.
+2
+We demonstrate the behavior of (GOMA) with ηk = 0.2, γk = 0.8(1 − βk ), and βk = k+6
+on the following two–player
+quadratic saddle game with L-Lipschitz and ρ-comonotone gradient:
+p
+2
+2
+f (x, y) = ρL2 x2 + L 1 − ρ2 L2 xy − ρL2 y 2 ,
+
+The particular instance used in our experiment 1 specializes the parameters to
+ρ = − 31 ,
+
+L = 1,
+
+so it becomes
+
+√
+
+f (x, y) = − 16 x2 + 2 3 2 xy + 61 y 2
+which is negative comonotonicity ( ρ < 0 ), hence it lies outside the scope of our theory (in particular, the comonotonicity/monotonicity assumptions do not cover ρ < 0).
+As a result, the O(1/k 2 )-like decay observed for GOMA on this benchmark is purely empirical: we do not claim a
+guarantee and do not provide a proof in this regime. Any advantage over GOMA in this experiment should be interpreted as
+evidence of practical robustness rather than a theoretical rate. Formal analysis of GOMA under negative comonotonicity is
+left as an open problem.
+
+33
+
+Accelerated and Stable Convergence with Anchored Generalized Optimistic Method
+
+C.2. Stochastic example §6.2
+Comparison with DSEG
+Notation. For consistency with (Hsieh et al., 2020), this subsection adopts their notation: Xt for the iterate, V for the
+operator, V̂t = V (Xt ) + Zt for the stochastic oracle, Ft for the natural filtration, β for the Lipschitz constant, and γt , ηt
+for the DSEG exploration and update step sizes. We write κH for the noise-growth parameter from their Assumption
+(E[∥Zt ∥2 | Ft ] ≤ (σ + κH ∥Xt − x⋆ ∥)2 ), which is distinct from the κ in our Assumption 3.
+Using the analysis of DSEG (Hsieh et al., 2020), we can see why the method only guarantees convergence to an arbitrarily
+small neighborhood for general monotone problems.
+Their main recursion implies
+
+
+
+E ∥Xt+1 − x⋆ ∥2 | Ft ≤ (1 + Ct κ2H )∥Xt − x⋆ ∥2 − γt ηt 1 − γt2 L2 − 8γt ηt κ2H ∥V (Xt )∥2 + Ct σ 2 ,
+
+(94)
+
+where Ct depends on γt , ηt and problem constants.
+Under their error bound assumption,
+∥V (x)∥ ≥ τ dist(x, X ⋆ ),
+a sufficient condition for contraction is
+
+γt ηt 1 − γt2 L2 − 8γt ηt κ2H τ 2 > Ct κ2H .
+
+(95)
+
+Since 1 − γt2 L2 − 8γt ηt κ2H ≤ 1 and Ct ≥ 4ηt2 , a necessary condition for (95) is
+γt
+4κ2
+> 2H .
+ηt
+τ
+
+(96)
+
+In their implementation, the step sizes are chosen as γt = α/βalg and ηt = α, where βalg ≥ 1 is a fixed step-size ratio. This
+yields
+γt
+1
+=
+≤ 1,
+ηt
+βalg
+which contradicts the necessary condition (96) whenever 4κ2H /τ 2 > 1.
+In high-dimensional games, τ ≪ 1 is typically very small and κH = 1 − n1 ≈ 1, so that 4κ2H /τ 2 ≫ 1. Consequently, the
+contraction condition can only be satisfied for vanishingly small step sizes, which leads to an arbitrarily slow convergence
+rate for DSEG (see Fig. 2).
+C.3. Details of experiments, bilinear game (κ = 1)
+For fair comparison, we performed grid search over key hyperparameters for each method. RAIN (Chen & Luo, 2024) is
+used in Case I, where its bounded-variance assumption holds; RAIN++(Chen & Luo, 2024) is used in Case II, where neither
+method is formally in scope but RAIN++’s additional inner
+√ prox step empirically offers better robustness. For GOMA,
+we search over ηcoef ∈ {0.01, 0.1, 0.3, 0.5} in ηt = ηcoef βt , selecting ηcoef = 0.3. For E-Halpern, we tune the step size
+factor η0 ∈ {0.5, 1.0, 1.5, 2.0} and batch size cap B ∈ {100, 200, 500}, selecting η0 = 1.5 and B = 500. For RAIN, we
+search τ ∈ {0.05, 0.1, 0.2}, λ ∈ {0.5, 0.7, 0.9}, and γ ∈ {0.0005, 0.001, 0.005}, selecting τ = 0.1, λ = 0.7, γ = 0.001.
+For DSEG and FEG , we apply their recommended hyperparameters. For Nesterov, we search the step size α and constant
+momentum β over a 10 × 11 grid (including negative momentum), selecting α = 0.005, β = −0.1.
+C.4. Details of experiments, finite-sum game (κ > 1)
+Verification of Assumption 3. We first check that the finite-sum oracle of Section 6.2.2 satisfies Assumption 3 with
+explicit constants, so that the experiment is genuinely covered by Theorem 4. Write z = (θ, φ), let the stochastic oracle be
+⊤
+Fi (z) = [ bi + Ai φ; −(A⊤
+i θ + ci ) ] with i sampled uniformly, and let F (z) = Ei [Fi (z)] = [ b̄ + Āφ; −(Ā θ + c̄) ] be the
+⋆
+⋆
+mean operator, with z the solution F (z ) = 0. Define the deviations δAi := Ai − Ā, δbi := bi − b̄, δci := ci − c̄, and the
+constants
+n
+n
+
+1X
+1X
+V0 :=
+∥δbi ∥2 + ∥δci ∥2 ,
+Λ2 :=
+∥δAi ∥2op .
+n i=1
+n i=1
+34
+
+Accelerated and Stable Convergence with Anchored Generalized Optimistic Method
+
+Since Ei [Fi (z) − F (z)] = 0, the cross term vanishes and
+n
+
+1X
+∥Fi (z) − F (z)∥2 .
+n i=1
+
+Ei ∥Fi (z)∥2 = ∥F (z)∥2 +
+
+2
+2
+2
+Each deviation Fi (z) − F (z) = [ δbi + δAi φ; −(δA⊤
+i θ + δci ) ] is affine in z, so by ∥u + v∥ ≤ 2∥u∥ + 2∥v∥ and
+∥δAi w∥ ≤ ∥δAi ∥op ∥w∥,
+n
+1X
+∥Fi (z) − F (z)∥2 ≤ 2V0 + 2Λ2 ∥z∥2 .
+n i=1
+
+Because F is affine and F (z ⋆ ) = 0, we have F (z) = [ Ā(φ − φ⋆ ); −Ā⊤ (θ − θ⋆ ) ], hence ∥F (z)∥2 ≥ σmin (Ā)2 ∥z − z ⋆ ∥2
+whenever Ā is nonsingular. Combining with ∥z∥2 ≤ 2∥z − z ⋆ ∥2 + 2∥z ⋆ ∥2 gives
+
+
+4Λ2
+Ei ∥Fi (z)∥2 ≤ 2V0 + 4Λ2 ∥z ⋆ ∥2 + 1 + σmin
+∥F (z)∥2 ,
+2
+(
+Ā)
+{z
+}
+|
+|
+{z
+}
+2
+σ
+
+κ
+
+which is exactly Assumption 3 with κ > 1 (state-dependent noise) and finite σ 2 . For the specific construction, Ai =
+diag(0, . . . , λi , . . . , 0) gives Ā = n1 diag(λ1 , . . . , λn ), so σmin (Ā) = τ /n > 0 and Ā is full rank; thus the construction lies
+in the κ > 1 regime of Theorem 4, whereas it violates the bounded-variance assumption (κ = 1) of FEG, E-Halpern, and
+RAIN++.
+Hyperparameters.
+
+All methods are tuned via grid search to minimize the final ∥F (zk )∥2 .
+
+GOMA.
+
+√
+βk = 1/(k + 2), ηk = c βk with c ∈ {1.0, 1.2, 1.5, 2.0, 2.3, 2.5}. Best: c = 1.5.
+
+DSEG.
+
+ηk = 0.1/(k + 1)0.1 , ηk = 0.1/(k + 1)0.9 . according to (Hsieh et al., 2020)
+
+FEG.
+
+α = 1, ρ = 0, βk = 1/(k + 1). according to (Lee & Kim, 2021)
+
+(1)
+
+(2)
+
+RAIN++. µ ∈ {0.5, 1, 2, 4}, τ ∈ {0.05, 0.1, 0.2, 0.3, 0.5}, α ∈ {0.1, 0.2, 0.4, 0.6}, γ ∈ {10−4 , 10−3 , 10−2 , 10−1 }, with
+3 inner steps. Best: (µ, τ, α, γ) = (0.5, 0.1, 0.1, 10−4 ).
+E-Halpern with PAGE. λk = 1/(k + 1), pk = 2/(k + 1), s1 = 6. Search: η0 ∈ {0.01, 0.05, 0.1, 0.2, 0.5}, M ∈
+{1, 3, 9, 27} · L2 , s2 ∈ {1, 2}. Best: (η0 , M, s1 , s2 ) = (0.1, 27L2 , 6, 1).
+Nesterov. yk = zk + β(zk − zk−1 ), zk+1 = yk − αFb(yk ), with α ∈ {0.01, . . . , 3.0} and β ∈ {−0.9, . . . , 0.9}. Best:
+(α, β) = (0.01, −0.9)
+C.5. Extra experiment: Monotone QP Lagrangian
+Setup.
+
+We consider the Lagrangian of a linearly constrained quadratic minimization problem from (Yoon & Ryu, 2021):
+L(x, y) = 12 x⊤ Hx − h⊤ x − ⟨Ax − b, y⟩,
+
+(97)
+
+where x, y ∈ Rn , A ∈ Rn×n , b ∈ Rn , H ∈ Rn×n is positive semidefinite, and h ∈ Rn . This saddle function is
+convex–concave and smooth (due to the quadratic term 12 x⊤ Hx); its saddle operator is monotone and 1-Lipschitz.
+We use the specific construction from (Yoon & Ryu, 2021):
+
+−1
+
+1
+A= 
+4
+
+1
+..
+.
+
+
+..
+
+.
+−1
+
+
+
+ ∈ Rn×n ,
+1
+1
+
+ 
+1
+1
+
+1
+ 
+b =  ...  ∈ Rn ,
+4 
+1
+1
+
+ 
+0
+0
+
+1
+ 
+h =  ...  ∈ Rn ,
+4 
+0
+1
+
+(98)
+
+and H = 2A⊤ A. (Yoon & Ryu, 2021) shows that ∥A∥ ≤ 12 , which implies ∥H∥ ≤ 12 . Therefore this is a 1-smooth saddle
+problem. We set n = 200.
+35
+
+Accelerated and Stable Convergence with Anchored Generalized Optimistic Method
+
+Methods.
+
+We compare the same set of methods as in the negative comonotone experiments.
+
+Hyperparameter selection.
+• EAG-C / EAG-V: Since this experiment is from (Yoon & Ryu, 2021), we use their reported parameters: α = 0.1265/L
+for EAG-C and α0 = 0.618/L for EAG-V, with βk = 1/(k + 2).
+• FEG (Lee & Kim, 2021): Following the FEG paper, we set α = 1/L with βk = 1/(k + 1), which is the same choice
+used in both monotone and negative comonotone settings.
+• Anchored Popov: α = 0.9/L with βk = 1/(k + 1), selected via grid search over α = c/L with c ∈
+{0.3, 0.4, 0.5, 0.618, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2}.
+• EG: α = 0.5/L, the same as in (Yoon & Ryu, 2021).
+• DSEG (Hsieh et al., 2020): Since DSEG is primarily designed for the stochastic setting, we use the same parameters as
+in our negative comonotone experiments, following the setting of the FEG paper.
+• Nesterov: yk = zk + β(zk − zk−1 ), zk+1 = yk − α F (yk ), selected via grid search over α ∈
+{0.01, 0.05, 0.1, 0.3, 0.5, 0.7, 1.0, 1.3, 1.5, 2.0}/L and constant momentum β ∈ {−0.9, −0.7, . . . , 0.9} (including
+negative momentum). Best: α = 1/L, β = −0.1. The scheduled momentum βk = k/(k + 3) diverged at every step
+size tested.
+• GOMA: α = 1.25/L with ηk = α, γk = α(1 − βk ), and βk = 1/(k + 1), selected via grid search over α ∈
+{0.3, 0.4, 0.5, 0.618, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.25, 1.3}/L.
+Results. As shown in Figure 3, all anchoring-based methods achieve the optimal O(1/k 2 ) rate, clearly separating from
+EG, DSEG, and Nesterov. GOMA outperforms the two-gradient-call methods (EAG-C, EAG-V, FEG) by a constant factor,
+which is expected given its single gradient call per iteration. Compared to Anchored Popov (which also uses a single call),
+GOMA achieves a better constant thanks to its two-time-scale structure that decouples the exploration and update step sizes.
+
+Monotone Smooth: QP Lagrangian, n = 200
+101
+
+F(zk ) 2
+
+100
+10 1
+10 2
+10 3
+10 4
+10 5 0
+10
+
+EAG-C
+EAG-V
+FEG
+Anchored Popov
+
+101
+
+GOMA
+Nesterov
+EG
+DSEG
+
+102
+
+103
+
+Gradient Calls
+
+104
+
+105
+
+Figure 3. Monotone QP Lagrangian (n = 200, L = 1). Anchoring-based methods (EAG-C/V, FEG, Anchored Popov, GOMA) achieve
+the O(1/k2 ) rate on ∥F (zk )∥2 , while EG, DSEG, and Nesterov exhibit a substantially slower decay and largely overlap near the top of
+the plot. GOMA (red) attains the lowest final ∥F (zk )∥2 .
+
+36
+
+

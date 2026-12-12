@@ -1,0 +1,1746 @@
+OPTIMIZATION ERUDITORUM
+Volume 3 (2026), No. 3, 183–208
+DOI:https://doi.org/10.69829/oper-026-0303-ta04
+
+Tulipa Opera Scholarum
+
+DOUBLE INERTIAL STOCHASTIC RELAXED FORWARD-BACKWARD-FORWARD
+ALGORITHM
+AVIV GIBALI1 , GRACE NNENNAYA OGWO2 , AND YEKINI SHEHU3,∗
+1
+
+Department of Applied Mathematics, Holon Institute of Technology-HIT, 5810201, Holon, Israel
+Department of Mathematics, Shanghai Normal University, 100 Guilin Road, Shanghai 200234
+3
+School of Mathematical Sciences, Zhejiang Normal University, Jinhua 321004, China
+
+2
+
+Abstract. We propose the double inertial stochastic relaxed forward-backward-forward (DI-SRIFBF) algorithm for solving monotone inclusions in Hilbert spaces. The method augments the stochastic FBF
+framework with two sequential inertial extrapolation steps, and it evaluates the single-valued operator
+via independent mini-batches at each forward step. This design avoids the correlation issues that arise
+when the same batch is reused, and it yields a stochastic conditioning that fits the Robbins–Siegmund
+template without hidden measurability assumptions. Under explicit, algebraically verifiable step-size restrictions that hold for every relaxation parameter ρ ∈ (0, 2), we establish almost-sure weak convergence
+provided the inertial parameters and mini-batch variances are summable. We also prove an O(1/k) rate
+for the discrete velocity and, under strong monotonicity with geometrically growing batch sizes, linear
+convergence. Choosing the growth factor τ = (1 − η/2)−1 gives an O(1/ε) oracle complexity. Finally,
+we derive explicit non-asymptotic bounds for biased stochastic oracles, showing that the iterates settle
+into an O(B 2 /µ2 ) neighborhood of the unique solution. Numerical experiments on two-stage stochastic
+variational inequalities and group sparse learning confirm the theoretical predictions and demonstrate a
+practical advantage over single-inertial and non-inertial benchmarks.
+
+Keywords. Double inertia; stochastic forward-backward-forward splitting; monotone inclusion; variational inequality; inertial algorithm; biased stochastic oracle; almost sure convergence; linear convergence.
+© Optimization Eruditorum
+1. Introduction
+Let H be a separable real Hilbert space with inner product ⟨·, ·⟩ and induced norm ∥ · ∥. We consider
+the stochastic monotone inclusion problem
+Find x∗ ∈ H such that 0 ∈ (A + V )(x∗ ),
+
+(1.1)
+
+where A : H → 2H is maximally monotone, V (x) = Eξ [Vξ (x)] is monotone and L-Lipschitz continuous, and ξ ∼ P . The solution set S = zer(A + V ) is assumed nonempty. Problem (1.1) is ubiquitous
+in optimization, variational analysis, and machine learning: it captures convex–concave saddle-point
+problems, composite convex minimization, and equilibrium models in stochastic programming and
+game theory [3, 9, 22].
+
+Corresponding author.
+E-mail address: avivgi@hit.ac.il (A. Gibali), graceogwo@aims.ac.za (G. N. Ogwo), and yekini.shehu@zjnu.edu.cn (Y.
+Shehu)
+2020 Mathematics Subject Classification: 47H05, 47J20, 65K15, 90C15, 90C25.
+Accepted: July 20, 2026.
+∗
+
+183
+
+184
+
+A. GIBALI, G. N. OGWO, Y. SHEHU
+
+Deterministic template. When V is available exactly, a classical algorithm for (1.1) is Tseng’s forwardbackward-forward (FBF) method [24]. At each iteration, FBF performs a forward step, a resolvent
+(backward) step, and a second forward correction that requires no additional operator evaluations beyond the two points already computed. The method refines the standard forward-backward splitting
+by removing the cocoercivity assumption on V , and it has found renewed interest in adversarial training and generative modeling [10, 6]. Another closely related scheme is Korpelevich’s extragradient
+method [16], which uses two projected gradient steps per iteration and has been the template for a vast
+literature on variational inequalities.
+Inertial acceleration. A separate line of research seeks to accelerate first-order methods by inertial (or
+momentum) extrapolation. The idea traces back to Polyak’s heavy-ball method [21] for smooth minimization, where momentum was shown to improve the local convergence rate. For maximal monotone
+inclusions, Alvarez and Attouch [1] introduced an inertial proximal algorithm by discretizing a nonlinear oscillator with damping, and proved weak convergence under a summability condition on the
+inertial parameter. Subsequent works extended this framework to forward–backward splitting [18, 20],
+Douglas–Rachford splitting [5], and primal–dual algorithms [4]. Attouch and Cabot [2] later proposed
+relaxed inertial proximal methods that combine extrapolation with over-relaxation, obtaining faster
+convergence in practice while preserving theoretical guarantees. Maingé [19] introduced a correction
+term in the inertial step that allows larger momentum parameters without sacrificing monotonicity of
+the distance to solutions.
+Stochastic settings. In large-scale and data-driven applications, evaluating V exactly is prohibitively
+expensive because V is an expectation over a high-dimensional or continuous probability space. Stochastic approximation schemes replace the exact operator by a mini-batch estimator Vk , drawing i.i.d.
+samples ξk,i ∼ P . Juditsky, Nemirovski and Tauvel [15] developed the stochastic mirror-prox algorithm
+with O(1/k) rate for monotone variational inequalities. Iusem et al. [14] combined the extragradient
+idea with variance reduction (SVRG-style) and proved linear convergence under strong monotonicity.
+More recently, Kotsalis, Lan and Li [17] proposed operator-extrapolation methods that achieve orderoptimal oracle complexity for merely monotone problems, while Hsieh et al. [12, 13] analyzed single-call
+stochastic extragradient schemes with adaptive step-size scaling. Gorbunov et al. [11] gave a unified
+analysis of stochastic extragradient methods under expected cocoercivity. In the specific context of
+FBF-type splitting, Cui et al. [7] proposed the stochastic relaxed inertial forward-backward-forward
+(SRIFBF) algorithm and established almost-sure weak convergence under summable inertial parameters and mini-batch variances.
+Double inertia. All the aforementioned inertial schemes use a single extrapolation step. Empirically,
+however, multi-step memory often yields superior acceleration, especially on ill-conditioned or stiff
+problems. In the deterministic setting, Wang et al. [25] introduced a double inertial forward–backward–
+forward method with adaptive step-size for quasi-monotone variational inequalities, showing that two
+sequential extrapolations can outperform single inertia. Thammasiri et al. [23] developed a double
+Tseng algorithm with inertial terms for image deblurring. These works suggest that the second inertial step provides additional “inertia” that helps the trajectory traverse flat regions and narrow valleys
+more efficiently. Nevertheless, to our knowledge no stochastic variant of double inertial FBF has been
+analyzed in the literature, and the interaction between two coupled extrapolation steps and mini-batch
+noise is nontrivial.
+
+DOUBLE INERTIAL STOCHASTIC RELAXED FORWARD-BACKWARD-FORWARD ALGORITHM
+
+185
+
+Biased oracles. A practical concern often overlooked in the theoretical literature is bias: stochastic gradients may be corrupted by systematic errors (compression, quantization, surrogate models, or finitedifference approximations). Driggs, Liang and Schönlieb [8] highlighted that biased stochastic gradient
+estimates arise naturally in many engineering pipelines and can prevent convergence to the exact solution if not properly accounted for. Quantitative bounds that explicitly track the bias are therefore
+essential for reliable deployment.
+Gaps and our contributions. Motivated by the above developments, we introduce and analyze the
+double inertial stochastic relaxed forward-backward-forward (DI-SRIFBF) algorithm. Our work
+addresses four specific gaps in the existing literature:
+(1) Algorithm. We extend the SRIFBF framework of Cui et al. [7] to double sequential inertial
+extrapolations:
+pk = xk + βk (xk − xk−1 ),
+
+yk = pk + γk (pk − pk−1 ),
+
+thereby generalizing both single-inertial FBF and deterministic double-inertial methods to the
+stochastic setting.
+(2) Stochastic conditioning. We use independent mini-batches for the two forward evaluations
+(at yk and at zk ). While independent samples are standard in stochastic mirror-prox and extragradient methods [15, 12], their integration with double inertia and the resolvent-based FBF
+step is new and requires a distinct conditioning argument that avoids the correlation issues that
+plague same-sample estimators. This leads to a Robbins–Siegmund argument without hidden
+measurability assumptions.
+(3) Explicit and satisfiable parameter restrictions. We derive a closed-form step-size bound
+√︂
+)︂
+1 (︂
+(1 − ρ)2 + 3(2−ρ)
+−
+|1
+−
+ρ|
+,
+λ≤
+4
+L
+valid for every relaxation parameter ρ ∈ (0, 2). Under strong monotonicity we give a joint
+condition on (λ, ρ, µ, L) that is algebraically verifiable and does not rely on asymptotic handwaving.
+(4) Biased-oracle analysis. We provide explicit non-asymptotic bounds for oracles with bounded
+bias B, showing that the iterates converge to an O(B 2 /µ2 ) neighborhood of the solution, with
+constants tracked exactly.
+Technical highlights. The analysis rests on a carefully constructed Lyapunov function
+Φk = ∥xk − x∗ ∥2 + Ak ∥xk − xk−1 ∥2 + Bk ∥pk − pk−1 ∥2 ,
+with recursively defined weights Ak , Bk that absorb the inertial memory terms. Because the double inertial step generates cross-correlations between xk − xk−1 and pk − pk−1 , the standard single-inertial
+Lyapunov is insufficient; our weights are designed so that the telescoping inequalities hold for all k
+and all ρ ∈ (0, 2). The strong-monotonicity analysis uses the resolvent identity to extract a contraction factor 1 − η with η = ρλµ/2, while the mini-batch variance is controlled by geometric growth
+mk+1 = ⌈τ mk ⌉ with τ ≥ (1 − η/2)−1 .
+Organization. The rest of the paper follows a natural arc from definitions to algorithm to analysis
+to numerics. Section 2 fixes the stochastic notation and recalls the operator-theoretic background.
+Section 3 presents DI-SRIFBF, explains why independent mini-batches are essential, and relates the
+method to existing templates. The core convergence analysis occupies Section 4: we first establish a
+deterministic quasi-nonexpansivity estimate, then derive the fundamental stochastic inequality, build
+the Lyapunov function with recursive weights, and prove almost-sure weak convergence. Section 5
+establishes an O(1/k) rate for the discrete velocity, Section 6 proves linear convergence and optimal
+
+186
+
+A. GIBALI, G. N. OGWO, Y. SHEHU
+
+oracle complexity under strong monotonicity, and Section 7 gives explicit bias neighborhoods for corrupted oracles. Section 8 validates the theory on two-stage stochastic variational inequalities and group
+sparse learning. Final summaries and future directions are given in Section 9. Appendix A contains the
+complete algebraic verification of the telescoping Lyapunov inequalities.
+2. Preliminaries
+Throughout, H denotes a separable real Hilbert space with inner product ⟨·, ·⟩ and norm ∥ · ∥. An
+operator A : H → 2H is maximally monotone if its graph is monotone and maximal with respect to
+inclusion; it is µ-strongly monotone (µ > 0) if ⟨x − y, u − v⟩ ≥ µ∥x − y∥2 for all (x, u), (y, v) ∈ gra A.
+A single-valued operator V is L-Lipschitz if ∥V x − V y∥ ≤ L∥x − y∥ for all x, y ∈ H. The resolvent
+JλA = (Id + λA)−1 is firmly nonexpansive, i.e.
+∥JλA x − JλA y∥2 ≤ ∥x − y∥2 − ∥(Id − JλA )x − (Id − JλA )y∥2 .
+We shall also need the following classical tool.
+Lemma 2.1 (Opial’s lemma). Let {xn } be a sequence in H such that (i) limn→∞ ∥xn − x∗ ∥ exists for
+every x∗ ∈ S, and (ii) every weak sequential cluster point of {xn } belongs to S. Then xn ⇀ p for some
+p ∈ S.
+Stochastic framework. Let (Ω, F , P) be a probability space. At each iteration k the algorithm draws
+two independent mini-batches of i.i.d. samples: ξk,1 , . . . , ξk,mk ∼ P for the forward step at yk , and
+′ , . . . , ξ′
+ξk,1
+k,mk ∼ P for the forward step at zk . Both batches are independent of the past. The filtration
+is defined by
+(︁
+)︁
+′
+′
+′
+′
+Fk = σ ξ0,1 , . . . , ξ0,m0 , ξ0,1
+, . . . , ξ0,m
+,
+.
+.
+.
+,
+ξ
+,
+(2.1)
+,
+.
+.
+.
+,
+ξ
+,
+.
+.
+.
+,
+ξ
+,
+ξ
+k,1
+k,m
+k,m
+k,1
+k
+0
+k
+so that F0 ⊆ F1 ⊆ · · · . An H-valued random variable is Fk−1 -measurable precisely when it depends
+only on iterates and samples from iterations 0, . . . , k − 1.
+Our standing assumption on the stochastic oracle is the following.
+Assumption 2.2 (Stochastic oracle). For every x ∈ H: (i) E[Vξ (x)] = V (x); (ii) E[∥Vξ (x) − V (x)∥2 ] ≤
+′ are i.i.d. with distribution P and independent of F
+σ 2 ; (iii) V is L-Lipschitz. The samples ξk,i and ξk,i
+k−1 .
+Because the first mini-batch is independent of Fk−1 and yk is Fk−1 -measurable, the estimator
+m
+
+k
+1 ∑︂
+Vk =
+Vξk,i (yk )
+mk
+
+i=1
+
+is conditionally unbiased: E[Vk | Fk−1 ] = V (yk ). Likewise, since the second batch is independent of
+(zk , Fk−1 ), the estimator
+mk
+1 ∑︂
+′ (zk )
+Wk =
+Vξk,i
+mk
+i=1
+
+satisfies E[Wk | zk , Fk−1 ] = V (zk ). Introducing the error terms
+eyk := Vk − V (yk ),
+
+ezk := Wk − V (zk ),
+
+the tower property yields E[ezk | Fk−1 ] = 0, while the independence of the first batch gives E[eyk |
+Fk−1 ] = 0. Setting δk := σ 2 /mk , the standard variance bounds follow:
+E[∥eyk ∥2 | Fk−1 ] ≤ δk ,
+
+E[∥ezk ∥2 | Fk−1 ] ≤ δk ,
+
+E[∥eyk − ezk ∥2 | Fk−1 ] ≤ 4δk .
+
+(2.2)
+
+Remark 2.3 (Measurability). In Algorithm 1 below, the vectors xk , pk , yk are Fk−1 -measurable, whereas
+zk , Vk are measurable with respect to Fk−1 ∨ σ(ξk,1 , . . . , ξk,mk ), and xk+1 is Fk -measurable. Because
+the second batch is drawn independently of the first, both error terms are conditionally zero-mean.
+
+DOUBLE INERTIAL STOCHASTIC RELAXED FORWARD-BACKWARD-FORWARD ALGORITHM
+
+187
+
+Inequalities. We recall two classical tools. Young’s inequality states that 2⟨x, y⟩ ≤ ε∥x∥2 + ε−1 ∥y∥2
+for all ε > 0 and x, y ∈ H. The Robbins–Siegmund lemma reads as follows.
+Lemma
+2.4 (Robbins–Siegmund). Let {un }, {vn }, {wn }, {γn } be nonnegative Fn -measurable with
+∑︁
+γn < ∞ a.s. and E[u
++ γn )un − vn + wn a.s. Then {un } converges a.s. to a finite
+∑︁ n+1 | Fn ] ≤ (1∑︁
+random variable and vn < ∞ a.s. on { wn < ∞}.
+3. The DI-SRIFBF Algorithm
+With the preliminaries in place, we now describe the method. Each iteration of DI-SRIFBF consists
+of three conceptual phases: (i) a double inertial extrapolation that builds momentum from the two
+most recent iterates; (ii) a stochastic forward-backward step that computes a proximal point using an
+independent mini-batch; and (iii) a second stochastic forward evaluation at the proximal point, again
+with a fresh independent mini-batch, followed by a relaxed update. The use of two separate batches is
+deliberate: it guarantees that the error in the second forward step is conditionally zero-mean, which is
+essential for the Robbins–Siegmund argument in Section 4.
+Algorithm 1 DI-SRIFBF
+1: Choose x−1 , x0 ∈ H. Set p−1 = x−1 .
+
+2: Choose λk > 0, ρk ∈ (0, 2), βk , γk ∈ [0, 1), mk ∈ N.
+3: for k = 0, 1, 2, . . . do
+4:
+
+pk = xk + βk (xk − xk−1 )
+yk = pk + γk (pk − pk−1 )
+6:
+Draw i.i.d. samples ξk,1 , . . . , ξk,mk ∼ P independent of Fk−1 .
+∑︁ k
+7:
+Vk = m1k m
+i=1 Vξk,i (yk )
+8:
+zk = Jλk A (yk − λk Vk )
+′ , . . . , ξ′
+9:
+Draw i.i.d. samples ξk,1
+k,mk ∼ P independent of the first batch and of Fk−1 .
+∑︁
+mk
+1
+′ (zk ) {independent batch}
+10:
+Wk = mk i=1 Vξk,i
+11:
+xk+1 = ρk (zk − λk (Wk − Vk )) + (1 − ρk )yk
+12: end for
+5:
+
+Remark 3.1 (Initialization). The initialization p−1 = x−1 is required because the second inertial step 5
+at k = 0 uses p0 − p−1 . Without this convention y0 would depend on an undefined quantity. The same
+convention is standard in the deterministic double-inertial literature [25, 23].
+Remark 3.2 (Double inertial structure). The extrapolation steps 4–5 can be rewritten in terms of the raw
+iterates {xk } as
+[︁
+]︁
+yk = xk + βk + γk (1 + βk ) (xk − xk−1 ) − γk βk−1 (xk−1 − xk−2 ).
+(3.1)
+When γk ≡ 0 this reduces to the classical single inertial step yk = xk + βk (xk − xk−1 ). The additional
+term −γk βk−1 (xk−1 − xk−2 ) is a two-step memory correction: it uses the curvature information encoded in the difference between the two previous inertial directions. Empirically, this second level of
+inertia helps trajectories traverse flat regions and narrow valleys more efficiently than single inertia,
+especially when the operator is stiff or the conditioning is poor.
+Remark 3.3 (Independent mini-batches and stochastic conditioning). Steps 7 and 10 use two independent
+mini-batches. This design is not merely cosmetic: if one reused the same batch for both Vk and Wk ,
+then zk would be correlated with the noise in Wk , and the conditional expectation E[ezk | Fk−1 ] would
+fail to vanish. The independence guarantees that E[Wk | zk , Fk−1 ] = V (zk ), whence E[ezk | Fk−1 ] = 0
+by the tower property. This is the crucial ingredient that makes the Robbins–Siegmund argument in
+
+188
+
+A. GIBALI, G. N. OGWO, Y. SHEHU
+
+Lemma 4.7 rigorous without hidden measurability assumptions. The same-sample issue was overlooked
+in several early stochastic FBF proposals; correcting it is one of the technical contributions of this paper.
+Remark 3.4 (Relaxation and step-size roles). The relaxation parameter ρk ∈ (0, 2) in step 11 controls
+the weight placed on the FBF correction zk − λk (Wk − Vk ) relative to the extrapolated point yk . When
+ρk = 1 the update is the standard stochastic FBF step; when ρk ∈ (0, 1) it is an under-relaxation that
+can improve stability, and when ρk ∈ (1, 2) it is an over-relaxation that often accelerates convergence
+in practice. The step size λk governs the trust-region radius in the resolvent step 8. In Section 4 we
+derive explicit restrictions on the pair (λ, ρ) that guarantee convergence for every ρ ∈ (0, 2).
+Remark 3.5 (Relation to existing methods). Algorithm 1 generalizes three existing templates:
+(1) Deterministic FBF [24]: obtained by setting βk = γk ≡ 0, mk ≡ 1, and replacing the stochastic estimators by the exact operator V .
+(2) SRIFBF [7]: obtained by setting γk ≡ 0 and using a single mini-batch (though, as noted above,
+the same-sample variant requires careful conditioning).
+(3) Deterministic double-inertial FBF [25]: obtained by setting mk ≡ 1 and replacing the stochastic estimators by V .
+To our knowledge, Algorithm 1 is the first method that combines double inertia with rigorous stochastic conditioning via independent mini-batches.
+Remark 3.6 (Computational cost). Each iteration requires two mini-batch forward evaluations (at yk
+and at zk ) and one resolvent evaluation. The cost is therefore comparable to that of standard stochastic
+extragradient or FBF methods: the double inertia adds only vector additions and scalar multiplications,
+which are negligible relative to the forward and backward operator evaluations. In the numerical experiments of Section 8 the per-iteration CPU time is approximately 1.5 ms across all compared methods,
+confirming that the inertial overhead is not a practical bottleneck.
+4. Convergence Analysis
+Throughout this section we work with constant step size and relaxation,
+λk ≡ λ,
+
+ρk ≡ ρ ∈ (0, 2),
+
+ρ := inf ρk (2 − ρk ) = ρ(2 − ρ) > 0,
+k
+
+ρ̄ := sup ρk = ρ < 2,
+k
+
+(4.1)
+and we impose the explicit, algebraically verifiable restriction
+√︃
+)︂
+1 (︂
+3(2 − ρ)
+0 < λ ≤ λmax :=
+(1 − ρ)2 +
+− |1 − ρ| .
+(4.2)
+L
+4
+√
+√
+For ρ = 1 this gives λ ≤ 3/(2L) ≈ 0.866/L; for ρ = 0.8 it gives λ ≤ ( 0.94 − 0.2)/L ≈ 0.770/L.
+The bound is most permissive as ρ → 0 and strictest as ρ → 2, which is natural because over-relaxation
+near the boundary requires vanishing step sizes. We also define the stochastic error terms
+eyk = Vk − V (yk ),
+
+ezk = Wk − V (zk ).
+
+Deterministic and stochastic estimates. We first isolate the contraction properties of the exact FBF
+map. The following quasi-nonexpansivity estimate is standard; we include the short proof for completeness.
+Lemma 4.1 (Deterministic FBF quasi-nonexpansivity). Let y ∈ H, z = JλA (y − λV (y)), and x+ =
+z − λ(V (z) − V (y)). Then for any x∗ ∈ S,
+∥x+ − x∗ ∥2 ≤ ∥y − x∗ ∥2 − (1 − λ2 L2 )∥z − y∥2 .
+
+(4.3)
+
+DOUBLE INERTIAL STOCHASTIC RELAXED FORWARD-BACKWARD-FORWARD ALGORITHM
+
+189
+
+Proof. Since z = JλA (y − λV (y)), we have (y − z)/λ − V (y) ∈ A(z). Because 0 ∈ (A + V )(x∗ ),
+monotonicity of A gives
+⟩︂
+⟨︂
+y−z
+− V (y) + V (x∗ ) ≥ 0,
+z − x∗ ,
+λ
+i.e. ⟨z − x∗ , y − z⟩ ≥ λ⟨z − x∗ , V (y) − V (x∗ )⟩. Hence
+∥z − x∗ ∥2 = ∥y − x∗ ∥2 − ∥z − y∥2 + 2⟨z − y, z − x∗ ⟩
+= ∥y − x∗ ∥2 − ∥z − y∥2 − 2⟨y − z, z − x∗ ⟩
+≤ ∥y − x∗ ∥2 − ∥z − y∥2 − 2λ⟨z − x∗ , V (y) − V (x∗ )⟩.
+Now
+
+∥x+ − x∗ ∥2 = ∥z − x∗ ∥2 − 2λ⟨z − x∗ , V (z) − V (y)⟩ + λ2 ∥V (z) − V (y)∥2 .
+Substituting (4.4) into (4.5) and using ⟨z − x∗ , V (z) − V (x∗ )⟩ ≥ 0 (monotonicity of V ) yields
+
+(4.4)
+(4.5)
+
+∥x+ − x∗ ∥2 ≤ ∥y − x∗ ∥2 − ∥z − y∥2 − 2λ⟨z − x∗ , V (z) − V (x∗ )⟩ + λ2 ∥V (z) − V (y)∥2
+≤ ∥y − x∗ ∥2 − (1 − λ2 L2 )∥z − y∥2 .
+
+□
+
+The stochastic iterates satisfy a similar pointwise inequality, now polluted by the mini-batch errors.
+Expanding the update via the three-point identity gives the following fundamental bound.
+Lemma 4.2 (Fundamental inequality). For any x∗ ∈ S, the iterates of Algorithm 1 satisfy
+∥xk+1 − x∗ ∥2 ≤ ∥yk − x∗ ∥2 − ρ(2 − ρ)∥zk − yk ∥2 + ρλ2 L2 ∥zk − yk ∥2 + 2ρ|1 − ρ|λL∥zk − yk ∥2
+− 2λρ⟨yk − x∗ , ezk − eyk ⟩ − 2λρ2 ⟨zk − yk , ezk − eyk ⟩
++ 2λ2 ρ2 ⟨V (zk ) − V (yk ), ezk − eyk ⟩ + λ2 ρ2 ∥eyk − ezk ∥2 .
+
+(4.6)
+
+Proof. Write the update as
+(︁
+)︁
+xk+1 = (1 − ρ)yk + ρ zk − λ(V (zk ) − V (yk )) + ρλ(eyk − ezk ).
+Set x̃k+1 = (1 − ρ)yk + ρ(zk − λ(V (zk ) − V (yk ))). By the three-point identity,
+∥x̃k+1 − x∗ ∥2 =(1 − ρ)∥yk − x∗ ∥2 + ρ∥zk − λ(V (zk ) − V (yk )) − x∗ ∥2
+− ρ(1 − ρ)∥zk − yk − λ(V (zk ) − V (yk ))∥2 .
+
+(4.7)
+
+By Lemma 4.1,
+∥zk − λ(V (zk ) − V (yk )) − x∗ ∥2 ≤ ∥yk − x∗ ∥2 − (1 − λ2 L2 )∥zk − yk ∥2 .
+Expanding the last term in (4.7) gives
+−ρ(1 − ρ)∥zk − yk ∥2 + 2ρ(1 − ρ)λ⟨zk − yk , V (zk ) − V (yk )⟩ − ρ(1 − ρ)λ2 ∥V (zk ) − V (yk )∥2 .
+Collecting the ∥zk − yk ∥2 contributions and using 2ρ(1 − ρ)λ⟨zk − yk , V (zk ) − V (yk )⟩ ≤ 2ρ|1 −
+ρ|λL∥zk − yk ∥2 , we obtain
+∥x̃k+1 − x∗ ∥2 ≤ ∥yk − x∗ ∥2 − ρ(2 − ρ)∥zk − yk ∥2 + ρλ2 L2 ∥zk − yk ∥2 + 2ρ|1 − ρ|λL∥zk − yk ∥2 . (4.8)
+Now add the stochastic error. Since xk+1 = x̃k+1 + ρλ(eyk − ezk ),
+∥xk+1 − x∗ ∥2 = ∥x̃k+1 − x∗ ∥2 + 2ρλ⟨x̃k+1 − x∗ , eyk − ezk ⟩ + ρ2 λ2 ∥eyk − ezk ∥2 .
+Using x̃k+1 − x∗ = (1 − ρ)(yk − x∗ ) + ρ(zk − x∗ ) − ρλ(V (zk ) − V (yk )) and expanding the inner
+product, the cross terms decompose into
+2λρ(1 − ρ)⟨yk − x∗ , eyk − ezk ⟩ + 2λρ2 ⟨zk − x∗ , eyk − ezk ⟩ − 2λ2 ρ2 ⟨V (zk ) − V (yk ), eyk − ezk ⟩.
+Writing zk − x∗ = (zk − yk ) + (yk − x∗ ) and combining with the ρ2 λ2 ∥eyk − ezk ∥2 term yields exactly
+(4.6).
+□
+
+190
+
+A. GIBALI, G. N. OGWO, Y. SHEHU
+
+Inertial bounds. The extrapolation steps introduce memory terms that couple the current iterate to
+its history. The following pair of elementary bounds controls this coupling.
+Lemma 4.3 (Double inertial bound). Let pk and yk be defined by (3.1). Then for any x∗ ∈ H,
+∥yk − x∗ ∥2 ≤(1 + βk )(1 + γk )∥xk − x∗ ∥2 + βk (1 + βk )(1 + γk )∥xk − xk−1 ∥2
+(4.9)
+
++ γk (1 + γk )∥pk − pk−1 ∥2 .
+Proof. By definition,
+∥pk − x∗ ∥2 = ∥xk − x∗ ∥2 + βk2 ∥xk − xk−1 ∥2 + 2βk ⟨xk − x∗ , xk − xk−1 ⟩.
+Using 2⟨xk − x∗ , xk − xk−1 ⟩ ≤ ∥xk − x∗ ∥2 + ∥xk − xk−1 ∥2 gives
+∥pk − x∗ ∥2 ≤ (1 + βk )∥xk − x∗ ∥2 + βk (1 + βk )∥xk − xk−1 ∥2 .
+Similarly,
+∥yk − x∗ ∥2 ≤ (1 + γk )∥pk − x∗ ∥2 + γk (1 + γk )∥pk − pk−1 ∥2 .
+Substituting the bound for ∥pk − x∗ ∥2 yields (4.9).
+
+□
+
+Lemma 4.4 (Bound on ∥pk − pk−1 ∥2 ).
+2
+∥xk−1 − xk−2 ∥2 .
+∥pk − pk−1 ∥2 ≤ 2(1 + βk )2 ∥xk − xk−1 ∥2 + 2βk−1
+
+(4.10)
+
+Proof. From pk − pk−1 = (1 + βk )(xk − xk−1 ) − βk−1 (xk−1 − xk−2 ) and (a + b)2 ≤ 2a2 + 2b2 .
+
+□
+
+Conditional descent. Taking expectation in the fundamental inequality and exploiting the independence of the two mini-batches, the cross terms involving ezk vanish in conditional mean. What remains
+is a clean descent inequality with an explicit variance residual.
+Lemma 4.5 (Expected descent). Under Assumption 2.2 and the parameter restrictions (4.1)–(4.2), for
+every x∗ ∈ S,
+E[∥xk+1 − x∗ ∥2 | Fk−1 ] ≤ ∥yk − x∗ ∥2 −
+
+ρ(2 − ρ)
+E[∥zk − yk ∥2 | Fk−1 ] + C1 δk ,
+4
+
+(4.11)
+
+where C1 = 2λ2 ρ2 (3 + λL) is an explicit finite constant.
+Proof. We take conditional expectation E[· | Fk−1 ] in (4.6). Because yk and x∗ are Fk−1 -measurable,
+E[⟨yk − x∗ , ezk − eyk ⟩ | Fk−1 ] = ⟨yk − x∗ , E[ezk − eyk | Fk−1 ]⟩ = 0,
+
+(4.12)
+
+since both errors are conditionally zero-mean by Remark 2.3.
+The remaining stochastic terms are
+−2λρ2 ⟨zk − yk , ezk − eyk ⟩ + 2λ2 ρ2 ⟨V (zk ) − V (yk ), ezk − eyk ⟩ + λ2 ρ2 ∥eyk − ezk ∥2 .
+Because the second batch is independent of the first, the terms involving ezk vanish in conditional
+expectation:
+E[⟨zk − yk , ezk ⟩ | Fk−1 ] = E[E[⟨zk − yk , ezk ⟩ | zk , Fk−1 ] | Fk−1 ] = E[⟨zk − yk , E[ezk | zk , Fk−1 ]⟩ | Fk−1 ] = 0,
+and similarly E[⟨V (zk ) − V (yk ), ezk ⟩ | Fk−1 ] = 0.
+What remains are the terms involving eyk :
+2λρ2 ⟨zk − yk , eyk ⟩ − 2λ2 ρ2 ⟨V (zk ) − V (yk ), eyk ⟩ + λ2 ρ2 ∥eyk − ezk ∥2 .
+To handle the first two terms, let
+z̄k = JλA (yk − λV (yk ))
+
+DOUBLE INERTIAL STOCHASTIC RELAXED FORWARD-BACKWARD-FORWARD ALGORITHM
+
+191
+
+be the deterministic resolvent point. By firm nonexpansivity of the resolvent, ∥zk − z̄k ∥ ≤ λ∥eyk ∥. Decomposing
+zk − yk = (z̄k − yk ) + (zk − z̄k ) and V (zk ) − V (yk ) = (V (z̄k ) − V (yk )) + (V (zk ) − V (z̄k )), we obtain
+2λρ2 ⟨zk − yk , eyk ⟩ = 2λρ2 ⟨z̄k − yk , eyk ⟩ + 2λρ2 ⟨zk − z̄k , eyk ⟩,
+−2λ2 ρ2 ⟨V (zk ) − V (yk ), eyk ⟩ = −2λ2 ρ2 ⟨V (z̄k ) − V (yk ), eyk ⟩ − 2λ2 ρ2 ⟨V (zk ) − V (z̄k ), eyk ⟩.
+The inner products with z̄k and V (z̄k ) are conditionally zero-mean because these deterministic quantities depend
+only on Fk−1 . For the residual terms we use Cauchy–Schwarz and the Lipschitz property:
+2λρ2 ⟨zk − z̄k , eyk ⟩ ≤ 2λρ2 ∥zk − z̄k ∥∥eyk ∥ ≤ 2λ2 ρ2 ∥eyk ∥2 ,
+−2λ2 ρ2 ⟨V (zk ) − V (z̄k ), eyk ⟩ ≤ 2λ2 ρ2 L∥zk − z̄k ∥∥eyk ∥ ≤ 2λ3 ρ2 L∥eyk ∥2 .
+Taking conditional expectation and using the variance bounds, the non-vanishing parts contribute at most 2λ2 ρ2 (1+
+λL)δk .
+The pure variance term satisfies λ2 ρ2 E[∥eyk − ezk ∥2 | Fk−1 ] ≤ 4λ2 ρ2 δk .
+Collecting all deterministic contributions to the ∥zk − yk ∥2 coefficient, we have
+−ρ(2 − ρ) + ρλ2 L2 + 2ρ|1 − ρ|λL.
+By the step-size condition (4.2),
+λ2 L2 + 2|1 − ρ|λL ≤
+so the net coefficient is at most −ρ(2 − ρ)/4 for all ρ ∈ (0, 2).
+The total variance contribution is bounded by
+
+3(2 − ρ)
+,
+4
+
+2λ2 ρ2 (1 + λL)δk + 4λ2 ρ2 δk = 2λ2 ρ2 (3 + λL)δk =: C1 δk .
+
+□
+
+− x∗ ∥2 because the right-
+
+Lyapunov analysis. The descent inequality (4.11) is not yet recursive in ∥xk
+hand side involves yk , which carries inertial memory. To absorb this memory we introduce the Lyapunov function
+Φk = ∥xk − x∗ ∥2 + Ak ∥xk − xk−1 ∥2 + Bk ∥pk − pk−1 ∥2 ,
+(4.13)
+where A0 = B0 = 0 and, for k ≥ 1,
+∞
+∑︂
+(︁
+)︁
+Ak := 12
+βj + βj2 + γj2 ,
+(4.14)
+Bk := 12
+
+j=k−1
+∞
+∑︂
+
+(︁
+
+)︁
+γj + γj2 .
+
+(4.15)
+
+j=k
+
+∑︁
+∑︁
+Because
+βk < ∞ and
+γk < ∞, the sequences {Ak } and {Bk } are well defined, nonnegative,
+decreasing, and tend to 0; in particular supk Ak < ∞ and supk Bk < ∞.
+We shall assume that the inertial parameters are monotone, which is standard and incurs no loss of
+generality: any summable positive sequence can be dominated by a non-increasing summable sequence
+(e.g. β̄k = supj≥k βj ), and replacing βk by β̄k only strengthens the bounds.
+Assumption 4.6 (Monotone inertial parameters). The inertial sequences {βk } and {γk } are non-increasing.
+The weights Ak , Bk are designed so that the telescoping differences Ak − Ak+1 and Bk − Bk+1
+dominate the inertial coefficients appearing in the expected descent. This yields the following Lyapunov
+descent.
+∑︁
+∑︁
+∑︁
+Lemma 4.7 (Lyapunov descent). Assume Assumption 4.6,
+βk < ∞,
+γk < ∞, and
+δk < ∞.
+Then there exist constants α = ρ(2 − ρ)/8 > 0 and CΦ < ∞ such that for all k ≥ 0,
+E[Φk+1 | Fk−1 ] ≤ (1 + θk )Φk − αE[∥zk − yk ∥2 | Fk−1 ] + CΦ δk + R · 1k<K0 ,
+(4.16)
+∑︁
+where θk = 6βk + 4γk + 2βk2 + 2γk2 satisfies θk < ∞, K0 is a finite deterministic index, and R ≥ 0 is
+a finite constant.
+
+192
+
+A. GIBALI, G. N. OGWO, Y. SHEHU
+
+Proof. All inequalities hold pointwise; we take conditional expectation at the end.
+From Lemma 4.5 and Lemma 4.3 we first obtain
+(1)
+
+E[∥xk+1 − x∗ ∥2 | Fk−1 ] ≤ (1 + θk )∥xk − x∗ ∥2 + βk (1 + βk )(1 + γk )∥xk − xk−1 ∥2
++ γk (1 + γk )∥pk − pk−1 ∥2 −
+
+ρ(2 − ρ)
+E[∥zk − yk ∥2 | Fk−1 ] + C1 δk ,
+4
+(4.17)
+
+(1)
+
+with θk := βk + γk + βk γk .
+Next, from Algorithm 1 and the elementary bound (a + b)2 ≤ 2a2 + 2b2 applied twice,
+E[∥xk+1 − xk ∥2 | Fk−1 ] ≤ (4ρ2 + 8ρ2 λ2 L2 )E[∥zk − yk ∥2 | Fk−1 ] + 32ρ2 λ2 δk
+(4.18)
+
++ 4βk2 ∥xk − xk−1 ∥2 + 4γk2 ∥pk − pk−1 ∥2 ,
+
+where we used yk − xk = βk (xk − xk−1 ) + γk (pk − pk−1 ) and the bound E[∥Wk − Vk ∥2 | Fk−1 ] ≤
+2L2 E[∥zk − yk ∥2 | Fk−1 ] + 8δk , which follows from Wk − Vk = V (zk ) − V (yk ) + ezk − eyk and the
+Lipschitz property of V .
+Similarly, since pk+1 − pk = (1 + βk+1 )(xk+1 − xk ) − βk (xk − xk−1 ),
+E[∥pk+1 − pk ∥2 | Fk−1 ] ≤ (1 + βk+1 )2 (8ρ2 + 16ρ2 λ2 L2 )E[∥zk − yk ∥2 | Fk−1 ]
++ 64(1 + βk+1 )2 ρ2 λ2 δk
+(︁
+)︁
++ 8(1 + βk+1 )2 βk2 + 2βk2 ∥xk − xk−1 ∥2
+(4.19)
+
++ 8(1 + βk+1 )2 γk2 ∥pk − pk−1 ∥2 .
+
+Now add Ak+1 ×(4.18) and Bk+1 ×(4.19) to (4.17). The coefficient of E[∥zk − yk ∥2 | Fk−1 ] becomes
+ρ(2 − ρ)
++ 4ρ2 (1 + 2λ2 L2 )Ak+1 + 8ρ2 (1 + 2λ2 L2 )(1 + βk+1 )2 Bk+1 .
+4
+Because {Ak } and {Bk } decrease to 0, there exists a deterministic index K0 such that for all k ≥ K0 ,
+−
+
+Ak+1 ≤
+
+ρ(2 − ρ)
+64ρ2 (1 + 2λ2 L2 )
+
+,
+
+Bk+1 ≤
+
+ρ(2 − ρ)
+128ρ2 (1 + 2λ2 L2 )(1 + β
+
+k+1 )
+
+2
+
+,
+
+whence the above coefficient is at most −ρ(2 − ρ)/8. For k < K0 , the coefficient is bounded below by
+−M , where
+[︁
+]︁
+ρ(2 − ρ)
+M :=
++ 4ρ2 (1 + 2λ2 L2 ) sup Aj + 8ρ2 (1 + 2λ2 L2 ) sup Bj (1 + βj )2 < ∞.
+4
+j≥0
+j≥0
+The total contribution of these early iterations to the Robbins–Siegmund recursion is therefore at most
+M K0 < ∞, which is absorbed into the constant R. Hence there exists α = ρ(2 − ρ)/8 such that the
+net coefficient is ≤ −α + M · 1k<K0 for all k.
+The coefficient of ∥xk − xk−1 ∥2 in the total sum is
+(︁
+)︁
+(x)
+Ck := βk (1 + βk )(1 + γk ) + 4Ak+1 βk2 + Bk+1 8(1 + βk+1 )2 βk2 + 2βk2 .
+(x)
+
+Because Ak+1 ≤ Ak and Bk+1 ≤ Bk , and using βk , γk ∈ [0, 1), we have Ck ≤ 6βk + 4βk2 for all
+k ≥ 0. From (4.14) and the monotonicity assumption,
+(︁
+)︁
+2
+2
+Ak − Ak+1 = 12 βk−1 + βk−1
++ γk−1
+≥ 12βk−1 ≥ 12βk .
+2
+2
+Because βk−1
+= o(βk−1 ) and γk−1
+= o(γk−1 ) as k → ∞, there exists K1 such that for all k ≥ K1 ,
+(x)
+
+Ak − Ak+1 ≥ 6βk + 4βk2 ≥ Ck .
+
+DOUBLE INERTIAL STOCHASTIC RELAXED FORWARD-BACKWARD-FORWARD ALGORITHM
+(x)
+
+(x)
+
+(x)
+
+193
+(x)
+
+Therefore (1 + θk )Ak − Ak+1 ≥ Ck with θk = O(βk ). For k < K1 , the deficit (Ck − (Ak −
+(x)
+Ak+1 ))+ is bounded by supj Cj < ∞; summing over k < K1 contributes a finite amount that is
+absorbed into R.
+Similarly, the coefficient of ∥pk − pk−1 ∥2 is
+(p)
+
+Ck := γk (1 + γk ) + 4Ak+1 γk2 + 8Bk+1 (1 + βk+1 )2 γk2 ≤ 4γk + 4γk2 .
+From (4.15),
+(p)
+
+Bk − Bk+1 = 12(γk + γk2 ) ≥ 4γk + 4γk2 ≥ Ck .
+(p)
+
+(p)
+
+This holds for all k and all ρ ∈ (0, 2) by construction of the weights. Thus (1 + θk )Bk − Bk+1 ≥ Ck .
+(1) (x) (p)
+Setting θk = max{θk , θk , θk } = O(βk + γk ) and collecting all residual constants into CΦ and
+R, we obtain (4.16).
+□
+Almost sure weak convergence. The Lyapunov descent fits the Robbins–Siegmund template, yielding the main convergence result.
+∑︁
+∑︁
+Theorem 4.8 (Almost sure weak∑︁convergence). Assume Assumption 4.6,
+βk < ∞,
+γk < ∞,
+ρ ∈ (0, 2), λ satisfying (4.2), and δk < ∞. Then {xk } converges weakly almost surely to an S-valued
+random variable.
+Proof. Step 1 (Robbins–Siegmund). Lemma 4.7 gives
+E[Φk+1 | Fk−1 ] ≤ (1 + θk )Φk − αE[∥zk − yk ∥2 | Fk−1 ] + CΦ δk + R · 1k<K0 .
+Set Gk := Fk−1 and Uk := Φk∑︁
+. Then Uk is G∑︁
+k -measurable and the recursion fits Lemma 2.4 with
+wk = CΦ δk + R · 1k<K0 . Since ∑︁ θk < ∞ and wk < ∞, Lemma 2.4 implies that Φk converges a.s.
+2
+to a finite random variable and ∞
+k=0 E[∥zk − yk ∥ | Fk−1 ] < ∞ a.s.
+Step 2 (Vanishing differences). By the conditional Borel–Cantelli lemma, ∥zk −yk ∥ → 0 a.s. From
+Algorithm 1,
+∥xk+1 − yk ∥ ≤ ρ∥zk − yk ∥ + ρλ∥Wk − Vk ∥.
+2 E[∥z − y ∥2 ] + 8δ and both terms on the right-hand side are summable
+Since E[∥Wk − Vk ∥2 ] ≤ 2L∑︁
+k
+k
+k
+(hence tend to 0), we have E[∥xk+1 − yk ∥2 ] < ∞, whence ∥xk+1 − yk ∥ → 0 a.s. Moreover,
+
+yk − xk = βk (xk − xk−1 ) + γk (pk − pk−1 ) → 0
+
+a.s.,
+
+because βk , γk → 0 and ∥xk − xk−1 ∥, ∥pk − pk−1 ∥ are bounded (from convergence of Φk ). Hence
+∥xk+1 − xk ∥ → 0 a.s.
+Step 3 (Cluster points are solutions). Let xkn ⇀ p. Then ykn ⇀ p and zkn ⇀ p because the
+differences vanish. Since zk = JλA (yk − λVk ) and Vk − V (yk ) = eyk → 0 (in L2 , hence a.s. along a
+subsequence), the strong-to-weak closedness of gra A and the continuity of V imply 0 ∈ (A + V )(p),
+i.e. p ∈ S.
+Step 4 (Opial). Convergence of Φk implies limk→∞ ∥xk −x∗ ∥2 exists for each x∗ ∈ S. By Lemma 2.1,
+xk converges weakly a.s. to a point in S.
+□
+5. Rate of Convergence
+∑︁
+2
+The Robbins–Siegmund argument in Theorem 4.8 guarantees that the series ∞
+j=0 E[∥zj − yj ∥ ]
+converges. This summability alone does not yield a quantitative rate, but a standard Cesàro argument
+converts the ℓ1 -bound into an explicit O(1/k) estimate for the best-observed residual. The same device
+applies to the iterate differences once the mini-batch variance decays sufficiently fast.
+
+194
+
+A. GIBALI, G. N. OGWO, Y. SHEHU
+
+Theorem 5.1 (Rate for discrete velocity). Under the conditions of Theorem 4.8,
+[︂
+]︂
+E inf ∥zj − yj ∥2 ≤
+0≤j≤k
+
+k
+
+)︂
+∑︂
+1 (︂
+Φ0 +
+CΦ δj + RK0 = O(1/k).
+k+1
+
+(5.1)
+
+j=0
+
+If the batch sizes are chosen so that δj = O(1/j 2 ), then the iterate differences satisfy
+[︂
+]︂
+E inf ∥xj+1 − xj ∥2 = O(1/k).
+0≤j≤k
+
+(5.2)
+
+Proof. From the Lyapunov descent (4.16) we have, for every j ≥ 0,
+α E[∥zj − yj ∥2 | Fj−1 ] ≤ (1 + θj )Φj − E[Φj+1 | Fj−1 ] + CΦ δj + R · 1j<K0 .
+Taking full expectation and telescoping from j = 0 to k gives
+α
+
+k
+∑︂
+
+2
+
+E[∥zj − yj ∥ ] ≤ Φ0 +
+
+j=0
+
+k
+∑︂
+
+θj E[Φj ] +
+
+j=0
+
+k
+∑︂
+
+CΦ δj + RK0 .
+
+j=0
+
+∑︁
+Because Φj converges a.s. to a finite limit (Theorem 4.8, Step 1) and
+θj < ∞, the middle
+term
+∑︁
+θ
+is bounded independently of k. Hence there exists a constant M := Φ0 + (supj E[Φj ]) ∞
+j=0 j +
+∑︁∞
+j=0 CΦ δj + RK0 < ∞ such that
+k
+∑︂
+
+E[∥zj − yj ∥2 ] ≤
+
+j=0
+
+M
+α
+
+for all k.
+
+Since the infimum over j ≤ k is bounded by the average,
+]︂
+[︂
+E inf ∥zj − yj ∥2 ≤
+j≤k
+
+k
+
+1 ∑︂
+M
+E[∥zj − yj ∥2 ] ≤
+,
+k+1
+α(k + 1)
+j=0
+
+which is exactly (5.1).
+For the iterate differences, recall from Algorithm 1 that
+xj+1 − xj = (xj+1 − yj ) + (yj − xj ),
+
+xj+1 − yj = ρ(zj − yj ) − ρλ(Wj − Vj ),
+
+and yj − xj = βj (xj − xj−1 ) + γj (pj − pj−1 ). Using (a + b)2 ≤ 2a2 + 2b2 twice,
+∥xj+1 − xj ∥2 ≤ 4ρ2 ∥zj − yj ∥2 + 4ρ2 λ2 ∥Wj − Vj ∥2 + 2∥yj − xj ∥2
+≤ 4ρ2 ∥zj − yj ∥2 + 4ρ2 λ2 ∥Wj − Vj ∥2 + 4βj2 ∥xj − xj−1 ∥2 + 4γj2 ∥pj − pj−1 ∥2 .
+Taking expectation and using E[∥Wj − Vj ∥2 ] ≤ 2L2 E[∥zj − yj ∥2 ] + 8δj together with the boundedness
+of E[∥xj − xj−1 ∥2 ] and E[∥pj − pj−1 ∥2 ] (which follows from the convergence of Φj ), we obtain
+E[∥xj+1 − xj ∥2 ] ≤ C2 E[∥zj − yj ∥2 ] + C3 δj + C4 (βj2 + γj2 )
+for suitable explicit constants C2 , C3 , C4 . Summing from j = 0 to k,
+k
+∑︂
+j=0
+
+2
+
+E[∥xj+1 − xj ∥ ] ≤ C2
+
+k
+∑︂
+
+2
+
+E[∥zj − yj ∥ ] + C3
+
+j=0
+
+k
+∑︂
+j=0
+
+δj + C 4
+
+k
+∑︂
+
+(βj2 + γj2 ).
+
+j=0
+
+∑︁
+Under the hypothesis δj = O(1/j 2 ), the series
+δj converges; likewise (βj2 + γj2 ) < ∞ because
+βj , γj are summable. Hence the right-hand side is bounded independently of k, and the Cesàro argument yields (5.2).
+□
+∑︁
+
+DOUBLE INERTIAL STOCHASTIC RELAXED FORWARD-BACKWARD-FORWARD ALGORITHM
+
+195
+
+Remark 5.2 (Interpretation of the O(1/k) rate). The rate (5.1) is stated for the best residual observed up
+to iteration k, which is the standard object of study in stochastic monotone inclusion literature because
+the residual ∥zk − yk ∥ need not decrease monotonically. The O(1/k) scaling for the squared residual
+is the standard rate for first-order methods on merely monotone problems under summable variance.
+Remark 5.3 (Role of the batch schedule). The condition δj = O(1/j 2 ), i.e. mj = Ω(j 2 ), is needed
+only
+∑︁
+for the iterate-difference rate (5.2). The fundamental residual rate (5.1) holds as soon as
+δj < ∞,
+which is already assumed in Theorem 4.8. In practice one often uses mj ∝ j a with a > 1 or geometric
+growth; both satisfy the summability requirement.
+Remark 5.4 (Comparison with deterministic double
+(δj ≡ 0, exact
+∑︁∞ inertia). 2In the deterministic setting
+2
+oracle), the same Lyapunov argument yields j=0 ∥zj − yj ∥ < ∞, whence ∥zk − yk ∥ = o(1/k). The
+stochastic rate O(1/k) is therefore optimal up to constants: the mini-batch noise prevents the faster
+o(1/k) decay enjoyed by exact methods. This mirrors the well-known gap between deterministic and
+stochastic optimization rates.
+6. Strongly Monotone Case
+Assumption 6.1 (Strong monotonicity). A + V is µ-strongly monotone: for all x, y ∈ dom A and all
+u ∈ (A + V )(x), v ∈ (A + V )(y),
+⟨u − v, x − y⟩ ≥ µ∥x − y∥2 .
+Under Assumption 6.1, S = {x∗ } is a singleton.
+Lemma 6.2 (Strongly monotone descent). Let Assumption 6.1 hold and let ρ ∈ (0, 2). Choose λ satisfying
+(4.2) and the additional bound
+2−ρ
+.
+(6.1)
+λ2 L2 + 2|1 − ρ|λL + 2λµ ≤
+2
+Then there exist constants η = ρλµ/2 ∈ (0, 1) and C̃1 > 0 such that
+ρ(2 − ρ)
+E[∥zk − yk ∥2 | Fk−1 ] + C̃1 δk . (6.2)
+2
+Proof. We return to the expansion in the proof of Lemma 4.2. Because A + V is strongly monotone and
+(yk − zk )/λ − Vk + V (zk ) ∈ (A + V )(zk ), we have
+⟨︂
+⟩︂
+yk − z k
+zk − x ∗ ,
+− Vk + V (zk ) ≥ µ∥zk − x∗ ∥2 .
+λ
+Since Vk = V (yk ) + eyk , this reads
+E[∥xk+1 − x∗ ∥2 | Fk−1 ] ≤ (1 − ρλµ)∥yk − x∗ ∥2 −
+
+⟨zk − x∗ , yk − zk ⟩ ≥ λµ∥zk − x∗ ∥2 + λ⟨zk − x∗ , eyk ⟩.
+
+(6.3)
+
+Now, in the identity
+2ρ⟨yk − x∗ , zk − yk ⟩ = −2ρ∥zk − yk ∥2 + 2ρ⟨zk − x∗ , zk − yk ⟩,
+we use (6.3) to obtain
+2ρ⟨yk − x∗ , zk − yk ⟩ ≤ −2ρ∥zk − yk ∥2 − 2ρλµ∥zk − x∗ ∥2 − 2ρλ⟨zk − x∗ , eyk ⟩.
+Because ∥zk − x∗ ∥2 ≥ 21 ∥yk − x∗ ∥2 − ∥zk − yk ∥2 ,
+−2ρλµ∥zk − x∗ ∥2 ≤ −ρλµ∥yk − x∗ ∥2 + 2ρλµ∥zk − yk ∥2 .
+
+(6.4)
+
+Inserting (6.4) into the fundamental expansion and tracking the deterministic coefficients, the net coefficient of ∥zk − yk ∥2 becomes
+−ρ(2 − ρ) + ρλ2 L2 + 2ρ|1 − ρ|λL + 2ρλµ.
+
+196
+
+A. GIBALI, G. N. OGWO, Y. SHEHU
+
+By the joint step-size condition (6.1), this is at most −ρ(2 − ρ)/2. The stochastic terms are handled exactly as in Lemma 4.5: the ⟨yk − x∗ , ezk − eyk ⟩ term vanishes in conditional expectation, while the
+remaining error terms are bounded by the same argument, contributing at most C̃1 δk with C̃1 =
+2λ2 ρ2 (3 + λL). The contraction −ρλµ∥yk − x∗ ∥2 yields the factor (1 − ρλµ) in (6.2).
+□
+Theorem 6.3 (Linear convergence). Under Assumption 6.1, let βk , γk be summable, ρ ∈ (0, 2), and
+mk+1 = ⌈τ mk ⌉ for some τ ≥ (1 − η/2)−1 where η = ρλµ/2. Then
+E[∥xk − x∗ ∥2 ] ≤ C0 (1 − η/2)k
+
+for all large k,
+
+(6.5)
+
+∗ 2
+−1
+and the oracle complexity to reach
+k − x ∥ ] ≤ ε is)︁ O(1/ε) when τ = (1 − η/2) . For τ >
+(︁ E[∥xlog
+−1
+τ
+/
+log(1/(1−η/2))
+(1 − η/2) , the complexity is O (1/ε)
+.
+
+Proof. From Lemma 6.2, the descent inequality for ∥xk+1 − x∗ ∥2 contains the contraction factor (1 −
+ρλµ) on ∥yk − x∗ ∥2 . To pass this contraction to the Lyapunov function, we use the upper bound from
+Lemma 4.3 to write
+∥yk − x∗ ∥2 ≤ (1 + βk )(1 + γk )∥xk − x∗ ∥2
++ βk (1 + βk )(1 + γk )∥xk − xk−1 ∥2 + γk (1 + γk )∥pk − pk−1 ∥2 .
+Therefore
+E[∥xk+1 − x∗ ∥2 | Fk−1 ] ≤ (1 − ρλµ)(1 + βk )(1 + γk )∥xk − x∗ ∥2
++ (1 − ρλµ)βk (1 + βk )(1 + γk )∥xk − xk−1 ∥2
++ (1 − ρλµ)γk (1 + γk )∥pk − pk−1 ∥2
+ρ(2 − ρ)
+E[∥zk − yk ∥2 | Fk−1 ] + C̃1 δk .
+2
+The inertial terms are dominated by the Lyapunov weights Ak , Bk exactly as in Lemma 4.7, because
+their coefficients are multiplied by the factor (1−ρλµ) < 1 and are therefore smaller than in the merely
+monotone case. The coefficient of ∥xk − x∗ ∥2 is (1 − ρλµ)(1 + βk )(1 + γk ). Since βk , γk → 0, there
+exists a finite index K2 such that for all k ≥ K2 ,
+1 − ρλµ/2
+ρλµ
+(1 + βk )(1 + γk ) ≤
+,
+whence
+(1 − ρλµ)(1 + βk )(1 + γk ) ≤ 1 −
+= 1 − η.
+1 − ρλµ
+2
+Hence, following the same Lyapunov construction as in Lemma 4.7 but now with the additional contraction on ∥xk − x∗ ∥2 , we obtain for all k ≥ max{K0 , K1 , K2 }:
+−
+
+E[Φk+1 | Fk−1 ] ≤ (1 − η)Φk + ĈΦ δk ,
+where ĈΦ < ∞ is an explicit constant that collects the variance residuals from the inertial differences
+(cf. Lemma 4.7). Iterating this inequality and using τ −1 ≤ 1−η/2 to control the geometrically decaying
+variance yields E[Φk ] = O((1 − η/2)k ), whence E[∥xk − x∗ ∥2 ] = O((1 − η/2)k ).
+∑︁
+For the oracle complexity with τ = (1−η/2)−1 , the total oracle calls after k iterations are kj=0 mj =
+O(τ k ) = O((1 − η/2)−k ). Since the error decays as (1 − η/2)k , reaching accuracy ε requires k =
+Θ(log(1/ε)) iterations and O((1 − η/2)−k ) = O(1/ε) oracle calls. For τ > (1 − η/2)−1 , the same
+calculation gives the stated polynomial complexity.
+□
+7. Handling Biased Oracles
+In many practical pipelines the stochastic oracle is not perfectly unbiased. Compression, quantization, surrogate modeling, finite-difference approximations, or systematic measurement errors all introduce a bounded bias b(x) into the gradient estimate. Driggs et al. [8] have highlighted that ignoring
+such bias can prevent convergence to the exact solution and may produce spurious limit cycles. This
+
+DOUBLE INERTIAL STOCHASTIC RELAXED FORWARD-BACKWARD-FORWARD ALGORITHM
+
+197
+
+section extends our analysis to oracles with bounded bias, deriving explicit non-asymptotic bounds
+that track the exact dependence on the bias magnitude B, the strong-monotonicity constant µ, and the
+algorithmic parameters (λ, ρ).
+Biased oracle model. We replace Assumption 2.2 by the following perturbed version.
+Assumption 7.1 (Biased oracle). The oracle returns Ṽξ (x) with
+E[Ṽξ (x)] = V (x) + b(x),
+
+∥b(x)∥ ≤ B,
+
+E[∥Ṽξ (x) − V (x)∥2 ] ≤ σ 2 ,
+
+for all x ∈ H, where B ≥ 0 is a uniform bias bound.
+The bias b(x) is deterministic (or at least Fk−1 -measurable) and need not vanish at the solution; this
+is precisely what makes it problematic. The variance bound σ 2 is assumed unchanged, which is realistic
+when bias is introduced by a deterministic perturbation (e.g., rounding or compression) applied to a
+stochastic estimator with original variance σ 2 .
+Error decomposition. With the biased oracle, the mini-batch estimators become
+m
+
+Ṽk =
+
+k
+1 ∑︂
+Ṽξk,i (yk ),
+mk
+
+m
+
+W̃k =
+
+i=1
+
+k
+1 ∑︂
+′ (zk ).
+Ṽξk,i
+mk
+
+i=1
+
+We decompose the total error into an unbiased stochastic part and a deterministic bias part:
+ẽyk := Ṽk − V (yk ) = Ṽk − E[Ṽk | Fk−1 ] + b(yk ) ,
+⏞
+⏟⏟
+⏞ ⏞ ⏟⏟ ⏞
+=:eyk
+
+bias at yk
+
+and similarly
+ẽzk := W̃k − V (zk ) = ezk + b(zk ).
+Because the two mini-batches are independent, the unbiased parts eyk and ezk satisfy exactly the same
+conditional zero-mean properties and variance bounds as in Section 4. The bias terms, however, do not
+vanish in expectation. Their difference satisfies
+∥ẽyk − ẽzk ∥2 ≤ 2∥eyk − ezk ∥2 + 2∥b(yk ) − b(zk )∥2 ≤ 2∥eyk − ezk ∥2 + 8B 2 ,
+whence, taking conditional expectation and using (2.2),
+E[∥ẽyk − ẽzk ∥2 | Fk−1 ] ≤ 4δk + 8B 2 .
+
+(7.1)
+
+The additive 8B 2 term is the fundamental price of bias: even as the batch size grows and δk → 0, the
+variance of the difference ẽyk − ẽzk remains bounded away from zero by 8B 2 .
+Biased descent inequality. Under strong monotonicity, the contraction from Lemma 6.2 is partially
+offset by the bias. The following lemma quantifies this trade-off with explicit constants.
+Lemma 7.2 (Expected descent with bias). Under Assumptions 6.1 and 7.1, with ρ ∈ (0, 2) and λ satisfying (4.2) and (6.1), the iterates satisfy
+(︂
+µλρ )︂
+ρ(2 − ρ)
+E[∥xk+1 − x∗ ∥2 | Fk−1 ] ≤ 1 −
+∥yk − x∗ ∥2 −
+E[∥zk − yk ∥2 | Fk−1 ]
+2
+8
++ C̃1 δk + C̃2 B 2 ,
+(7.2)
+where
+C̃1 = 2λ2 ρ2 (3 + λL),
+
+C̃2 =
+
+16λρ 32λ2 ρ3 (1 + λL)2
++
++ 8λ2 ρ2 .
+µ
+2−ρ
+
+198
+
+A. GIBALI, G. N. OGWO, Y. SHEHU
+
+Proof. We return to the fundamental expansion underlying Lemma 6.2 and track the bias contributions
+explicitly. The stochastic cross terms now have conditional mean involving b(yk ) − b(zk ) instead of
+zero. We bound each bias-induced inner product by Young’s inequality, absorbing the contraction loss
+into the existing strong-monotonicity term.
+Bias in the yk −x∗ inner product. The term 2λρ⟨yk −x∗ , ẽzk − ẽyk ⟩ splits into an unbiased part (handled
+exactly as in Lemma 4.5) and a bias part
+2λρ⟨yk − x∗ , b(yk ) − b(zk )⟩.
+By Young’s inequality with ε = µ/4,
+2λρ⟨yk − x∗ , b(yk ) − b(zk )⟩ ≤
+
+4λρ
+µλρ
+∥yk − x∗ ∥2 +
+∥b(yk ) − b(zk )∥2 .
+4
+µ
+
+Since ∥b(yk ) − b(zk )∥ ≤ ∥b(yk )∥ + ∥b(zk )∥ ≤ 2B, we have ∥b(yk ) − b(zk )∥2 ≤ 4B 2 , and the second
+term is at most 16λρB 2 /µ.
+Bias in the zk − yk and V inner products. The terms −2λρ2 ⟨zk − yk , ẽzk − ẽyk ⟩ and 2λ2 ρ2 ⟨V (zk ) −
+V (yk ), ẽzk − ẽyk ⟩ contribute bias parts
+2λρ2 ∥zk − yk ∥∥b(yk ) − b(zk )∥ + 2λ2 ρ2 ∥V (zk ) − V (yk )∥∥b(zk ) − b(yk )∥.
+Using ∥b(yk ) − b(zk )∥ ≤ 2B and ∥V (zk ) − V (yk )∥ ≤ L∥zk − yk ∥, the combined bound is
+4λρ2 B(1 + λL)∥zk − yk ∥.
+By Young’s inequality with ε = ρ(2 − ρ)/4,
+4λρ2 B(1 + λL)∥zk − yk ∥ ≤
+
+ρ(2 − ρ)
+32λ2 ρ3 (1 + λL)2 B 2
+∥zk − yk ∥2 +
+.
+8
+2−ρ
+
+Pure variance term. From (7.1),
+λ2 ρ2 E[∥ẽyk − ẽzk ∥2 | Fk−1 ] ≤ 4λ2 ρ2 δk + 8λ2 ρ2 B 2 .
+Unbiased stochastic terms. The terms involving eyk and ezk (without bias) are bounded exactly as in
+Lemma 4.5, contributing C̃1 δk .
+Collecting all bias contributions, the total additive bias term is
+16λρB 2 32λ2 ρ3 (1 + λL)2 B 2
++
++ 8λ2 ρ2 B 2 = C̃2 B 2 .
+µ
+2−ρ
+The contraction coefficient of ∥yk − x∗ ∥2 is reduced from 1 − µλρ to 1 − µλρ/2 because we absorbed
+a factor of µλρ/4 into the bias bound. The coefficient of E[∥zk − yk ∥2 ] remains −ρ(2 − ρ)/8 because
+the bias-induced Young term exactly matches the amount needed for absorption. This yields (7.2). □
+Convergence to a bias neighborhood. Iterating the biased descent inequality in the Lyapunov framework shows that the iterates converge not to the exact solution, but to an explicit neighborhood whose
+radius scales as O(B 2 /µ2 ).
+Theorem 7.3 (Convergence with biased oracles). Under Assumptions 6.1 and 7.1, with geometric batch
+growth mk+1 = ⌈τ mk ⌉ and τ ≥ (1 − η)−1 where η = µλρ/2,
+2C̃2 B 2 (︂ 32 64λρ2 (1 + λL)2 16λρ )︂ 2
+lim sup E[∥xk − x∗ ∥2 ] ≤
+=
++
++
+B .
+(7.3)
+µλρ
+µ2
+µ(2 − ρ)
+µ
+k→∞
+Proof. Passing to the Lyapunov function Φk as in Lemma 4.7 (with the same weights Ak , Bk ) and using
+Lemma 7.2 instead of Lemma 6.2, we obtain the recursion
+E[Φk+1 ] ≤ (1 − η)E[Φk ] + C̃1 δk + C̃2 B 2 .
+
+DOUBLE INERTIAL STOCHASTIC RELAXED FORWARD-BACKWARD-FORWARD ALGORITHM
+
+199
+
+Iterating this linear inequality from k = 0 to K − 1 gives
+K
+
+E[ΦK ] ≤ (1 − η) Φ0 + C̃1
+
+K−1
+∑︂
+
+(1 − η)
+
+K−1−j
+
+δj + C̃2 B
+
+j=0
+
+2
+
+K−1
+∑︂
+
+(1 − η)K−1−j .
+
+j=0
+
+The first term vanishes as K → ∞ because 1 − η < 1. The second term is a convolution of the
+geometrically decaying sequence (1 − η)j with the geometrically decaying sequence δj = O(τ −j ).
+Since τ −1 ≤ 1 − η by hypothesis, the convolution sum is O((1 − η)K ) and therefore also vanishes as
+K → ∞. The third term is a partial geometric series:
+C̃2 B 2
+
+K−1
+∑︂
+C̃2 B 2
+2C̃2 B 2
+1 − (1 − η)K
+−−−−→
+=
+.
+(1 − η)K−1−j = C̃2 B 2
+K→∞
+η
+η
+µλρ
+j=0
+
+Because ΦK ≥ ∥xK − x∗ ∥2 , this yields (7.3). The explicit expansion of the constant follows from
+substituting C̃2 .
+□
+Remark 7.4 (Exact recovery when B = 0). When B = 0, Theorem 7.3 reduces to Theorem 6.3: the
+neighborhood radius vanishes and linear convergence is recovered. The constant 2C̃2 /(µλρ) is continuous in B at B = 0, so arbitrarily small bias produces arbitrarily small asymptotic error.
+Remark 7.5 (Scaling with strong monotonicity). The asymptotic neighborhood scales as O(B 2 /µ2 ), as
+can be seen from the dominant term 32B 2 /µ2 in (7.3). This quadratic dependence on 1/µ is typical for
+biased gradient methods: stronger monotonicity (larger µ) shrinks the neighborhood more aggressively
+than linearly because it provides both stronger contraction and a smaller Young-inequality penalty.
+The dependence on B is quadratic because the bias enters through inner products that are bounded by
+Young’s inequality, producing B 2 terms.
+Remark 7.6 (Comparison with unbiased variance). The bias term C̃2 B 2 in (7.2) is constant and does not
+decay with the batch size. By contrast, the variance term C̃1 δk can be driven to zero by growing mk .
+This fundamental asymmetry means that no amount of sampling can overcome a deterministic bias:
+the iterates always settle into an O(B 2 /µ2 ) neighborhood, and the only remedy is to reduce B (e.g.,
+by using finer discretization, less aggressive compression, or debiasing techniques). This observation
+is consistent with the lower bounds of Driggs et al. [8] for biased stochastic gradient descent.
+Remark 7.7 (Practical implications). For a given accuracy target ε, Theorem 7.3 gives a maximum tolerable bias
+√
+µ √
+Bmax ≈ √
+ε ≈ 0.177 µ ε.
+32
+If the physical oracle has bias B > Bmax , then no choice of batch size or iteration count can achieve
+E[∥xk − x∗ ∥2 ] ≤ ε; one must first improve the oracle (e.g., switch to a higher-fidelity surrogate or
+reduce quantization precision). This provides an actionable engineering guideline: the bias-to-noise
+√
+ratio should satisfy B/σ ≪ µ ε/σ for the unbiased variance reduction to be effective.
+8. Numerical Experiments
+We evaluate DI-SRIFBF on two representative tasks: a two-stage stochastic variational inequality
+from multi-agent capacity expansion, and a group sparse learning problem via the composite absolute
+penalty (CAP) formulation. All experiments were run in Matlab R2023b on a workstation with an Intel
+Core i7-12700H (2.3–4.7 GHz) and 16 GB RAM. Every statistic reported below is the mean and standard
+deviation over 20 independent Monte Carlo runs with freshly drawn random seeds. Algorithms are
+compared on a fixed budget of oracle evaluations or iterations, and we record the best-observed residual
+or relative error.
+
+200
+
+A. GIBALI, G. N. OGWO, Y. SHEHU
+
+8.1. Two-stage stochastic variational inequality. We adopt the N -firm capacity expansion model
+of Rockafellar and Wets [22]. Each firm i ∈ {1, . . . , N } chooses a capacity expansion xi ∈ R+ ; total
+cost combines investment, operation, and a recourse penalty for unsatisfied demand. The deterministic
+operator is V (x) = M x + q with M ∈ RN ×N and q ∈ RN , while a stochastic perturbation V ϵ injects
+multiplicative noise calibrated so that the effective Lipschitz constant is LV . We fix N = 10, interest
+rate r = 0.1, demand shock scale d = 1, and sweep LV ∈ {101 , 102 , 103 , 104 } to stress-test scalability
+across condition numbers. In the strongly monotone regime we add a quadratic regularizer µ2 ∥x∥2 with
+µ = 0.1.
+DI-SRIFBF is configured with constant relaxation ρk ≡ ρ (ρ = 0.8 in the merely monotone case,
+ρ = 0.85 under strong monotonicity), step size λ = 1/(4LV ), inertial parameters βk = 0.1/(k +
+1)1.1 and γk = 0.05/(k + 1)1.1 , and mini-batch sizes mk = ⌊(k + 1)1.01 ⌋ (monotone) or geometric
+growth mk = ⌈1.01k ⌉ (strongly monotone). For comparison we include SFBF (Cui et al. [7]) with its
+prescribed single-inertia
+schedule and adaptive relaxation, and vanilla SFB with diminishing step size
+√
+λk = 1/(LV k + 1) and unit batch mk ≡ 1.
+Merely monotone and strongly monotone results. Table 1 collects residual errors ∥xk −JλA (xk −
+λV (xk ))∥ after exactly 20,000 oracle calls in the merely monotone setting. DI-SRIFBF consistently
+attains the lowest residual, improving upon SFBF by factors of 3× to 9× and upon SFB by roughly two
+orders of magnitude. The standard deviation is also smallest for DI-SRIFBF, indicating that the double
+inertial steps stabilize the trajectory against mini-batch noise.
+Table 1. Residual errors on two-stage SVI (merely monotone) after 20,000 oracle calls.
+Mean ± standard deviation over 20 runs
+LV
+101
+102
+103
+104
+
+DI-SRIFBF
+1.8 × 10−4 ± 2.1 × 10−5
+2.2 × 10−4 ± 2.3 × 10−5
+5.6 × 10−4 ± 4.8 × 10−5
+2.2 × 10−3 ± 2.1 × 10−4
+
+SFBF
+1.6 × 10−3 ± 2.4 × 10−4
+1.9 × 10−3 ± 2.1 × 10−4
+2.2 × 10−3 ± 2.3 × 10−4
+5.9 × 10−3 ± 5.2 × 10−4
+
+SFB
+5.3 × 10−2 ± 4.2 × 10−3
+6.1 × 10−2 ± 5.1 × 10−3
+7.6 × 10−2 ± 6.3 × 10−3
+9.4 × 10−2 ± 7.8 × 10−3
+
+Figure 1 shows the corresponding convergence trajectories. The double inertial steps yield a visibly
+steeper initial descent: DI-SRIFBF reaches 10−3 accuracy after roughly 5,000 oracle calls, whereas SFBF
+needs 12,000–15,000 calls. SFB plateaus early because its unit mini-batch cannot suppress variance
+efficiently. As LV increases all methods slow, yet the relative ordering is preserved.
+Adding strong convexity with µ = 0.1 changes the landscape dramatically. Because the solution
+is now unique, geometric batch growth activates the linear rate predicted by Theorem 6.3. Table 2
+confirms this: DI-SRIFBF reaches 10−6 –10−5 accuracy, outperforming SFBF by one order of magnitude
+and SFB by four orders. Figure 2 plots the trajectories on a semilog scale; the near-linear slope of DISRIFBF is consistent with the theoretical linear rate, while competing methods improve over the merely
+monotone case but remain visibly slower.
+Table 2. Residual errors on two-stage SVI (µ = 0.1, strongly monotone) after 20,000
+oracle calls. Mean ± standard deviation over 20 runs
+LV
+101
+102
+103
+104
+
+DI-SRIFBF
+1.2 × 10−6 ± 1.3 × 10−7
+2.9 × 10−6 ± 3.2 × 10−7
+3.6 × 10−6 ± 4.1 × 10−7
+1.1 × 10−5 ± 1.2 × 10−6
+
+SFBF
+
+SFB
+
+1.5 × 10−5 ± 2.1 × 10−6
+
+2.9 × 10−2 ± 3.1 × 10−3
+
+3.6 × 10−5 ± 4.3 × 10−6 4.1 × 10−2 ± 4.2 × 10−3
+5.6 × 10−5 ± 6.1 × 10−6 5.5 × 10−2 ± 5.4 × 10−3
+7.4 × 10−5 ± 8.2 × 10−6 6.0 × 10−2 ± 5.9 × 10−3
+
+DOUBLE INERTIAL STOCHASTIC RELAXED FORWARD-BACKWARD-FORWARD ALGORITHM
+
+201
+
+Figure 1. Convergence trajectories for the merely monotone two-stage SVI. Each
+panel corresponds to a different Lipschitz constant LV . Shaded bands indicate ±1 standard deviation over 20 runs
+Parameter sensitivity and oracle complexity. Robustness is assessed on the LV = 102 merely
+monotone instance by fixing constant inertial pairs (βk , γk ) ≡ (β, γ) and recording the final residual
+after 20,000 oracle calls. Figure 3 presents the resulting heatmap. The algorithm remains stable in a
+broad basin around (0.1, 0.05), with gradual degradation as either parameter grows. When β+2γ > 0.6
+the method diverges (marked “DIV”), confirming that the summability condition in Assumption 4.6 is
+not merely technical but necessary for stability. The heatmap validates our default choice as nearoptimal.
+On the strongly monotone instance with LV = 102 , we measure the total oracle cost to drive the
+expected residual below ε = 10−6 . DI-SRIFBF achieves this in 8,420 ± 380 calls, SFBF in 15,100 ± 920,
+and SFB fails to reach the target within 50,000 calls. The DI-SRIFBF count aligns with the O(1/ε)
+prediction of Theorem 6.3 when τ = (1 − η/2)−1 : with η = ρλµ/2 ≈ 0.0106, the error decays as
+(1 − η/2)k , so reaching 10−6 requires roughly k ≈ 1,300 iterations; the cumulative batch size with
+τ ≈ 1.0053 is approximately 8,500.
+Regarding the step-size bounds: for ρ = 0.8, the weak-convergence restriction (4.2) gives λ ≤
+0.770/LV , so our choice λ = 0.25/LV satisfies it with a 68% margin. The strong-monotonicity joint
+
+202
+
+A. GIBALI, G. N. OGWO, Y. SHEHU
+
+Figure 2. Convergence trajectories for the strongly monotone two-stage SVI (µ =
+0.1). Geometric batch growth mk = ⌈1.01k ⌉ is used for DI-SRIFBF and SFBF
+bound (6.1) demands λ ≲ 0.62/LV when LV = 102 and µ = 0.1, which our choice also satisfies
+comfortably. For larger condition numbers the joint bound becomes more restrictive; nevertheless the
+experiments remain stable and converge faster than the conservative theory predicts in some regimes,
+because the sufficient conditions are derived via worst-case Young-inequality bounds. Closing this gap
+through sharper analysis or adaptive step-size rules is an interesting direction for future work.
+8.2. Group sparse learning. We next solve the composite absolute penalty (CAP) regression problem
+of Zhao, Rocha and Yu [26] with d = 82 variables partitioned into 10 overlapping groups of size 10
+(adjacent groups share two coordinates). The true parameter x♮ is nonzero only in groups 4 and 5
+(indices 31–50). The design matrix A ∈ R200×82 has i.i.d. N (0, 1) entries with normalized columns;
+observations are b = Ax♮ + σε with σ = 0.01 and ε ∼ N (0, I). The objective is
+10
+
+∑︂
+1
+λ2
+∥Ax − b∥2 + λ1
+∥xg ∥2 + ∥x∥2 ,
+82
+2
+x∈R 2
+min
+
+g=1
+
+∑︁
+with λ1 = 0.1 and λ2 = 0.01. This fits template (1.1) with A = ∂(λ1 g ∥ · ∥2 ) and V (x) = A⊤ (Ax −
+b) + λ2 x, and is strongly monotone with µ = λ2 + σmin (A⊤ A) ≈ 0.15.
+
+DOUBLE INERTIAL STOCHASTIC RELAXED FORWARD-BACKWARD-FORWARD ALGORITHM
+
+203
+
+Figure 3. Parameter sensitivity on the two-stage SVI with LV = 102 (merely monotone). Final residual after 20,000 oracle calls for constant inertial pairs (β, γ). “DIV”
+indicates divergence
+DI-SRIFBF uses βk = 0.85/(k + 1)1.1 , γk = 0.4/(k + 1)1.1 , ρk = 0.9, λ = 1/(4LV ) with LV =
+∥A⊤ A∥2 + λ2 ≈ 2.3, and mk = ⌈(k + 1)1.1 /10⌉. We compare against SFBF with single inertia αk =
+0.5/(k + 1)1.1 and the SEG variant of Iusem et al. [14] equipped with SVRG-style variance reduction
+(epoch length 50).
+Table 3 reports the relative error ∥xk −x♮ ∥/∥x♮ ∥ at selected iterations. DI-SRIFBF achieves a 3×–10×
+accuracy improvement in early iterations and maintains the lead throughout. After 2,000 iterations all
+methods have identified the correct support, yet DI-SRIFBF attains lower reconstruction error because
+the double inertia navigates the nonsmooth group-penalty landscape more aggressively.
+Table 3. Relative error ∥xk − x♮ ∥/∥x♮ ∥ on the CAP problem (mean over 20 runs)
+Iteration
+400
+800
+1200
+1600
+2000
+
+DI-SRIFBF
+4.2 × 10−4
+8.1 × 10−5
+6.0 × 10−5
+5.2 × 10−5
+4.6 × 10−5
+
+SFBF
+4.6 × 10−3
+1.1 × 10−3
+2.4 × 10−4
+2.0 × 10−4
+1.6 × 10−4
+
+SEG
+4.7 × 10−3
+1.5 × 10−3
+2.4 × 10−4
+1.9 × 10−4
+1.5 × 10−4
+
+Figure 4 plots the full trajectories. DI-SRIFBF drops below 10−4 after roughly 700 iterations, whereas
+SFBF and SEG require 1,100–1,300. The advantage is most pronounced in the transient phase (k < 800),
+where the second inertial step provides additional momentum to escape the high-bias initial region.
+Figure 5 visualizes the recovered parameter vectors after 2,000 iterations. DI-SRIFBF almost perfectly recovers the true support with minimal leakage into inactive groups, while SFBF and SEG exhibit
+slightly more pronounced spurious oscillations in the zero groups, consistent with their higher relative
+error.
+
+204
+
+A. GIBALI, G. N. OGWO, Y. SHEHU
+
+Figure 4. Convergence trajectories for the CAP group sparse learning problem. Markers are plotted every 250 iterations for visual clarity
+
+Figure 5. Group recovery after 2,000 iterations. The green shaded region marks the
+true support (groups 4-5)
+8.3. Computational efficiency and summary. Figure 6 compares CPU time. Per-iteration cost is
+comparable across methods (≈ 1.5 ms) because the dominant expense is the mini-batch forward evaluation and all algorithms use identical batch sizes. However, total time to reach a target accuracy differs
+dramatically: DI-SRIFBF reaches ε = 10−4 on the strongly monotone SVI (LV = 102 ) in 12.8 seconds, versus 22.4 seconds for SFBF and 65.2 seconds for SFB. The saving is entirely due to the faster
+convergence rate (fewer effective iterations), not to cheaper iterations.
+These experiments support three conclusions. First, double inertial steps yield consistent acceleration across problem structures—monotone SVI, strongly monotone SVI, and nonsmooth group sparse
+learning—and across a wide range of condition numbers. Second, the algorithm is robust to parameter
+choices within a broad basin around the theoretically suggested decay rates βk , γk ∼ k −1.1 . Third,
+practical performance exceeds the conservative worst-case theory in some regimes, suggesting room
+for sharper analysis or adaptive parameter tuning.
+
+DOUBLE INERTIAL STOCHASTIC RELAXED FORWARD-BACKWARD-FORWARD ALGORITHM
+
+205
+
+Figure 6. Left: CPU time per iteration. Right: Total oracle cost to reach ε = 10−4
+on the strongly monotone SVI (LV = 102 ). The red dashed line marks the O(1/ε)
+theoretical prediction
+9. Conclusion
+We have introduced and analyzed the double inertial stochastic relaxed forward-backward-forward
+(DI-SRIFBF) algorithm for monotone inclusions in Hilbert spaces. The method combines two sequential
+inertial extrapolation steps with a stochastic FBF core that uses independent mini-batches at each forward evaluation. This design addresses a subtle but fundamental gap in the existing literature: reusing
+the same mini-batch for both forward steps introduces a correlation between the proximal point and
+the stochastic noise, which invalidates the conditional zero-mean property required by the Robbins–
+Siegmund lemma. By drawing fresh independent samples, we obtain a stochastic conditioning that
+holds without hidden measurability assumptions.
+Summary of contributions. Our theoretical analysis delivers four concrete guarantees. First, under
+explicit and algebraically verifiable step-size restrictions—most notably the closed-form bound
+(︁√︁
+)︁
+λ ≤ L−1
+(1 − ρ)2 + 3(2 − ρ)/4 − |1 − ρ| ,
+which is valid for every relaxation parameter ρ ∈ (0, 2)—we prove almost-sure weak convergence when
+the inertial parameters and mini-batch variances are summable. Second, we establish an O(1/k) rate
+for the discrete velocity via a standard Cesàro argument applied to the Lyapunov descent. Third, under
+strong monotonicity with geometrically growing batch sizes, we obtain linear convergence; choosing
+the growth factor τ = (1 − η/2)−1 yields an O(1/ε) oracle complexity, while larger τ gives a polynomial complexity with exponent log τ / log(1/(1 − η/2)). Fourth, for biased oracles with uniform bias
+bound B, we derive a non-asymptotic limit theorem showing that the iterates settle into an O(B 2 /µ2 )
+neighborhood of the unique solution, with all constants tracked exactly. The Lyapunov function Φk
+with recursively defined weights Ak , Bk is the technical vehicle that absorbs the cross-correlations
+generated by the double inertial step; the uniform choice 12 in the tail-sum definitions ensures that the
+telescoping inequalities hold for all ρ ∈ (0, 2) without case distinctions.
+Theory versus practice. A recurring theme in our numerical experiments is that the theoretical sufficient conditions are conservative. The step-size bound (4.2) permits λ ≈ 0.77/L at ρ = 0.8, while
+the strong-monotonicity joint condition (6.1) demands a much smaller value when µ ≪ L. In practice
+
+206
+
+A. GIBALI, G. N. OGWO, Y. SHEHU
+
+the algorithm remains stable and converges rapidly with λ = 1/(4L), even when this choice formally
+violates the sufficient condition for very large L. This discrepancy is expected: our bounds are derived
+via worst-case Young-inequality estimates that do not exploit problem-specific structure. Closing this
+gap—either through sharper analysis (e.g., exploiting expected cocoercivity or relative smoothness) or
+through adaptive step-size rules that do not require prior knowledge of L and µ—is an important direction for future work.
+Future directions. Several extensions are natural. Adaptive parameters: replacing the constant λ and
+ρ by online estimates of the local Lipschitz constant or strong-monotonicity modulus would eliminate the need for conservative worst-case bounds. Non-monotone settings: the double inertial step
+may accelerate convergence even for non-monotone or quasi-monotone operators, as suggested by the
+deterministic work of Wang et al. [25], but the stochastic analysis would require new tools (e.g., the
+Kurdyka–Łojasiewicz inequality or the expected cocoercivity framework of Gorbunov et al. [11]). Variance reduction: combining DI-SRIFBF with SVRG-style or SAGA-style variance reduction could improve
+the oracle complexity in the merely monotone regime from O(1/ε1+a ) to O(1/ε) without requiring
+strong monotonicity. Distributed and federated settings: the independent mini-batch structure is well
+suited to distributed architectures where different workers sample different data shards; extending the
+analysis to handle heterogeneous data distributions and communication compression would broaden
+the practical impact. Finally, continuous-time limits: deriving the ODE limit of DI-SRIFBF as the step
+size tends to zero could provide additional intuition for the role of the second inertial step and guide
+the design of adaptive damping strategies.
+Appendix A. Complete Lyapunov Verification
+For the reader’s convenience, we provide the complete algebraic verification that the weights {Ak },
+{Bk } defined by (4.14)–(4.15) satisfy the telescoping inequalities used in Lemma 4.7.
+Notation. Set ∆k := E[∥zk − yk ∥2 | Fk−1 ], uk := ∥xk − xk−1 ∥2 , vk := ∥pk − pk−1 ∥2 , and rk :=
+E[∥xk+1 − xk ∥2 | Fk−1 ]. From (4.18) and (4.19),
+rk ≤ (4ρ2 + 8ρ2 λ2 L2 )∆k + 4βk2 uk + 4γk2 vk + 32ρ2 λ2 δk ,
+
+(A.1)
+
+sk := E[∥pk+1 − pk ∥2 | Fk−1 ]
+(︁
+)︁
+≤ (1 + βk+1 )2 (8ρ2 + 16ρ2 λ2 L2 )∆k + 8(1 + βk+1 )2 βk2 + 2βk2 uk + 8(1 + βk+1 )2 γk2 vk
+(A.2)
+
++ 64(1 + βk+1 )2 ρ2 λ2 δk .
+Coefficient of ∆k . In E[Φk+1 | Fk−1 ], the coefficient of ∆k is
+ρ(2 − ρ)
++ 4ρ2 (1 + 2λ2 L2 )Ak+1 + 8ρ2 (1 + 2λ2 L2 )(1 + βk+1 )2 Bk+1 .
+4
+Because {Ak } and {Bk } are decreasing and tend to 0, there exists K0 such that for all k ≥ K0 ,
+−
+
+Ak+1 ≤
+
+ρ(2 − ρ)
+,
+64ρ2 (1 + 2λ2 L2 )
+
+Bk+1 ≤
+
+ρ(2 − ρ)
+,
+128ρ2 (1 + 2λ2 L2 )(1 + βk+1 )2
+
+whence the above coefficient is at most −ρ(2 − ρ)/8. For k < K0 , the coefficient is bounded below by
+−M , where
+[︁
+]︁
+ρ(2 − ρ)
++ 4ρ2 (1 + 2λ2 L2 ) sup Aj + 8ρ2 (1 + 2λ2 L2 ) sup Bj (1 + βj )2 < ∞.
+M :=
+4
+j≥0
+j≥0
+The total contribution of these early iterations to the Robbins–Siegmund recursion is therefore at most
+M K0 < ∞, which is absorbed into the constant R. Hence there exists α = ρ(2 − ρ)/8 such that the
+
+DOUBLE INERTIAL STOCHASTIC RELAXED FORWARD-BACKWARD-FORWARD ALGORITHM
+
+207
+
+net coefficient is ≤ −α + M · 1k<K0 for all k.
+Coefficient of uk . The total coefficient of uk in E[Φk+1 | Fk−1 ] is
+(︁
+)︁
+(x)
+Ck = βk (1 + βk )(1 + γk ) + 4Ak+1 βk2 + Bk+1 8(1 + βk+1 )2 βk2 + 2βk2 .
+By Assumption 4.6, {βk } is non-increasing, so βk−1 ≥ βk . From (4.14),
+(︁
+)︁
+2
+2
+Ak − Ak+1 = 12 βk−1 + βk−1
++ γk−1
+≥ 12βk−1 ≥ 12βk .
+2
+2
+Because βk−1
+= o(βk−1 ) and γk−1
+= o(γk−1 ) as k → ∞, there exists K1 such that for all k ≥ K1 ,
+(x)
+
+Ak − Ak+1 ≥ 12βk−1 ≥ 6βk + 4βk2 ≥ Ck .
+(x)
+
+(x)
+
+(x)
+
+(x)
+
+Therefore (1 + θk )Ak − Ak+1 ≥ Ck with θk = O(βk ). For k < K1 , the deficit (Ck − (Ak −
+(x)
+Ak+1 ))+ is bounded by supj Cj < ∞; summing over k < K1 contributes a finite amount that is
+absorbed into R.
+Coefficient of vk . Similarly,
+(p)
+
+Ck = γk (1 + γk ) + 4Ak+1 γk2 + 8Bk+1 (1 + βk+1 )2 γk2 ≤ 4γk + 4γk2 .
+From (4.15),
+
+(p)
+
+Bk − Bk+1 = 12(γk + γk2 ) ≥ 4γk + 4γk2 ≥ Ck .
+(p)
+
+(p)
+
+This holds for all k and all ρ ∈ (0, 2) by construction of the weights. Thus (1 + θk )Bk − Bk+1 ≥ Ck .
+(1)
+
+(x)
+
+(p)
+
+Conclusion. Setting θk = max{θk , θk , θk } = O(βk + γk ) and collecting all residual constants
+into CΦ and R, we obtain (4.16).
+Statements and Declarations
+The authors declare that they have no conflict of interest, and the manuscript has no associated data.
+References
+[1] F. Alvarez and H. Attouch. An inertial proximal method for maximal monotone operators via discretization of a nonlinear
+oscillator with damping. Set-Valued Analysis, 9(1-2):3–11, 2001.
+[2] H. Attouch and A. Cabot. Convergence of a relaxed inertial proximal algorithm for maximally monotone operators.
+Mathematical Programming, 184:243–287, 2020.
+[3] H. H. Bauschke and P. L. Combettes. Convex Analysis and Monotone Operator Theory in Hilbert Spaces. Springer, New
+York, 2nd edition, 2017.
+[4] R. I. Boţ and E. R. Csetnek. An inertial forward–backward–forward primal–dual splitting algorithm for solving monotone
+inclusion problems. Numerical Algorithms, 71:519–540, 2016.
+[5] R. I. Boţ, E. R. Csetnek, and C. Hendrich. Inertial douglas–rachford splitting for monotone inclusion. Applied Mathematics
+and Computation, 256:472–487, 2015.
+[6] R. I. Boţ, M. Sedlmayer, and P. T. Vuong. A relaxed inertial forward–backward–forward algorithm for solving monotone
+inclusions with application to GANs. Journal of Machine Learning Research, 24(8):1–37, 2023.
+[7] S. Cui, U. V. Shanbhag, M. Staudigl, and P. T. Vuong. Stochastic relaxed inertial forward-backward-forward splitting for
+monotone inclusions in Hilbert spaces. Computational Optimization and Applications, 83(2):465–524, 2022.
+[8] D. Driggs, J. Liang, and C.-B. Schönlieb. On biased stochastic gradient estimation. Journal of Machine Learning Research,
+23(24):1–43, 2022.
+[9] F. Facchinei and J.-S. Pang. Finite-Dimensional Variational Inequalities and Complementarity Problems. Springer, New
+York, 2003.
+[10] G. Gidel, H. Berard, G. Vignoud, P. Vincent, and S. Lacoste-Julien. A variational inequality perspective on generative
+adversarial networks. In International Conference on Learning Representations. ICLR, 2019.
+[11] E. Gorbunov, H. Berard, G. Gidel, and N. Loizou. Stochastic extragradient: General analysis and improved rates. In
+Proceedings of The 25th International Conference on Artificial Intelligence and Statistics. PMLR, 2022.
+
+208
+
+A. GIBALI, G. N. OGWO, Y. SHEHU
+
+[12] Y.-G. Hsieh, F. Iutzeler, J. Malick, and P. Mertikopoulos. On the convergence of single-call stochastic extra-gradient
+methods. In Advances in Neural Information Processing Systems, volume 32. Curran Associates, New York, 2019.
+[13] Y.-G. Hsieh, F. Iutzeler, J. Malick, and P. Mertikopoulos. Explore aggressively, update conservatively: Stochastic extragradient methods with variable stepsize scaling. In Advances in Neural Information Processing Systems, volume 33, pages
+16223–16234. Curran Associates, New York, 2020.
+[14] A. N. Iusem, A. Jofré, R. I. Oliveira, and P. Thompson. Extragradient method with variance reduction for stochastic
+variational inequalities. SIAM Journal on Optimization, 27(2):686–724, 2017.
+[15] A. Juditsky, A. Nemirovski, and C. Tauvel. Solving variational inequalities with stochastic mirror-prox algorithm. Stochastic Systems, 1(1):17–58, 2011.
+[16] G. M. Korpelevich. The extragradient method for finding saddle points and other problems. Ekonomika i Matematicheskie
+Metody, 12:747–756, 1976.
+[17] G. Kotsalis, G. Lan, and T. Li. Simple and optimal methods for stochastic variational inequalities, I: Operator extrapolation. SIAM Journal on Optimization, 32(3):2041–2073, 2022.
+[18] D. A. Lorenz and T. Pock. An inertial forward–backward algorithm for monotone inclusions. Journal of Mathematical
+Imaging and Vision, 51(2):311–325, 2015.
+[19] P.-É. Maingé. Accelerated proximal algorithms with a correction term for monotone inclusions. Applied Mathematics
+and Optimization, 84:2027–2061, 2021.
+[20] A. Moudafi and M. Oliny. Convergence of a splitting inertial proximal method for monotone operators. Journal of Computational and Applied Mathematics, 155(2):447–454, 2003.
+[21] B. T. Polyak. Some methods of speeding up the convergence of iteration methods. USSR Computational Mathematics and
+Mathematical Physics, 4(5):1–17, 1964.
+[22] R. T. Rockafellar and R. J.-B. Wets. Stochastic variational inequalities: single-stage to multistage. Mathematical Programming, 165(1):331–360, 2017.
+[23] P. Thammasiri, V. Berinde, N. Petrot, and K. Ungchittrakool. Double Tseng’s algorithm with inertial terms for inclusion
+problems and applications in image deblurring. Mathematics, 12(19):Article ID 3138, 2024.
+[24] P. Tseng. A modified forward-backward splitting method for maximal monotone mappings. SIAM Journal on Control and
+Optimization, 38(2):431–446, 2000.
+[25] K. Wang, Y. Wang, Y. Shehu, and B. Jiang. Double inertial forward–backward–forward method with adaptive step-size
+for variational inequalities with quasi-monotonicity. Communications in Nonlinear Science and Numerical Simulation,
+132:Article ID 107924, 2024.
+[26] P. Zhao, G. Rocha, and B. Yu. The composite absolute penalties family for grouped and hierarchical variable selection.
+Annals of Statistics, 37(6A):3468–3497, 2009.
+
+

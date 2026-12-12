@@ -1,0 +1,2519 @@
+Towards Weaker Variance Assumptions for Stochastic Optimization
+Ahmet Alacaoglu∗
+
+Yura Malitsky†
+
+Stephen J. Wright‡
+
+arXiv:2504.09951v3 [math.OC] 26 Sep 2026
+
+Abstract
+We revisit a classical assumption for analyzing stochastic gradient algorithms where the squared norm
+of the stochastic subgradient (or the variance for smooth problems) is allowed to grow as fast as the
+squared norm of the variable. We contextualize this assumption in view of its inception in the 1960s, its
+seemingly independent appearance in the recent literature, its relationship to weakest-known variance
+assumptions for analyzing stochastic gradient algorithms, and its relevance in deterministic problems
+for non-Lipschitz nonsmooth convex optimization. We extend a connection recently made between this
+assumption and the Halpern iteration. For convex nonsmooth, and potentially stochastic, optimization, we
+analyze horizon-free, anytime algorithms with last-iterate rates. For problems beyond simple constrained
+optimization, such as convex problems with functional constraints or regularized convex-concave min-max
+problems, we obtain rates for optimality measures that do not require boundedness of the feasible set.
+
+1
+
+Introduction
+
+We consider the prototypical problem
+min f (x),
+
+x∈X
+
+(1.1)
+
+where X ⊆ Rd is convex and closed and f : Rd → R is convex but not necessarily smooth. For stochastic
+gradient descent (SGD) and related methods, it is commonly assumed that we have access to an unbiased
+e , that is,
+oracle ∇f
+E[ e
+∇f (x)] ∈ ∂f (x).
+(1.2)
+∇f (xk ) is used to construct a step from xk
+Typically, at iteration k of these stochastic methods, the quantity e
+to xk+1 . Many works have proved convergence results for the resulting iterative process, starting with Robbins
+e to satisfy certain
+and Monro [1951] and continuing to the present day. Most of these works require ∇f
+additional properties having to do with its variance. Several such assumptions, despite being ubiquitous, are
+unsatisfactory as they exclude fundamental problems in data science — including but not limited to least
+squares, basis pursuit, and quadratic programming — and certain obvious choices of oracle. In this paper, we
+sketch the history of these assumptions and explore the relationships between them. Focusing on the weakest
+(that is, least restrictive) of these assumptions to our knowledge, we build on a recently proposed conjunction
+with the Halpern iteration to derive stronger convergence results, including results concerning the last iterate
+in the sequence as well as optimality measures that do not require boundedness of the feasible set with
+algorithmic parameters independent of a fixed horizon. We consider contexts that range from constrained
+minimization to functionally constrained minimization and min-max problems.
+In the remainder of this introductory section, we focus mainly on the unconstrained case X = Rd . The
+constrained problem in (1.1) with X ̸= Rd is the focus of Section 3, where we describe convergence results for
+the objective suboptimality measure f (xout ) − f (x⋆ ) (where x⋆ is the minimizer of f ), where xout is either
+the weighted-average of the iterates or the last iterate, under variance assumptions on the stochastic gradient
+oracle that are weaker than those conventionally used. In Section 4, we consider the constrained optimization
+problem (in which X of (1.1) is defined by a finite set of algebraic inequalities) and the min-max (saddle-point)
+problem. The Blum-Gladyshev condition we discuss below ((BG) and (BG-0)) plays an important role in our
+∗ Department of Mathematics, University of British Columbia. alacaoglu@math.ubc.ca
+† Faculty of Mathematics, University of Vienna. yurii.malitskyi@univie.ac.at
+
+‡ Department of Computer Sciences, University of Wisconsin–Madison. swright@cs.wisc.edu
+
+1
+
+analyses of these cases too, allowing us to derive convergence rates for certain measures of optimality that do
+not require boundedness of the feasible set. We focus on the latter problems because unbounded feasible sets
+are common for these cases, see Section 4 for details.
+e is the so-called bounded
+A Tale of Two Assumptions. A standard assumption on the oracle ∇f
+stochastic subgradient assumption, which states that there exists G < ∞ such that
+E∥ e
+∇f (x)∥2 ≤ G2 .
+
+(1.3)
+
+When f is smooth, (1.3) is commonly relaxed to the bounded-variance assumption, requiring
+e (x) − ∇f (x)∥2 ≤ G2 ,
+E∥∇f
+
+(1.4)
+
+for G < ∞. For simplicity, we focus on the former, but our discussions apply equally to the latter.
+A slightly weaker variant of (1.3) was used in the foundational reference for SGD — Robbins and Monro
+[1951, Eq. (4)] — for the purpose of asymptotic analysis. (Our variant (1.3) leads to a simpler discussion.)
+Not long after the publication of Robbins and Monro [1951], a weaker assumption appeared in the works of
+Blum [1954, Eq. A] and Gladyshev [1965, Theorem 1, condition 2)], namely,
+e (x)∥2 ≤ B̄ 2 ∥x∥2 + Ḡ2 ,
+E∥∇f
+
+(BG)
+
+with finite B̄ and Ḡ. Again, the purpose of the assumption was to facilitate the analysis of the asymptotic
+behavior of SGD. (Note that Blum [1954] also requires the bounded-variance assumption (1.4).) To emphasize
+its origins, we refer to (BG) as the Blum-Gladyshev (BG) assumption. Even though the works we cited
+constitute the earliest appearance of (BG) to our knowledge, a similar assumption in the context of subgradient
+methods also appeared in the work of Cohen and Zhu [1983].
+More recently, the assumption (BG) has been used or mentioned in a number of works, including [Wang
+and Bertsekas, 2016, Assumption 1], [Cui and Shanbhag, 2021, Assumption 4], [Domke et al., 2023, Asi and
+Duchi, 2019, Jacobsen and Cutkosky, 2023, Telgarsky, 2022]. Interestingly, Wang and Bertsekas [2016] and
+Cui and Shanbhag [2021] use the weaker assumption (BG) for purposes of asymptotic analysis, but then
+make an additional assumption on compactness of the feasible set X to obtain convergence rates; see [Cui
+and Shanbhag, 2021, Theorem 2], [Wang and Bertsekas, 2016, Theorem 2]. Our starting point and motivation
+for this paper was the appearance of this assumption in a recent work of Neu and Okolo [2024], discussed
+further below.
+A third assumption. As discussed above, the classical literature on SGD focused on asymptotic
+convergence guarantees [Robbins and Monro, 1951, Blum, 1954, Gladyshev, 1965, Robbins and Siegmund,
+1971]. The past two decades have seen a surge of interest in nonasymptotic analyses of SGD and related
+methods that make use of the assumption (1.3) for non-strongly convex optimization; Nemirovski and Yudin
+[1983], Nemirovski et al. [2009] are representative examples. There has long been a recognition that (1.3)
+is overly restrictive: It does not even hold for linear least squares regression (for which, by contrast, (BG)
+is natural). The review article by Bottou et al. [2018] popularized the following generalization of (1.3), for
+smooth f :
+E∥ e
+∇f (x)∥2 ≤ c2 + b2 ∥∇f (x)∥2
+(see also [Bertsekas and Tsitsiklis, 2000, Eq. (1.6)]). A further relaxation is
+E∥ e
+∇f (x)∥2 ≤ c2 + b2 ∥∇f (x)∥2 + a2 (f (x) − f (x⋆ )),
+
+(ABC)
+
+which is the so-called ABC condition considered in [Khaled and Richtárik, 2023, Assumption 2] for nonconvex
+problems and originally appeared in Polyak and Tsypkin [1973]. A variant of this assumption with b ≡ 0 is
+utilized for convex problems in Gorbunov et al. [2020], Khaled et al. [2023], Ilandarideva et al. [2023] and for
+nonsmooth problems in Grimmer [2019].
+We show that the classical assumption (BG) is more general in the sense that it is implied by (ABC).
+This claim follows from smoothness of f in the unconstrained case, since we have
+f (x) − f (x⋆ ) ≤
+
+L
+∥x − x⋆ ∥2
+2
+
+and
+
+2
+
+∥∇f (x)∥2 ≤ L2 ∥x − x⋆ ∥2 ,
+
+where the first inequality is the descent lemma (see, e.g., [Nesterov, 2018, Lemma 1.2.3]) applied at x and x⋆
+and the second is Lipschitzness of ∇f since ∇f (x⋆ ) = 0. (The same implication holds in the constrained case
+(1.1) or the additively composite case, which we do not discuss further, for the sake of simplicity.)
+Although the main advantage of (BG) is that it can be applied readily to constrained problems and
+min-max optimization, we describe a natural example in the unconstrained case X = Rd where (BG) holds
+but (ABC) does not.
+1
+Example 1.1. Consider the objective f (x) = 2d
+⟨x, Qx⟩ + ⟨c, x⟩, with a symmetric positive semidefinite
+d×d
+d
+matrix Q ∈ R
+and c ∈ R , and the stochastic gradient oracle
+
+e
+∇f (x) = Q:i xi + c,
+where i ∼ Unif{1, . . . , d} and Q:i denotes the i-th column of Q. Then for any x̄ such that Qx̄ = 0, we have,
+1
+on one hand, that f (x̄) − f (x⋆ ) = ⟨c, x̄ − x⋆ ⟩ − 2d
+⟨x⋆ , Qx⋆ ⟩ and ∇f (x̄) = c. On the other hand,
+d
+
+e (x̄)∥2 =
+E∥∇f
+
+1X
+∥Q:i x̄i + c∥2 .
+d i=1
+
+Hence, for any x̄ such that Qx̄ = 0, the left-hand side of (ABC) grows quadratically in x̄ and the right-hand
+side grows linearly in x̄. As a result, there cannot exist constants a, b, c for which (ABC) holds for all x. The
+condition (BG) holds trivially in this case.
+♦
+Due to the relationship described above between (BG) and (ABC), a special case of the result of Neu
+and Okolo [2024] (see also Domke et al. [2023] for an earlier reference) has, to our knowledge, the weakest
+assumptions on the variance for stochastic convex optimization problems while obtaining the optimal
+convergence rate.
+Given f (x) = Eξ∈Ξ [fe(x, ξ)], a sufficient condition often used for (ABC) with b ≡ 0 is convexity and
+smoothness of the functions x 7→ fe(x, ξ) P
+for every ξ [Garrigos and Gower, 2023]. This requirement is
+n
+reasonable in the finite-sum case: f (x) = n1 i=1 fi (x) and each fi is assumed to be convex and smooth, see
+for example [Garrigos and Gower, 2023, Lemma 4.20]. (This assumption is also used in Bach and Moulines
+[2011].) In contrast, (BG) does not require such conditions: It can be true even when individual functions
+fi are nonconvex or nonsmooth, provided that the sum is convex and satisfies (BG). This setting is often
+referred to as sum-of-nonconvex problems; see for example Allen-Zhu and Yuan [2016].
+There is another line of work, not immediately related to ours, that focuses on stochastic optimization
+with heavy-tailed noise as an alternative relaxation of the bounded-variance assumption [Gorbunov et al.,
+2023, Nguyen et al., 2023, Gurbuzbalaban et al., 2021].
+
+1.1
+
+Analyses under the Blum-Gladyshev Assumption
+
+When f is strongly convex, the analysis of SGD-type methods under the assumption (BG) simplifies
+significantly since the additional error term coming from (BG) can be canceled by making use of strong
+convexity; see a textbook result in [Wright and Recht, 2022, Section 5.4.3]. Several works focused on similar
+settings with strong convexity-type assumptions, see for example Needell et al. [2014], Bach and Moulines
+[2011], Gower et al. [2019], Gorbunov et al. [2022], Vlatakis-Gkaragkounis et al. [2024], Dieuleveut et al.
+[2020], Karandikar and Vidyasagar [2023]. We focus on merely convex cases where such assumptions do not
+hold.
+For purposes of presentation, we work with the following version of (BG) in which the reference point is
+taken to be a given initial iterate x0 (similar to Neu and Okolo [2024]):
+E∥ e
+∇f (x)∥2 ≤ B 2 ∥x − x0 ∥2 + G2 .
+
+(BG-0)
+
+No generality is lost, since (BG) and (BG-0) are equivalent for appropriate definitions of B, G, etc. Specifically,
+if (BG) holds, then (BG-0) holds with B 2 = 2B̄ 2 and G2 = Ḡ2 + 2B̄ 2 ∥x0 ∥2 , while if (BG-0) holds, then (BG)
+holds with B̄ 2 = 2B 2 and Ḡ2 = G2 + 2B 2 ∥x0 ∥2 .
+
+3
+
+Algorithmic parameters in the sequel depend onPthe constant B and not on G. The estimation of B is
+N
+feasible in many cases. For example when f (x) = N1 i=1 fi (x) where each fi convex and Li -smooth, we have
+q
+P
+N
+1
+B = 2N
+i=1 Li . See [Wright and Recht, 2022, Section 5.2.3] for calculating B for linear least squares.
+A major difficulty to analyze SGD under (BG-0) is that the terms involving ∥xk − x⋆ ∥2 no longer telescope,
+since (BG-0) brings an error term of this form. The work of Domke et al. [2023] showed how to go around
+this difficulty with a fixed horizon, but their technique does not apply when we wish to get anytime rates
+without a horizon. It is also not clear how to extend the idea in this paper (which is also used in Khaled and
+Richtárik [2023]) in more general cases such as min-max optimization. A related approach is taken in [Zhao
+et al., 2022, Lemma 5.2] for a block coordinate method, which corresponds to a finite number of component
+functions. The bound for the norm of iterates obtained in this lemma scales exponentially in B 2 /N where N
+is the number of coordinate blocks.
+A particularly relevant setting for problems without bounded variance (which we expand on Section 4) is
+the min-max optimization
+min max L(x, y),
+(1.5)
+x∈X y∈Y
+
+where X ⊆ Rd , Y ⊆ Rn are closed and convex sets and L is convex in x, and concave in y. We consider too
+the special case in which the function L in (1.5) is the Lagrangian for an algebraically constrained convex
+optimization problem
+min f (x) subject to gi (x) ≤ 0, i = 1, 2, . . . , n,
+x
+
+where x ∈ Rd and f and gi , i = 1, 2, . . . , n are convex functions from Rd to R. The paper of Neu and Okolo
+[2024] analyzes a stochastic algorithm for (1.5), making use of the assumption (BG-0) to get guarantees on
+the primal-dual gap (see Section 4). It presented a key insight that connects this classical assumption to the
+Halpern iteration [Halpern, 1967] in a surprising way, providing the main motivation for our work. We expand
+on the approach in Neu and Okolo [2024] to provide an alternative perspective, then extend it to different
+settings in the sequel by distilling the simple and powerful idea. Our approach results in elementary proofs
+for results that extend the state of the art in stochastic optimization without bounded-variance assumption.
+
+1.2
+
+Contributions
+
+For minimization problems, we have described the relationship between the classical assumption (BG) with
+more recently proposed conditions relaxing bounded variance assumptions. Next, in Section 3, building on
+the idea of Neu and Okolo [2024], we establish anytime rate guarantees under (BG-0) of stochastic Halpern
+iteration with variable parameters, then show last-iterate rates.
+In Section 4, we focus on min-max problems under (BG-0) since many classical examples of this template
+fits naturally to the setting of this assumption. We work with two optimality measures whose well definedness
+does not require boundedness of the feasibility set. In Section 4.2, for convex optimization with convex
+inequality constraints, we extend the stochastic gradient descent-ascent algorithm from Neu and Okolo [2024]
+to handle variable parameters, then use convex duality to derive convergence rates for objective suboptimality
+and feasibility. In Section 4.3, we focus on residual guarantees for min-max problems (a generalization of
+the gradient norm-type guarantees often used in minimization problems) and analyze a variance-reduced
+extragradient algorithm with Halpern anchoring to obtain best-known convergence rates, all using (BG) in
+place of the restrictive bounded-variance assumption, but introducing an additonal mean-square smoothness
+condition.
+
+2
+
+Preliminaries
+
+We denote the Euclidean norm as ∥ · ∥. We define the projection onto a set X as PX (x) = arg miny∈X ∥y − x∥2 .
+The indicator function δX is defined by δX (x) = 0 if x ∈ X and δX (x) = ∞ otherwise. Distance of a point
+x to a set X is denoted as dist(x, X) = miny∈X ∥x − y∥. An operator T : Rd → Rd is nonexpansive if
+∥T x − T y∥ ≤ ∥x − y∥. The notation Ek describes the expectation conditioned on the σ-algebra generated by
+the randomness of xk , . . . , x1 .
+
+4
+
+2.1
+
+Halpern Iteration
+
+Originally proposed in Halpern [1967] for finding fixed points of nonexpansive maps T : Rd → Rd , the Halpern
+iteration is defined by
+xk+1 = βk x0 + (1 − βk )T xk ,
+for a βk → 0 satisfying certain requirements. Historically, an important property of Halpern iteration is that
+its iteration sequence {xk } converges to a specific point in the solution set X ⋆ , namely, PX ⋆ (x0 ). Another
+important property of Halpern iteration for infinite-dimensional Hilbert and Banach spaces is that its iterates
+converge strongly Xu [2004], Bauschke and Combettes [2017].
+Halpern iteration recently garnered interest for another property that emerges when it is applied to
+min-max optimization. Consider minx∈Rd maxy∈Rn L(x, y) with smooth and convex-concave L. As shown in
+Diakonikolas [2020], Yoon and Ryu [2021], incorporating Halpern’s idea of anchoring towards x0 results in
+optimal guarantees for the last iterate (for making the norm of gradient of L small), a behavior not achieved
+for classical min-max algorithms, such as extragradient Korpelevich [1976]. For these results, it is critical
+1
+that the choice of βk is iteration-dependent, specifically, βk = k+2
+. Investigation of this acceleration behavior
+is an active area of research Park and Ryu [2022], Lee and Kim [2021], Yoon and Ryu [2022], Cai et al. [2024],
+Cai and Zheng [2023], Tran-Dinh [2024].
+
+2.2
+
+Halpern meets Gladyshev for Stochastic Optimization
+
+A surprising connection between the Halpern iteration and assumption (BG-0) is due to Neu and Okolo
+[2024], who showed that by choosing
+βk ≡ β =
+
+1
+K
+
+and τk ≡ τ =
+
+1
+√
+
+B K
+
+,
+
+for a given last iteration counter (horizon) K > 0, the algorithm
+xk+1 = PX (βx0 + (1 − β)xk − τ e
+∇f (xk )),
+√
+
+has the optimal O(1/ K) rate on the objective for stochastic convex optimization under (BG-0). This is
+a special case of the result for constrained stochastic min-max problems in Neu and Okolo [2024]. The
+resemblance of this algorithm to Halpern iteration is clear, apart from a mismatch between the parameters
+used by Neu and Okolo [2024] and those typically used for Halpern iterations. In particular, as we pointed
+out above, having βk ≈ 1/k depend on iteration count k is essential for Halpern-based min-max algorithms.
+In the sequel, we show that the main idea of Neu and Okolo [2024] still works when we define βk and τk to
+depend on k, showing that in fact the algorithm becomes precisely SGD with Halpern anchoring in view of
+Yoon and Ryu [2021].
+
+3
+
+Convergence of Halpern Iteration for Minimization Problems
+under (BG-0)
+
+In this section, we describe the convergence of the stochastic Halpern anchoring for convex optimization
+problems (1.1) under the assumption (BG-0). Specifically, we assume the following.
+Assumption 3.1. Let f : Rd → R be convex, X ⊆ Rd be convex and closed. Let the (potentially stochastic)
+e satisfy (1.2) and (BG-0), for a given initial point x0 .
+oracle ∇f
+Given x0 , the projected Halpern iteration for k ≥ 0 is as follows.
+xk+1 = PX (βk x0 + (1 − βk )xk − τk e
+∇f (xk )).
+
+(3.1)
+
+Special cases of our results give rate guarantees for deterministic nonsmooth optimization with possibly
+non-Lipschitz f , which is also an active line of research, see for example [Grimmer, 2019, Zhao et al., 2022].
+Extending the developments in this section to the additively composite problem given as minx f (x) + g(x)
+by using the proximal operator of g is straightforward. For brevity, we omit this extension.
+5
+
+3.1
+
+Single-iteration analysis
+
+The following lemma extends the idea of Neu and Okolo [2024] to allow variable parameters βk , τk , thus
+dispensing with the need to choose a fixed finite horizon K for the number of iterations. The proof of this
+and later results makes use of several auxiliary results proved in Section 6.
+√
+βk (1−βk )
+√
+Lemma 3.2. Let Assumption 3.1 hold and {xk } be generated by (3.1) with βk ∈ (0, 1/2] and τk ≤
+.
+6B
+Then for any x ∈ X that is deterministic under conditioning of Ek , we have
+2τk (f (xk ) − f (x)) + Ek ∥xk+1 − x∥2 ≤ (1 − βk )∥xk − x∥2 + βk ∥x0 − x∥2 +
+
+βk G2
+.
+3B 2
+
+Remark 3.3. If βk and τk were constants, our proof would almost mirror that of Neu and Okolo [2024] who
+took an online learning perspective. Our analysis is inspired by classical analyses of the Halpern iteration
+[Xu, 2004, Bauschke and Combettes, 2017]. We discuss the differences after the proof.
+Proof of Lemma 3.2. By definitions of xk+1 and projection, we have for any x ∈ X that
+e (xk ), x − xk+1 ⟩ ≥ 0.
+2⟨xk+1 − (βk x0 + (1 − βk )xk ) + τk ∇f
+
+(3.2)
+
+We use Fact 6.3 with a ← xk+1 , x̄k ← (1 − βk )xk + βk x0 and b ← x to get
+2⟨xk+1 − (βk x0 + (1 − βk )xk ), x − xk+1 ⟩ = −∥x − xk+1 ∥2 + (1 − βk )∥x − xk ∥2 + βk ∥x − x0 ∥2
+− βk ∥xk+1 − x0 ∥2 − (1 − βk )∥xk+1 − xk ∥2 .
+
+(3.3)
+
+For the remaining part of (3.2), we take conditional expectation and use (1.2) to estimate
+2τk Ek ⟨ e
+∇f (xk ), x − xk+1 ⟩ = 2τk ⟨Ek [ e
+∇f (xk )], x − xk ⟩ + 2τk Ek ⟨ e
+∇f (xk ), xk − xk+1 ⟩
+≤ 2τk [f (x) − f (xk )] +
+
+2τk2
+e (xk )∥2 + 1 − βk Ek ∥xk+1 − xk ∥2 ,
+Ek ∥∇f
+1 − βk
+2
+
+(3.4)
+
+where the last step used convexity for the first term and Young’s inequality for the second.
+By substituting (3.3) and (3.4) into (3.2), taking conditional expectation, and rearranging, we obtain
+2τk [f (xk ) − f (x)] + Ek ∥x − xk+1 ∥2
+≤ (1 − βk )∥x − xk ∥2 + βk ∥x − x0 ∥2
++
+
+2τk2
+e (xk )∥2 − 1 − βk Ek ∥xk+1 − xk ∥2 − βk Ek ∥xk+1 − x0 ∥2 .
+Ek ∥∇f
+1 − βk
+2
+
+(3.5)
+
+Use of (BG-0) and Young’s inequality results in
+Ek ∥ e
+∇f (xk )∥2 ≤ B 2 ∥xk − x0 ∥2 + G2 ≤
+
+3B 2
+∥xk − xk+1 ∥2 + 3B 2 ∥xk+1 − x0 ∥2 + G2 .
+2
+
+(3.6)
+
+By substituting the bound (3.6) into (3.5) and using the definitions τk , βk to argue that
+6B 2 τk2
+3B 2 τk2
+1 − βk
+≤ βk and
+≤
+,
+1 − βk
+1 − βk
+2
+2τ 2 G2
+
+2
+
+kG
+k
+we conclude that the last line of (3.5) is bounded by 1−β
+≤ β3B
+2 , completing the proof.
+k
+
+■
+
+The main insight of Neu and Okolo [2024], which we also rely on in this proof, is that one can use the
+good term −βk ∥xk+1 − x0 ∥2 in (3.5) to cancel the contributions coming from the norm of xk in assumption
+(BG-0), that is, the bad term in the middle of the right-hand side of (3.6). As we see here, this idea still
+works with definitions of τk , βk that depend on k. Because of our choice of βk , the algorithm we analyze has
+precisely the Halpern-based anchoring with no fixed horizon, see Yoon and Ryu [2021].
+6
+
+The analysis of Neu and Okolo [2024] reduces the original problem to a regularized problem and then
+deploys the regret analysis of mirror descent from Duchi et al. [2010], which uses constant step sizes since it
+bounds the uniform average of regret. By contrast, our analysis can be seen as working with the weighted
+average of regret, the weighting being done with dynamic step sizes (a trick also often used with SGD, see
+Orabona [2020]). Another difference between the analyses is that due to the reduction, Neu and Okolo
+[2024] uses convexity of the regularization term β2k ∥x − x0 ∥2 whereas we use a direct expansion of the
+quadratic, leading to a tighter estimate, with an additional negative term −βk ∥x − xk ∥2 on the right-hand
+side. This term matters for ensuring that there is no superfluous logarithmic term in the convergence rate in
+Corollary 3.4.
+
+3.2
+
+Convergence rate for the weighted average
+
+The following corollary shows√that for a weighted average of the iterates with higher weights on the later
+iterates, we have a rate O(1/ k) under (BG-0) with dynamic step sizes. Thus, there is no need to set a
+horizon K as a parameter in the algorithm, unlike the related results [Domke et al., 2023, Thm. 8] and Neu
+and Okolo [2024].
+√
+
+k+1
+1
+Corollary 3.4. Let Assumption 3.1 hold. Let {xk } be generated by (3.1) with βk = k+2
+and τk = √6B(k+2)
+.
+Then for any k ≥ 1, we have for
+
+xout
+k = Pk
+
+1
+
+k
+X
+(i + 2)τi xi = Pk
+
+i=0 (i + 2)τi i=0
+
+1
+√
+
+i=0
+
+k
+X
+√
+
+i + 1 i=0
+
+i + 1 xi
+
+that
+
+
+
+2G2
+1
+⋆ 2
+3B∥x0 − x ∥ +
+.
+E
+≤√
+3B
+k+1
+Remark 3.5. It is worth emphasizing that even with variable step sizes, the convergence rate does not suffer
+from superfluous log terms, unlike the often case with SGD without bounded domains and variable step size
+(see, e.g. [Garrigos and Gower, 2023, Thm. 5.7]). Weighted averaging allows the elimination of such terms.
+
+
+⋆
+f (xout
+k ) − f (x )
+
+
+
+Proof of Corollary 3.4. We start from the inequality in Lemma 3.2,
+x = x⋆ and the definitions of
+√
+√ substitute
+βk and τk , multiply both sides by k + 2 (from which (k + 2)τk = k + 1/( 6B)), and take total expectation,
+to arrive at
+2 √
+√
+k + 1 E[f (xk ) − f (x⋆ )] ≤ (k + 1)E∥xk − x⋆ ∥2 − (k + 2)E∥xk+1 − x⋆ ∥2
+6B
+G2
++ ∥x0 − x⋆ ∥2 +
+.
+(3.7)
+3B 2
+By using convexity of f and summing (3.7) over k = 0, 1, . . . , K (for any K ≥ 1), we obtain
+!
+K
+K
+X√
+2
+2 X√
+⋆
+√
+k + 1 E(f (xout
+k + 1 E(f (xk ) − f (x⋆ ))
+K ) − f (x )) ≤ √
+6B k=0
+6B k=0
+≤ (K + 2)∥x0 − x⋆ ∥2 +
+
+G2
+(K + 1).
+3B 2
+
+By using the lower bound
+K
+X
+√
+
+k+1≥
+
+k=0
+
+we obtain
+
+2
+(K + 1)3/2 ,
+3
+
+√
+√ 2
+
+ 3 6B(K + 2)
+6G
+out
+∗
+⋆ 2
+√
+E f (xK ) − f (x ) ≤
+∥x0 − x ∥ +
+3/2
+4(K + 1)
+4B K + 1
+2
+3B
+2G
+√
+≤√
+∥x0 − x∗ ∥2 +
+,
+K +1
+3B K + 1
+√
+
+where we used that 3 4 6 (K + 2) ≤ 3(K + 1) for K ≥ 1, and
+7
+
+√
+
+6
+2
+4 ≤ 3.
+
+■
+
+3.3
+
+Convergence rate for the last iterate
+
+As mentioned above, one reason for renewed interest in the Halpern iteration is that it allows optimal
+last-iterate guarantees for deterministic min-max optimization. We show that SGD with Halpern anchoring
+also achieves last-iterate guarantees for stochastic optimization under (BG-0), by adapting the ideas from
+Orabona [2020], Shamir and Zhang [2013] for the Halpern iteration and the BG assumption.
+√
+
+k+1
+1
+Theorem 3.6. Let Assumption 3.1 hold. Let {xk } be generated by (3.1) with βk = k+2
+and τk = √6B(k+2)
+.
+Then for any k ≥ 0 we have
+√
+
+
+
+
+2 6B(1 + log(k + 2))
+1
+G2
+⋆
+⋆ 2
+e
+√
+E[f (xk )] − f (x ) ≤
+3∥x0 − x ∥ + 2 = O √
+.
+B
+k+1
+k
+
+Proof. Let us set l ∈ {1, . . . , K − 1} for some K > 0. We take the result of Lemma 3.2 for k = K − l, . . . , K
+take conditional expectation and sum:
+K
+X
+
+2τk EK−l [f (xk ) − f (x)] ≤ (1 − βK−l )∥xK−l − x∥2 +
+
+k=K−l
+
+K
+
+X
+
+βk ∥x0 − x∥2 +
+
+k=K−l
+
+βk G2 
+.
+3B 2
+
+We plug in x = xK−l (which is permitted as per the requirement in Lemma 3.2 since we use the inequality
+for k ≥ K − l) and take total expectation to obtain
+K
+X
+
+K
+
+X
+
+2τk E[f (xk ) − f (xK−l )] ≤
+
+k=K−l
+
+βk E∥xK−l − x0 ∥2 +
+
+k=K−l
+
+βk G2 
+.
+3B 2
+
+(3.8)
+
+We now estimate like [Orabona, 2020, Lemma 1] (see also [Lin et al., 2016, Lemma 17]). We have
+K
+X
+
+K
+X
+
+τk (f (xk ) − f (xK−l )) =
+
+τk [f (xk ) − f (x⋆ ) − f (xK−l ) + f (x⋆ )]
+
+k=K−l
+
+k=K−l
+
+K 
+X
+
+≥
+
+
+τk [f (xk ) − f (x⋆ )] − τK−l [f (xK−l ) − f (x⋆ )] ,
+
+(3.9)
+
+k=K−l
+
+because τK−l ≥ τk for k ≥ K − l and f (xK−l ) − f (x⋆ ) ≥ 0. Let us define
+Sl =
+
+1
+l
+
+K
+X
+
+τk (f (xk ) − f (x⋆ )),
+
+(3.10)
+
+k=K−l+1
+
+which immediately implies
+lSl = (l + 1)Sl+1 − τK−l [f (xK−l ) − f (x⋆ )] ⇐⇒ Sl = Sl+1 +
+
+1
+(Sl+1 − τK−l [f (xK−l ) − f (x⋆ )]) .
+l
+
+Using (3.10) in (3.9) and using that the first term in the right-hand side of (3.9) is (l + 1)Sl+1 give
+K
+X
+
+τk (f (xk ) − f (xK−l )) ≥ (l + 1)Sl+1 − (l + 1)τK−l [f (xK−l − f (x⋆ ))]
+
+k=K−l
+
+and consequently (after dividing both sides by l + 1):
+Sl+1 − τK−l [f (xK−l − f (x⋆ ))] ≤
+
+K
+X
+1
+τk (f (xk ) − f (xK−l )).
+l+1
+k=K−l
+
+8
+
+(3.11)
+
+Plugging this into (3.11) gives
+Sl ≤ Sl+1 +
+
+K
+X
+1
+τk (f (xk ) − f (xK−l )).
+l(l + 1)
+
+(3.12)
+
+k=K−l
+
+Taking expectation, using (3.8) to bound the last term on the right-hand side and summing the resulting
+inequality for l = 1, . . . , K − 1 gives
+τK E[f (xK ) − F (x⋆ )] = E[S1 ]
+≤ E[SK ] +
+
+K−1
+X
+l=1
+
+K
+K
+ X
+X
+βk G2 
+1
+E
+.
+βk ∥xK−l − x0 ∥2 +
+2l(l + 1)
+3B 2
+k=K−l
+
+(3.13)
+
+k=K−l
+
+First, by substituting x⋆ in Lemma 3.2, taking total expectation, and summing the resulting inequality for
+k = 0, . . . , K, using τ0 [f (x0 ) − f (x⋆ )] ≥ 0, and dividing by 2K, we have
+K
+
+1 X
+τk E[f (xk ) − f (x⋆ )]
+K
+k=1
+PK
+1 + k=0 βk  1
+G2 
+≤
+∥x0 − x⋆ ∥2 +
+K
+2
+6B 2 
+1 + log(K + 2) 1
+G2
+≤
+∥x0 − x⋆ ∥2 +
+,
+K
+2
+6B 2
+
+E[SK ] =
+
+(3.14)
+
+1
+because βk = k+2
+≤ 1/2 for k ≥ 0. Second, we lower bound the left-hand side of (3.7) by 0 and then sum for
+k = 0, . . . K − 1 and divide by K + 1 to get
+
+E∥xK − x⋆ ∥2 ≤ ∥x0 − x⋆ ∥2 +
+
+G2
+3B 2
+
+and hence for any l = 1, . . . , K − 1, we have that
+E∥xK−l − x0 ∥2 ≤ 2E∥xK−l − x⋆ ∥2 + 2E∥x⋆ − x0 ∥2 ≤ 4∥x0 − x⋆ ∥2 +
+
+2G2
+.
+3B 2
+
+(3.15)
+
+1
+Next, since βk = k+2
+and τk2 = Θ(βk ) by using precisely the same estimation as [Orabona, 2020, Corollary 3]
+(see also [Lin et al., 2016, Lemma 17]), we get
+K−1
+X
+l=1
+
+K
+X
+1
+3(1 + log(K + 1))
+βk =
+.
+l(l + 1)
+K
+
+(3.16)
+
+k=K−l
+
+Finally, we obtain the result by combining (3.14), (3.15), and (3.16) in (3.13) and dividing both sides by τK
+and simplifying constants.
+■
+The previous analyses relaxing bounded-variance assumptions for stochastic optimization did not have
+guarantees in the last iterate [Garrigos and Gower, 2023, Khaled et al., 2023]. Our result illustrates the
+flexibility of (BG-0) and the idea of Neu and Okolo [2024] to accommodate this assumption into last-iterate
+analyses of stochatic gradient methods.
+It is worth discussing Theorem 3.6 in the context of the Halpern-based algorithms that have gained
+traction recently for min-max problems [Diakonikolas, 2020, Yoon and Ryu, 2021]. One of the main features
+of the latter algorithms in the deterministic case is that they have the optimal rate and complexity guarantees
+for the last iterate, when progress is measured with the appropriate extension of gradient norm. For stochastic
+min-max problems, results to date for Halpern-based methods have shown only suboptimal last-iterate
+guarantees, and increasing mini-batch sizes is essential for existing analyses [Lee and Kim, 2021, Cai et al.,
+2022]. The mechanism behind the last-iterate guarantees for these analyses is distinct from the mechanism
+
+9
+
+behind the proof of Theorem 3.6, which adapts the last-iterate convergence proof often used for SGD [Orabona,
+2020, Shamir and Zhang, 2013, Zhang, 2004]. We do not need mini-batch sizes to increase during the run.
+A key difference is that the analyses in Lee and Kim [2021] show a guarantee for the gradient norm
+whereas we show a guarantee for objective suboptimality; these results are essentially complementary. We
+argue that the previous approaches for analyzing Halpern-based methods do not work well for obtaining
+guarantees on function suboptimality. A unification of these various ways of analyzing the Halpern iteration
+is a subject for future research.
+
+4
+
+Primal-Dual Algorithms for Min-Max Optimization and Constrained Convex Optimization
+
+In this section, we consider the min-max optimization template
+min max L(x, y),
+
+x∈X y∈Y
+
+(4.1)
+
+where X ⊆ Rd , Y ⊆ Rn are closed and convex sets and L is convex in x, and concave in y. We focus on
+min-max problems because the bounded variance assumption is even more restrictive for these problems than
+it is for minimization, making it a natural setting to investigate the use of the BG assumption. Consider, for
+example, the linearly constrained optimization problem
+min f (x) subject to Ax = b,
+x
+
+with its equivalent min-max formulation
+min max f (x) + ⟨Ax − b, y⟩.
+x
+
+y
+
+Suppose the stochastic gradients have the form
+e x L(x, y) = ∇f (x) + A
+e⊤ y,
+∇
+e y L(x, y) = Ax
+e − b,
+∇
+e is a random variable with E[A]
+e = A. (For example, A
+e could be a weighted single row or column
+where A
+of A.) Here, the norms of the stochastic gradients scale linearly with x and y, so the bounded stochastic
+gradient or bounded variance assumptions do not hold, in general, since the domains of x and y are not
+bounded.
+Motivated by this observation, we focus on particular cases of min-max problems in which the BG
+assumption allows us to solve problems with unbounded domains and unbounded variance. We start by
+discussing different optimality measures for this problem template.
+
+4.1
+
+Optimality Measures
+
+A standard way to certify optimality for min-max problem is the duality gap (see, e.g., Facchinei and Pang
+[2003]), defined as
+Gap(xk , yk ) =
+max (L(xk , y) − L(x, yk )) .
+(x,y)∈X×Y
+
+It is easy to see (by setting, e.g., X = R, Y = R, L(x, y) = xy) that the duality gap can be infinite when X
+and Y are unbounded. In this, a commonly used relaxation is the restricted duality gap (see, e.g., Nesterov
+[2007]) which is defined by choosing bounded sets X̄, Ȳ and defining
+Gap(X̄,Ȳ ) (xk , yk ) =
+
+max
+(x,y)∈X̄×Ȳ
+
+(L(xk , y) − L(x, yk )) .
+
+This was the optimality measure used in Neu and Okolo [2024] while analyzing stochastic gradient descentascent under (BG-0). For the restricted duality gap to be a valid optimality measure — that is, for it to be 0 if
+10
+
+and only if (xk , yk ) = (x⋆ , y⋆ ) — the sets X̄, Ȳ must contain x⋆ , y⋆ and the whole trajectory of the algorithm;
+see Nesterov [2007]. This requirement is especially difficult to guarantee in a stochastic optimization setting,
+since often the iterates of these algorithms cannot be proven to stay in a uniformly bounded set. We thus
+have a contradiction, since the main motivation for using (BG) is to deal with unboundedness in X and Y .
+To address this issue, we consider two optimality measures that will not have the drawbacks of duality gap.
+Consider first the special case of convex nonlinear programming:
+min f (x)
+x
+
+subject to
+
+gi (x) ≤ 0,
+
+i = 1, 2, . . . , n.
+
+(4.2)
+
+where x ∈ Rd and f and gi , i = 1, 2, . . . , n are convex functions from Rd to R. In this classical case, it is
+critical to handle unbounded domains, since the size of the dual domain depends on the set of dual solutions,
+which we do not know in advance. In this case, a natural measure of optimality is objective suboptimality
+and feasibility:
+n
+X
+|f (xk ) − f (x⋆ )| and
+max(0, gi (xk )).
+(4.3)
+i=1
+
+Section 4.2 will focus on deriving guarantees for these quantities.
+A second optimality measure is applicable for the general case (4.1) (for problems that may not fit the
+template (4.2)), where L(x, y) = Ψ(x, y) + h1 (x) − h2 (y) with smooth Ψ, convex and nonsmooth h1 , h2 , and
+X = Rd , Y = Rn . Optimality conditions of (4.1) can then be summarized as
+
+
+∇x Ψ(x⋆ , y⋆ ) + ∂h1 (x⋆ )
+0∈
+.
+−∇y Ψ(x⋆ , y⋆ ) + ∂h2 (y⋆ )
+We also consider the residual, sometimes also referred to as the tangent residual
+ [Cai and Zheng, 2023],
+
+∇x Ψ(xk ,yk )+∂h1 (xk )
+a generalization of gradient norm from optimization, defined by Resk = dist 0, −∇
+.
+y Ψ(xk ,yk )+∂h2 (yk )
+Section 4.3 will focus on deriving guarantees for this quantity.
+
+4.2
+
+Constrained Convex Optimization
+
+For the convex nonlinear programming problem of (4.2), the Lagrangian is defined by
+L(x, y) = f (x) +
+
+n
+X
+
+yi gi (x), with X = Rd and Y = Rn+ .
+
+(4.4)
+
+i=1
+
+In the sequel, we denote by yk,i the i-th coordinate of vector yk and denote z =
+
+x
+y .
+
+
+
+Assumption 4.1. The following conditions hold for (4.1) with L defined by (4.4).
+1. The functions f and gi , i = 1, 2, . . . , n are convex. There exists a primal-dual solution pair (x⋆ , y⋆ ).
+2. We have access to oracles e
+∇f (x), e
+∇gi (x), and gei (x) such that
+e (x)] ∈ ∂f (x), E[∇g
+e i (x)] ∈ ∂gi (x), E[gei (x)] = gi (x) ∀i = 1, 2, . . . , n.
+E[∇f
+3. The oracle Fe(z) =
+
+e x L(x,y) 
+∇
+e y L(x,y) , defined as
+−∇
+
+e x L(x, y) = e
+∇
+∇f (x) + nyi e
+∇gi (x),
+
+e y L(x, y) = ngei (x), where i ∼ Unif{1, . . . , n},
+∇
+
+satisfies E∥Fe(z)∥2 ≤ B 2 ∥z − z0 ∥2 + G2 where E[Fe(z)] = F (z) (cf. (BG-0)).
+The last requirement in this assumption is satisfied as long as x 7→gei (x) grows no faster than linear and
+e
+∇gi (x) is bounded for all x, for i = 1, 2, . . . , n. For example, both conditions are satisfied when each gi is a
+Lipschitz continuous, convex function (without requiring Lipschitzness from f ). The oracle described in the
+
+11
+
+second requirement of the assumption is commonly used for solving (4.4) in the stochastic case, see Lan and
+Zhou [2020] or Yan and Xu [2022].
+Using the above notation for Fe, we generalize the iteration (3.1) to solve the min-max problem (4.1) with
+L as in (4.4):
+zk+1 = PZ (βk z0 + (1 − βk )zk − τk Fe(zk )),
+(4.5)
+where Z = X ×Y (see (4.4)). This is almost the same algorithm as the one in Neu and Okolo [2024]: a gradient
+descent-ascent method with Halpern anchoring, difference being the ability to use dynamic parameters βk , τk .
+We will show how the idea from Neu and Okolo [2024], along with our extension by using dynamic parameters
+βk and τk , can lead to anytime guarantees on objective suboptimality and feasibility by utilizing convex
+duality arguments, see for example Yan and Xu [2022].
+The following result shows convergence of an averaged-iterate sequence according to expected values
+of the suboptimality-feasibility convergence measure (4.3). This result makes use of two technical lemmas
+(Lemmas 4.3 and 4.4), whose statements and proofs appear after the statement of the proposition.
+1
+Proposition 4.2. Let Assumption 4.1 hold and {zk } be generated by (4.5) with βk = k+2
+, τk = 5B √1k+2 .
+P
+k−1
+1
+Then, for xout
+k := Pk−1 τ
+i=0 τi xi , we have
+i=0
+
+i
+
+1
+⋆
+E|f (xout
+k ) − f (x )| ≤ Pk
+i=0 τi
+
+e
+=O
+
+1
+√
+k
+
+1
+√
+k
+
+k−1
+X
+3 + log(k + 1)
+D⋆,2 + ∥x0 ∥2 + ∥y0 ∥2 +
+5τi2 G2
+2
+i=0
+
+!
+
+,
+
+,
+
+1
+E[max(0, gi (xout
+k ))] ≤ Pk
+i=0 τi
+i=1
+
+
+!
+
+
+
+n
+X
+
+e
+=O
+
+k−1
+X
+3 + log(k + 1)
+D⋆,1 + ∥x0 ∥2 + ∥y0 ∥2 +
+5τi2 G2
+2
+i=0
+
+,
+
+
+,
+
+where
+D⋆,1 = ∥x⋆ − x0 ∥2 + 2(∥y⋆ − y0 ∥2 + ∥y⋆ ∥2 ) + ∥y0 ∥2 ,
+D⋆,2 = ∥x⋆ − x0 ∥2 + ∥y⋆ + 1 − y0 ∥2 + ∥y0 ∥2 .
+This result is an alternative to Yan and Xu [2022], where a bounded primal domain was assumed. Our
+result requires boundedness of neither primal nor dual domains.
+The proof of this proposition relies on the following two lemmas, and the proof of the proposition appears
+at the end of this section. The first lemma extends Neu and Okolo [2024] to the case in which parameters τk
+and βk are variable.
+Lemma 4.3. Let Assumption 4.1 hold and suppose that {zk } be generated by (4.5). For any z ∈ Z, we have
+for K > 0 that
+K−1
+X
+
+2τk ⟨F (zk ), zk − z⟩ − (3 + log(K + 1))∥z − z0 ∥2
+
+k=0
+
+≤
+
+K−1
+X
+k=0
+
+
+2τk2
+∥Fe(zk )∥2 + 2τk ⟨F (zk ) − Fe(zk ), zk ⟩ +
+1 − βk
+
++ 2∥z0 ∥2 −
+
+K−1 
+X
+1 − βk
+k=0
+
+2
+
+K−1
+X
+
+2
+
+τk (F (zk ) − Fe(zk ))
+
+k=0
+
+
+∥zk+1 − zk ∥2 + βk ∥z0 − zk+1 ∥2 .
+
+Proof. We simply follow the proof of Equation (3.3) with Fe instead of e
+∇f . That is, by using (3.2) and (3.3)
+
+12
+
+with this change, we have
+2τk ⟨F (zk ), zk − z⟩+∥z − zk+1 ∥2 ≤ (1 − βk )∥z − zk ∥2 + βk ∥z − z0 ∥2
+− (1 − βk )∥zk+1 − zk ∥2 − βk ∥z0 − zk+1 ∥2
++ 2τk ⟨Fe(zk ), zk − zk+1 ⟩ + 2τk ⟨F (zk ) − Fe(zk ), zk − z⟩,
+
+(4.6)
+
+where we added to both sides 2τk ⟨F (zk ), zk − z⟩ with F (zk ) = E[Fe(zk )].
+We use Young’s inequality twice to obtain
+2τk2
+1 − βk
+∥Fe(zk )∥2 +
+∥zk − zk+1 ∥2 ,
+1 − βk
+2
+K−1
+K−1
+2
+X
+X
+e
+2
+τk (F (zk ) − Fe(zk )) + ∥z∥2 .
+τk ⟨F (zk ) − F (zk ), −z⟩ ≤
+2τk ⟨Fe(zk ), zk − zk+1 ⟩ ≤
+
+k=0
+
+k=0
+
+Summing up (4.6) for k = 0, . . . , K − 1, substituting the last two estimates and using Young’s inequality as
+∥z∥2 ≤ 2∥z − z0 ∥2 + 2∥z0 ∥2 finish the proof.
+■
+The next lemma follows from convex duality arguments; see for example [Yan and Xu, 2022, Lemma 9].
+Note that the arguments in this lemma are deterministic.
+Lemma 4.4. Let Assumption 4.1 hold. If for any z = (x, y) ∈ Z and K > 0 we have
+K−1
+X
+
+1
+PK−1
+
+i=0 τi k=0
+
+τk ⟨F (zk ), zk − z⟩ − cK ∥z − z0 ∥2 ≤ dK ,
+
+1
+for some positive cK and dK , then it follows that for xout
+K := PK−1 τ
+i=0
+
+PK−1
+i
+
+i=0
+
+τi xi , we have
+
+⋆
+⋆
+2
+⋆
+2
+⋆ 2
+2
+|f (xout
+K ) − f (x )| ≤ cK (∥x − x0 ∥ + 2(∥y − y0 ∥ + ∥y ∥ ) + ∥y0 ∥ ) + dK ,
+n
+X
+⋆
+2
+⋆
+2
+2
+max(0, gi (xout
+K )) ≤ cK (∥x − x0 ∥ + ∥y + 1 − y0 ∥ + ∥y0 ∥ ) + dK .
+i=1
+
+Proof. By the definition F (z) =
+
+e x L(x,y)] 
+E[∇
+e y L(x,y)] ∈
+−E[∇
+
+∂x L(x,y)
+−∂y L(x,y)
+
+
+
+(see also (4.4)), we have
+
+e x L(xk , yk )], xk − x⟩ − ⟨E[∇
+e y L(xk , yk )], yk − y⟩
+⟨F (zk ), zk − z⟩ = ⟨E[∇
+n
+n
+X
+X
+e i (xk )], xk − x⟩ −
+e (xk )] +
+yk,i E[∇g
+gi (xk )(yk,i − yi ).
+= ⟨E[∇f
+i=1
+
+i=1
+
+Due to Assumption 4.1 and yk,i ≥ 0, we have
+e i (xk )], xk − x⟩ ≥ yk,i (gi (xk ) − gi (x)).
+yk,i ⟨E[∇g
+Combining the last two estimates and convexity of f and Assumption 4.1 on (4.7) gives that
+1
+PK−1
+i=0
+
+K−1
+X
+
+τi k=0
+
+n
+n
+
+
+X
+X
+τk f (xk ) +
+yi gi (xk ) − f (x) −
+yk,i gi (x) − cK ∥z − z0 ∥2 ≤ dK .
+i=1
+
+i=1
+
+1
+out
+By the definition of xout
+K , convexity of f, gi , and yK = PK−1 τ
+i=0
+
+f (xout
+K )+
+
+n
+X
+i=1
+
+yi gi (xout
+K ) − f (x) −
+
+n
+X
+i=1
+
+13
+
+PK−1
+i
+
+k=0
+
+τk yk , we have
+
+out
+yK,i
+gi (x) − cK ∥z − z0 ∥2 ≤ dK .
+
+(4.7)
+
+out
+After setting x = x⋆ and using yK,i
+≥ 0 and gi (x⋆ ) ≤ 0 gives
+
+f (xout
+K )+
+
+n
+X
+
+⋆
+2
+⋆
+2
+yi gi (xout
+K ) − f (x ) − cK ∥y − y0 ∥ ≤ cK ∥x − x0 ∥ + dK .
+
+(4.8)
+
+i=1
+
+By taking yi = 1 + yi⋆ when gi (xout
+K ) > 0 and yi = 0 otherwise in (4.8), one obtains
+f (xout
+K )+
+
+n
+X
+⋆
+(1 + yi⋆ ) max(0, gi (xout
+K )) − f (x )
+i=1
+⋆
+
+
+≤ cK ∥y + 1 − y0 ∥2 + ∥y0 ∥2 + ∥x⋆ − x0 ∥2 + dK .
+
+(4.9)
+
+Since, under our assumptions, the primal-dual solution is the saddle point of thePLagrangian, we can
+n
+⋆
+⋆
+⋆
+out
+⋆
+⋆
+out
+write L(xout
+K , y ) ≥ L(x , y ), which by the definition of L gives f (xK ) − f (x ) ≥ −
+i=1 yi gi (xK ), since
+⋆
+⋆
+⋆
+yi gi (x ) = 0. Due to yi ≥ 0, this implies
+⋆
+f (xout
+K ) − f (x ) ≥ −
+
+n
+X
+
+yi⋆ max(0, gi (xout
+K )).
+
+(4.10)
+
+i=1
+
+Combining this with (4.9) gives the result on feasibility.
+Using yi = 2yi⋆ if gi (xout
+K ) > 0; and yi = 0 otherwise in (4.8) gives
+⋆
+f (xout
+K ) − f (x ) +
+
+n
+X
+
+⋆
+2
+⋆
+2
+⋆ 2
+2
+2yi⋆ max(0, gi (xout
+K )) ≤ cK (∥x − x0 ∥ + 2(∥y − y0 ∥ + ∥y ∥ ) + ∥y0 ∥ ) + dK .
+
+i=1
+
+Using (4.10) on this estimate results in
+⋆
+⋆
+2
+⋆
+2
+⋆ 2
+2
+−(f (xout
+K ) − f (x )) ≤ cK (∥x − x0 ∥ + 2(∥y − y0 ∥ + ∥y ∥ ) + ∥y0 ∥ ) + dK .
+
+(4.11)
+
+⋆
+⋆
+Taking yi = 0 in (4.8) gives the upper bound for objective suboptimality as f (xout
+K ) − f (x ) ≤ cK (∥x −
+2
+2
+x0 ∥ + ∥y0 ∥ ) + dK and combining this with (4.11) finishes the proof.
+■
+
+Proof of Proposition 4.2. Because of the result of Lemma 4.3, we note that the hypothesis of Lemma 4.4 is
+satisfied with
+3 + log(K + 1)
+,
+PK
+2 i=0 τi
+" K−1 
+
+X
+1
+2τk2
+∥Fe(zk )∥2 + 2τk ⟨F (zk ) − Fe(zk ), zk ⟩ + 2∥z0 ∥2
+dK = PK−1
+2 i=0 τi k=0 1 − βk
+cK =
+
++
+
+K−1
+X
+k=0
+
+2
+
+τk2 (F (zk ) − Fe(zk ))
+
+−
+
+K−1
+X
+k=0
+
+#
+1 − βk
+2
+2
+∥zk+1 − zk ∥ + βk ∥z0 − zk+1 ∥ .
+2
+
+(4.12a)
+
+(4.12b)
+
+As a result, using the conclusion of Lemma 4.4, after taking expectation of both sides, we have
+
+
+⋆
+⋆
+2
+⋆
+2
+⋆ 2
+2
+E|f (xout
+(4.13a)
+K ) − f (x )| ≤ E cK (∥x − x0 ∥ + 2(∥y − y0 ∥ + ∥y ∥ ) + ∥y0 ∥ ) + dK ,
+n
+X
+
+
+⋆
+2
+⋆
+2
+2
+E[max(0, gi (xout
+(4.13b)
+K ))] ≤ E cK (∥x − x0 ∥ + ∥y + 1 − y0 ∥ + ∥y0 ∥ ) + dK .
+i=1
+
+√
+PK−1
+Since i=0 τi = O( K), the proof will be complete once we find a suitable bound for E[dK ].
+First, by tower rule, we have
+E⟨F (zk ) − Fe(zk ), zk ⟩ = E⟨F (zk ) − Ek [Fe(zk )], zk ⟩ = 0.
+
+14
+
+(4.14)
+
+Second, we estimate
+E
+
+K−1
+X
+
+2
+
+τk (F (zk ) − Fe(zk ))
+
+=
+
+K−1
+X
+
+K−1
+X
+
+τk2 E∥F (zk ) − Fe(zk )∥2 ≤
+
+k=0
+
+k=0
+
+τk2 (B 2 ∥z0 − zk ∥2 + G2 ),
+
+(4.15)
+
+k=0
+
+where the first identity is because E⟨F (zk ) − Fe(zk ), F (zj ) − Fe(zj )⟩ = 0 for j ̸= k by tower rule. The inequality
+is by Assumption 4.1.
+We continue to estimate the terms in E[dK ]. By Assumption 4.1, we also have
+E∥Fe(zk )∥2 ≤ B 2 ∥z0 − zk ∥2 + G2 ≤ 2B 2 ∥z0 − zk+1 ∥2 + 2B 2 ∥zk − zk+1 ∥2 + G2 .
+
+(4.16)
+
+By the definitions of τk , βk , we have
+4τk2 B 2
++ 2τk2 B 2 ≤ βk
+1 − βk
+
+4τk2 B 2
+1 − βk
++ 2τk2 B 2 ≤
+.
+(4.17)
+1 − βk
+2
+
+PK−1 2 2 
+1
+2
+Using (4.14), (4.15), (4.16), and (4.17) in (4.12b) gives E[dK ] ≤ PK−1
+∥z
+∥
++
+0
+i=0 5τk G . Plugging
+τ
+and
+
+i=0
+
+i
+
+in cK from (4.12a) and E[dK ] just derived to (4.13) and using the definition of τk give the result.
+
+4.3
+
+■
+
+Residual Guarantees for Min-Max Problems
+
+In this section, we aim to provide guarantees for gradient norm-type optimality measures for min-max
+problems that may not be represented as the previous section. Consider the template given in (4.1) with
+L(x, y) = Ψ(x, y) + h1 (x) − h2 (y) where Ψ is smooth and h1 , h2 are nonsmooth. We can write this problem
+equivalently as follows:
+ 
+
+
+
+
+x
+∇x Ψ(x, y)
+∂h1 (x)
+0 ∈ F (z) + H(z), where z =
+, F (z) =
+and H(z) =
+.
+(4.18)
+y
+−∇y Ψ(x, y)
+∂h2 (y)
+We next introduce an algorithm incorporating Halpern’s idea to a version of the variance reduced method
+of Pethick et al. [2023]. In particular, we use extragradient [Korpelevich, 1976] (instead of Tseng’s method
+[Tseng, 2000] used in Pethick et al. [2023] who analyzed their method under the bounded variance assumption)
+and combine with the STORM variance reduction of Cutkosky and Orabona [2019]. Let h(z) = h1 (x) + h2 (y).
+For k ≥ 0, we choose z0 and define:
+
+z̄k
+= βk z0 + (1 − βk )zk
+
+
+
+z
+k+1/2 = proxγk h (z̄k − γk gk )
+(4.19)
+
+z
+= proxτk γk h (z̄k − τk γk Fe(zk+1/2 , ξk+1/2 ))
+k+1
+
+
+
+gk+1
+= Fe(zk+1 , ξk+1 ) + (1 − αk )(gk − Fe(zk , ξk+1 )), where ξt+1 ∼ Ξ is i.i.d,
+where we recall the definition proxh (x) = arg miny h(y) + 21 ∥y − x∥2 .
+In addition to the anchoring step for z̄k , we enhance the standard stochastic extragradient method by
+incorporating the variance reduced estimator of gk . Note that the update of zk+1 requires a smaller step
+size than the update of zk+1/2 , because (intuitively) the estimate gk used in the update of zk+1/2 is a more
+accurate estimate of the operator than the oracle Fe used in the update of zk+1 .
+The main assumption of this section is as follows.
+Assumption 4.5. Let Ψ : Rd+n → R be convex-concave and smooth, and h1 , h2 be convex, proper, and
+lower semicontinuous. We access an oracle Fe(z, ξ) such that
+1. E[Fe(z, ξ)] = F (z),
+2. E∥Fe(z, ξ) − F (z)∥2 ≤ B 2 ∥z − z0 ∥2 + G2 ,
+3. E∥Fe(z, ξ) − Fe(z′ , ξ)∥2 ≤ L2 ∥z − z′ ∥2 .
+15
+
+The third part of this assumption is stronger than what we required before, for example, by comparison
+with Assumption 3.1. This mean-square smoothness assumption is widely used for variance reduced algorithms,
+see for example Arjevani et al. [2023]. This assumption is also needed for analyses requiring bounded variance
+Pethick et al. [2023] for the same problem as us.
+The following result describes the convergence of (4.19).1 The proof of the next theorem depends on
+Lemma 4.8 which appears later.
+Theorem 4.6. Let Assumption 4.5 hold and let (zk+1/2 ) be generated by (4.19) with
+βk =
+
+αk
+1
+=
+,
+2
+k+3
+
+γk =
+
+1 − βk
+,
+6L
+
+τk = √
+
+1
+τ
+:= √
+min
+k+3
+k+3
+
+
+
+1 L2
+,
+4 12B 2
+
+
+.
+
+Then, with K ≥ 2, we have in view of (4.18) that
+1
+PK−1 √
+
+K−1
+X
+
+√
+
+k + 3 E[dist2 (0, (F + H)zk+1/2 )]
+i
++
+3
+i=0
+k=0
+
+1221
+(K + 2)L2 ∥z0 − z⋆ ∥2 + τ ∥g0 − F (z0 )∥2 + K(τ + 2)2 G2
+≤
+((K + 2)3/2 − 33/2 )τ
+
+
+1
+=O √
+.
+K
+
+Equivalently, we have E[Res2k̂ ] = E[dist2 (0, (F + H)zk̂+1/2 )] ≤ ε2 with stochastic first-order oracle complexity
+√
+
+√
+O(ε−4 ) where k̂ ∈ [0, . . . , K − 1] is selected as Pr(k̂ = k) = PK−1k+3
+.
+i+3
+i=0
+
+e −2 ) was obtained in Chen and
+Remark 4.7. For unconstrained convex-concave problems, a complexity of O(ε
+Luo [2024] for gradient norm under the bounded variance assumption. However, for constrained convexconcave problems, even with the bounded variance assumption, the complexity O(ε−4 ) for residual norm
+is the best-known. It is often obtained with multi-loop algorithms or increasing mini-batch sizes [Lee and
+Kim, 2021, Pethick et al., 2023]. Hence, our result in this theorem obtains this best-known complexity for
+constrained problems, by relaxing the bounded variance assumption. The only result that we are aware
+with a residual-type guarantee without bounded variance is [Choudhury et al., 2024, Theorem 4.5], where
+the authors focus 
+on a restrictive unconstrained
+min-max problem and require mini-batch sizes to be set
+
+e(z⋆ ,ξ)∥2
+KE∥F
+depending on max K, ∥z0 −z⋆ ∥2
+, where K is the final iteration counter and z⋆ is a solution. Our results
+can also be extended in a straightforward way to solve variational inequalities.
+Proof of Theorem 4.6. We start from the result of Lemma 4.8. First, we estimate the terms in Badk . We
+have by Assumption 4.5 that
+2
+
+τk2 (1 − βk )
+e(zk+1/2 , ξk+1/2 )∥2 ≤ τk (1 − βk ) B 2 E∥zk+1/2 − z0 ∥2 + G2 .
+E∥F
+(z
+)
+−
+F
+k+1/2
+6L2
+6L2
+
+Then, using Young’s inequality for the first term inside
+and using
+n the paranthesis
+o
+2τk2 (1−βk )B 2
+≤ β4k , which are due to τk2 = τ 2 βk , τ = min
+6L2
+
+1
+L2
+4 , 12B 2
+
+2τk2 (1−βk )B 2
+6L2
+
+≤ τk and
+
+, (1 − βk ) ≤ 1, we get
+
+2 2
+τk2 (1 − βk )
+e(zk+1/2 , ξk+1/2 )∥2 ≤ τk E∥zk+1/2 − zk+1 ∥2 + βk E∥zk+1 − z0 ∥2 + τk G .
+E∥F
+(z
+)
+−
+F
+k+1/2
+6L2
+4
+6L2
+1 Note that our result requires only star-monotonicity of F , that is, ⟨F (z) − F (z⋆ ), z − z⋆ ⟩ ≥ 0. Even though this assumption
+is weaker than convex-concavity of Ψ, for simplicity, we do not pursue this generalization.
+
+16
+
+2
+k)
+in Lemma 6.1 and multiplying the result by τ (1−β
+Second, substituting αk = √k+3
+give
+4L2
+
+τ (1 − βk )
+τ (1 − βk ) 
+1 
+2
+√
+√
+E∥g
+−
+F
+(z
+)∥
+≤
+1
+−
+E∥gk − F (zk )∥2
+k
+k
+4L2
+4L2 k + 3
+k+3
+τ (1 − βk )
+τ (1 − βk )
+E∥gk+1 − F (zk+1 )∥2 +
+−
+E∥zk+1 − zk ∥2
+2
+4L
+2
+
+2τ (1 − βk )
++ 2
+B 2 E∥zk − z0 ∥2 + G2 .
+L (k + 3)
+Combining the last two estimates, in view of the definition of Badk in Lemma 4.8, give
+1 
+τ (1 − βk ) 
+1− √
+E∥gk − F (zk )∥2
+Badk ≤
+2
+4L
+k+3
+τ (1 − βk )
+τk (1 − βk )
+−
+E∥gk+1 − F (zk+1 )∥2 −
+E∥gk − F (zk )∥2
+4L2
+12L2
+
+τ (1 − βk )
+2τ (1 − βk )
++
+E∥zk+1 − zk ∥2 + 2
+B 2 E∥zk − z0 ∥2 + G2
+2
+L (k + 3)
+τ 2 G2
+βk
+E∥zk+1 − z0 ∥2 + k 2 ,
++ τk E∥zk+1/2 − zk+1 ∥2 +
+4
+6L
+
+(4.20)
+
+2
+
+τ
+1
+L
+where we also used τk = √k+3
+. Next, Young’s inequality, βk = k+3
+≤ 13 , and τ < 12B
+2 give
+
+
+2B 2 τ (1 − βk )
+2B 2 τ (1 − βk )
+3
+2
+2
+2
+E∥z
+−
+z
+∥
+≤
+3E∥z
+−
+z
+∥
++
+E∥z
+−
+z
+∥
+k
+0
+k+1
+0
+k
+k+1
+L2 (k + 3)
+L2 (k + 3)
+2
+βk
+1 − βk
+≤
+E∥zk+1 − z0 ∥2 +
+E∥zk − zk+1 ∥2 .
+2
+8
+
+By substituting the last estimate into (4.20) and combining with the definition of Goodk from Lemma 4.8, we
+have
+Badk − Goodk
+≤
+
+τ (k + 1)
+τ (k + 2)
+(τ + 2)2 G2
+2
+2
+E∥g
+−
+F
+(z
+)∥
+−
+E∥g
+−
+F
+(z
+)∥
++
+k
+k
+k+1
+k+1
+4L2 (k + 3)
+4L2 (k + 3)
+(k + 3)L2
+
+1 − β
+1 − βk
+k
+2
+2
+2
+E∥g
+−
+F
+(z
+)∥
++
+E∥z
+−
+z
+∥
++
+β
+E∥z
+−
+z
+∥
+,
+− τk
+k
+k
+k
+k
+0
+k+1/2
+k+1/2
+2
+3
+{z
+}
+| 12L
+
+(4.21)
+
+Rk
+
+2
+
+where the terms involving ∥zk − zk+1 ∥ disappeared because of τ < 1/4 and we used
+
+1  k + 2
+1  k+1
+1− √
+(1 − βk ) 1 − √
+=
+≤
+,
+k+3
+k+3
+k+3
+k+3
+for k ≥ 0, which follows from the definition of βk . Let us denote
+Φk = (k + 2)E∥z⋆ − zk ∥2 +
+
+τ (k + 1)
+E∥gk − F (zk )∥2 .
+4L2
+
+With this, by substituting (4.21) into the result of Lemma 4.8 and using τ ≤ 1/4, we obtain
+1
+(τ + 2)2 G2
+1
+Φk+1 ≤
+Φk + βk ∥z⋆ − z0 ∥2 +
+− τk Rk .
+k+3
+k+3
+(k + 3)L2
+2
+
+2
+
+G
+We then multiply both sides by k + 3 to obtain Φk+1 ≤ Φk + ∥z⋆ − z0 ∥2 + (τ +2)
+− (k + 3)τk Rk . By
+L2
+summing this inequality for k = 0, . . . , K − 1, we obtain
+K−1
+X
+
+(k + 3)τk Rk ≤ (K + 2)E∥z⋆ − z0 ∥2 +
+
+k=0
+
+17
+
+τ
+K(τ + 2)2 G2
+∥g0 − F (z0 )∥2 +
+.
+2
+4L
+L2
+
+√
+√
+PK−1 √
+Using Lemma 6.2 with θk = (k + 3)τk = τ k + 3 = Θ( k + 3) and k=0 k + 3 = Ω(K 3/2 ) gives the
+result.
+■
+Our technical result for analyzing one iteration of the algorithm is as follows.
+Lemma 4.8. Let Assumption 4.5 hold. Let (zk , zk+1/2 ) be generated by (4.19) with parameters given in
+Theorem 4.6. Then, we have
+E∥z⋆ − zk+1 ∥2 ≤ (1 − βk )E∥z⋆ − zk ∥2 + βk ∥z⋆ − z0 ∥2 − Goodk + Badk ,
+where
+Goodk = βk τk ∥z0 − zk+1/2 ∥2 +
+
+1 − βk
+3βk
+E∥zk − zk+1 ∥2 +
+E∥zk+1 − z0 ∥2
+4
+4
+
+τk (1 − βk )
+E∥zk − zk+1/2 ∥2 + τk E∥zk+1 − zk+1/2 ∥2 ,
+3
+
+τk (1 − βk ) 
+E ∥gk − F (zk )∥2 + τk ∥F (zk+1/2 ) − Fe(zk+1/2 , ξk+1/2 )∥2 .
+Badk =
+2
+6L
+Proof. Definitions of zk+1/2 and zk+1 , along with the definition of the proximal operator give us that
++
+
+⟨zk+1 − z̄k + τk γk Fe(zk+1/2 , ξk+1/2 ), z⋆ − zk+1 ⟩ ≥ τk γk (h(zk+1 ) − h(z⋆ )),
+
+(4.22)
+
+⟨zk+1/2 − z̄k + γk gk , zk+1 − zk+1/2 ⟩ ≥ γk (h(zk+1/2 ) − h(zk+1 )).
+
+(4.23)
+
+We multiply (4.22) with 2 and (4.23) with 2τk and combine the inequalities to obtain
+0 ≤ 2⟨zk+1 − z̄k , z⋆ − zk+1 ⟩ + 2τk ⟨zk+1/2 − z̄k , zk+1 − zk+1/2 ⟩
+
++ 2τk γk ⟨Fe(zk+1/2 , ξk+1/2 ), z⋆ − zk+1 ⟩ + ⟨gk , zk+1 − zk+1/2 ⟩ + h(z⋆ ) − h(zk+1/2 ) .
+
+(4.24)
+
+⋆
+
+For the first inner product in (4.24), we use Fact 6.3 with a ← zk+1 , x̄k ← z̄k , and b ← z :
+2⟨zk+1 − z̄k , z⋆ − zk+1 ⟩ = −∥z⋆ − zk+1 ∥2 − βk ∥zk+1 − z0 ∥2 + βk ∥z⋆ − z0 ∥2
+− (1 − βk )∥zk+1 − zk ∥2 + (1 − βk )∥z⋆ − zk ∥2 .
+
+(4.25)
+
+By using Fact 6.3 with a ← zk+1/2 , x̄k ← z̄k , and b ← zk+1 , we similarly have the following for the second
+inner product in (4.24):
+2τk ⟨zk+1/2 − z̄k , zk+1 − zk+1/2 ⟩
+= −τk ∥zk+1 − zk+1/2 ∥2 − βk τk ∥zk+1/2 − z0 ∥2 + βk τk ∥zk+1 − z0 ∥2
+− τk (1 − βk )∥zk+1/2 − zk ∥2 + τk (1 − βk )∥zk+1 − zk ∥2 .
+
+(4.26)
+
+For the remaining terms in (4.24), let us note the following
+
+2τk γk E ⟨Fe(zk+1/2 , ξk+1/2 ), z⋆ − zk+1 ⟩ + h(z⋆ ) − h(zk+1/2 ) + ⟨gk , zk+1 − zk+1/2 ⟩
+≤ 2τk γk E⟨gk − Fe(zk+1/2 , ξk+1/2 ), zk+1 − zk+1/2 ⟩
+= 2τk γk E⟨gk − F (xk+1/2 ), zk − zk+1/2 ⟩ + 2τk γk E⟨gk − Fe(zk+1/2 , ξk+1/2 ), zk+1 − zk ⟩.
+The inequality used the tower rule to get E⟨Fe(zk+1/2 , ξk+1/2 ), z⋆ − zk+1/2 ⟩ = E⟨F (zk+1/2 ), z⋆ − zk+1/2 ⟩,
+monotonicity of F , and the definition of z⋆ as the solution to the variational inequality ⟨F (z⋆ ), z⋆ − z⟩ +
+h(z⋆ ) − h(z) ≤ 0 ∀z. The equality is by adding and subtracting zk and using tower rule and the fact that
+zk − zk+1/2 is deterministic under the conditioning.
+Next, we further bound the right-hand side by Young’s inequality to obtain
+
+2τk γk E ⟨Fe(zk+1/2 , ξk+1/2 ), z⋆ − zk+1 ⟩ + h(z⋆ ) − h(zk+1/2 ) + ⟨gk , zk+1 − zk+1/2 ⟩
+≤
+
+τk (1 − βk )
+2τk γk2
+E∥zk − zk+1/2 ∥2 +
+E∥gk − F (zk+1/2 )∥2
+2
+1 − βk
+1 − βk
+2τ 2 γ 2
++
+E∥zk+1 − zk ∥2 + k k E∥gk − Fe(zk+1/2 , ξk+1/2 )∥2 .
+2
+1 − βk
+18
+
+(4.27)
+
+To estimate (4.27), we use Young’s inequality and Lipschitzness of F which give us that E∥gk − F (zk+1/2 )∥2 ≤
+2
+
+k)
+2E[∥gk − F (zk )∥2 + L2 ∥zk − zk+1/2 ∥2 ]. By γk2 = (1−β
+36L2 , this implies
+
+i
+τk (1 − βk ) h 1
+2τk γk2
+E∥gk − F (zk+1/2 )∥2 ≤
+E 2 ∥gk − F (zk )∥2 + ∥zk − zk+1/2 ∥2 .
+1 − βk
+9
+L
+
+(4.28)
+
+To further estimate (4.27), Lipschitzness of F and Young’s inequality also gives
+E∥gk − Fe(zk+1/2 , ξk+1/2 )∥2 ≤ 3E∥gk − F (zk )∥2 + 3L2 E∥zk − zk+1/2 ∥2
++ 3E∥F (zk+1/2 ) − Fe(zk+1/2 , ξk+1/2 )∥2 .
+2
+
+k)
+By τk ≤ 41 and γk2 = (1−β
+36L2 , this implies
+
+i
+2τk2 γk2
+τk (1 − βk ) h 1
+E 2 ∥gk − F (zk )∥2 + ∥zk − zk+1/2 ∥2
+E∥gk − Fe(zk+1/2 , ξk+1/2 )∥2 ≤
+1 − βk
+24
+L
+2
+τ (1 − βk )
++ k
+E∥F (zk+1/2 ) − Fe(zk+1/2 , ξk+1/2 )∥2 .
+6L2
+
+(4.29)
+
+By combining (4.25), (4.26), (4.27) in (4.24), using (4.28) and (4.29) to upper bound the right-hand side of
+(4.27), and using τk ≤ 1/4, we obtain the result.
+■
+
+5
+
+Conclusions and open questions
+
+We have shown that an insight from Neu and Okolo [2024] which provided a connection between Halpern
+iteration and classical (BG) assumption helps improving our understanding of the behavior of stochastic
+algorithms for minimization and min-max optimization without bounded variance or bounded domain
+assumptions. One can also use our ideas in Section 3 along with Section 4.3 to show similar guarantees for
+additively composite template minx f (x) + g(x), where g is a nonsmooth function with an efficient proximal
+operator and f is convex and smooth.
+While the techniques used in this paper integrate well with convexity, it is not clear how to remove
+the additional error coming from (BG) in the nonconvex cases with a direct analysis, one that avoids the
+regularization device used in Allen-Zhu [2018], for example. The reason is that the proof templates for
+nonconvex minimization utilize the descent lemma (see [Nesterov, 2018, Lemma 1.2.3]) and they do not
+contain the good terms of the form used in Lemma 3.2.
+In the setting of Section 4, there exist results for unconstrained min-max optimization with a boundedvariance assumption where one can improve the O(ε−4 ) complexity; see Chen and Luo [2024]. It is an open
+question to derive improved guarantees for the residual in the more interesting constrained case, even with
+bounded-variance assumptions. Once this is achieved, the ideas in this paper can then be used to obtain
+improved complexities for constrained min-max optimization without bounded-variance assumption.
+For minimization, it seems to be open to get a tight rate for SGD under (BG-0) without a fixed horizon.
+The analysis of Domke et al. [2023] under a similar assumption relied on using a fixed horizon.
+
+6
+
+Additional Proofs
+
+The following lemma is extracted from the analysis in Cutkosky and Orabona [2019].
+Lemma 6.1. Let Assumption 4.5 hold. For (gk+1 ) defined in (4.19), we have for k ≥ 0 that
+
+αk
+αk 
+E∥gk − F (zk )∥2 ≤ 1 −
+E∥gk − F (zk )∥2 − E∥gk+1 − F (zk+1 )∥2
+2
+2
++ 2L2 E∥zk+1 − zk ∥2 + 2αk2 (B 2 E∥zk − z0 ∥2 + G2 ).
+Proof. On the definition of gk+1 in (4.19), we subtract F (zk+1 ) from both sides to obtain
+gk+1 − F (zk+1 ) = F̃ (zk+1 , ξk+1 ) − F (zk+1 ) + (1 − αk )(gk − F (zk ) + F (zk ) − Fe(zk , ξk+1 )).
+19
+
+By taking the squared norm and expectation, we obtain
+E∥gk+1 − F (zk+1 )∥2 = (1 − αk )2 E∥gk − F (zk )∥2
++ 2(1 − αk )E⟨gk − F (zk ), Fe(zk+1 , ξk+1 ) − F (zk+1 ) + (1 − αk )(F (zk ) − F (zk , ξk+1 ))⟩
++ E∥Fe(zk+1 , ξk+1 ) − F (zk+1 ) + (1 − αk )(F (zk ) − Fe(zk , ξk+1 ))∥2 .
+
+(6.1)
+
+For the final term on the right-hand side, Young’s inequality and Jensen’s inequality give
+E∥Fe(zk+1 , ξk+1 ) − F (zk+1 ) + (1 − αk )(F (zk ) − Fe(zk , ξk+1 ))∥2
+≤ 2E[∥Fe(zk+1 , ξk+1 ) − F (zk+1 ) − Fe(zk , ξk+1 ) + F (zk )∥2 + αk2 ∥F (zk ) − Fe(zk , ξk+1 )∥2 ]
+≤ 2E∥Fe(zk+1 , ξk+1 ) − Fe(zk , ξk+1 )∥2 + 2αk2 E∥F (zk ) − Fe(zk , ξk+1 )∥2
+≤ 2L2 E∥zk+1 − zk ∥2 + 2αk2 (B 2 E∥zk − z0 ∥2 + G2 ).
+
+(6.2)
+
+Moreover, after using tower rule, we will have that the inner product on the right-hand side of (6.1) will
+be zero in expectation because Ek [Fe(zk+1 , ξk+1 )] = F (zk+1 ) and Ek [Fe(zk , ξk+1 )] = F (zk ). By using this
+argument and (6.2) in (6.1), together with αk ≤ 1, the result follows.
+■
+1
+Lemma 6.2. Given zk+1/2 from (4.19), βk = k+3
+, and Rk from (4.21), that is,
+
+Rk =
+
+1 − βk
+1 − βk
+E∥gk − F (zk )∥2 +
+E∥zk − zk+1/2 ∥2 + βk E∥z0 − zk+1/2 ∥2 .
+12L2
+3
+
+For θk > 0, we get
+θk c−1 dist2 (0, (F + H)zk+1/2 ) ≤ θk c−1 ∥F (zk+1/2 ) + hk+1/2 ∥2 ≤ θk Rk ,
+
+(6.3)
+
+where hk+1/2 := γk−1 (z̄k − zk+1/2 ) − gk ∈ H(zk+1/2 ) and c := 747L2 .
+Proof. We have by Young’s inequality that
+∥F (zk+1/2 ) + hk+1/2 ∥2 ≤ 4∥gk − F (zk )∥2 + 2γk−2 ∥z̄k − zk+1/2 ∥2 + 4∥F (zk ) − F (zk+1/2 )∥2
+≤ 4∥gk − F (zk )∥2 + 166L2 ∥zk − zk+1/2 ∥2 + 162βk L2 ∥z0 − zk+1/2 ∥2
+2
+c 2
+c
+≤
+· ∥gk − F (zk )∥2 + · ∥zk − zk+1/2 ∥2 + cβk ∥z0 − zk+1/2 ∥2
+2
+12L 3
+3 3
+≤ cRk ,
+where we used ∥z̄k − zk+1/2 ∥2 ≤ βk ∥z0 − zk+1/2 ∥2 + (1 − βk )∥zk − zk+1/2 ∥2 , Lipschitzness of F , with
+2
+
+2
+k)
+−1
+γk2 = (1−β
+gives the second
+36L2 , the definition of c, and 3 ≤ 1 − βk ≤ 1. Multiplying both sides by θk c
+inequality in (6.3). The definition of zk+1/2 gives zk+1/2 +γk H(zk+1/2 ) ∋ z̄k −γk gk ⇐⇒ hk+1/2 ∈ H(zk+1/2 ).
+This completes the proof.
+■
+
+Fact 6.3. Let a, b be arbitrary and let us set x̄k = (1 − βk )xk + βk x0 . Then, we have
+2⟨a − x̄k , b − a⟩ = −∥b − a∥2 + (1 − βk )∥b − xk ∥2 + βk ∥b − x0 ∥2
+− βk ∥a − x0 ∥2 − (1 − βk )∥a − xk ∥2 .
+Proof. By the definition of x̄k , we have
+2⟨a − x̄k , b − a⟩ = 2βk ⟨a − x0 , b − a⟩ + 2(1 − βk )⟨a − xk , b − a⟩.
+Using 2⟨z, y⟩ = ∥z + y∥2 − ∥z∥2 − ∥y∥2 twice on the right-hand side completes the proof.
+
+20
+
+■
+
+Acknowledgments
+We thank Francesco Orabona and Jelena Diakonikolas for suggesting references Polyak and Tsypkin [1973]
+and Nemirovski and Yudin [1983], respectively, for some of the results we presented from the literature. We
+thank two referees whose comments improved the manuscript significantly.
+This research was funded by the Natural Sciences and Engineering Research Council of Canada (NSERC),
+[funding reference number RGPIN-2025-06634]; by the NSF Awards DMS 2023239 and CCF 2224213; and by
+the Austrian Science Fund (FWF) 10.55776/STA223.
+Part of the work was done while A. Alacaoglu was at the University of Wisconsin–Madison.
+
+References
+Zeyuan Allen-Zhu. How to make the gradients small stochastically: Even faster convex and nonconvex sgd.
+Advances in Neural Information Processing Systems, 31, 2018.
+Zeyuan Allen-Zhu and Yang Yuan. Improved svrg for non-strongly-convex or sum-of-non-convex objectives.
+In International conference on machine learning, pages 1080–1089. PMLR, 2016.
+Yossi Arjevani, Yair Carmon, John C Duchi, Dylan J Foster, Nathan Srebro, and Blake Woodworth. Lower
+bounds for non-convex stochastic optimization. Mathematical Programming, 199(1-2):165–214, 2023.
+Hilal Asi and John C Duchi. Stochastic (approximate) proximal point methods: Convergence, optimality,
+and adaptivity. SIAM Journal on Optimization, 29(3):2257–2290, 2019.
+Francis Bach and Eric Moulines. Non-asymptotic analysis of stochastic approximation algorithms for machine
+learning. Advances in neural information processing systems, 24, 2011.
+Heinz H Bauschke and Patrick L Combettes. Convex analysis and monotone operator theory in hilbert spaces.
+CMS Books in Mathematics, 2017.
+Dimitri P Bertsekas and John N Tsitsiklis. Gradient convergence in gradient methods with errors. SIAM
+Journal on Optimization, 10(3):627–642, 2000.
+Julius R Blum. Approximation methods which converge with probability one. The Annals of Mathematical
+Statistics, pages 382–386, 1954.
+Léon Bottou, Frank E Curtis, and Jorge Nocedal. Optimization methods for large-scale machine learning.
+SIAM review, 60(2):223–311, 2018.
+Xufeng Cai, Chaobing Song, Cristóbal Guzmán, and Jelena Diakonikolas. Stochastic halpern iteration with
+variance reduction for stochastic monotone inclusions. Advances in Neural Information Processing Systems,
+35:24766–24779, 2022.
+Yang Cai and Weiqiang Zheng. Accelerated single-call methods for constrained min-max optimization. In
+The Eleventh International Conference on Learning Representations, 2023, 2023.
+Yang Cai, Argyris Oikonomou, and Weiqiang Zheng. Accelerated algorithms for constrained nonconvexnonconcave min-max optimization and comonotone inclusion. In International Conference on Machine
+Learning, pages 5312–5347. PMLR, 2024.
+Lesi Chen and Luo Luo. Near-optimal algorithms for making the gradient small in stochastic minimax
+optimization. Journal of Machine Learning Research, 25(387):1–44, 2024.
+Sayantan Choudhury, Eduard Gorbunov, and Nicolas Loizou. Single-call stochastic extragradient methods for
+structured non-monotone variational inequalities: Improved analysis under weaker conditions. Advances in
+Neural Information Processing Systems, 36, 2024.
+Guy Cohen and Daoli Zhu. Decomposition of nonsmooth optimization problems. IFAC Proceedings Volumes,
+16(12):339–344, 1983.
+21
+
+Shisheng Cui and Uday V Shanbhag. On the analysis of variance-reduced and randomized projection variants
+of single projection schemes for monotone stochastic variational inequality problems. Set-Valued and
+Variational Analysis, 29:453–499, 2021.
+Ashok Cutkosky and Francesco Orabona. Momentum-based variance reduction in non-convex SGD. Advances
+in neural information processing systems, 32, 2019.
+Jelena Diakonikolas. Halpern iteration for near-optimal and parameter-free monotone inclusion and strong
+solutions to variational inequalities. In Conference on Learning Theory, pages 1428–1451. PMLR, 2020.
+Aymeric Dieuleveut, Alain Durmus, and Francis Bach. Bridging the gap between constant step size stochastic
+gradient descent and markov chains. Annals of Statistics, 2020.
+Justin Domke, Robert Gower, and Guillaume Garrigos. Provable convergence guarantees for black-box
+variational inference. Advances in neural information processing systems, 36:66289–66327, 2023.
+John C Duchi, Shai Shalev-Shwartz, Yoram Singer, and Ambuj Tewari. Composite objective mirror descent.
+In COLT, volume 10, pages 14–26. Citeseer, 2010.
+Francisco Facchinei and Jong-Shi Pang. Finite-dimensional variational inequalities and complementarity
+problems. Springer, 2003.
+Guillaume Garrigos and Robert M Gower. Handbook of convergence theorems for (stochastic) gradient
+methods. arXiv preprint arXiv:2301.11235, 2023.
+EG Gladyshev. On stochastic approximation. Theory of Probability & Its Applications, 10(2):275–278, 1965.
+Eduard Gorbunov, Filip Hanzely, and Peter Richtárik. A unified theory of sgd: Variance reduction, sampling,
+quantization and coordinate descent. In International Conference on Artificial Intelligence and Statistics,
+pages 680–690. PMLR, 2020.
+Eduard Gorbunov, Hugo Berard, Gauthier Gidel, and Nicolas Loizou. Stochastic extragradient: General
+analysis and improved rates. In International Conference on Artificial Intelligence and Statistics, pages
+7865–7901. PMLR, 2022.
+Eduard Gorbunov, Abdurakhmon Sadiev, Marina Danilova, Samuel Horváth, Gauthier Gidel, Pavel Dvurechensky, Alexander Gasnikov, and Peter Richtárik. High-probability convergence for composite and distributed stochastic minimization and variational inequalities with heavy-tailed noise. arXiv preprint
+arXiv:2310.01860, 2023.
+Robert Mansel Gower, Nicolas Loizou, Xun Qian, Alibek Sailanbayev, Egor Shulgin, and Peter Richtárik. Sgd:
+General analysis and improved rates. In International conference on machine learning, pages 5200–5209.
+PMLR, 2019.
+Benjamin Grimmer. Convergence rates for deterministic and stochastic subgradient methods without lipschitz
+continuity. SIAM Journal on Optimization, 29(2):1350–1365, 2019.
+Mert Gurbuzbalaban, Umut Simsekli, and Lingjiong Zhu. The heavy-tail phenomenon in sgd. In International
+Conference on Machine Learning, pages 3964–3975. PMLR, 2021.
+Benjamin Halpern. Fixed points of nonexpanding maps. Bulletin of the American Mathematical Society, 73
+(6):957–961, 1967.
+Sasila Ilandarideva, Anatoli Juditsky, Guanghui Lan, and Tianjiao Li. Accelerated stochastic approximation
+with state-dependent noise. arXiv preprint arXiv:2307.01497, 2023.
+Andrew Jacobsen and Ashok Cutkosky. Unconstrained online learning with unbounded losses. In International
+Conference on Machine Learning, pages 14590–14630. PMLR, 2023.
+Rajeeva L Karandikar and M Vidyasagar. Convergence rates for stochastic approximation: Biased noise with
+unbounded variance, and applications. arXiv preprint arXiv:2312.02828, 2023.
+22
+
+Ahmed Khaled and Peter Richtárik. Better theory for SGD in the nonconvex world. Transactions on Machine
+Learning Research, 2023.
+Ahmed Khaled, Othmane Sebbouh, Nicolas Loizou, Robert M Gower, and Peter Richtárik. Unified analysis
+of stochastic gradient methods for composite convex and smooth optimization. Journal of Optimization
+Theory and Applications, 199(2):499–540, 2023.
+Galina M Korpelevich. The extragradient method for finding saddle points and other problems. Matecon, 12:
+747–756, 1976.
+Guanghui Lan and Zhiqiang Zhou. Algorithms for stochastic optimization with function or expectation
+constraints. Computational Optimization and Applications, 76(2):461–498, 2020.
+Sucheol Lee and Donghwan Kim. Fast extra gradient methods for smooth structured nonconvex-nonconcave
+minimax problems. Advances in Neural Information Processing Systems, 34:22588–22600, 2021.
+Junhong Lin, Lorenzo Rosasco, and Ding-Xuan Zhou. Iterative regularization for learning with convex loss
+functions. Journal of Machine Learning Research, 17(77):1–38, 2016.
+Deanna Needell, Rachel Ward, and Nati Srebro. Stochastic gradient descent, weighted sampling, and the
+randomized kaczmarz algorithm. Advances in neural information processing systems, 27, 2014.
+Arkadi Nemirovski and David Yudin. Problem complexity and method efficiency in optimization. WileyInterscience Series in Discrete Mathematics, John Wiley, 1983.
+Arkadi Nemirovski, Anatoli Juditsky, Guanghui Lan, and Alexander Shapiro. Robust stochastic approximation
+approach to stochastic programming. SIAM Journal on optimization, 19(4):1574–1609, 2009.
+Yurii Nesterov. Dual extrapolation and its applications to solving variational inequalities and related problems.
+Mathematical Programming, 109(2):319–344, 2007.
+Yurii Nesterov. Lectures on convex optimization, volume 137. Springer, 2018.
+Gergely Neu and Nneka Okolo. Dealing with unbounded gradients in stochastic saddle-point optimization. In
+Proceedings of the 41st International Conference on Machine Learning, pages 37508–37530, 2024.
+Ta Duy Nguyen, Alina Ene, and Huy L Nguyen. Improved convergence in high probability of clipped gradient
+methods with heavy tails. arXiv preprint arXiv:2304.01119, 2023.
+Francesco Orabona. Last iterate of sgd converges (even in unbounded domains), 2020. URL https://
+parameterfree.com/2020/08/07/last-iterate-of-sgd-converges-even-in-unbounded-domains/.
+Jisun Park and Ernest K Ryu. Exact optimal accelerated complexity for fixed-point iterations. In International
+Conference on Machine Learning, pages 17420–17457. PMLR, 2022.
+Thomas Pethick, Olivier Fercoq, Puya Latafat, Panagiotis Patrinos, and Volkan Cevher. Solving stochastic
+weak minty variational inequalities without increasing batch size. In International Conference on Learning
+Representations, 2023.
+BT Polyak and Ya Z Tsypkin. Pseudogradient adaptation and training algorithms. Automation and remote
+control, 34:45–67, 1973.
+Herbert Robbins and Sutton Monro. A stochastic approximation method. The annals of mathematical
+statistics, pages 400–407, 1951.
+Herbert Robbins and David Siegmund. A convergence theorem for non negative almost supermartingales and
+some applications. Optimizing methods in statistics, pages 233–257, 1971.
+Ohad Shamir and Tong Zhang. Stochastic gradient descent for non-smooth optimization: Convergence results
+and optimal averaging schemes. In International conference on machine learning, pages 71–79. PMLR,
+2013.
+23
+
+Matus Telgarsky. Stochastic linear optimization never overfits with quadratically-bounded losses on general
+data. In Conference on Learning Theory, pages 5453–5488. PMLR, 2022.
+Quoc Tran-Dinh. From halpern’s fixed-point iterations to nesterov’s accelerated interpretations for root-finding
+problems. Computational Optimization and Applications, 87(1):181–218, 2024.
+Paul Tseng. A modified forward-backward splitting method for maximal monotone mappings. SIAM Journal
+on Control and Optimization, 38(2):431–446, 2000.
+Emmanouil Vasileios Vlatakis-Gkaragkounis, Angeliki Giannou, Yudong Chen, and Qiaomin Xie. Stochastic
+methods in variational inequalities: Ergodicity, bias and refinements. In International Conference on
+Artificial Intelligence and Statistics, pages 4123–4131. PMLR, 2024.
+Mengdi Wang and Dimitri P Bertsekas. Stochastic first-order methods with random constraint projection.
+SIAM Journal on Optimization, 26(1):681–717, 2016.
+Stephen J Wright and Benjamin Recht. Optimization for data analysis. Cambridge University Press, 2022.
+Hong-Kun Xu. Viscosity approximation methods for nonexpansive mappings. Journal of Mathematical
+Analysis and Applications, 298(1):279–291, 2004.
+Yonggui Yan and Yangyang Xu. Adaptive primal-dual stochastic gradient method for expectation-constrained
+convex stochastic programs. Mathematical Programming Computation, 14(2):319–363, 2022.
+TaeHo Yoon and Ernest K Ryu. Accelerated algorithms for smooth convex-concave minimax problems
+with O(1/k 2 ) rate on squared gradient norm. In International Conference on Machine Learning, pages
+12098–12109. PMLR, 2021.
+TaeHo Yoon and Ernest K Ryu.
+arXiv:2205.11093, 2022.
+
+Accelerated minimax algorithms flock together.
+
+arXiv preprint
+
+Tong Zhang. Solving large scale linear prediction problems using stochastic gradient descent algorithms. In
+Proceedings of the twenty-first international conference on Machine learning, page 116, 2004.
+Lei Zhao, Ding Chen, Daoli Zhu, and Xiao Li. Randomized coordinate subgradient method for nonsmooth
+optimization. arXiv preprint arXiv:2206.14981, 2022.
+
+24
+
+

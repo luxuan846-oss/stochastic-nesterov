@@ -1,0 +1,3051 @@
+Solving Stochastic Variational Inequalities
+without the Bounded Variance Assumption
+
+arXiv:2602.05531v1 [math.OC] 5 Feb 2026
+
+Ahmet Alacaoglu∗
+
+Jun-Hyun Kim†
+
+Abstract
+We analyze algorithms for solving stochastic variational inequalities (VI) without the bounded variance
+or bounded domain assumptions, where our main focus is min-max optimization with possibly unbounded
+constraint sets. We focus on two classes of problems: monotone VIs; and structured nonmonotone
+VIs that admit a solution to the weak Minty VI. The latter assumption allows us to solve structured
+nonconvex-nonconcave min-max problems. For both classes of VIs, to make the expected residual norm
+less than ε, we show an oracle complexity of e
+O(ε−4 ), which is the best-known for constrained VIs. In
+our setting, this complexity had been obtained with the bounded variance assumption in the literature,
+which is not even satisfied for bilinear min-max problems with an unbounded domain. We obtain this
+complexity for stochastic oracles whose variance can grow as fast as the squared norm of the optimization
+variable.
+
+1
+
+Introduction
+
+In this work, we focus on stochastic variational inequalities (SVI) where the aim is to
+find z⋆ s.t. ⟨G(z⋆ ), z − z⋆ ⟩ + r(z) − r(z⋆ ) ≥ 0
+
+∀z,
+
+(1.1)
+
+where r : Rm → R ∪ {+∞} is a proper, convex and closed function and G : Rm → Rm is an operator. When r
+is equal to the indicator function of a convex and closed set C ⊂ Rm , (1.1) reduces to a more well-studied SVI
+e such that
+problem with set constraints. In the stochastic case, we assume that we have an unbiased oracle G
+e
+E[G(z)]
+= G(z).
+
+(1.2)
+
+One common application of SVI is stochastic min-max optimization, formulated as,
+min max f (x, y) + h1 (x) − h2 (y),
+
+x∈Rd y∈Rn
+
+(1.3)
+
+where h1 , h2 are given regularizers. Taking h1 , h2 asindicator functions results in constrained min-max
+optimization. This problem maps to (1.1) with z = yx ,
+
+
+∇x f (x, y)
+G(z) =
+and r(z) = h1 (x) + h2 (y).
+−∇y f (x, y)
+The problem (1.3) gained significant interest in machine learning recently due to applications in adversarial
+and robust learning, as well as generative adversarial networks [14, 31, 18]. Moreover, (1.3) is a classical
+framework for solving constrained optimization problems [8]. For example, given a nonlinear programming
+problem
+min p(x) subject to q(x) ≤ 0,
+(1.4)
+x∈X
+
+the standard approach is to use the Lagrangian duality framework to reformulate this problem as
+min max p(x) + ⟨y, q(x)⟩.
+
+x∈X y≥0
+
+∗ Department of Mathematics, University of British Columbia. alacaoglu@math.ubc.ca
+† University of British Columbia. junhyun@student.ubc.ca
+
+1
+
+(1.5)
+
+It is now easy to see that this problem corresponds to (1.3), which itself is a special case of (1.1). In addition
+to min-max optimization, SVI is also a common framework to model problems arising in game theory, see for
+example [32].
+Variance assumptions. In our stochastic setup, a common assumption in addition to (1.2) is that of
+e satisfies this assumption if the following holds for a finite σ:
+bounded variance [34, 39]. In particular, G
+E∥ e
+G(z) − G(z)∥2 ≤ σ.
+
+(BV)
+
+Despite being standard, it is well-known that this is a restrictive assumption. In particular, let us consider a
+simple bilinear min-max problem, in view of (1.3). In this case, the operator G from (1.1) is linear, and hence
+(BV) fails unless the domains of h1 , h2 are bounded. Boundedness of the domains of h1 , h2 is unfortunately
+unrealistic, which, for example, can be seen by considering (1.4) with linear p, q (which indeed gives us the
+classical linear programming problem), where the resulting min-max problem (1.5) has unbounded domains.
+We also refer to [22] for a discussion about this assumption in our setting.
+In this work, we focus on algorithms and convergence analyses for solving SVI under the weaker assumption
+E∥ e
+G(z) − G(z)∥2 ≤ B 2 ∥z − z⋆ ∥2 + σ 2 ,
+
+(1.6)
+
+e
+E∥G(z)
+− G(z)∥2 ≤ B 2 ∥z − z0 ∥2 + σ 2 ,
+
+(1.7)
+
+and its equivalent variant1
+which are used for example in [17, 22, 10, 3, 26]. It is simple to see that this assumption is trivially satisfied
+when G is linear, which corresponds to f in (1.3) being bilinear. To our knowledge, this is currently the most
+relaxed variance assumption under which one gets optimal convergence rate and complexity guarantees even
+for convex minimization, see for example [3, 36]. In particular, this assumption implies the other relaxations
+of (BV), such as the ones appearing in [24, 23].
+Notation. The subdifferential of the convex function r in (1.1) is denoted as ∂r. With this, for notational
+convenience, we write (1.1) as an inclusion problem:
+find z⋆ such that 0 ∈ (G + ∂r)z⋆ .
+
+(1.8)
+
+Classical references containing the background for this formulation include [6, 40]. Recall the definition of
+the proximal operator: proxr (x) = arg minu r(u) + 12 ∥u − x∥2 . We show results on zout selected uniformly at
+random from the iterates.
+Residual. Despite the ubiquity of SVI and the well-known limitations of the bounded variance assumption
+(BV), analysis of algorithms for SVI under (1.6), especially for nonmonotone problems, remained mostly
+unexplored. This is relevant especially in the case when we do not have bounded domains (since a bounded
+domain would reduce (1.6) to (BV)). Unbounded domains are common in min-max optimization, as mentioned
+earlier. In this setting, we will focus on complexity guarantees on the residual, given as
+res(zk ) := dist(0, (G + ∂r)zk ) =
+
+min
+
+∥u∥,
+
+(1.9)
+
+u∈(G+∂r)zk
+
+which is the generalization of the gradient (or operator) norm optimality measure (which is for unconstrained
+problems). Indeed,
+one can observe that when r ≡ 0, this reduces to ∥G(zk )∥. For the min-max case, this is
+p
+nothing but ∥∇x f (xk , yk )∥2 + ∥∇y f (xk , yk )∥2 .
+The reason for our focus on the residual is the following: When we have nonconvex-nonconcave problems,
+the duality gap cannot be used. Even with convex-concave problems, in the case of unbounded domains, the
+duality gap, which is commonly used for VIs (see [34, 15]), is not applicable, since it would require taking a
+maximum over the domain of r which is unbounded.
+A common workaround is the so-called restricted duality gap [35]. The restricted gap is also not completely
+satisfactory because for the restricted gap to be an optimality measure, one needs the knowledge of the norm
+of the iterates that the algorithm generates [35]. This is neither known in advance, nor easily controllable in
+1 The equivalence is trivial to see by using Young’s inequality on the right-hand side and adjusting the definitions of constants
+B 2 , σ 2 . See Appendix A (Fact A.1) for details.
+
+2
+
+the stochastic case since stochastic algorithms generate sequences that are not uniformly bounded.
+Role of convexity and monotonicity. Let us consider the case of convex-concave min-max optimization,
+which is the problem we have when f (·, y) is convex and f (x, ·) is concave. This leads to a monotone SVI,
+that is, the operator G defined by the gradients of f is a monotone operator:
+⟨G(x) − G(y), x − y⟩ ≥ 0.
+To go beyond the convex-concave case, we will consider a common assumption from the literature, which
+requires the existence of a solution to the (ρ ≥ 0)-weak Minty Variational Inequality (MVI), that is,
+⟨u, x − x⋆ ⟩ ≥ −ρ∥u∥2 , where (x, u) ∈ gra(G + ∂r) = {(x, u) : u ∈ (G + ∂r)x}.
+
+(wMVI)
+
+When r ≡ 0, this assumption was proposed by [13] which generalized the comonotonicity assumption of
+[11, 7] (see also [37] for the constrained version) which is shown to hold for the so-called interaction dominant
+min-max problems [20] and others [37]. For brevity, we sometimes refer to this as the weak MVI assumption
+in the sequel. This defines a class of nonmonotone problems since monotonicity of G is not required. The
+level of nonmonotonicity (or, nonconvex-nonconcavity for the special case of min-max problems in (1.3)) is
+set by the parameter ρ ≥ 0.
+When ρ = 0, this reduces to the well-known assumption of the existence of a solution to the Minty VI [15],
+which is also sometimes referred to as the coherence, see, e.g., [33]. For policy optimization in reinforcement
+learning, a variation of this with ρ = 0 holds [28]. Some applications, including those with ρ > 0 are included
+in [37, 2, 29].
+The assumption (wMVI) is among the weakest-known requirement under which complexity results have
+been shown for nonconvex-nonconcave problems. Some alternative assumptions require Polyak-Lojasiewicz
+(PL) or Kurdyka-Lojasiewicz (KL)-type properties to hold for the dual variable, see, e.g., [30]. The relationship
+between the latter class of problems and problems satisfying (wMVI) is not well-understood and the algorithm
+development between these two classes of problems have been largely independent of each other. We focus on
+analyzing algorithms under (wMVI).
+
+1.1
+
+Assumptions
+
+For all our results except Section 4, we require a standard Lipschitzness assumption for the operator G, which
+is defined as
+∥G(x) − G(y)∥ ≤ L∥x − y∥.
+We now collect our assumptions used in the sequel.
+Assumption 1.1. Let G be L-Lipschitz and let G + ∂r satisfy (wMVI) with a solution z⋆ .
+In Section 4, we will use the stronger expected Lipschitzness assumption that we discuss more in the
+sequel.
+e ξ) and G(y,
+e ξ) with the same random seed ξ. Let G be
+Assumption 1.2. We can get unbiased samples G(x,
+L-expected Lipschitz, that is:
+Eξ ∥ e
+G(x, ξ) − e
+G(y, ξ)∥2 ≤ Lexp ∥x − y∥2 ,
+e ξ)] = G(x).
+where E[G(x,
+We finally formalize our assumptions concerning G.
+e such that
+Assumption 1.3. At each iteration, we receive an i.i.d. oracle G
+E[ e
+G(z)] = G(z)
+
+and
+
+E∥ e
+G(z) − G(z)∥2 ≤ B 2 ∥z − z0 ∥2 + σ 2 .
+
+Clearly, this assumption can also be restated to hold only at z = zt . As mentioned before, this remains the
+weakest variance assumption under which optimal complexity guarantees are shown for convex minimization
+or monotone VIs [3]. In view of the last two assumptions, let us point out that we overload the notation
+e and use it without the argument ξ when the context is suitable, that is, we often use the notation
+G
+e k ) := G(x
+e k , ξk ).
+G(x
+3
+
+Constraint
+
+Need to
+know†
+
+Range
+of ρ
+
+Complexity
+
+Lipschitz
+
+Single loop &
+MB∗ -free
+
+1
+ρ < 2L
+
+O(ε−4 )
+
+Asp. 1.1
+
+× (large MB)
+
+✓
+
+L, B, K, σ⋆2 ,
+∥z0 − z⋆ ∥2
+L, B, K
+
+ρ=0
+
+O(ε−4 )
+
+Asp. 1.1
+
+× (large MB)
+
+[22]
+
+✓
+
+L, B
+
+ρ=0
+
+e −4 )
+O(ε
+
+Asp. 1.1
+
+× (large MB)
+
+[3]
+
+✓
+
+L, B
+
+ρ=0
+
+e
+O(ε−4 )
+
+Asp. 1.2
+
+✓
+
+Thm. 2.1
+
+✓
+
+L, B
+
+1
+ρ < 12L
+
+e −4 )
+O(ε
+
+Asp. 1.1
+
+× (incr. MB)
+
+Thm. 3.1
+
+✓
+
+L, B
+
+ρ < L1
+
+e
+O(ε−4 )
+
+Asp. 1.1
+
+× (loops)
+
+Thm. 4.1
+
+✓
+
+L, B
+
+1
+ρ < 16L
+
+e −4 )
+O(ε
+
+Asp. 1.2
+
+✓
+
+[10]
+
+×
+
+[26]
+
+‡
+
+Table 1: Existing results without bounded variance assumption. ∗ MB: mini-batch. † Constants that algorithms
+1
+need to set parameters. ‡ The upper bound of ρ in this case converges to 16L
+as a step size parameter get
+smaller, see Theorem D.4 for details.
+
+1.2
+
+Contributions and Comparisons
+
+In the sequel, we first state the algorithms which are either existing in the literature or are simple modifications
+over the existing algorithms. Our main contribution is the analysis of these methods without the bounded
+variance or bounded domain assumptions. We next highlight our main complexity results (by which we mean
+the number of stochastic first-order oracles —sfo— used by an algorithm) for obtaining an output z for which
+we have E[res(z)] ≤ ε (see (1.9)).
+1
+• We show, in Section 2, that for ρ < 12L
+, a forward-backward-forward algorithm with mini-batching
+achieves the best-known stochastic oracle complexity e
+O(ε−4 ).
+
+• We show, in Section 3, that for ρ < 1/L (which is the tightest-known upper bound for the nonmonotonicity parameter ρ), an inexact fixed-point algorithm equipped with multilevel Monte Carlo (MLMC)
+e −4 ).
+estimator achieves the best-known (expected) complexity O(ε
+1
+• We show, in Section 4, that for ρ < 16L
+(see Thm. 4.1 for the details), a variance reduced forwarde −4 ). This
+backward-forward method with Halpern anchoring achieves the best-known complexity O(ε
+method is single-loop and only uses 3 stochastic oracles for G at every iteration, not requiring any large
+mini-batch sizes.
+
+• In Section 5, we test the numerical performance of our algorithms and illustrate two main points:
+(i) as predicted by theory, Algorithm 1 converges for a wider range of ρ compared to earlier works,
+for a problem where even the deterministic extragradient algorithm, without noise, diverges [19], (ii)
+introduction of Halpern anchoring in Algorithm 4 results in a more robust behavior with respect to
+tuning of the initial step size compared to the benchmark method in [38].
+To our knowledge, we provide the first complexity results where nonmonotonicity in view of (wMVI) can
+be tolerated for constrained min-max problems without bounded variance. Table 1 contains a comparison
+between our results and the existing results for SVI without bounded variance.Our results match the complexity
+results known with bounded variance for Halpern-based or variance reduced methods, see [29, 38].
+Discussion about Table 1. In the nonmonotone case (ρ > 0 in Table 1), our main contributions are
+two-fold, (i) we provide complexity results for constrained SVI without bounded variance assumptions (ii)
+even in the unconstrained case, we improve the existing result of [10] because we show the results with the
+
+4
+
+best-known range on ρ and also without the knowledge of uncomputable quantities about the solution, that
+were required in [10, Thm. 4.5] for setting the mini-batch size.
+In the monotone case, which is implied by the results with ρ = 0 in Table 1, our contributions are the
+following: compared to [26, 22], we provide guarantees without large mini-batch sizes. Compared to [3], we
+provide guarantees under Theorem 1.1 which is weaker than Theorem 1.2 which requires a multi-point access
+to the oracle with a stronger Lipschitzness assumption.
+A simple example of a G that satisfies Theorem 1.1 but not Theorem 1.2 (see [2]) is G(x) = G1 (x) + G2 (x)
+e is selected uniformly at random between G1 , G2 . However,
+where G1 (x) = x2 and G2 (x) = −x2 and G
+Theorem 1.2 remains needed for single-loop algorithms even with bounded variance [38].
+As we will discuss further in the sequel, three main results we prove are complementary: that is, they
+each extend the state-of-the-art in different directions and none of the proposed methods uniformly improve
+over the others. We refer to Table 1 for a summary. The proofs are deferred to the appendices.
+
+2
+
+Results with Minibatching
+
+We start with the most straightforward approach one may take to address our problem: an algorithm with
+large mini-batches. On a high level, let us remark that when the mini-batch size becomes large enough, the
+algorithm behaves more and more like a full-gradient algorithm. As a warm-up, we start with analyzing
+such an algorithm. In fact, this simple approach has complementary advantages to the other approaches we
+consider in the sequel. In particular, we require the weakest set of assumptions in this result and unlike our
+results in Section 3, the number of oracles used at each iteration is deterministic rather than expected. We
+discuss this further in Section 3.
+
+2.1
+
+Algorithmic Ideas
+
+An idea that we use throughout the paper is the forward-backward-forward (FBF) algorithm of [41], which
+iterates as
+zk+1/2 = proxηk r (zk − ηk G(zk ))
+
+zk+1 = zk+1/2 − ηk G(zk+1/2 ) − G(zk ) .
+One can easily extend this method to the stochastic case:
+b k ))
+zk+1/2 = proxηk r (zk − ηk G(z
+
+
+b k+1/2 ) − G(z
+b k) ,
+zk+1 = zk+1/2 − ηk G(z
+
+(2.1)
+
+bk
+1 X
+b
+e
+G(zk ) =
+G(zk , ξki ) and
+bk i=1
+
+(2.2)
+
+bk
+X
+b k+1/2 ) = 1
+e k+1/2 , ξ i
+G(z
+G(z
+k+1/2 ),
+bk i=1
+
+(2.3)
+
+where
+
+i
+for i.i.d. samples ξki and ξk+1/2
+for i = 1, . . . , bk .
+This algorithmic construction is certainly not new, see, for example [9] who analyzed a similar stochastic
+FBF under bounded variance, for complexity results on the expected gap function. Another related work by
+[22] analyzed an extragradient method á la [25] under Theorem 1.3 with mini-batching, in the case where
+ρ = 0.
+
+2.2
+
+Complexity Analysis
+
+We start with our main complexity result of this section. See Theorem B.2 for a precise statement.
+5
+
+1
+Theorem 2.1. Let Assumptions 1.1 and 1.3 hold and suppose that ρ < 12L
+. For the algorithm in (2.1) with
+gradient estimators computed as (2.2) with bk = Θ(k log(k + 1)) and ηk = Θ(1/L) (where precise parameters
+are given in Thm. B.2), we have that
+
+E[res(zout )] ≤ ε with sfo complexity e
+O(ε−4 ),
+where zout is generated by selecting an index k̂ uniformly at random after running K iterations and letting
+zout = zk̂+1/2 .
+Remark 2.2. The main limitation of this scheme is that it requires increasing mini-batch sizes and the upper
+bound for ρ is suboptimal (which we did not optimize). However, its strength lies in the fact that the number
+of stochastic oracles used at each iteration is deterministic. Compared to [10, Thm. 4.5], we can handle
+constrained problems and our batch sizes do not require any knowledge about the solution2 . Compared to
+[26, 22], we can handle ρ > 0.
+The main idea of this proof is similar to [26] and [22] with the exception that our analysis can tolerate a
+nonzero ρ. In particular, by using the specific form of the mini-batch size, one can first show that the iterates
+stay bounded in expectation:
+E∥zk − z⋆ ∥2 ≤ R2 ,
+for an explicit R provided in the Appendix B.
+Then, one can use this bound on (1.6) to further upper bound the variance with a term depending on R.
+After this, the main analysis of FBF goes through. The main reason that we can tolerate a nonzero ρ is the
+following chain of identities that follow from the definitions of zk+1/2 , zk+1 :
+1
+∥z − (zk − ηk b
+G(zk ))∥2
+z
+2ηk
+b k)
+⇐⇒ zk+1/2 + ηk ∂r(zk+1/2 ) ∋ zk − ηk G(z
+
+zk+1/2 = arg min r(z) +
+
+b k+1/2 ).
+⇐⇒ G(zk+1/2 ) + ∂r(zk+1/2 ) ∋ ηk−1 (zk − zk+1 ) + G(zk+1/2 ) − G(z
+Then, in view of the assumption (wMVI), we have
+⟨ηk−1 (zk − zk+1 ), zk+1/2 − z⋆ ⟩ + ⟨G(zk+1/2 ) − b
+G(zk+1/2 ), zk+1/2 − z⋆ ⟩
+≥ −ρ∥ηk−1 (zk − zk+1 ) + G(zk+1/2 ) − b
+G(zk+1/2 )∥2 ,
+b k+1/2 )) ∈ gra(G + ∂r).
+as (zk+1/2 , ηk−1 (zk − zk+1 ) + G(zk+1/2 ) − G(z
+Analyzing FBF in the standard way from this, one has
+2ρ
+b k+1/2 ))∥2
+E∥zk − zk+1 + ηk (G(zk+1/2 ) − G(z
+ηk
++ E∥zk+1 − zk+1/2 ∥2 − E∥zk − zk+1/2 ∥2 .
+
+E∥zk+1 − z⋆ ∥2 ≤ E∥zk − z⋆ ∥2 +
+
+(2.4)
+
+It is also easy to see by Young’s inequality that
+ρ
+∥zk − zk+1 + ηk (G(zk+1/2 ) − b
+G(zk+1/2 ))∥2
+ηk
+ 
+
+ρ
+=O
+∥zk − zk+1/2 ∥2 + ∥zk+1/2 − zk+1 ∥2 + ηk2 ∥ b
+G(zk+1/2 ) − G(zk+1/2 )∥2
+,
+ηk
+and
+∥zk+1 − zk+1/2 ∥2
+b k ) − G(zk )∥2 + ∥G(z
+b k+1/2 ) − G(zk+1/2 )∥2 )).
+= O(ηk2 (L2 ∥zk − zk+1/2 ∥2 + ∥G(z
+Due to the last two bounds, with sufficiently small ρ, ηk and large enough bk in (2.4), one can cancel the
+error terms coming from nonmonotonicity and also coming from ∥zk+1 − zk+1/2 ∥2 .
+2 Parameter b
+
+k , given explicitly in Thm. B.2 depends on L, ρ, B whereas the mini-batch size in [10, Thm. 4.5] also depends
+on uncomputable ∥x0 − x⋆ ∥2 and E∥∇fi (x⋆ )∥2 .
+
+6
+
+Algorithm 1 Inexact KM iteration (see [2])
+α
+Input: Parameters η, Nk , Mk , α = 1 − ηρ , αk = √k+2 log(k+3)
+, z0 , subroutine MLMC-FBF given in Algorithm
+2
+for k = 0, 1, 2, . . . , K − 1 do
+
+(m)
+e 1 + ηL independently m = 1, . . . , Mk
+Jeη(G+∂r) (zk ) = MLMC-FBF zk , Nk , η∂r, Id + η G,
+PMk e(i)
+Jη(G+∂r) (zk )
+Jeη(G+∂r) (zk ) = M1k i=1
+zk+1 = (1 − αk )zk + αk Jeη(G+∂r) (zk )
+end for
+Algorithm 2 MLMC-FBF(x0 , N, A, B, LB ) (see [2])
+Input: Initial iterate x0 , subsolver FBF from Algorithm 3
+e A, LB ) for any i ≥ 0. Draw I ∼ Geom(1/2)
+Define yi = FBF(x0 , 2i , B,
+Output: yout = y0 + 2I (yI − yI−1 ) if 2I ≤ N , otherwise yout = y0 .
+ein , LB ) from [41] – Stochastic
+Algorithm 3 FBF(z0 , T, A, B
+ein (·) − x0
+Input: Initial iterate x0 , e
+B(·) = B
+for t = 0, 1, 2, . . . , T − 1 do
+e t ))
+xt+1/2 = proxτt r (xt − τt B(x
+xt+1 = xt+1/2 + τt e
+B(xt ) − τt e
+B(xt+1/2 )
+end for
+
+3
+
+Results with MLMC
+
+As mentioned earlier, the parameter ρ determines the level of nonmonotonicity (or nonconvex-nonconcavity
+for min-max problems) in view of (wMVI). The largest-known upper bound for ρ that can be tolerated by
+first-order methods is recently established by Alacaoglu et al. [2] who showed the best-known first-order
+complexity results under ρ < 1/L. This work only focused on analyzing their method under the bounded
+variance assumption. In this section, we show how to generalize their analysis under Theorem 1.3 which
+relaxes the bounded variance assumption.
+
+3.1
+
+Algorithmic Ideas
+
+To describe the algorithmic ideas, let us recall the definition of nonexpansiveness, which asks for the operator
+T : Rm → Rm to satisfy ∥T x − T y∥ ≤ ∥x − y∥. We next recall the resolvent operator, which is a generalization
+of the proximal operator. In particular, we define the resolvent of G + ∂r as
+Jη(G+∂r) = (Id + η(G + ∂r))−1 ,
+
+(3.1)
+
+where we used Id to denote the identity operator.
+In the special case of min-max problems, we have
+Jη(G+∂r) (zk ) = arg min max f (x, y) + h1 (x) − h2 (y) +
+x
+
+y
+
+1
+1
+∥x − xk ∥2 − ∥y − yk ∥2 ,
+2η
+2η
+
+(3.2)
+
+which is a strongly convex-strongly concave optimization problem. To make this connection explicit, we will
+refer to the estimation of approximate solutions of (3.1) as the proximal subproblem. Approximate solutions
+to (3.1) or (3.2) can be found efficiently with stochastic gradients of f or stochastic evaluations of G [26].
+Then, the algorithm in [2] proceeds by applying the classical inexact Krasnoselskii-Mann (KM) iteration
+to the conically quasi-nonexpansive operator (in view of [7]) Jη(G+∂r) , where this property of Jη(G+∂r) under
+(wMVI) follows from the developments in [7], see [2] for the details.
+7
+
+As motivated in [2], to get the best complexity with this scheme, one needs a strong control over the bias
+of the estimation of Jη(G+∂r) . Multilevel Monte-Carlo technique is a natural choice because it helps trade-off
+the bias and variance of the estimator. The primitive used in MLMC is an algorithm that can solve the
+strongly monotone proximal subproblem (see (3.1), (3.2)) with an optimal complexity. This is indeed where
+bounded variance was required in the work of [2]. Hence we have precisely the same algorithm, but we show
+how it can be analyzed under more general Theorem 1.3.
+
+3.2
+
+Complexity Analysis
+
+The main complexity result in this section is summarized in the following theorem. See Theorem C.5 for a
+detailed restatement.
+Theorem 3.1. Let Assumptions 1.1, 1.3 hold and suppose that ρ < 1/L. Then, for Alg. 1 with η ≤ L1 and
+α
+(where the expressions for Nk , Mk are given in App. C), we can generate zout such that
+αk = √k+2 log(k+3)
+e −4 ),
+E[res(zout )] ≤ ε with expected sfo complexity O(ε
+where zk̂ is selected uniformly at random after running the algorithm for K iterations and zout is generated
+by applying one step of (2.1) for problem (3.2), starting from zk̂ .
+Remark 3.2. From a theoretical point-of-view, this theorem gives us the strongest result because we obtain
+the best-known complexity results under (wMVI) with the best-known range on ρ without bounded variance.
+On the other hand, a theoretical limitation of this approach is that the number of stochastic oracle calls at
+each iteration is random, causing the final complexity result to be on the expected number of oracle calls
+(which is shared by all approaches relying on MLMC). A practical drawback is that the algorithm is not
+single-loop.
+We start with a lemma from [2] which only uses Theorem 1.1 and gives a bound on how close zk is to be
+a solution of (1.8) since a fixed-point of the resolvent Jη(G+∂r) is a solution of (1.8).
+Lemma 3.3. (See [2, Lemma C.8]) Let Theorem 1.1 hold. We then have
+K−1
+X
+
+αk E∥(Id − Jη(G+∂r) )(zk )∥2
+
+k=0
+
+
+= O ∥z0 − z⋆ ∥2
++E
+
+K−1
+Xh
+
+i
+αk2 ∥Jη(G+∂r) (zk ) − Jeη(G+∂r) (zk )∥2 + αk ∥zk − z⋆ ∥∥Jη(G+∂r) (zk ) − Ek [Jeη(G+∂r) (zk )]∥ .
+
+k=0
+
+The main message of this lemma is that the error in form bias, that is ∥Jη(G+∂r) (zk ) − Ek [Jeη(G+∂r) (zk )]∥
+is only multiplied by αk whereas the error in form variance E∥Jη(G+∂r) (zk ) − Jeη(G+∂r) (zk )∥2 is multiplied by
+αk2 . Since αk is small, this means that the analysis has the former error as the bottleneck.
+This is where MLMC comes into play and the primitive in this estimator is a subsolver for the proximal
+subproblem. As mentioned before, this is the only place where [2] needed the bounded variance assumption.
+We next show that the bounded variance is in fact not needed: by a slightly different choice of step size, one
+can incorporate Theorem 1.3. Similar results appeared in [26, 42] for different algorithms. We provide our
+analysis for simplicity and to be self-contained.
+
+
+1
+Lemma 3.4. Let Assumptions 1.1, 1.3 hold. Let τt = Θ tµ+L
+2 /µ . We have for the output of Alg. 3 that
+E∥xT − Jη(G+∂r) (zk )∥2 = O(T −1 ).
+This lemma tells us how close xT is to being a solution of the proximal subproblem, see (3.1) and (3.2).
+The main idea is extremely simple and can be found in standard textbooks for the minimization case, see [43,
+Section 5.4.3]. In particular, once we have strong convexity (or strong convexity-strong concavity), handling
+8
+
+the additional error terms coming from Theorem 1.3 is straightforward, because the negative term that the
+strong convexity gives can be used to cancel these.
+Let us provide the sketch of the argument here. Without the explicit constants, the main recursion for
+the stochastic FBF under bounded variance is the following
+E∥zt+1 − z⋆ ∥2 ≤ (1 − τt µ)E∥zt − z⋆ ∥2 + O(τt2 ),
+which one can use to get a rate O(1/t), by induction. Under Theorem 1.3, the recursion becomes
+E∥zt+1 − z⋆ ∥2 ≤ (1 − τt µ + τt2 B 2 )E∥zt − z⋆ ∥2 + O(τt2 ).
+Focusing on the coefficient of the first term on the right-hand side, the new error term scales as τt2 . This can
+be absorbed in the term −τt µ since for small τt , we have τt2 < τt . Hence, even though our problem is, strictly
+speaking, more general, the resulting recursion is the same as SGD and the same ideas as [43, Section 5.4.3]
+can be used.
+Equipped with this result, which gives us the desired behavior from the subsolver under Theorem 1.3, the
+analysis follows the same steps as [2].
+
+4
+
+Variance Reduction
+
+Algorithm 4 Variance reduced FBF with Halpern anchoring
+Input: Initial iterate z0 and parameter ρ ≥ 0.
+for k = 0, . . . do
+z̄k = βk z0 + (1 − βk )zk
+zk+1/2 = proxγk r (z̄k − γk gk )
+e k+1/2 = e
+Set G
+G(zk+1/2 , ξk+1/2 )
+e k+1/2 )
+zk+1 = z̄k − τk (z̄k − zk+1/2 − γk gk + γk G
+e k+1 , ξk+1 ) + (1 − αk )(gk − G(z
+e k , ξk+1 ))
+gk+1 = G(z
+end for
+In this section, we design a single-loop algorithm that does not rely on large mini-batch sizes, that only
+uses 3 unbiased samples of G at every iteration.
+
+4.1
+
+Algorithmic Ideas
+
+The three main components of this algorithm are (i) variance reduction via STORM estimator [12], (ii) the
+FBF method [41] and (iii) the Halpern anchoring [21, 44]. This algorithm and our analysis in this section
+are combining the ideas from [38, 3] to combine the best-of-both-worlds in each case. Compared to the
+former work, we show guarantees without bounded variance and compared to the latter, our results can
+accommodate ρ > 0, all with the same complexity. An earlier work on the FBF variant used in Alg. 4 is [16].
+In particular, when βk ≡ 0 in Alg. 4, one can see that this algorithm reduces to the one in [38]. When
+τ = 1, one can also notice the similarity between this algorithm and the classical FBF algorithm of [41].
+Indeed, FBF is the same as Alg. 4 when βk ≡ 0, τ = 1 and when the estimators are replaced with the full
+gradients.
+As recently observed by [36] for convex-concave min-max problems, including a nonzero βk is important
+to handle Theorem 1.3. With the selection of βk = Θ(1/k), the anchoring in the algorithm corresponds to
+that of the classical Halpern iteration [21, 44].
+
+4.2
+
+Complexity Analysis
+
+We state the main result and then the main proof ideas. The complete proof is rather technical and is
+provided in App. D. See Theorem D.4 for a precise statement and Remark D.5 for further discussion about
+the parameters.
+9
+
+Theorem 4.1. Let Assumptions 1.1, 1.2, 1.3 hold and let ρ ≤ f (τ̄ ) for a function f where f (τ̄ ) → 1/(16L)
+as τ̄ → 0 (the precise form of√f (τ̄ ) appears in Theorem D.4). Then, for the output of Alg. 4 with βk = Θ(1/k),
+γk = Θ(1/Lexp ), τk = Θ(1/ k), we have
+E[res(zout )] ≤ ε with sfo complexity e
+O(ε−4 ),
+τk (k+3)
+and zout = zk̂+1/2 .
+where Pr(k̂ = k) = PK−1
+τ (i+3)
+i=0
+
+i
+
+Remark 4.2. This result gives us the simplest algorithmic construction compared to earlier sections. We
+neither need large mini-batch sizes nor inner loops in this method. The cost is the need for the slightly
+stronger oracle and the Lipschitzness assumption given in Theorem 1.2, which, in fact, is common for variance
+reduction [4, 38]. Another limitation compared to Sec. 3 is that the upper bound for ρ is suboptimal (which
+is not optimized).
+Proof sketch. One critical property of this FBF-based method in Algorithm 4 (compared to the algorithm
+considered in [3]) is the following property (similar to Section 2.2): Notice that γ1k (z̄k − zk+1/2 ) − gk +
+G(zk+1/2 ) ∈ (G + ∂r)(zk+1/2 ) and hence using (wMVI):
+γk−1 ⟨z̄k − zk+1/2 − γk gk , zk+1/2 − z⋆ ⟩ + ⟨G(zk+1/2 ), zk+1/2 − z⋆ ⟩
+≥ −ρ∥γk−1 (z̄k − zk+1/2 ) − gk + G(zk+1/2 )∥2 .
+On the other hand, analyzing the inner products on the left-hand side gives a recursion of the form
+E∥z⋆ − zk+1 ∥2 ≤ (1 − βk )E∥z⋆ − zk ∥2 + βk ∥z⋆ − z0 ∥2 − Goodk + Badk + O(τk2 )
+where
+Goodk = Θ(τk )E∥zk − zk+1/2 ∥2 + Θ(βk )E∥z0 − zk+1 ∥2 + Θ(τk βk )E∥z0 − zk+1/2 ∥2 + Θ(1)E∥zk − zk+1 ∥2
+and
+2
+
+Badk = Θ(τk )E∥gk − G(zk )∥ + Θ
+
+
+
+ρτk
+γk
+
+
+
+E∥z̄k − zk+1/2 − γk (gk − G(zk+1/2 ))∥2 .
+
+On a high level, one can see
+ρτk
+E∥z̄k − zk+1/2 − γk (gk − G(zk+1/2 ))∥2
+γk
+
+
+
+
+ρτk
+ρτk βk
+≤Θ
++ ρτk γk L2 E∥zk − zk+1/2 ∥2 + Θ
+E∥z0 − zk+1/2 ∥2 + Θ (ρτk γk ) E∥gk − G(zk )∥2
+γk
+γk
+By selecting the parameters
+√ accordingly, when ρ is small enough (see Thm. 4.1) and the orders of the
+parameters are τk = Θ(1/ k), βk = Θ(1/k), γk = Θ(1/L), the error terms can be cancelled.
+The final error will be due to the variance error E∥gk − G(zk )∥2 . The control for this comes from the
+standard bounds on STORM estimator [12], see Thm. D.3. Routine calculations help us finish the proof.
+
+5
+
+Numerical Results
+
+Our numerical experiments evaluate robustness across three benchmarks. (Left) We reproduce the counter1
+example from [19, Thm. 4.3] with operator F (x) = LAx where A is a rotation matrix. We set ρ = 2L
+,a
+regime in which EG is known to lose stability on this instance. In this setting, EG diverges as expected,
+whereas Alg. 1 converges. (Middle/Right) Here, we compare Alg. 4 with [38, Alg. 1] on the unconstrained
+quadratic Example 2 of [38] (see (E.2)) with noisy oracle: the middle figure uses noise with Student’s
+t-distribution with parameter ν = 2 and the right figure uses Laplace noise. For each step size γ on a fixed
+grid, we run 7 independent seeds per method and plot the mean of the results. As γ decreases, Alg. 4 remains
+stable and convergent over a broad range, whereas [38, Alg. 1] diverges for small γ, demonstrating stronger
+robustness of Alg. 4 to noisy oracles. See App. E for details.
+10
+
+Figure 1: Left: Alg. 1 and EG for the counter-example problem (see (E.1)). Middle and right: Alg. 4 and
+the algorithm of [38] for the unconstrained problem in (E.2) with operator noise distributed as Student’s t and
+Laplace-distribution.
+
+6
+
+Conclusions
+
+O(ε−4 ) for solving nonmonotone stochastic
+We provided three different algorithms that all achieve complexity e
+variational inequalities without uniformly bounded variance (which is the best-known complexity, up-to
+log terms, even for constrained monotone SVIs with bounded variance). These algorithms provide distinct
+advantages compared to each other and hence are complementary. An open question is to design and analyze
+a unified algorithm that can achieve the best-of-three-worlds: a single-loop algorithm with the best range for
+ρ and without large mini-batches. Moreover, for problems satisfying (wMVI), it is still unknown whether it
+is possible to improve O(ε−4 ) for getting E[res(z)] ≤ ε, even with bounded variance and no constraints.
+
+Acknowledgments
+Ahmet Alacaoglu acknowledges the support of the Natural Sciences and Engineering Research Council of
+Canada (NSERC), [funding reference number RGPIN-2025-06634].
+
+References
+[1] Ahmet Alacaoglu, Axel Böhm, and Yura Malitsky. Beyond the golden ratio for variational inequality
+algorithms. Journal of Machine Learning Research, 24(172):1–33, 2023.
+[2] Ahmet Alacaoglu, Donghwan Kim, and Stephen Wright. Revisiting inexact fixed-point iterations for
+min-max problems: Stochasticity and structured nonconvexity. In International Conference on Machine
+Learning, pages 840–878. PMLR, 2024.
+[3] Ahmet Alacaoglu, Yura Malitsky, and Stephen J Wright. Towards weaker variance assumptions for
+stochastic optimization. arXiv:2504.09951, 2025.
+[4] Yossi Arjevani, Yair Carmon, John C Duchi, Dylan J Foster, Nathan Srebro, and Blake Woodworth.
+Lower bounds for non-convex stochastic optimization. Mathematical Programming, 199(1-2):165–214,
+2023.
+[5] Hilal Asi, Yair Carmon, Arun Jambulapati, Yujia Jin, and Aaron Sidford. Stochastic bias-reduced
+gradient methods. Advances in Neural Information Processing Systems, 34:10810–10822, 2021.
+[6] Heinz H Bauschke and Patrick L Combettes. Convex analysis and monotone operator theory in hilbert
+spaces. CMS Books in Mathematics, 2017.
+[7] Heinz H Bauschke, Walaa M Moursi, and Xianfu Wang. Generalized monotone operators and their
+averaged resolvents. Mathematical Programming, 189:55–74, 2021.
+[8] Dimitri P Bertsekas. Constrained optimization and Lagrange multiplier methods. Academic press, 2014.
+11
+
+[9] Axel Böhm, Michael Sedlmayer, Erno Robert Csetnek, and Radu Ioan Bot. Two steps at a time—taking
+gan training in stride with tseng’s method. SIAM Journal on Mathematics of Data Science, 4(2):750–771,
+2022.
+[10] Sayantan Choudhury, Eduard Gorbunov, and Nicolas Loizou. Single-call stochastic extragradient
+methods for structured non-monotone variational inequalities: Improved analysis under weaker conditions.
+Advances in Neural Information Processing Systems, 36:64918–64956, 2023.
+[11] Patrick L Combettes and Teemu Pennanen. Proximal methods for cohypomonotone operators. SIAM
+journal on control and optimization, 43(2):731–742, 2004.
+[12] Ashok Cutkosky and Francesco Orabona. Momentum-based variance reduction in non-convex SGD.
+Advances in neural information processing systems, 32, 2019.
+[13] Jelena Diakonikolas, Constantinos Daskalakis, and Michael I Jordan. Efficient methods for structured
+nonconvex-nonconcave min-max optimization. In International Conference on Artificial Intelligence and
+Statistics, pages 2746–2754. PMLR, 2021.
+[14] John C Duchi and Hongseok Namkoong. Learning models with uniform performance via distributionally
+robust optimization. The Annals of Statistics, 49(3):1378–1406, 2021.
+[15] Francisco Facchinei and Jong-Shi Pang. Finite-dimensional variational inequalities and complementarity
+problems. Springer, 2003.
+[16] Pontus Giselsson. Nonlinear forward-backward splitting with projection correction. SIAM Journal on
+Optimization, 31(3):2199–2226, 2021.
+[17] EG Gladyshev. On stochastic approximation. Theory of Probability & Its Applications, 10(2):275–278,
+1965.
+[18] Ian J Goodfellow, Jean Pouget-Abadie, Mehdi Mirza, Bing Xu, David Warde-Farley, Sherjil Ozair, Aaron
+Courville, and Yoshua Bengio. Generative adversarial nets. Advances in neural information processing
+systems, 27, 2014.
+[19] Eduard Gorbunov, Adrien Taylor, Samuel Horváth, and Gauthier Gidel. Convergence of proximal
+point and extragradient-based methods beyond monotonicity: the case of negative comonotonicity. In
+International Conference on Machine Learning, pages 11614–11641. PMLR, 2023.
+[20] Benjamin Grimmer, Haihao Lu, Pratik Worah, and Vahab Mirrokni. The landscape of the proximal
+point method for nonconvex–nonconcave minimax optimization. Mathematical Programming, 201(1-2):
+373–407, 2023.
+[21] Benjamin Halpern. Fixed points of nonexpanding maps. Bulletin of the American Mathematical Society,
+73(6):957–961, 1967.
+[22] AN Iusem, A Jofre, RI Oliveira, and P Thompson. Extragradient method with variance reduction for
+stochastic variational inequalities. SIAM Journal on Optimization, 27(2):686–724, 2017.
+[23] Ahmed Khaled and Peter Richtárik. Better theory for SGD in the nonconvex world. Transactions on
+Machine Learning Research, 2023.
+[24] Ahmed Khaled, Othmane Sebbouh, Nicolas Loizou, Robert M Gower, and Peter Richtárik. Unified
+analysis of stochastic gradient methods for composite convex and smooth optimization. Journal of
+Optimization Theory and Applications, 199(2):499–540, 2023.
+[25] Galina M Korpelevich. The extragradient method for finding saddle points and other problems. Matecon,
+12:747–756, 1976.
+[26] Georgios Kotsalis, Guanghui Lan, and Tianjiao Li. Simple and optimal methods for stochastic variational
+inequalities, ii: Markovian noise and policy evaluation in reinforcement learning. SIAM Journal on
+Optimization, 32(2):1120–1155, 2022.
+12
+
+[27] Guanghui Lan. First-order and stochastic optimization methods for machine learning, volume 1. Springer,
+2020.
+[28] Guanghui Lan. Policy mirror descent for reinforcement learning: Linear convergence, new sampling
+complexity, and generalized problem classes. Mathematical programming, 198(1):1059–1106, 2023.
+[29] Sucheol Lee and Donghwan Kim. Fast extra gradient methods for smooth structured nonconvexnonconcave minimax problems. Advances in Neural Information Processing Systems, 34:22588–22600,
+2021.
+[30] Jiajin Li, Linglingzhi Zhu, and Anthony Man-Cho So. Nonsmooth nonconvex–nonconcave minimax
+optimization: Primal–dual balancing and iteration complexity analysis. Mathematical Programming,
+pages 1–51, 2025.
+[31] Aleksander Madry, Aleksandar Makelov, Ludwig Schmidt, Dimitris Tsipras, and Adrian Vladu. Towards deep learning models resistant to adversarial attacks. In International Conference on Learning
+Representations, 2018.
+[32] Panayotis Mertikopoulos. Online optimization and learning in games: Theory and applications.
+Habilitation à diriger des recherches, Grenoble 1 UGA - Université Grenoble Alpes, 2019. URL
+https://inria.hal.science/tel-02428077.
+[33] Panayotis Mertikopoulos, Bruno Lecouat, Houssam Zenati, Chuan-Sheng Foo, Vijay Chandrasekhar,
+and Georgios Piliouras. Optimistic mirror descent in saddle-point problems: Going the extra (gradient)
+mile. In ICLR 2019-7th International Conference on Learning Representations, pages 1–23, 2019.
+[34] Arkadi Nemirovski, Anatoli Juditsky, Guanghui Lan, and Alexander Shapiro. Robust stochastic
+approximation approach to stochastic programming. SIAM Journal on optimization, 19(4):1574–1609,
+2009.
+[35] Yurii Nesterov. Dual extrapolation and its applications to solving variational inequalities and related
+problems. Mathematical Programming, 109(2):319–344, 2007.
+[36] Gergely Neu and Nneka Okolo. Dealing with unbounded gradients in stochastic saddle-point optimization.
+In Proceedings of the 41st International Conference on Machine Learning, pages 37508–37530, 2024.
+[37] Thomas Pethick, Puya Latafat, Panos Patrinos, Olivier Fercoq, and Volkan Cevher. Escaping limit
+cycles: Global convergence for constrained nonconvex-nonconcave minimax problems. In International
+Conference on Learning Representations, 2022.
+[38] Thomas Pethick, Olivier Fercoq, Puya Latafat, Panagiotis Patrinos, and Volkan Cevher. Solving
+stochastic weak minty variational inequalities without increasing batch size. In International Conference
+on Learning Representations, 2023.
+[39] Herbert Robbins and Sutton Monro. A stochastic approximation method. The annals of mathematical
+statistics, pages 400–407, 1951.
+[40] R Tyrrell Rockafellar. Monotone operators and the proximal point algorithm. SIAM journal on control
+and optimization, 14(5):877–898, 1976.
+[41] Paul Tseng. A modified forward-backward splitting method for maximal monotone mappings. SIAM
+Journal on Control and Optimization, 38(2):431–446, 2000.
+[42] Mengdi Wang and Dimitri P Bertsekas. Incremental constraint projection methods for variational
+inequalities. Mathematical Programming, 150:321–363, 2015.
+[43] Stephen J Wright and Benjamin Recht. Optimization for data analysis. Cambridge University Press,
+2022.
+[44] TaeHo Yoon and Ernest K Ryu. Accelerated algorithms for smooth convex-concave minimax problems
+with O(1/k 2 ) rate on squared gradient norm. In International Conference on Machine Learning, pages
+12098–12109. PMLR, 2021.
+13
+
+A
+
+Preliminaries
+
+Notation.
+In the sequel, we use the notation Ek to denote the conditional expectation where we condition
+on the σ-algebra generated by all the iterates until zk . The notation Ek+1/2 is defined similarly.
+Fact A.1. The inequalities (1.6) and (1.7) are equivalent up to a redefinition of constants.
+Proof. Using ∥a + b∥2 ≤ 2∥a∥2 + 2∥b∥2 and z − z⋆ = (z − z0 ) + (z0 − z⋆ ), we have
+∥z − z⋆ ∥2 ≤ 2∥z − z0 ∥2 + 2∥z0 − z⋆ ∥2 .
+Substituting this into (1.6) gives
+e
+E∥G(z)
+− G(z)∥2 ≤ 2B 2 ∥z − z0 ∥2 + (2B 2 ∥z0 − z⋆ ∥2 + σ 2 ),
+which matches (1.7) after renaming constants since ∥z0 − z⋆ ∥2 is a constant.
+The reverse direction follows similarly by using z − z0 = (z − z⋆ ) + (z⋆ − z0 ).
+
+B
+
+■
+
+Proofs for Section 2
+
+We start by analyzing one iteration of the algorithm given in Equation (2.1). This is a rather standard analysis
+in the monotone case, see for example [9]. What we have in this lemma is a straightforward generalization
+that includes the (wMVI) assumption instead of monotonicity.
+Lemma B.1. Let Theorem 1.1 hold. Then we have
+!
+√
+√
+2(1 + 1/ 6)ρ ηk L2
+⋆
+2
+⋆
+2
+E∥z − zk+1 ∥ ≤ E∥z − zk ∥ +
++
+(30ηk + 62(1 + 6)ρ) − 1 E∥zk − zk+1/2 ∥2
+ηk
+29
+
+
+√
++ 186(1 + 6)ρηk + 60ηk2 E∥ b
+G(zk+1/2 ) − G(zk+1/2 )∥2
+
+
+√
+b k ) − G(zk )∥2 .
++ 124(1 + 6)ρηk + 60ηk2 E∥G(z
+Proof. The definitions of zk+1/2 and the proximal operator give us that
+zk+1/2 = arg min r(z) +
+z
+
+1
+∥z − (zk − ηk b
+G(zk ))∥2
+2ηk
+
+1
+b k ) + ∂r(zk+1/2 ) ∋ 0
+(zk+1/2 − zk ) + G(z
+ηk
+1
+(zk − zk+1/2 ) + G(zk+1/2 ) − b
+G(zk )
+⇐⇒ G(zk+1/2 ) + ∂r(zk+1/2 ) ∋
+ηk
+1
+b k+1/2 ),
+⇐⇒ G(zk+1/2 ) + ∂r(zk+1/2 ) ∋
+(zk − zk+1 ) + G(zk+1/2 ) − G(z
+ηk
+⇐⇒
+
+where the last line used the definition of zk+1 .
+Then, in view of the assumption (wMVI), we have
+b k+1/2 ), zk+1/2 − z⋆ ⟩
+⟨ηk−1 (zk − zk+1 ) + G(zk+1/2 ) − G(z
+b k+1/2 )∥2 ,
+≥ −ρ∥η −1 (zk − zk+1 ) + G(zk+1/2 ) − G(z
+k
+
+b k+1/2 )) ∈ gra(G + ∂r).
+because (zk+1/2 , ηk−1 (zk − zk+1 ) + G(zk+1/2 ) − G(z
+We now continue with the standard analysis of FBF-type methods [41]. Let us first note
+2⟨zk − zk+1 , zk+1/2 − z⋆ ⟩
+= 2⟨zk − zk+1 , zk+1 − z⋆ ⟩ + 2⟨zk − zk+1 , zk+1/2 − zk+1 ⟩
+= ∥zk − z⋆ ∥2 − ∥zk+1 − z⋆ ∥2 + ∥zk+1 − zk+1/2 ∥2 − ∥zk − zk+1/2 ∥2 .
+14
+
+(B.1)
+
+Moreover, by zk+1/2 being deterministic when we condition on the history up to and including zk+1/2 and
+b we have
+also the unbiasedness of G,
+b k+1/2 ), zk+1/2 − z⋆ ⟩
+Ek+1/2 ⟨G(zk+1/2 ) − G(z
+= ⟨Ek+1/2 [G(zk+1/2 ) − b
+G(zk+1/2 )], zk+1/2 − z⋆ ⟩
+= 0.
+We now multiply both sides of (B.1) by 2ηk , take expectation, use tower property, and then use the last two
+estimates in (B.1) to get
+E∥zk+1 − z⋆ ∥2 ≤ E∥zk − z⋆ ∥2 + E∥zk+1 − zk+1/2 ∥2 − E∥zk − zk+1/2 ∥2
+2ρ
++ E∥zk − zk+1 + ηk (G(zk+1/2 ) − b
+G(zk+1/2 ))∥2 .
+ηk
+
+(B.2)
+
+Young’s inequality gives
+∥zk − zk+1 + ηk (G(zk+1/2 ) − b
+G(zk+1/2 ))∥2
+b k+1/2 ) − G(zk+1/2 )∥2 .
+≤ C1 ∥zk − zk+1/2 ∥2 + C2 ∥zk+1/2 − zk+1 ∥2 + C3 ηk2 ∥G(z
+where C1 = (1 + c1 ), C2 = (1 + c11 )(1 + c2 ), C3 = (1 + c11 )(1 + c12 ) for any positive c1 , c2 .
+We next use Young’s inequality and Lipschitzness of G to obtain
+∥zk+1 − zk+1/2 ∥2
+= ηk2 ∥ b
+G(zk ) − b
+G(zk+1/2 )∥2
+b k ) − G(zk )∥2 + D3 ∥G(z
+b k+1/2 ) − G(zk+1/2 )∥2 ).
+≤ ηk2 (D1 L2 ∥zk − zk+1/2 ∥2 + D2 ∥G(z
+where D1 = (1 + d1 ), D2 = (1 + d11 )(1 + d2 ), D3 = (1 + d11 )(1 + d12 ) for any positive d1 , d2 .
+Let us pick
+1
+c1 = √ ,
+6
+
+c2 =
+
+1
+,
+30
+
+d1 =
+
+1
+29
+
+d2 = 1.
+
+Using these values, plugging in the last two estimates into (B.2) and combining the like terms conclude the
+proof.
+■
+Let us restate Theorem 2.1 and the provide its proof.
+Theorem B.2. (Detailed restatement of Theorem 2.1) Let Assumptions 1.1 and 1.3 hold and suppose that
+√
+72
+1
+1
+2 ρ
+30
+31(1 + 6)
+2
+√
+ρ<
+≈
+, ηk = √ , δ = 1 − (2 + √ ) − ηk L (ηk +
+ρ)
+12L
+29
+15
+(360 + 205 6)L
+6L
+6 ηk
+where δ > 0 by definition, and
+√
+(306 + 31 6)B 2
+bk = b̄(k + 1) log (k + 3), where b̄ =
+.
+2L2 δ
+2
+
+Then, the algorithm in (2.1) with gradient estimators computed as (2.2) and parameters as above outputs zout
+such that
+e −4 ),
+E[res(zout )] ≤ ε with stochastic oracle complexity O(ε
+where zout = zk̂+1/2 and k̂ is selected uniformly at random from {0, . . . , K − 1}.
+
+15
+
+Remark B.3. The range of ρ obtained in this result is indeed rather pessimistic. We did not aim to optimize
+this constant and it can be improved by using, for example, the two step variant from [37]. That is, one can
+analyze the algorithm
+Define Fb(zk ) := zk − η b
+G(zk ), Fb(zk+1/2 ) := zk+1/2 − η b
+G(zk+1/2 )
+zk+1/2 = Jη∂r (Fb(zk ))
+zk+1/2 = zk − τ (Fb(zk ) − Fb(zk+1/2 )),
+where τ is smaller than η proportionally to obtain a better range for ρ, by using the insights from [38, 37].
+In either case, the resulting range for ρ will be smaller than the best-known range given in Section 3. As a
+result, we skip this variant for brevity.
+Proof. Let us pick
+ηk2 =
+
+1
+,
+6L2
+√
+
+31(1+ 6)
+72 √
+1
+2
+where we assume that ρ < (360+205
+≈ 12L
+. This implies that δ = 1−(2+ √26 ) ηρk − 30
+ρ) >
+29 ηk L (ηk +
+15
+6)L
+0 and then the inequality in Lemma B.1 becomes
+
+δE∥zk − zk+1/2 ∥2 ≤ E∥z⋆ − zk ∥2 − E∥z⋆ − zk+1 ∥2
+!
+√
+10
+31(6 + 6)ρ
+b k+1/2 ) − G(zk+1/2 )∥2
++
++
+E∥G(z
+L2
+L
+!
+√
+62(6 + 6)ρ
+10
+b k ) − G(zk )∥2 .
++
+E∥G(z
++
+L2
+3L
+
+(B.3)
+
+b is a mini-batch estimator that
+We next bound the terms in the last two lines. By using the fact that G
+averages unbiased i.i.d. samples, we have, by standard estimations (see e.g. [26, Eq. (3.45)]) that
+1
+2
+e k+1/2 , ξ 1
+E∥G(z
+k+1/2 ) − G(zk+1/2 )∥
+bk
+
+1
+≤
+B 2 E∥zk+1/2 − z0 ∥2 + σ 2
+bk
+ σ2
+3B 2 
+≤
+E ∥zk+1/2 − zk ∥2 + ∥zk − z⋆ ∥2 + ∥z⋆ − z0 ∥2 +
+bk
+bk
+
+b k+1/2 ) − G(zk+1/2 )∥2 ≤
+E∥G(z
+
+and similarly,
+b k ) − G(zk )∥2 ≤
+E∥G(z
+
+ σ2
+2B 2 
+E ∥zk − z⋆ ∥2 + ∥z⋆ − z0 ∥2 +
+.
+bk
+bk
+
+After plugging in the last two estimates into (B.3) and using
+√
+(306 + 31 6)B 2
+b̄ =
+and bk = b̄(k + 1) log2 (k + 3),
+2L2 δ
+we obtain
+δ
+E∥zk − zk+1/2 ∥2 ≤
+2
+
+
+
+
+δ
+E∥z⋆ − zk ∥2 − E∥z⋆ − zk+1 ∥2
+(k + 1) log2 (k + 3)
+
+
+1
+60σ 2
+⋆
+2
++
+δ∥z
+−
+z
+∥
++
+.
+0
+L2 b̄
+(k + 1) log2 (k + 3)
+1+
+
+16
+
+(B.4)
+
+First, we discard the nonnegative term on the left-hand side and obtain
+
+
+δ
+⋆
+2
+E∥z − zk+1 ∥ ≤ 1 +
+E∥z⋆ − zk ∥2
+(k + 1) log2 (k + 3)
+
+
+1
+60σ 2
+⋆
+2
++
+.
+(B.5)
+δ∥z
+−
+z
+∥
++
+0
+L2 b̄
+(k + 1) log2 (k + 3)
+P∞
+1
+Note how this recursion is of the same form as [6, Lemma 5.31] because k=0 (k+1) log
+2 (k+3) < 2, hence
+arguing in the same way gives us that
+E∥z⋆ − zk ∥2 ≤ C < +∞.
+
+(B.6)
+
+for an easily computable constant C that depends on the constants in (B.5). Then plugging in this uniform
+upper bound on E∥z⋆ − zk ∥2 into (B.4) gives
+ 
+K−1
+1 X
+1
+2
+E∥zk − zk+1/2 ∥ = O
+,
+(B.7)
+K
+K
+k=0
+P∞
+1
+since k=0 (k+1) log
+2 (k+3) < 2.
+PK
+PK
+1
+1
+2
+2
+We finally bound the quantity K
+k=1 E[res (zk+1/2 )] = K
+k=1 E[minu∈(G+∂r)zk+1/2 ∥u∥ ]. For this,
+note that
+1
+b k ))∥2
+zk+1/2 = arg min r(z) +
+∥z − (zk − ηk G(z
+z
+2ηk
+⇐⇒ zk+1/2 + ηk ∂r(zk+1/2 ) ∋ zk − ηk b
+G(zk )
+⇐⇒ G(zk+1/2 ) + ∂r(zk+1/2 ) ∋ ηk−1 (zk − zk+1/2 ) + G(zk+1/2 ) − b
+G(zk ),
+which implies by Young’s inequalities that
+E[res2 (zk+1/2 )] = E[
+
+min
+u∈(G+∂r)zk+1/2
+
+∥u∥2 ] ≤ 3(ηk−2 + L2 )∥zk − zk+1/2 ∥2 + 3∥G(zk ) − b
+G(zk )∥2
+
+≤ 3(ηk−2 + L2 )∥zk − zk+1/2 ∥2 +
+
+
+3
+B 2 ∥zk − z0 ∥2 + σ 2 ,
+2
+b̄(k + 1) log (k + 3)
+
+b k ).
+where we used the property of the mini-batch estimator G(z
+This gives that
+K−1
+
+1 X
+E[res2 (zk+1/2 )]
+K
+k=0
+
+K−1 
+
+1 X
+3
+2
+2
+2
+≤
+3(ηk−2 + L2 )∥zk − zk+1/2 ∥2 +
+B
+∥z
+−
+z
+∥
++
+σ
+.
+k
+0
+K
+b̄(k + 1) log2 (k + 3)
+k=0
+P∞
+1
+We now plug in (B.6) and (B.7) here (after applying Young’s inequality) and use k=0 (k+1) log
+2 (k+3) < +∞
+to obtain
+ 
+K−1
+1 X
+1
+E[res2 (zk+1/2 )] = O
+.
+K
+K
+k=0
+
+Hence, the number of iterations K to make the left-hand side less than ε is of the order ε−2 . Moreover, the
+mini-batch sizes over {0, . . . , K − 1} are upper bounded by bk ≤ b̄K log(K + 2), giving the stochastic oracle
+complexity e
+O(ε−4 ) for getting
+E[res2 (zk̂+1/2 )] ≤ ε2 ,
+where k̂ is selected uniformly at random from {0, . . . , K − 1}. Note also that
+q we use Jensen’s inequality
+to conclude the assertion in the theorem statement since E[res(zk̂+1/2 )] ≤ E[res2 (zk̂+1/2 )] where zout =
+zk̂+1/2 .
+
+■
+
+17
+
+C
+
+Proofs for Section 3
+
+In this case, the main departure from the work of [2] is the realization that a bounded variance assumption is
+not required for their construction to go through. That is, the only place that bounded variance is needed in
+this paper is for the inner solver used in the MLMC estimator. This inner solver is an operator splitting
+algorithm applied to a strongly monotone problem. Thanks to strong monotonicity, it is rather straightforward
+to handle Theorem 1.3 which replaces the bounded variance assumption, with a small change on the parameter
+choices. Then we will see that we can use this analysis for the inner solver under Theorem 1.3 and obtain
+the same complexity guarantees as [2], which also allows us to handle problems where ρ has the best-known
+upper bound.
+We start with the analysis of the inner solver. It is worth noting that different operator splitting methods
+are already analyzed under Theorem 1.3 and strong monotonicity, see for example [22] and [26]. We provide
+a proof for FBF under this case for being self-contained and then we show how to use this result in the
+construction of [2] for getting the final result.
+In particular, in the innermost loop of our algorithm, we are solving a strongly monotone inclusion
+problem. Hence let us write down the abstract problem (and we will see later how to map this back to our
+original setting)
+0 ∈ (A + B)x⋆ ,
+(C.1)
+e such that E[B(x)]
+e
+where we have access to B
+= B(x). For terms such as strong monotonicity or maximal
+monotonicity, we refer to the textbook [6]. What matters for our purposes is that our subproblem, that is,
+estimation of Jη(G+∂r) (zk ) satisfies these assumptions.
+Lemma C.1. (Detailed restatement of Theorem 3.4) Let A in (C.1) be maximally monotone and B be
+e
+LB -Lipschitz and µ-strongly monotone. Assume that E∥B(x)
+− B(x)∥2 ≤ B 2 ∥x − x0 ∥2 + σ 2 . Let τt =
+4
+(t+1)µ+144M 2 /µ . Then, we have for the output of Algorithm 3 that
+E∥x⋆ − xT ∥2 ≤
+
+3κ∥x⋆ − x0 ∥2 + 282σ 2 /µ2
+,
+T +κ
+
+where κ = 144M 2 /µ2 with M = max(LB , B).
+Remark C.2. Note that the above lemma is written for an arbitrary problem of finding x⋆ such that
+0 ∈ (A + B)x⋆ . However, in our particular case, our subproblem (that is, finding the resolvent Jη(G+∂r) (zk ))
+is finding x such that 0 ∈ (Id + ηG)x + η∂r(x) − zk , hence in the notation of the above statement, we
+have x⋆ = Jη(G+∂r) (zk ) and then the left-hand side of the statement becomes E∥xT − Jη(G+∂r) (zk )∥2 . The
+operators are mapped as A = η∂r and B(·) = (Id + ηG)(·) − zk .
+Proof. For brevity, let us denote L = LB in this proof. We proceed as [2, Theorem C.1, until Equation (50)].
+By using strong monotonicity of G and monotonicity of ∂r, one obtains
+
+
+1
+µ
+1
+19
++
+E∥x⋆ − xk ∥2 +
+E∥xt+1 − xt+1/2 ∥2
+E∥x⋆ − xk+1 ∥2 ≤
+2τt
+2
+2τt
+36τt
+1
+E∥xt − xt+1/2 ∥2 ,
+(C.2)
+−
+2τt
+since ηt µ < 1/36.
+We estimate using Young’s inequalities, Lipschitzness of B, and Theorem 1.3 to obtain
+e t ) − B(x
+e t+1/2 )∥2
+E∥xt+1 − xt+1/2 ∥2 ≤ τt2 ∥B(x
+
+
+e t ) − B(xt )∥2 + ∥B(x
+e t+1/2 ) − B(xt+1/2 )∥2 + ∥B(xt ) − B(xt+1/2 )∥2
+≤ 3τt2 E ∥B(x
+≤ 3τt2 B 2 E∥xt − x0 ∥2 + 3τt2 B 2 E∥xt+1/2 − x0 ∥2 + 6τt2 σ 2 + 3τt2 L2 E∥xt − xt+1/2 ∥2
+
+≤ 6τt2 B 2 E∥xt − x⋆ ∥2 + ∥x0 − x⋆ ∥2
+
++ 9τt2 B 2 E∥xt − x⋆ ∥2 + E∥xt − xt+1/2 ∥2 + ∥x0 − x⋆ ∥2
++ 3τt2 L2 E∥xt − xt+1/2 ∥2 + 6τt2 σ 2 .
+18
+
+19
+× 15τt2 B 2 < 8τt B 2 , and the notation M = max(L, B) to get
+We plug this into (C.2), use 36τ
+t
+
+
+
+1
+µ
++
+2τt
+2
+
+
+
+E∥x⋆ − xt+1 ∥2 ≤
+
+
+
+
+1
++ 8τt B 2 E∥x⋆ − xt ∥2 + 8τt B 2 ∥x0 − x⋆ ∥2
+2τt
+
+
+1
+E∥xt − xt+1/2 ∥2 + 5τt σ 2 .
++ 10τt M 2 −
+2τt
+
+To simplify, let us assume that 8τt B 2 ≤ µ4 and define γt such that
+1
+µ
+1
+=
++ .
+2γt
+2τt
+4
+Then, we can equivalently write the previous recursion as
+
+
+1
+µ
+1
++
+∥x⋆ − xt+1 ∥2 ≤
+∥x⋆ − xt ∥2 + 8τt B 2 ∥x0 − x⋆ ∥2
+2γt
+4
+2γt
+
+
+1
+2
++ 10τt M −
+∥xt − xt+1/2 ∥2 + 5τt σ 2 .
+2ηt
+
+(C.3)
+
+(C.4)
+
+Hence, the main recursion we have is very similar to [2, Eq. (51)].
+Assume now
+1
+10τt M 2 ≤
+⇐⇒ 20τt2 M 2 ≤ 1.
+2τt
+Let us now set
+γt =
+
+1
+1
+(t + 5)µ + 144M 2 /µ
+(t + 3)µ + 144M 2 /µ
+µ
+4
+,
+and
+.
+=
++ =
+2
+(t + 3)µ + 144M /µ 2γt
+8
+2γt
+4
+8
+
+Let us note that this also gives the following for τt (see (C.3)):
+1
+(t + 1)µ + 144M 2 /µ
+4
+⇐⇒ τt =
+.
+=
+2τt
+8
+(t + 1)µ + 144M 2 /µ
+Notice how both of the following requirements are satisfied with this choice of τt (by recalling that M =
+max(L, B)):
+µ
+20τt2 M 2 ≤ 1 and 8τt B 2 ≤ .
+4
+
+−1
+8
+Next, multiply (C.4) by 2γ1 t + µ4
+= (t+5)µ+144M
+2 /µ and get
+∥x⋆ − xt+1 ∥2 ≤
+
+(t + 3)µ + 144M 2 /µ ⋆
+64τt M 2
+2
+∥x
+−
+x
+∥
++
+∥x0 − x⋆ ∥2
+t
+(t + 5)µ + 144M 2 /µ
+(t + 5)µ + 144M 2 /µ
+64
++
+τt σ 2 .
+(t + 5)µ + 144M 2 /µ
+
+Plugging in τt gives
+∥x⋆ − xt+1 ∥2 ≤
+
+(t + 3)µ + 144M 2 /µ ⋆
+∥x − xt ∥2
+(t + 5)µ + 144M 2 /µ
+256M 2
++
+∥x0 − x⋆ ∥2
+2
+((t + 5)µ + 144M /µ)((t + 1)µ + 144M 2 /µ)
+256
++
+σ2 .
+2
+((t + 5)µ + 144M /µ)((t + 1)µ + 144M 2 /µ)
+
+19
+
+An equivalent way to write this, by letting κ = 144M 2 /µ2 is
+∥x⋆ − xt+1 ∥2 ≤
+
+t+3+κ ⋆
+∥x − xt ∥2
+t+5+κ
+2κ
++
+∥x0 − x⋆ ∥2
+(t + 5 + κ)(t + 1 + κ)
+256σ 2 /µ2
++
+.
+(t + 5 + κ)(t + 1 + κ)
+
+We now prove by induction that
+E∥x⋆ − xt ∥2 ≤
+
+aκ∥x⋆ − x0 ∥2 + bG2 /µ2
+,
+t+κ
+
+with a = 3 and b = 282.
+The base case t = 0 holds trivially when a ≥ 1. We want to show that
+∥x⋆ − xT +1 ∥2 ≤
+
+T + 3 + κ aκ∥x⋆ − x0 ∥2 + bσ 2 /µ2
+2κ
++
+∥x⋆ − x0 ∥2
+T +5+κ
+T +κ
+(T + 5 + κ)(T + 1 + κ)
+256σ 2 /µ2
++
+.
+(T + 5 + κ)(T + 1 + κ)
+
+1
+For some constant d > 1, let us have a2 ≤ d1 and 256
+b ≤ d , and then the previous bound implies
+
+
+
+T +3+κ
+1
+1
+⋆
+2
+aκ∥x⋆ − x0 ∥2 + bσ 2 /µ2
++
+∥x − xT +1 ∥ ≤
+T +5+κ
+T +κ
+d(T + 1 + κ)
+
+and then we wish to find d such that (after setting A = T + κ = T + 144M 2 /µ2 and where A ≥ 144)
+A+3
+1
+1
++
+≤
+⇐⇒ d(A + 1)(A + 3) + A ≤ dA(A + 5)
+A(A + 5) d(A + 1)(A + 5)
+A+1
+⇐⇒ 4Ad + 3d + A ≤ 5Ad ⇐⇒ 3d + A ≤ dA ⇐⇒ 3d ≤ (d − 1)A,
+which is satisfied when d = 1.1 since this would require 3.3 ≤ 0.1A ⇐⇒ 33 ≤ A which is true because
+A = T + κ ≥ κ ≥ 144. We then use the bounds for a, b as
+a ≥ 2.2
+
+and
+
+b ≥ 256 × 1.1,
+
+which are satisfied with a = 3, b = 282.
+The proof is completed.
+
+C.1
+
+■
+
+Results for the MLMC estimator
+
+We now continue with the results related to the MLMC estimator, taken from [2]. The only difference will be
+the change in the complexity analysis inner solver used for estimating the resolvent (that is, the proximal
+subproblem). As a result, the only change in the lemmas we cite below are the constants.
+For brevity, let us denote the upper bound in Lemma C.1 as
+C = 3κ∥x⋆ − x0 ∥2 + 282σ 2 /µ2 ,
+
+C1 = 3κ,
+
+C2 = 282/µ2 .
+
+(C.5)
+
+where κ = 144M 2 /µ2 . The lemmas below have identical proofs to the corresponding results we cite from [2]
+with the minor differences of having the constants in Lemma C.1 instead of [2, Theorem C.1]. Hence, we do
+not repeat their proofs and just refer to [2].
+Lemma C.3. ([2, Lemma C.9], [5, Property 1]) Under the setting of Lemma C.1, we have, for the output of
+Algorithm 2, that
+2C
+,
+N
+out
+⋆ 2
+E∥y − y ∥ ≤ 14C log2 N.
+
+∥E[yout ] − y⋆ ∥2 ≤
+
+e is O(log2 N ).
+where C is as defined in (C.5) and the number of calls to B
+20
+
+Lemma C.4. ([2, Corollary C.10], [5, Theorem 1]) Let Jeη(G+∂r) (zk ) be as defined in Algorithm 1. Under
+the setting of Lemma C.1, we have for any bk , v that
+∥E[Jeη(G+∂r) (zk )] − Jη(G+∂r) (zk )∥2 ≤ b2k (∥(Id − Jη(G+∂r) )(zk )∥2 + σ 2 ),
+E∥Jeη(G+∂r) (zk ) − Jη(G+∂r) (zk )∥2 ≤ v 2 (∥(Id − Jη(G+∂r) )(zk )∥2 + σ 2 ),
+with the parameters of Alg. 1 selected as
+
+
+
+
+max{2C1 , 2C2 }
+28 max{C1 , C2 } log2 Nk
+Nk =
+,
+and
+M
+=
+k
+min{b2k , v 2 /2}
+v2
+
+(C.6)
+
+where C1 , C2 are as defined in (C.5). The number of calls to the stochastic first-order oracle at each iteration
+is O((log Nk ) · Mk ) in expectation.
+Finally, the complexity analysis will be the combination of these three results. Most of the derivation is
+the same as [2] up to the change of the inner solver, as a result, we only sketch the differences in the proof,
+compared to [2, Theorem C.11].
+Theorem C.5. (Detailed restatement of Theorem 3.1) Let Assumptions 1.1 and 1.3 hold and suppose that
+α
+ρ < 1/L. Then, for Algorithm 1 with η ≤ L1 and α = 1 − ρ/η, αk = √k+2 log(k+3)
+; and Nk , Mk given in (C.6)
+αk
+1
+with b2k = 120α(k+1)
+, v 2 = 60
+, we can generate zout such that
+
+E[res(zout )] ≤ ε with expected stochastic oracle complexity e
+O(ε−4 ),
+where zk̂ is selected uniformly at random after running the algorithm for K iterations and zout is generated
+by applying one step of (2.1) for problem (3.2), starting from zk̂ .
+Proof. The proof of this theorem mirrors that of [2, Theorem C.11] which is in fact oblivious to the inner
+solver until the last paragraph of the proof, particularly the calculation of the stochastic oracle complexity
+of each iteration. In our case, Nk , Mk depend on C1 , C2 which are slightly different than [2], due to us
+using Lemma C.1 which requires only Theorem 1.3, unlike the result of [2] that used the bounded variance
+assumption. However, this only changes the absolute constants for the number of expected calls to the
+stochastic oracle and the complexity result is hence the same. That is, we plug Lemma C.1 into Theorem C.3
+and Theorem C.4, then use these bounds for the right-hand side of Theorem 3.3 to get the complexity result
+for the average of E∥Id − Jη(G+∂r) (zk )∥2 .
+Finally converting a bound on E∥Id − Jη(G+∂r) (z)∥2 to a guarantee on E[res(zout )] is standard, see for
+example the textbook [27, Lemma 6.3]. A similar argument by using a mini-batch estimator gives the
+result.
+■
+
+21
+
+D
+
+Proofs for Section 4
+
+Let us provide a further intuition for Algorithm 4. Note that by the definition of zk+1/2 , we have
+
+1
+zk+1/2 − z̄k + γk gk
+γk
+
+1
+⇐⇒ G(zk+1/2 ) + ∂r(zk+1/2 ) ∋
+z̄k − zk+1/2 − γk gk + γk G(zk+1/2 ) .
+γk
+⇐⇒ 0 ∈ ∂r(zk+1/2 ) +
+
+Hence, the second step, that is, the update of zk+1 is a subgradient descent-like step by using the unbiased
+estimate of a particular subgradient (indeed for a min-max problem, G contains the gradients of the coupling
+function) from (G + ∂r)zk+1/2 with step size τk (which absorbs the 1/γk appearing above). In this update,
+we move from the anchored iterate z̄k to follow the idea of Halpern anchoring.
+We now analyze one iteration of this method.
+Lemma D.1. Let Assumptions 1.1, 1.2, and 1.3 hold. Then we have, for Algorithm 4, that
+βk (1 − τk )
+E∥z0 − zk+1 ∥2
+1 + τk
++ C1,k E∥zk − zk+1/2 ∥2 + C2,k E∥zk − zk+1 ∥2
+
+E∥z⋆ − zk+1 ∥2 ≤ (1 − βk )E∥z⋆ − zk ∥2 + βk ∥z⋆ − z0 ∥2 −
+
++ C3,k E∥z0 − zk+1/2 ∥2 + C4,k E∥gk − G(zk )∥2 + Ek .
+
+(D.1)
+
+where we define,
+72τk2 γk2 σ 2
+,
+1 + τk
+τk (1/4 + (9/2)γk2 L2 + 72τk γk2 L2 − 2(1 − βk )) 5ρτk (1 − βk )
+C1,k =
++
++ 11ρτk L2 γk ,
+1 + τk
+2γk
+(1 − τk )(1 − βk )
+1
+−
+C2,k =
+,
+24(1 + τk )
+1 + τk
+2τk (36τk γk2 B 2 − βk )
+5ρτk βk
++
+,
+C3,k =
+2γk
+1 + τk
+4τk γk2 (9 + 18τk )
+.
+C4,k = 110ρτk γk +
+1 + τk
+Ek =
+
+(D.2)
+
+Remark D.2. The bound on the right-hand side of (D.1) is rather complicated. The main intuition is that
+for each of the error terms independent of z⋆ , we have negative coefficients that we can use to cancel the
+positive coefficients (after picking the parameters accordingly), except the last terms on the right-hand side
+of (D.1). For the second term of the last line, we will use the classical bound of STORM variance reduced
+estimator of [12]. The last term in the last line will be sufficiently small due to the choice of τk2 .
+Proof of Lemma D.1. The definitions of zk+1/2 and the proximal operator give
+zk+1/2 + γk ∂r(zk+1/2 ) ∋ z̄k − γk gk
+
+1
+⇐⇒ G(zk+1/2 ) + ∂r(zk+1/2 ) ∋
+z̄k − zk+1/2 − gk + G(zk+1/2 ).
+γk
+Then, using (wMVI) gives
+
+
+1
+(z̄k − zk+1/2 ) − gk + G(zk+1/2 ), zk+1/2 − z⋆
+γk
+
+≥ −ρ
+
+1
+(z̄k − zk+1/2 ) − gk + G(zk+1/2 )
+γk
+
+22
+
+
+
+2
+
+.
+
+(D.3)
+
+After multiplying both sides by τk γk , we get
+τk ⟨z̄k − zk+1/2 − γk gk , zk+1/2 − z⋆ ⟩ + τk γk ⟨G(zk+1/2 ), zk+1/2 − z⋆ ⟩
+ρτk
+∥z̄k − zk+1/2 − γk gk + γk G(zk+1/2 )∥2 .
+≥−
+γk
+
+(D.4)
+
+We estimate the first inner product. The definition of zk+1 , after rearranging and dividing each side by τk
+yields
+zk+1/2 − z̄k =
+
+1
+(zk+1 − z̄k ) − γk gk + γk e
+G(zk+1/2 , ξk+1/2 ).
+τk
+
+As a result, we have for the first inner product in (D.4) that
+e k+1/2 , ξk+1/2 ), z⋆ − zk+1/2 ⟩.
+τk ⟨zk+1/2 − z̄k + γk gk , z⋆ − zk+1/2 ⟩ = ⟨zk+1 − z̄k + τk γk G(z
+This gives in (D.4) that
+e k+1/2 , ξk+1/2 ), zk+1/2 − z⋆ ⟩
+⟨zk+1 − z̄k , z⋆ − zk+1/2 ⟩ + τk γk ⟨G(zk+1/2 ) − G(z
+ρτk
+∥z̄k − zk+1/2 − γk gk + γk G(zk+1/2 )∥2 .
+≥−
+γk
+e k+1/2 , ξk+1/2 ) being unbiased,
+After taking expectation, using the tower property, and the assumption of G(z
+we obtain
+E⟨zk+1 − z̄k , z⋆ − zk+1/2 ⟩ ≥ −
+
+ρτk
+E∥z̄k − zk+1/2 − γk gk + γk G(zk+1/2 )∥2 .
+γk
+
+(D.5)
+
+We rewrite the inner product using squared norms to derive
+2⟨zk+1 − z̄k ,z⋆ − zk+1/2 ⟩ = 2⟨zk+1 − zk+1/2 , z⋆ − zk+1/2 ⟩ + 2⟨zk+1/2 − z̄k , z⋆ − zk+1/2 ⟩
+= ∥zk+1 − zk+1/2 ∥2 − ∥z⋆ − zk+1 ∥2 − ∥zk+1/2 − z̄k ∥2 + ∥z⋆ − z̄k ∥2 .
+
+(D.6)
+
+We continue to estimate the main error term ∥zk+1 − zk+1/2 ∥2 as
+∥zk+1 − zk+1/2 ∥2
+= ⟨zk+1 − zk+1/2 , zk+1 − zk+1/2 ⟩
+e k+1/2 , ξk+1/2 ), zk+1 − zk+1/2 ⟩
+= (1 − τk )⟨z̄k − zk+1/2 , zk+1 − zk+1/2 ⟩ + τk γk ⟨gk − G(z
+
+1 − τk
+=
+∥z̄k − zk+1/2 ∥2 + ∥zk+1 − zk+1/2 ∥2 − ∥zk+1 − z̄k ∥2
+2
++ τk γk ⟨gk − e
+G(zk+1/2 , ξk+1/2 ), zk+1 − zk+1/2 ⟩,
+where the second equality used the definition of zk+1 as
+e k+1/2 , ξk+1/2 ))
+zk+1 − zk+1/2 = z̄k − zk+1/2 − τk (z̄k − zk+1/2 − γk gk + γk G(z
+e k+1/2 , ξk+1/2 )).
+= (1 − τk )(z̄k − zk+1/2 ) + τk γk (gk − G(z
+
+The last equality in (D.7) used the elementary identity ⟨a, b⟩ = 12 ∥a∥2 + ∥b∥2 − ∥a − b∥2 .
+Rearranging (D.7) leads to
+1 + τk
+∥zk+1 − zk+1/2 ∥2
+2
+
+1 − τk
+=
+∥z̄k − zk+1/2 ∥2 − ∥zk+1 − z̄k ∥2 + τk γk ⟨gk − e
+G(zk+1/2 , ξk+1/2 ), zk+1 − zk+1/2 ⟩.
+2
+
+23
+
+(D.7)
+
+2
+Multiplying both sides of 1+τ
+gives us
+k
+
+∥zk+1 − zk+1/2 ∥2 =
+
+
+1 − τk
+∥z̄k − zk+1/2 ∥2 − ∥zk+1 − z̄k ∥2
+1 + τk
+2τk γk
++
+⟨gk − e
+G(zk+1/2 , ξk+1/2 ), zk+1 − zk+1/2 ⟩.
+1 + τk
+
+With this, we estimate (D.6) as
+2⟨zk+1 − z̄k , z⋆ − zk+1/2 ⟩
+1 − τk
+−2τk
+∥z̄k − zk+1/2 ∥2 −
+∥zk+1 − z̄k ∥2 − ∥z⋆ − zk+1 ∥2 + ∥z⋆ − z̄k ∥2
+=
+1 + τk
+1 + τk
+2τk γk
+e k+1/2 , ξk+1/2 ), zk+1 − zk+1/2 ⟩.
++
+⟨gk − G(z
+1 + τk
+
+(D.8)
+
+Next, we use the definition of z̄k for estimating the first, second and fourth terms on the right-hand side of
+(D.8), to derive
+2⟨zk+1 − z̄k , z⋆ − zk+1/2 ⟩ = βk ∥z⋆ − z0 ∥2 + (1 − βk )∥z⋆ − zk ∥2 − ∥z⋆ − zk+1 ∥2
+
+2τk
+−
+βk ∥z0 − zk+1/2 ∥2 + (1 − βk )∥zk − zk+1/2 ∥2
+1 + τk
+(1 − βk )(1 − τk )
+βk (1 − τk )
+∥z0 − zk+1 ∥2 −
+∥zk − zk+1 ∥2
+−
+1 + τk
+1 + τk
+2τk γk
+e k+1/2 , ξk+1/2 ), zk+1 − zk+1/2 ⟩,
++
+⟨gk − G(z
+1 + τk
+
+(D.9)
+
+by using the identity ∥βa + (1 − β)b∥2 = β∥a∥2 + (1 − β)∥b∥2 − β(1 − β)∥a − b∥2 three times for all the
+terms involving z̄k in (D.8).
+Same as the derivation of [3, Eq. (4.27)], one can estimate by Young’s inequality that
+
+
+2τk γk
+E
+⟨gk − e
+G(zk+1/2 , ξk+1/2 ), zk+1 − zk+1/2 ⟩
+1 + τk
+τk
+τk γk2 c1
+≤
+E∥zk − zk+1/2 ∥2 +
+E∥gk − G(zk+1/2 )∥2
+(1 + τk )c1
+1 + τk
+τ 2 γ 2 c2
+1
+G(zk+1/2 , ξk+1/2 )∥2 ,
+(D.10)
+E∥zk+1 − zk ∥2 + k k E∥gk − e
++
+(1 + τk )c2
+(1 + τk )
+where we used
+Ek+1/2 ⟨gk − e
+G(zk+1/2 , ξk+1/2 ), zk+1 − zk+1/2 ⟩
+e k+1/2 , ξk+1/2 ), zk − zk+1/2 ⟩ + ⟨gk − G(z
+e k+1/2 , ξk+1/2 ), zk+1 − zk ⟩]
+= Ek+1/2 [⟨gk − G(z
+e k+1/2 , ξk+1/2 ), zk+1 − zk ⟩].
+= ⟨gk − G(zk+1/2 ), zk − zk+1/2 ⟩ + Ek+1/2 ⟨gk − G(z
+On (D.10), after Young’s inequality and Lipschitzness of G, we estimate as
+
+
+2τk γk
+e k+1/2 , ξk+1/2 ), zk+1 − zk+1/2 ⟩
+E
+⟨gk − G(z
+1 + τk
+τk
+A1 L2 τk γk2 c1
+A2 τk γk2 c1
+≤
+E∥zk − zk+1/2 ∥2 +
+E∥zk − zk+1/2 ∥2 +
+E∥gk − G(zk )∥2
+(1 + τk )c1
+1 + τk
+1 + τk
+1
+3τ 2 γ 2 c2
++
+E∥zk+1 − zk ∥2 + k k E∥gk − G(zk )∥2
+(1 + τk )c2
+(1 + τk )
+3τ 2 γ 2 c2
+3L2 τk2 γk2 c2
++
+E∥zk − zk+1/2 ∥2 + k k E∥G(zk+1/2 ) − e
+G(zk+1/2 , ξk+1/2 )∥2 .
+(1 + τk )
+(1 + τk )
+24
+
+(D.11)
+
+where A1 = (1 + a1 ), A2 = (1 + a11 ) for any positive a1 .
+Applying Theorem 1.3 results in the estimate
+e k+1/2 , ξk+1/2 )∥2 ≤ B 2 E∥zk+1/2 − z0 ∥2 + σ 2 .
+E∥G(zk+1/2 ) − G(z
+We also have by Young’s inequalities that
+ρτk
+∥z̄k − zk+1/2 − γk gk + γk G(zk+1/2 )∥2
+γk
+
+
+E1 ρτk (1 − βk )
+≤
++ E3 L2 ρτk γk ∥zk − zk+1/2 ∥2
+γk
+E1 ρτk βk
++
+∥z0 − zk+1/2 ∥2 + E2 ρτk γk ∥gk − G(zk )∥2 ,
+γk
+
+(D.12)
+
+(D.13)
+
+where we use the property
+∥z̄k − zk+1/2 ∥2
+= ∥βk z0 + (1 − βk )zk − zk+1/2 ∥2 ≤ βk ∥z0 − zk+1/2 ∥2 + (1 − βk )∥zk − zk+1/2 ∥2 .
+On (D.13), we have E1 = (1 + e1 ), E2 = (1 + e11 )(1 + e2 ), and E3 = (1 + e11 )(1 + e12 ) for any positive e1 , e2 .
+Finally, we set
+c1 = 4,
+
+c2 = 24,
+
+a1 =
+
+1
+,
+8
+
+e1 =
+
+9
+,
+8
+
+A2 = 9,
+
+E1 =
+
+5
+,
+4
+
+E2 = 55,
+
+1
+,
+4
+
+e2 = 10.
+
+With these choices, we have
+A1 =
+
+E3 =
+
+11
+.
+2
+
+Next, we multiply both sides of (D.5) by 2, then plug in the expectation of (D.9), (D.11), (D.12), and (D.13)
+to get the result.
+■
+We now continue with the recursion of the STORM estimator of [12] that is used to update gk . This
+lemma is taken from [3, Lemma 6.1] (which we refer to for the proof of this precise statement) that followed
+the idea of [12] with the minor change of using the Theorem 1.3 rather than the uniformly bounded variance.
+Lemma D.3. (See [12] for the original idea and [3, Lemma 6.1] for the statement used here) Let gk be as
+defined in Algorithm 4. Then, under Assumptions 1.1 and 1.3, we have
+
+αk
+αk 
+E∥gk − G(zk )∥2 ≤ 1 −
+E∥gk − G(zk )∥2 − E∥gk+1 − G(zk+1 )∥2
+2
+2
++ 2L2 E∥zk+1 − zk ∥2 + 2αk2 (B 2 E∥zk − z0 ∥2 + σ 2 ).
+We now include the restatement of Theorem 4.1 that includes the parameter details and then provide its
+proof.
+Theorem D.4. (Detailed restatement of Theorem 4.1) Let Assumptions 1.1, 1.2, 1.3 hold and suppose that
+ρ > 0 is sufficiently small with
+( 
+
+ 2
+)
+L
+83
+9τ̄
+1
+1
+2τ̄
+9B
+−√
+,
+,
+− √
++3
+=: f (τ̄ ).
+(D.14)
+ρ ≤ min
+55 24L2
+12L 16L(1 + τ̄ ) 17 3L L2
+3L2
+Then, for the output of Algorithm 4 with
+2
+1
+, αk = √
+,
+k+3
+k+3
+n 2
+o
+L
+L2
+where τ̄ ≤ min 219B
+. Then, we have
+2 , 20B 2 +7L2
+βk =
+
+γk =
+
+1
+,
+4L
+
+τk = √
+
+τ̄
+,
+k+3
+
+e −4 ),
+E[res(zout )] ≤ ε with stochastic oracle complexity O(ε
+τk (k+3)
+where Pr(k̂ = k) = PK−1
+and zout = zk̂+1/2 .
+τ (i+3)
+i=0
+
+i
+
+25
+
+Remark D.5. As the result in Section 2, the range ofρ is quite
+ restrictive. In particular, as τ̄ → 0 the
+2τ̄
+9B 2
+1
+1
+√
+.
+dominant term in the upper bound, 16L(1+τ̄ ) − 17 3L L2 + 3 , becomes ≈ 16L
+To show that all the terms in the upper bound of ρ are strictly positive, we require,
+√
+ 2
+
+1
+9B
+17 3L2
+2τ̄
++ 3 > 0 ⇐⇒
+> τ̄ + τ̄ 2
+− √
+16(1 + τ̄ ) 17 3 L2
+288B 2 + 96L2
+2
+
+Because 20BL
+2 +7L2 ≥ τ̄ , this is satisfied. It is easy to show that the other arguments in the definition of ρ, in
+(D.14), are strictly positive.
+To get the best dependence, one would also have to use the idea of [38] to include another term in the
+1
+potential function to have a bound for ρ that approaches 2L
+as τ̄ → 0. We do not pursue this here for brevity
+since the best-known upper bound for ρ (which is 1/L) is attained in Section 3 for another algorithm.
+Proof of Theorem D.4. To upper bound the last term on the right-hand side of the assertion of Lemma D.1,
+2
+we use the result of Lemma D.3. In particular, in Lemma D.3, we let αk = √k+3
+and multiply both sides by
+τ̄ (1−βk )c3
+L2
+
+to get
+τ̄ (1 − βk )c3
+E∥gk+1 − G(zk+1 )∥2
+L2
+
+
+τ̄ (1 − βk )c3 αk
+1
+τ̄ (1 − βk )c3
+√
+E∥gk − G(zk )∥2 −
+1
+−
+E∥gk − G(zk )∥2
+≤
+2
+L
+2L2
+k+3
++ 2τ̄ (1 − βk )c3 E∥zk+1 − zk ∥2
+
+2τ̄ (1 − βk )c3 αk2 B 2
+2τ̄ (1 − βk )c3 αk2 σ 2
+E∥zk − z0 ∥2 +
+.
+2
+L
+L2
+
+
+1
+k+1
+Using the identity (1 − βk ) 1 − √k+3
+≤ k+3
+and Young’s inequality on the last inequality gives us that
++
+
+τ̄ (1 − βk )c3
+E∥gk+1 − G(zk+1 )∥2
+L2
+τ̄ c3 (k + 1)
+τ̄ (1 − βk )c3 αk
+≤ 2
+E∥gk − G(zk )∥2 −
+E∥gk − G(zk )∥2
+L (k + 3)
+2L2
++ 2τ̄ (1 − βk )c3 E∥zk+1 − zk ∥2
++
+
+ 2τ̄ (1 − βk )c3 αk2 σ 2
+4τ̄ (1 − βk )c3 αk2 B 2
+.
+E∥zk+1 − z0 ∥2 + E∥zk − zk+1 ∥2 +
+2
+L
+L2
+
+Let us also note for the sixth term on the right-hand side of (D.1) that
+
+
+5ρτk βk
+2τk (36τk γk2 B 2 − βk )
+C3,k E∥z0 − zk+1/2 ∥2 =
++
+E∥z0 − zk+1/2 ∥2
+2γk
+1 + τk
+
+
+5ρτk βk
+2τk βk
+≤
+−
+E∥z0 − zk+1/2 ∥2
+2γk
+1 + τk
+
+3 × 72τk2 γk2 B 2
++
+E ∥z0 − zk+1 ∥2 + ∥zk+1 − zk ∥2 + ∥zk − zk+1/2 ∥2 .
+1 + τk
+
+(D.15)
+
+(D.16)
+
+Adding (D.15) to the result of Lemma D.1 and using (D.16), we obtain
+τ̄ (1 − βk )c3
+E∥gk+1 − G(zk+1 )∥2
+L2
+τ̄ c3 (k + 1)
+≤ (1 − βk )E∥z⋆ − zk ∥2 + 2
+E∥gk − G(zk )∥2 + βk ∥z⋆ − z0 ∥2 + Rk
+L (k + 3)
+
+E∥z⋆ − zk+1 ∥2 +
+
++ D1,k E∥zk − zk+1/2 ∥2 + D2,k E∥zk − zk+1 ∥2 + D3,k E∥z0 − zk+1/2 ∥2
++ D4,k E∥gk − G(zk )∥2 + D5,k E∥z0 − zk+1 ∥2 ,
+26
+
+(D.17)
+
+where the coefficients are defined as (where we assigned c3 = 6 for the free variable)
+12τ̄ (1 − βk )αk2 σ 2
+,
+L2
+216τk2 γk2 B 2
+D1,k = C1,k +
+,
+1 + τk
+216τk2 γk2 B 2
+24τ̄ (1 − βk )αk2 B 2
++
+D2,k = C2,k + 12τ̄ (1 − βk ) +
+,
+2
+L
+1 + τk
+72τk2 γk2 B 2
+D3,k = C3,k −
+,
+1 + τk
+3τ̄ (1 − βk )αk
+,
+D4,k = C4,k −
+L2
+2 2
+24τ̄ (1 − βk )αk B
+216τk2 γk2 B 2
+βk (1 − τk )
+D5,k =
++
+−
+.
+2
+L
+1 + τk
+1 + τk
+Rk = Ek +
+
+This is, unfortunately, an even more complicated bound than Lemma D.1. One can see that the first two
+lines of (D.17) contain terms that will telescope after minor manipulations. The third line of (D.17) contains
+the term Rk , which scales as O(τk2 + αk2 ) = O(1/k). What remains is to select the parameters such that the
+last five terms of (D.17) will be nonpositive.
+We wish to upper bound the sum of the last five terms in (D.17) with
+Θ(−τk E[(1 − βk )∥zk − zk+1/2 ∥2 + (1 − βk )∥gk − G(zk )∥2 + βk ∥z0 − zk+1/2 ∥2 ]).
+Let us recall
+αk = √
+
+2
+,
+k+3
+
+γk =
+
+1
+4L
+
+τk = √
+
+τ̄
+.
+k+3
+
+Then the last term of (D.17) will be nonpositive, that is, D5,k ≤ 0, if,
+27τ̄ 2 B 2
+βk (1 − τk )
+96τ̄ (1 − βk )B 2
++
+≤
+,
+2
+2
+(k + 3)L
+2(k + 3)(1 + τk )L
+1 + τk
+1
+where βk = k+3
+, τ̄ 2 ≤ τ̄ because τ̄ ≤ 1 and also 1 − τk ≥ 4/5 since τ̄ ≤ 1/3. This will be implied by the
+definition of τk since
+
+τ̄ ≤
+
+L2
+.
+219B 2
+
+Let us now also note
+1 − βk ≤ 1 ⇐⇒
+
+1
+1 − τk
+1
+1
+≥ 1 and
+≥ when τ̄ ≤ and 1 − τk ≥ 1/2 when τ̄ ≤ 1.
+1 − βk
+1 + τk
+2
+3
+
+We estimate the second from last term of (D.17). By using C4,k from (D.2), we have
+4τk γk2 (9 + 18τk ) 3τ̄ (1 − βk )αk
+−
+1 + τk
+L2
+4τk γk2 (9 + 18τk ) 6τk (1 − βk )
+−
+.
+= 110ρτk γk +
+1 + τk
+L2
+
+D4,k = 110ρτk γk +
+
+(1−βk )
+We will upper bound this term by − τk 32L
+. That is, we have
+2
+
+D4,k ≤ −
+
+τk (1 − βk )
+55ρ
+9
+9τ̄
+191(1 − βk )
+√
+⇐⇒
++
++
+≤
+,
+32L2
+2L
+4L2 (1 + τk ) 2L2 (1 + τk ) k + 3
+32L2
+
+where for the equivalence, we divided both sides of the inequality by τk and plugged in γk .
+27
+
+√
+1
+1
+≤ 1/ 3, this will be implied by
+Since 1+τ
+≤ 1, 1 − βk ≥ 2/3, and √k+3
+k
+
+
+9τ̄
+83
+L
+√
+−
+.
+ρ≤
+55 24L2
+3L2
+
+(D.18)
+
+τk βk
+We estimate the third from last term of (D.17). We wish to show that D3,k ≤ − 3(1+τ
+. By using C3,k from
+k)
+(D.2), we have
+5ρτk βk
+2τk βk
+τk βk
+D3,k =
+−
+≤−
+,
+2γk
+1 + τk
+3(1 + τk )
+
+when
+ρ≤
+
+1
+.
+12L
+
+(D.19)
+
+We used here that 1 + τk ≥ 2 since τk ≤ τ̄ ≤ 1.
+We estimate the sixth term in (D.17). We wish to show that D2,k ≤ 0. Let us use the definition of C2,k
+from (D.2) to write
+D2,k =
+
+1
+24τ̄ (1 − βk )αk2 B 2
+216τk2 γk2 B 2
+(1 − τk )(1 − βk )
++ 12τ̄ (1 − βk ) +
++
+−
+.
+2
+24(1 + τk )
+L
+1 + τk
+1 + τk
+
+Then, we have
+D2,k ≤ 0 ⇐= 12τ̄ (1 − βk ) +
+
+27τ̄ 2 B 2
+59
+96τ̄ (1 − βk )B 2
++
+≤
+,
+2
+2
+(k + 3)L
+2(k + 3)(1 + τk )L
+120(1 + τk )
+
+1
+because 1 − βk ≥ 2/3, 1+τ
+≥ 1/2, and 1 − τk ≥ 4/5. This is implied by
+k
+
+
+59
+L2
+τ̄ ≤
+.
+120 73B 2 + 24L2
+1
+≤ 13 , τ̄ ≤ 1/3 (so, τ̄ 2 ≤ τ̄ ).
+This is because 1 − βk ≤ 1, k+3
+We next estimate the fifth term in (D.17). Let us use the definition of C1,k from (D.2) to write
+
+D1,k =
+
+τk (1/4 + 9/2γk2 L2 + 72τk γk2 L2 − 2(1 − βk )) 5ρτk (1 − βk )
+216τk2 γk2 B 2
++
++ 11ρτk L2 γk +
+.
+1 + τk
+2γk
+1 + τk
+
+We then have that
+D1,k ≤ −
+
+1
+11ρL
+9
+τk (1 − βk )
+⇐⇒
++ 10Lρ(1 − βk ) +
++
+128(1 + τk )
+4(1 + τk )
+4
+32(1 + τk )
+
+
+τ̄
+27B 2
+9
+255(1 − βk )
++√
++
+≤
+,
+2
+128(1 + τk )
+k + 3(1 + τk ) 2L2
+
+1
+where we divided both sides by τk and used γk = 4L
+in the equivalence step.
+Because 1 − βk ≥ 2/3, the previous inequality will be implied by
+
+
+τ̄
+27B 2
+51
+11ρL
+9
++√
+≤
+.
+10Lρ(1 − βk ) +
++
+2
+4
+2
+64(1 + τk )
+k + 3(1 + τk ) 2L
+√
+√
+1
+Then, by using 1 − βk ≤ 1, k + 3 ≥ 3, and 1+τ
+≤ 1, this is true as long as
+k
+ 2
+
+1
+2τk
+9B
+ρ≤
+− √
++
+3
+,
+16L(1 + τk ) 17 3L L2
+
+which can be easily made independent of k since τk is nonincreasing, that is, this bound of ρ is implied by
+ 2
+
+1
+2τ̄
+9B
+ρ≤
+− √
++
+3
+,
+(D.20)
+16L(1 + τ̄ ) 17 3L L2
+28
+
+where the upper bound is guaranteed to be positive due to the definition of τ̄ .
+Summarizing the constraints derived from the nonpositivity of D4,k , D3,k , and D1,k , we require the
+parameter ρ to satisfy the following condition,
+( 
+)
+
+ 2
+9τ̄
+L
+83
+1
+1
+2τ̄
+9B
+.
+−√
++3
+ρ ≤ min
+,
+,
+− √
+55 24L2
+12L 16L(1 + τ̄ ) 17 3L L2
+3L2
+n 2
+o
+L
+L2
+where τ̄ ≤ min 219B
+,
+.
+2 20B 2 +7L2
+1
+1
+As τ̄ → 0, the bound in (D.18) approaches 15.9L
+, while the bound in (D.20) approaches 16L
+, so this is
+the bound we have in our theorem statement for τ̄ → 0.
+With these, we then estimate (D.17) as
+
+6τ̄ (1 − βk )
+E∥gk+1 − G(zk+1 )∥2
+L2
+6τ̄ (k + 1)
+≤ (1 − βk )E∥z⋆ − zk ∥2 + 2
+E∥gk − G(zk )∥2 + βk ∥z⋆ − z0 ∥2
+L (k + 3)
+12τ̄ (1 − βk )αk2 σ 2
+72τk2 γk2 σ 2
++
++
+(1 + τk )
+L2
+τk (1 − βk )
+τk βk
+τk (1 − βk )
+−
+E∥zk − zk+1/2 ∥2 −
+E∥z0 − zk+1/2 ∥2 −
+E∥gk − G(zk )∥2 .
+128(1 + τk )
+3(1 + τk )
+32L2
+
+E∥z⋆ − zk+1 ∥2 +
+
+We now multiply both sides by k + 3 to obtain
+6τ̄ (k + 2)
+E∥gk+1 − G(zk+1 )∥2
+L2
+6τ̄ (k + 1)
+≤ (k + 2)E∥z⋆ − zk ∥2 +
+E∥gk − G(zk )∥2 + ∥z⋆ − z0 ∥2
+L2
+
+
+72τk2 γk2 σ 2
+12τ̄ (1 − βk )αk2 σ 2
++ (k + 3)
++
+(1 + τk )
+L2
+τk (k + 3)βk
+τk (k + 3)(1 − βk )
+E∥zk − zk+1/2 ∥2 −
+E∥z0 − zk+1/2 ∥2
+−
+128(1 + τk )
+3(1 + τk )
+τk (k + 3)(1 − βk )
+−
+E∥gk − G(zk )∥2 .
+32L2
+
+(k + 3)E∥z⋆ − zk+1 ∥2 +
+
+1
+That is, we have for some δ ≥ 128
+that
+
+
+1 − βk
+2
+2
+2
+δτk (k + 3)E
+∥g
+−
+G(z
+)∥
++
+(1
+−
+β
+)∥z
+−
+z
+∥
++
+β
+∥z
+−
+z
+∥
+k
+k
+k
+k
+k
+0
+k+1/2
+k+1/2
+L2
+6τ̄ (k + 2)
+≤ −(k + 3)E∥z⋆ − zk+1 ∥2 −
+E∥gk+1 − G(zk+1 )∥2
+L2
+6τ̄ (k + 1)
++ (k + 2)E∥z⋆ − zk ∥2 +
+E∥gk − G(zk )∥2 + O(1).
+L2
+√
+PK
+Summing up, using k=0 τk (k + 3) = Ω(K 3/2 ), since τk = Θ(1/ k), we obtain that
+K−1
+X
+
+
+1 − βk
+τk (k + 3)E
+∥gk − G(zk )∥2 + (1 − βk )∥zk − zk+1/2 ∥2
+PK
+L2
+k=0 τk (k + 3) k=0
+
++ βk ∥z0 − zk+1/2 ∥2 = O(K −1/2 ),
+1
+
+that is, the left-hand side is smaller than ε2 after O(ε−4 ) iterations. The left-hand side of the last inequality
+can be converted to res(zk+1/2 ) and after using [3, Lemma 6.2]. With the same idea as Section 2 and [3,
+Theorem 4.6], we convert this to a guarantee on a randomly selected iterate.
+■
+
+29
+
+E
+
+Details for Section 5 and Further Numerical Results
+
+E.1
+
+Additional experiment
+
+Figure 2: Left: Trajectories of Alg.1 and EG for the LAx counter-example (see (E.1)). Middle: Alg.1 for counterexample with varying ρ. Right: Methods from [26], [22], [3] in Table 1 for the LAx counter-example. Middle and
+Right panel has log-scaled y-axis.
+
+We use the LAx counter-example instance from [19, Theorem 4.3]. For L > 0 define
+F (x) = LAx,
+
+x ∈ R2 ,
+
+where A is the rotation matrix
+
+A=
+
+cos θ
+sin θ
+
+
+− sin θ
+,
+cos θ
+
+θ
+ρ = − cos
+L .
+
+(E.1)
+
+1
+(Fig. 2, Left) We use the same setup as the left panel of Fig. 1 fixing ρ = 2L
+to match the residual plot
+and keep the initialization and stopping criterion identical. In this setting, EG spirals outward and diverges
+as predicted by theory [19], whereas Algorithm 1 converges to the solution and stabilizes.
+(Fig. 2, Middle) On the same LAx instance, we examine stability as a function of the rotation angle
+θ. We report the operator norm ∥F (z)∥2 on a log-scaled y-axis. Over the tested grid of θ, Algorithm 1 is
+stable for ρ < L1 and becomes unstable at ρ = L1 , confirming a stability boundary near L1 for this instance,
+confirming our theoretical results.
+1
+(Fig. 2, Right) For a fixed instance with ρ = 2L
+, we also run the three method in Table 1 that require
+ρ = 0 ([26], [22], [3]) using the same initialization where the noise in the stochastic gradient have the Gaussian
+distribution. In this setting, all three baselines become unstable and diverge since their theory only covers
+ρ = 0.
+In Fig. 3, and Fig. 1 (middle/right), we use the unconstrained quadratic problem from [38, Example 2],
+
+b
+b
+min max φ(x, y) := axy + x2 − y 2
+x∈R y∈R
+2
+2
+
+(E.2)
+
+p
+1
+where a = L2 − L4 ρ2 and b = L2 ρ. In our experiments, we set L = 1 and ρ = 10L
+. For Fig. 3, we replace
+the heavy-tailed noise (from Fig. 1 (middle/right)) with zero-mean Gaussian noise and keep the same γ grid
+and seven-seed, reporting the mean of the last iterate. We reuse the Algorithm 4 schedule fixed in the main
+text. Both methods behave similarly for moderate γ; as it decreases, the method of [38] loses stability and
+diverges, whereas Algorithm 4 remains stable.
+
+E.2
+
+Experiment Details and Hyperparameters
+
+For the LAx counter-example with Algorithm 1 we tune the αk schedule by sweeping the multiplier c in
+α
+αk = √k+2 clog(k+3)
+, increasing c from 1.0 and enforcing α0 < 1. For the Algorithm 2 inner loop, we run
+a coarse-to-fine search over a single scaling coefficient that determines the per-iteration budgets (Nk , Mk ),
+30
+
+Figure 3: Alg. 4 and the algorithm of [38] for the unconstrained problem in (E.2) with Gaussian noise. Panel has
+log-scaled y-axis.
+targeting the smallest sample sizes that preserve the observed accuracy. Fig. 1 (left) and Fig. 2 (left)
+correspond to the same run.
+For Fig. 2 (middle) we reuse the Nk , Mk value from the example above, for Algorithm 1. We retune
+only the αk multiplier c using the same sweep and selection rule. At the boundary ρ = L1 , η = L1 , we
+need α = 1 − ηρ = 0, so we set α = 10−3 to initialize the (Nk , Mk ) budgets (since they depend on α), but
+Algorithm 1 still diverges at this threshold. Fig. 2 (right) For each method, we use the hyperparameter
+setting prescribed by its theory and show the method becomes unstable since ρ ̸= 0.
+Similar to Algorithm 1, we tune the αk schedule for Algorithm 4 with a coarse-to-fine grid over the
+initialization α0 and the decrease factor c, that is αk = √ α0
+in Algorithm 4. We first run a broad scan
+k/c+1
+
+over α0 to identify a stable region, then perform a focused search around the best area to select the final
+setting. The chosen α0 and c are frozen for the full γ sweep and reused across noise models. With this
+schedule, Algorithm 4 remains stable as γ decreases, while [38] diverges.
+
+E.3
+
+Computing infrastructure
+
+All experiments are ran locally on a MacBook Pro (Apple M2 Pro, 10-core CPU; macOS, arm64). We
+used Julia 1.10.5 and Python 3.8.20. No GPU acceleration was used; all results are CPU-only. We fixed
+pseudorandom seeds for each run and logged hyperparameters and metrics for reproducibility. Environment
+files are included in the supplement.
+
+E.4
+
+Code bases and modifications
+
+Julia (LAx / Alg. 1) We build on an open-source Julia package from [1] available at https://github.
+com/AxelBohm/beyond_golden_ratio.git. While keeping its original structure, we implemented LAx
+counter-example problem and our Algorithm 1
+Python (Example 2 / Alg. 4) We adapt our code-base from [38] and its repository at https://github.
+com/LIONS-EPFL/stochastic-weak-minty-code.git. We use their method, labeled as PFL+23 with no
+change, and implemented Algorithm 4 using their primitives in the codebase.
+
+31
+
+

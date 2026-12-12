@@ -1,0 +1,1607 @@
+                                                                                                                                                                                   1
+
+
+
+                                              Tradeoffs between convergence rate and noise amplification
+                                               for momentum-based accelerated optimization algorithms
+                                                             Hesameddin Mohammadi, Meisam Razaviyayn, and Mihailo R. Jovanović
+
+
+
+                                                                                                           Abstract
+
+                                                      We study momentum-based first-order optimization algorithms in which the iterations utilize information from the
+
+
+
+
+arXiv:2209.11920v3 [math.OC] 19 Jun 2024
+                                                 two previous steps and are subject to an additive white noise. This setup uses noise to account for uncertainty in either
+                                                 gradient evaluation or iteration updates, and it includes Polyak’s heavy-ball and Nesterov’s accelerated methods as
+                                                 special cases. For strongly convex quadratic problems, we use the steady-state variance of the error in the optimization
+                                                 variable to quantify noise amplification and identify fundamental stochastic performance tradeoffs. Our approach
+                                                 utilizes the Jury stability criterion to provide a novel geometric characterization of conditions for linear convergence,
+                                                 and it reveals the relation between the noise amplification and convergence rate as well as their dependence on the
+                                                 condition number and the constant algorithmic parameters. This geometric insight leads to simple alternative proofs of
+                                                 standard convergence results and allows us to establish “uncertainty principle” of strongly convex optimization: for the
+                                                 two-step momentum method with linear convergence rate, the lower bound on the product between the settling time
+                                                 and noise amplification scales quadratically with the condition number. Our analysis also identifies a key difference
+                                                 between the gradient and iterate noise models: while the amplification of gradient noise can be made arbitrarily small
+                                                 by sufficiently decelerating the algorithm, the best achievable variance for the iterate noise model increases linearly
+                                                 with the settling time in the decelerating regime. Finally, we introduce two parameterized families of algorithms that
+                                                 strike a balance between noise amplification and settling time while preserving order-wise Pareto optimality for both
+                                                 noise models.
+
+                                                                                                        Index Terms
+
+                                                     First-order algorithms, convergence rate, convex optimization, heavy-ball method, noise amplification, Nesterov’s
+                                                 accelerated algorithm, performance tradeoffs, settling time.
+                                                                                                    I. I NTRODUCTION
+                                              Accelerated first-order algorithms [1]–[3] are often used for solving large-scale optimization problems [4], [5]
+                                           because of their scalability, fast convergence, and low per-iteration complexity. Their convergence properties [6]–[14],
+                                           worst-case performance guarantees with respect to function variations [15]–[17], and extensions to non-smooth
+                                           composite optimization problems [18]–[20] have been carefully studied. However, stochastic performance in the
+                                           presence of noise has received less attention [21]–[26]. Prior studies indicate that inaccuracies in the computation
+                                           of gradient values can adversely impact the convergence rate of accelerated methods and that gradient descent
+                                           may have advantages relative to its accelerated variants in noisy environments [27]–[31]. In contrast to gradient
+                                           descent, accelerated algorithms can also exhibit undesirable transient behavior [32]–[34]; for convex quadratic
+                                           problems, the non-normal dynamic modes in accelerated algorithms induce large transient responses of the error in
+                                           the optimization variable [34].
+                                              Analyzing the performance of accelerated algorithms with additive white noise that arises from uncertainty in
+                                           gradient evaluation dates back to Polyak [21]. In this reference, Polyak established the optimal linear convergence
+                                           rate for strongly convex quadratic problems and used time-varying parameters to obtain convergence in the error
+                                           variance at a sub-linear rate with an improved constant factor compared to gradient descent. Under strong-convexity,
+                                           noisy algorithms with constant parameters converge at a linear rate to a stationary distribution in Wasserstein distance;
+                                           the convergence rate along with bounds on transient behavior and steady-state variance were obtained in [35]. The
+                                           existence of tradeoffs between the convergence rate and the steady-state variance was also demonstrated.
+                                              Acceleration in a sub-linear regime can also be achieved for smooth strongly convex problems with diminishing
+                                           stepsize [36] and averaging can be used to prevent the accumulation of gradient noise by accelerated algorithms [37].
+                                           In [38], it has been further shown that the iteration complexity of any first-order noisy algorithm for strongly
+
+                                              Financial support from the National Science Foundation under Awards ECCS 1708906 and ECCS 1809833 is gratefully acknowledged.
+                                              Hesameddin Mohammadi and Mihailo R. Jovanović are with the Ming Hsieh Department of Electrical and Computer Engineering, University
+                                           of Southern California, Los Angeles, CA 90089, USA. Meisam Razaviyayn is with the Daniel J. Epstein Department of Industrial and Systems
+                                           Engineering, University of Southern California, Los Angeles, CA 90089, USA (e-mails: hesamedm@usc.edu; mihailo@usc.edu; razaviya@usc.edu).
+
+
+
+                                           June 21, 2024                                                                                                                      DRAFT
+                                                                                                                      2
+
+
+
+convex problems is subject to a fundamental lower bound that consists of bias and variance error terms which decay
+to zero at linear and sub-linear rates, respectively. To achieve this lower bound, a generic accelerated stochastic
+approximation framework was developed in [38]; this framework can be specialized to obtain optimal or nearly
+optimal methods. In addition, reference [39] proposes a multi-stage algorithm based on properly adjusting the stepsize
+to strike a balance between noise amplification and convergence rate. Therein, the proposed Nesterov-like algorithm
+with explicit choice of parameters does not require knowledge of noise variance and achieves Pareto optimality.
+   For standard accelerated methods with constant parameters, control-theoretic tools were utilized in [40] and [41]
+to study the steady-state variance of the error in the optimization variable for smooth strongly convex problems.
+In particular, for the parameters that optimize convergence rates for quadratic problems, tight upper and lower
+bounds on the noise amplification of gradient descent, heavy-ball method, and Nesterov’s accelerated algorithm
+were developed [40]. These bounds are expressed in terms of the condition number κ and the problem dimension n,
+and they demonstrate opposite trends relative to the settling   √ time: for a fixed problem dimension n, accelerated
+algorithms increase noise amplification by a factor of Θ( κ) relative to gradient descent. Similar result      √ also
+holds for heavy-ball and Nesterov’s algorithms with parameters that provide convergence rate ρ ≤ 1 − c/ κ with
+c > 0 [40]. Furthermore, for strongly convex optimization problems with a condition number κ, tight and attainable
+upper bounds for noise amplification of gradient descent and Nesterov’s accelerated method were provided [40].
+   In this paper, we extend the results of [40] to the class of first-order algorithms with three constant parameters in
+which the iterations involve information from the two previous steps. This class includes heavy-ball and Nesterov’s
+accelerated algorithms as special cases and we examine its stochastic performance for strongly convex quadratic
+problems. Our results are complementary to [42], which evaluates stochastic performance in both the objective and
+the iterate errors, and to a recent work [41] which studies the steady-state variance of the error associated with
+the point at which the gradient is evaluated. Reference [41] combined theory with computational experiments to
+demonstrate that a parameterized family of heavy-ball-like methods with reduced stepsize provides Pareto-optimal
+algorithms for simultaneous optimization of convergence rate and amplification of gradient noise. In contrast to [41],
+we establish analytical lower bounds on the product of the settling time and the steady-state variance of the error in
+the optimization variable that hold for any constant stabilizing parameters and for both gradient and iterate noise
+models. Our lower bounds scale with the square of the condition number and reveal a fundamental limitation of this
+class of algorithms.
+   In another related work [43], the tradeoff between the convergence rate and risk of sub-optimality for the class of
+two-step momentum algorithms was studied. Reference [43] characterized the convergence rate and steady-state
+variance and proposed a systematic and computationally tractable approach based on solutions of semidefinite
+programming problems to achieve tradeoffs in the risk-averse setting for strongly convex problems. The impact of
+parameters on the convergence rate and steady-state variance for momentum-based algorithms with extensions to
+non-convex problems has also been studied [44]. Therein, the authors utilized second-order Taylor series expansion
+in the stepsize to reveal non-intuitive trends for the effect of momentum parameters on the stationary variance.
+In the context of differential privacy, theoretical bounds along with numerical observations were used to quantify
+noise amplification of noisy accelerated algorithms [45]. In addition, reference [45] obtained optimal noise-robust
+heavy-ball algorithm and proposed multi-stage variants of accelerated algorithms that attenuate noise in the gradient
+while enjoying an improved convergence rate.
+   In addition to considering noise in gradient evaluation, we study the stochastic performance of algorithms when
+noise is directly added to the iterates (rather than the gradient). For this iterate noise model, we establish an
+alternative lower bound on the noise amplification. This bound scales linearly with the settling time and is order-wise
+tight for settling times that are larger than that of gradient descent with the standard stepsize. In this decelerated
+regime, we identify a key difference between the two noise models: while the impact of gradient uncertainties on
+variance amplification can be made arbitrarily small by decelerating the two-step momentum algorithm, the best
+achievable variance for the iterate noise model increases linearly with the settling time in the decelerated regime.
+   Our results build upon a simple, yet powerful geometric viewpoint, which clarifies the relation between condition
+number, convergence rate, and algorithmic parameters for strongly convex quadratic problems. This viewpoint allows
+us to present alternative proofs for (i) the optimal convergence rate of the two-step momentum algorithm, which
+recovers Nesterov’s fundamental lower bound on the convergence rate [46] for finite dimensional problems [47];
+and (ii) the optimal rates achieved by standard gradient descent, heavy-ball method, and Nesterov’s accelerated
+algorithm [9]. In addition, it enables a novel geometric characterization of noise amplification in terms of stability
+margins and it allows us to precisely quantify tradeoffs between convergence rate and robustness to noise.
+   We also introduce two parameterized families of algorithms that are structurally similar to the heavy-ball and
+
+June 21, 2024                                                                                                    DRAFT
+                                                                                                                       3
+
+
+
+Nesterov’s accelerated algorithms. These algorithms utilize continuous transformations from gradient descent to
+the corresponding accelerated algorithm (with the optimal convergence rate) via a homotopy path, and they can be
+used to provide additional insight into the tradeoff between convergence rate and noise amplification. We prove that
+these parameterized families are order-wise (in terms of the condition number) Pareto-optimal for simultaneous
+minimization of settling time and noise amplification. Another family of algorithms that facilitates similar tradeoff
+was proposed in [11], and it includes the fastest known algorithm for the class of smooth strongly convex problems.
+We also utilize negative momentum parameters to decelerate a heavy-ball-like family of algorithms relative to
+gradient descent with the optimal stepsize. For both noise models, our parameterized family yields order-wise
+optimal algorithms and it allows us to further highlight the key difference between them in the decelerated regime.
+   In contrast to conjugate gradient methods that are exceedingly sensitive to poor-conditioning and noise, momentum-
+based first-order optimization algorithms are flexible enough to (i) be deployed to complex optimization landscapes
+and environments; and to (ii) benefit from recent extensive hardware optimization and parallelization in modern
+platforms that utilize GPUs. In spite of broad applicability of these algorithms with constant parameters, a clear
+understanding of fundamental tradeoffs between variance amplification and convergence rate is not available in the
+existing literature. Our paper addresses this issue by (i) providing a novel geometric insight into the dependence of
+convergence rate and variance amplification on the algorithmic parameters; (ii) identifying the product between
+the variance amplification J and the settling time Ts , J × Ts , as an important “conserved quantity” of two-step
+momentum algorithms; and (iii) establishing tight bounds on J × Ts in terms of the square of the condition number.
+   The rest of the paper is organized as follows. In Section II, we provide preliminaries and background material
+and, in Section III, we summarize our key contributions. In Section IV, we introduce the tools and ideas that enable
+our analysis. In particular, we utilize the Jury stability criterion to provide a novel geometric characterization of
+stability and ρ-linear convergence and exploit this insight to derive simple alternative proofs of standard convergence
+results and quantify fundamental stochastic performance tradeoffs. In Section V, we introduce two parameterized
+families of algorithms that allow us to constructively tradeoff settling time and noise amplification. In Section VI,
+we provide proofs of our main results and, in Section VII, we conclude the paper.
+
+                                      II. P RELIMINARIES AND BACKGROUND
+   For the unconstrained optimization problem
+                                                    minimize f (x)                                                   (1)
+                                                        x
+
+where f : Rn → R is a strongly convex function with a Lipschitz continuous gradient ∇f , we consider noisy
+momentum-based first-order algorithms that use information from the two previous steps to update the optimization
+variable:
+                xt+2 = xt+1 + β(xt+1 − xt ) − α∇f xt+1 + γ(xt+1 − xt ) + σw wt .
+                                                                                  
+                                                                                                               (2)
+Here, t is the iteration index, α is the stepsize, β and γ are momentum parameters, σw is the noise magnitude, and
+wt is an additive white noise with zero mean and identity covariance,
+                                       E wt = 0, E wt (wτ )T = I δ(t − τ )
+                                                              
+
+where δ is the Kronecker delta and E is the expected value operator. In this paper, we consider two noise models.
+   1) Iterate noise (σw = σ): models uncertainty in computing the iterates of (2), where σ denotes the stepsize-
+       independent noise magnitude.
+   2) Gradient noise (σw = ασ): models uncertainty in the gradient evaluation. In this case, the stepsize α directly
+       impacts magnitude of the additive noise.
+   Iterate noise model captures scenarios with uncertainties in optimization variables because of roundoff, quantization,
+and communication errors. This model has also been used to improve generalization and robustness in machine
+learning [48]. On the other hand, the second noise model accounts for gradient computation error or scenarios
+in which the gradient is estimated from noisy measurements [49]. Also, noise may be intentionally added to the
+gradient for privacy reasons [50].
+                                                          √
+   Remark 1: An alternative noise model with σw = ασ has been used to escape local minima in stochastic
+gradient descent [51] and to provide non-asymptotic guarantees in non-convex learning [52], [53]. This model arises
+from a discretization of the continuous-time Langevin diffusion dynamics [52] and, for strongly convex quadratic
+problems, our framework can be used to examine acceleration/robustness tradeoffs. For algorithms that are faster
+
+
+June 21, 2024                                                                                                     DRAFT
+                                                                                                                         4
+
+
+
+than the standard gradient descent, this model has order-wise identical performance bounds as the other two models
+and the only difference arises in decelerated regime. We omit details for brevity.
+   Special cases of (2) include noisy gradient descent (β = γ = 0), Polyak’s heavy-ball method (γ = 0), and
+Nesterov’s accelerated algorithm (γ = β). In the absence of noise (i.e., for σ = 0), the parameters (α, β, γ) can
+be selected such that the iterates converge linearly to the globally optimal solution [8]. For the family of smooth
+strongly convex problems, the parameters that yield the fastest known linear convergence rate were provided in [12].
+
+A. Linear dynamics for quadratic problems
+   Let QL
+        m denote the class of m-strongly convex L-smooth quadratic functions
+
+                                               f (x) = 12 xT Q x − q T x                                               (3)
+with the condition number κ := L/m, where q is a vector and Q = QT ≻ 0 is the Hessian matrix with eigenvalues
+                                     L = λ1 ≥ λ2 ≥ . . . ≥ λn = m > 0.
+For the quadratic objective function in (3), we can use a linear time-invariant (LTI) state-space model to describe
+the two-step momentum algorithm (2) with constant parameters,
+                                                ψ t+1 = A ψ t + B wt
+                                                                                                                      (4a)
+                                                   zt = C ψt
+where ψ t is the state, z t := xt − x⋆ is the performance output that determines the error to the optimal solution x⋆ ,
+and wt is the white stochastic input. In particular, choosing ψ t := [(xt − x⋆ )T (xt+1 − x⋆ )T ]T yields
+                                                           
+                            0                   I
+                                                              , B T = 0 σw I , C = I 0 .
+                                                                                                     
+          A =                                                                                                     (4b)
+                     −βI + γαQ (1 + β)I − (1 + γ)αQ
+
+B. Convergence rate
+   An algorithm is stable if in the absence of noise (i.e., σw = 0), the state converges linearly with some rate ρ < 1,
+                                         ∥ψ t ∥2 ≤ ct ρt ∥ψ 0 ∥2 for all t ≥ 1                                         (5)
+for all f ∈ QL                             0
+             m and all initial conditions ψ , where ct > 0 grows at most polynomially with t. For LTI system (4a),
+the spectral radius ρ(A) determines the best achievable convergence rate. In addition,
+                                                   Ts := 1/(1 − ρ)                                                     (6)
+provides the first-order approximation in ϵ to the settling time, i.e., the number of iterations required to reach a given
+desired accuracy ϵ; see Appendix A. For the class QL     m of high-dimensional functions (i.e., for n ≳ Ts ), Nesterov
+established the fundamental lower bound on the settling time (convergence rate) of any first-order algorithm [8],
+                                                           √
+                                                 Ts ≥ ( κ + 1)/2.                                                       (7)
+This lower bound is sharp and it is achieved by the heavy-ball method with the parameters provided in Table I [9].
+We note that polynomial factors ct may appear because of non-monotonic transient responses for non-normal
+dynamics [34], [43]. In addition, the restriction n ≳ Ts in (7) can be lifted for the class of two-step momentum
+algorithms with constant parameters [47]. Robust control techniques have also been used to extend this result to
+algorithms that involve more than two previous steps [54].
+C. Noise amplification
+   For LTI system (4a) driven by an additive white noise wt , E ψ t+1 = A E (ψ t ) . Thus, E (ψ t ) = At E ψ 0
+                                                                                                                     
+and, for any stabilizing parameters (α, β, γ), the iterates reach a statistical steady-state with limt → ∞ E (ψ t ) = 0
+and a variance that can be computed from the solution of the algebraic Lyapunov equation [40], [55]. We call the
+steady-state variance of the error in the optimization variable noise (or variance) amplification,
+                                                           t
+                                                    1 X
+                                                        E ∥xk − x⋆ ∥22 .
+                                                                      
+                                         J := lim                                                                      (8)
+                                                t→∞ t
+                                                         k=0
+
+
+
+June 21, 2024                                                                                                       DRAFT
+                                                                                                                         5
+
+
+                                                                                         2                       2
+     method       fastest parameters (α, β, γ)                   Ts               Jmin /σw                Jmax /σw
+     Gradient     (2/(L + m), 0, 0)                              (κ + 1)/2        Θ(κ) + n                nΘ(κ)
+                      √    √             √                        √                  √        √               √
+    Heavy-ball    (4/( L + m)2 , (1 − 2/( κ + 1))2 , 0)          ( κ + 1)/2       Θ(κ κ) + nΘ( κ)         nΘ(κ κ)
+                                      √                          √                   √                        √
+    Nesterov      (4/(3L + m), 1 − 4/( 3κ + 1 + 2, β)              3κ + 1/2       Θ(κ κ) + n              nΘ(κ κ)
+
+                                                           Table I
+ S ETTLING TIMES Ts := 1/(1 − ρ) [9, P ROPOSITION 1] ALONG WITH THE CORRESPONDING NOISE AMPLIFICATION BOUNDS IN (10) [40,
+T HEOREM 4] FOR THE PARAMETERS THAT OPTIMIZE THE LINEAR CONVERGENCE RATE ρ FOR STRONGLY CONVEX QUADRATIC FUNCTION
+ f ∈ QL                                                                            2
+       m WITH THE CONDITION NUMBER κ := L/m. H ERE , n IS THE DIMENSION OF x AND σw IS THE VARIANCE OF THE WHITE NOISE .
+
+
+
+
+In addition to the algorithmic parameters (α, β, γ), the entire spectrum {λi | i = 1, . . . , n} of the Hessian matrix Q
+impacts the noise amplification J of algorithm (2) [40].
+   Remark 2: An alternative performance metric that examines the steady-state variance of y t − x⋆ was considered
+in [41], where y t := xt + γ(xt − xt−1 ) is the point at which the gradient is evaluated in (2). For all γ ≥ 0, we
+have Jx ≤ Jy ≤ (1 + 2γ)2 Jx , where the subscripts x and y denote the noise amplification in terms of the error
+in xt and y t . Thus, these performance metrics are within a constant factor of each other for bounded values of
+non-negative momentum parameter γ.
+D. Parameters that optimize convergence rate
+   For special instances of the two-step momentum algorithm (2) applied to strongly convex quadratic problems,
+namely gradient descent (gd), heavy-ball method (hb), and Nesterov’s accelerated algorithm (na), the parameters
+that yield the fastest convergence rates were established in [9], [21]. These parameters along with the corresponding
+rates and the noise amplification bounds are provided in Table I. The convergence rates are determined by the
+spectral radius of the corresponding A-matrices and the noise amplification bounds are computed by examining
+the solution to the algebraic Lyapunov equation and determining the functions f ∈ QL     m for which the steady-state
+variance is maximized/minimized [40, Proposition 1]. Since the optimal rate for the heavy-ball method meets the
+fundamental lower bound (7), this choice of parameters also optimizes
+                                                                  √        the convergence rate of (2) for f ∈ QLm.
+   For the optimal parameters provided in Table I, there is a Θ( κ) improvement in settling times of the heavy-ball
+and Nesterov’s accelerated algorithms relative to gradient descent,
+                                                          Θ(κ) gd
+                                                     
+                                             Ts =          √                                                       (9)
+                                                        Θ( κ) hb, na
+where a = Θ(b) means that a lies within constant factors of b as b → ∞. This improvement makes accelerated
+algorithms popular for problems with large condition number κ.
+   While convergence rate is only affected by the largest and smallest eigenvalues of Q, the entire spectrum of Q
+influences the noise amplification J. On the other hand, the largest and smallest values of J over the function class
+QLm,
+                                      Jmax := max J,          Jmin := min J                                      (10)
+                                                 f ∈ QL
+                                                      m                  f ∈ QL
+                                                                              m
+
+depend only on the noise magnitude σw , the algorithmic parameters (α, β, γ), the problem dimension n, and the
+extreme eigenvalues m and L of Q.
+  For the parameters that optimize convergence rates, tight upper and lower bounds on the noise amplification were
+developed in [40, Theorem 4]. These bounds are expressed in terms of the condition number κ and the problem
+dimension n, and they demonstrate opposite trends relative to the settling time. In particular, for gradient descent,
+                                          2                          2
+                                  Jmax = σw nΘ(κ),           Jmin = σw (Θ(κ) + n)                                    (11a)
+and for accelerated algorithms,
+                                           2
+                                                  √
+                                   Jmax = σw nΘ(κ κ)
+                                          (
+                                              2
+                                                    √         √
+                                             σw (Θ(κ κ) + nΘ( κ)) hb                                                 (11b)
+                                   Jmin =           2
+                                                          √
+                                                   σw (Θ(κ κ) + n) na.
+
+
+
+June 21, 2024                                                                                                      DRAFT
+                                                                                                                  6
+
+
+
+                   problem dimension n and noise magnitude σw , accelerated algorithms increase noise amplification
+   Thus, for fixed √
+by a factor of Θ( κ) relative to gradient descent for the parameters that optimize convergence rates. While similar
+result also holds for√heavy-ball and Nesterov’s algorithms with arbitrary values of parameters α and β that provide
+settling time Ts ≤ c κ with c > 0 [40, Theorem 8], in this paper we establish fundamental tradeoffs between noise
+amplification and settling time for the class of the two-step momentum algorithms (2) with arbitrary stabilizing
+values of constant parameters (α, β, γ).
+                                         III. S UMMARY OF MAIN RESULTS
+   In this section, we summarize our key contributions regarding robustness/convergence tradeoff for noisy two-step
+momentum algorithm (2). In addition, our geometric characterization of stability and ρ-linear convergence allows us
+to provide alternative proofs of standard convergence results and quantify fundamental performance tradeoffs. The
+proofs of results presented here can be found in Section VI.
+A. Bounded noise amplification for stabilizing parameters
+   For a discrete-time LTI system with a convergence rate ρ, the distance of the eigenvalues to the unit circle is
+larger than 1 − ρ. We use this stability margin to establish an upper bound on the noise amplification J of the
+two-step momentum method (2) for any stabilizing parameters (α, β, γ).
+  Theorem 1 (Upper bounds): Let the parameters (α, β, γ) be such that the two-step momentum algorithm (2)
+converges linearly with the rate ρ = 1 − 1/Ts for all f ∈ QL
+                                                           m . Then,
+                                                    2
+                                                   σw (1 + ρ2 )
+                                             J ≤                n Ts3                                        (12a)
+                                                    (1 + ρ)3
+where n is the problem size. Furthermore, for the gradient noise model (σw = ασ),
+                                                σ 2 (1 + ρ)(1 + ρ2 )
+                                         J ≤                         n Ts3 .                                (12b)
+                                                         L2
+   For ρ < 1, both upper bounds in (12) scale with nTs3 and they are exact for the heavy-ball method with the
+parameters that optimize the convergence rate provided by Table I. However, these bounds are not tight for all
+stabilizing parameters; e.g., applying (12a) to gradient descent with the optimal stepsize α = 2/(L + m) yields
+       2
+J ≤ σw   nΘ(κ3 ), which is off by a factor of κ2 ; cf. Table I. The bound in (12b) is obtained by combining (12a)
+with αL ≤ (1 + ρ)2 , which follows from the conditions for ρ-linear convergence in Section IV. For entropic risk,
+bounds on noise amplification were derived in [43]. In contrast, Theorem 1 uses a geometric viewpoint to capture
+an explicit, exact cubic dependence of Jmax on the settling time.
+B. Tradeoff between settling time and noise amplification
+  For any stabilizing constant parameters (α, β, γ) in the two-step momentum algorithm (2), we next establish
+lower bounds on the largest and the smallest noise amplification Jmax and Jmin over the class of functions QL
+                                                                                                            m , as
+defined in (10), in terms of the settling time Ts .
+   Theorem 2 (Reciprocal lower bounds): Let the parameters (α, β, γ) be such that the two-step momentum algo-
+rithm (2) converges linearly with the rate ρ = 1 − 1/Ts for all f ∈ QL m . Then, Jmax and Jmin in (10) satisfy,
+
+                                                           √
+                                                     κ2
+                                                                
+                                                             κ+1
+                                  Jmax ≥     2
+                                             (n − 1)
+                                            σw          +          Ts−1                                      (13a)
+                                                     64       2
+                                             2            √     
+                                              κ              κ+1
+                                          2
+                                  Jmin ≥ σw      + (n − 1)         Ts−1 .                                    (13b)
+                                              64              2
+Furthermore, for the gradient noise model (σw = ασ), we have
+                                       σ2          κ2
+                                                             2    
+                                                              κ 1
+                              Jmax ≥ 2 (n − 1)        + max      ,     Ts−1                                  (14a)
+                                       L            4         Ts3 4
+                                       σ 2 κ2
+                                                             2    
+                                                              κ 1
+                               Jmin ≥ 2        + (n − 1) max      ,    Ts−1 .                                (14b)
+                                       L     4                Ts3 4
+  For both noise models, the condition number κ restricts the performance of the two-step momentum algorithm
+with constant parameters: for a fixed problem size n, all four lower bounds in Theorem 2 demonstrate the quadratic
+
+June 21, 2024                                                                                                DRAFT
+                                                                                                                 7
+
+
+
+dependence on the condition number κ for both Jmax × Ts and Jmin × Ts . Relative to the dominant term in κ, the
+problem dimension n appears in a multiplicative fashion for the lower bounds on Jmax and in an additive fashion
+for the lower bounds on Jmin . We note that the fundamental lower bound on Ts in (7) holds for large problem
+dimension n for any first-order algorithm. In contrast, Theorem 2 holds for arbitrary n for the class of two-step
+momentum algorithms with constant parameters.
+   Theorem 3 (Linear lower bounds): Let the parameters (α, β, γ) be such that the two-step momentum algorithm (2)
+achieves the convergence rate ρ = ρ(A) = 1 − 1/Ts , where the matrix A is given by (4). Then, Jmax and Jmin
+satisfy,
+                                                                          
+                                              2                Ts
+                                  Jmax ≥ σw      (n − 1)               +  1                                 (15a)
+                                                           2(1 + ρ)2
+                                                                         
+                                              2       Ts
+                                   Jmin ≥ σw                  +  (n  − 1)   .                               (15b)
+                                                  2(1 + ρ)2
+   We observe that the lower bounds on Jmax and Jmin in Theorem 3 grow linearly with Ts .
+
+C. Accuracy of lower bounds
+   In this subsection, we establish upper bounds on Jmax and Jmin for a parameterized family of heavy-ball-like
+algorithms in terms of the settling time Ts . By comparison to the lower bounds established in Theorems 2 and 3,
+we prove that for any settling time Ts these bounds are order-wise tight in κ.
+  Theorem 4 (Upper bounds): For the class of strongly convex quadratic functions QL
+                                                                                  m with
+                                                                                     √ the condition number
+κ = L/m, let the scalar ρ be such that the fundamental lower bound Ts = 1/(1 − ρ) ≥ ( κ + 1)/2 given by (7)
+holds. Then, the two-step momentum algorithm (2) with parameters
+                                    (1 + ρ)(1 + β/ρ)         κ − (1 + ρ)/(1 − ρ)
+                              α =                    , β = ρ                                                  (16)
+                                            L                κ + (1 + ρ)/(1 − ρ)
+and γ = 0, converges linearly with the rate ρ. In addition, Jmax and Jmin in (10) satisfy
+                                        (
+                                             2
+                                            σw  nκ ((κ + 1)/2) Ts−1 if Ts ≤ τ
+                               Jmax ≤        2
+                                                                                                             (17a)
+                                            σw n Ts                   if Ts ≥ τ
+                                        (
+                                             2
+                                            σw  κ (κ + n − 1) Ts−1 if Ts ≤ τ
+                               Jmin ≤          2
+                                                                                                             (17b)
+                                            2σw  (1 + (n − 2)/κ) Ts if Ts ≥ τ
+where τ := (κ + 1)/2. Furthermore, for the gradient noise model (σw = ασ), we have
+                                  Jmax ≤ σ 2 nκ (κ + 1)/L2 Ts−1
+                                                               
+                                                                                                             (18a)
+                                  Jmin ≤ σ 2 2κ (κ + 4n − 7)/L2 Ts−1 .
+                                                                    
+                                                                                                             (18b)
+   Theorem 4 provides upper bounds on Jmax and Jmin for a family of heavy-ball-like algorithms (γ = 0)
+parameterized by the settling time Ts . We note that the condition Ts ≥ (κ + 1)/2 in Theorem 4 corresponds to
+non-positive values of the momentum parameter β ≤ 0. For the iterate noise model with Ts ≤ (κ + 1)/2 and for
+the gradient noise model with any settling time, the upper bounds in Theorem 4 scale as κ2 for both Jmax × Ts and
+Jmin × Ts . This scaling matches the scaling of the corresponding lower bounds in Theorem 2. Thus, for the gradient
+noise model, the upper and lower bounds are order-wise tight (in κ) for any settling time. On the other hand, for
+the iterate noise model, the lower bounds in Theorem 2 are tight only in the accelerated regime Ts ≤ (κ + 1)/2.
+For this noise model, in the non-accelerated regime Ts ≥ (κ + 1)/2, the alternative lower bounds established in
+Theorem 3 are tight as they order-wise match the upper bounds in Theorem 4.
+
+  Remark 3: Since QL  m is a subset of the class of m-strongly convex functions with L-Lipschitz continuous
+gradients, the fundamental lower bounds on Jmax × Ts established in Theorem 2 carry over to this broader class of
+problems. Thus, the restriction imposed by the condition number on the tradeoff between settling time and noise
+amplification goes beyond QL m and holds for general strongly convex problems.
+
+
+
+
+June 21, 2024                                                                                               DRAFT
+                                                                                                                                              8
+
+
+
+
+                                       1+ρ2     3                                                                        (σw = 1)
+                              J ≤     (1+ρ)3 n Ts                                                  (12a)   J
+                                      (
+                                           1             −1
+                            ⋆              2 nκ (κ + 1) Ts     if     Ts ≤ (κ + 1)/2                              •
+
+
+
+
+   Iterate noise σw = 1
+                           Jmax   ≤                                                    (17a)
+                                    n Ts                       if     Ts ≥ (κ + 1)/2                                                           ⋆
+                                                                                                                                              Jmax
+                                     n                √                            o (13a)
+                            ⋆
+                           Jmax ≥ max 64 1
+                                           (n − 1)κ2 + κ+1
+                                                         2    Ts−1 , 18 (n − 1)Ts + 1
+                                                                                       (15a)
+                                                                                                                  •                            ⋆
+                                                                                                                                              Jmin
+                                  (
+                                                     −1
+                            ⋆
+                                    κ (κ + n − 1) Ts      if Ts ≤ (κ + 1)/2
+                           Jmin ≤           n−2                                        (17b)
+                                    2 (1 + κ ) Ts         if Ts ≥ (κ + 1)/2
+                                                                                                                √
+                                     n                 √                          o (13b)                    ( κ + 1)/2    (κ + 1)/2          1
+                                                                                                                                          Ts = 1−ρ
+                            ⋆
+                           Jmin ≥ max 64   κ + (n − 1) κ+1
+                                         1 2
+                                                          2    Ts−1 , 18 Ts + n − 1
+                                                                                       (15b)
+
+                                      (1+ρ)(1+ρ2 )                                                                       (σw = α)
+                              J ≤         L2       n Ts3                                           (12b)   J
+
+
+
+
+   Gradient noise σw = α
+                            ⋆         1              −1
+                           Jmax ≤     L2 nκ (κ + 1) Ts                                             (18a)          •
+
+                                      1    1
+                            ⋆                        2
+                                                            2 3         −1
+                           Jmax ≥     L2   4 (n − 1)κ + max κ /Ts , 1/4  Ts                        (14a)
+                                                                                                                                               ⋆
+                                                                                                                                              Jmax
+                            ⋆         2                  −1
+                           Jmin ≤     L2 κ (κ + 4n − 7) Ts                                         (18b)          •
+                                                                                                                                               ⋆
+                                                                                                                                              Jmin
+                                      1    1 2
+                            ⋆
+                                                                κ /Ts , 1/4 Ts−1
+                                                                2 3       
+                           Jmin ≥     L2   4 κ + (n − 1) max                                       (14b)
+                                                                                                                √
+                                                                                                               ( κ + 1)/2    (κ + 1)/2          1
+                                                                                                                                          Ts = 1−ρ
+                                                                                                                heavy-ball
+
+
+Figure 1. Summary of the results established in Theorems 1-4 for σ 2 = 1. The top and bottom rows correspond to the iterate and gradient
+                                                     ⋆
+noise models, respectively, and they illustrate (i) Jmax := minα,β,γ maxf J and Jmin   ⋆    := minα,β,γ minf J subject to a settling time Ts for
+f ∈ QL m  (black curves); and  (ii) their corresponding upper  (maroon curves)  and  lower  (red curves) bounds in terms of the condition number
+κ = L/m, problem size n, and settling time Ts . The upper bounds on J established in Theorem 1 are marked by blue curves. The dark shaded
+region and its union with the light shaded region respectively correspond to all possible pairs (Ts , maxf J) and (Ts , minf J) for f ∈ QL m and
+any stabilizing parameters (α, β, γ).
+
+
+
+   Remark 4: The upper bounds in Theorem 4 are obtained for a particular choice of constant parameters. Thus,
+                                                                                   ⋆   := minα,β,γ Jmax and
+they also provide upper bounds on the best achievable noise amplification bounds Jmax
+  ⋆
+Jmin := minα,β,γ Jmin for a settling time Ts ; see Figure 1.
+
+                IV. C ONVERGENCE AND NOISE AMPLIFICATION : GEOMETRIC CHARACTERIZATION
+   In this section, we examine the relation between the convergence rate and noise amplification of the two-step
+momentum algorithm (2) for strongly convex quadratic problems. In particular, the eigenvalue decomposition of the
+Hessian matrix Q allows us to bring the dynamics into n decoupled second-order systems parameterized by the
+eigenvalues of Q and the algorithmic parameters (α, β, γ). We utilize the Jury stability criterion to provide a novel
+geometric characterization of stability and ρ-linear convergence and exploit this insight to derive alternative proofs
+of standard convergence results and quantify fundamental performance tradeoffs.
+A. Modal decomposition
+   We utilize the eigenvalue decomposition of the Hessian matrix Q = QT ≻ 0, Q = V ΛV T , where Λ is the
+diagonal matrix of the eigenvalues and V is the orthogonal matrix of the corresponding eigenvectors. The change of
+variables x̂t := V T (xt − x⋆ ) and ŵt := V T wt allows us to bring (4) into n decoupled second-order subsystems,
+                                                                    ψ̂it+1 = Âi ψ̂it + B̂i ŵit
+                                                                                                                                         (19a)
+                                                                       ẑit = Ĉi ψ̂it
+
+June 21, 2024                                                                                                                            DRAFT
+                                                                                                                            9
+
+
+                                                                           T                    T
+where ŵit is the ith component of the vector ŵt ∈ Rn , ψ̂it = x̂ti x̂t+1
+                                                                                                                       
+                                                                       i      , B̂i = 0     σw        , Ĉi =       1   0 ,
+                                                                            
+                                                               0         1
+                                     Âi = Â(λi ) :=                                                                   (19b)
+                                                             −a(λi ) −b(λi )
+and
+                                 a(λ) := β − γαλ, b(λ) := (1 + γ)αλ − (1 + β).                                          (19c)
+
+B. Conditions for linear convergence
+  For the class of strongly convex quadratic functions QLm , the best convergence rate ρ is determined by the largest
+spectral radius of the matrices Â(λ) in (19) for λ ∈ [m, L],
+                                               ρ =        max       ρ(Â(λ)).                                            (20)
+                                                        λ ∈ [m,L]
+
+For the heavy-ball and Nesterov’s accelerated methods, analytical expressions for ρ(Â(λ)) were developed and
+algorithmic parameters that optimize convergences rate were obtained in [9]. Unfortunately, these expressions do not
+provide insight into the relation between convergence rates and noise amplification. In this paper, we ask the dual
+question:
+   • For a fixed convergence rate ρ, what is the largest condition number κ that can be handled by the two-step
+     momentum algorithm (2) with constant parameters?
+We note that the matrices Â(λ) share the same structure as
+                                                                 
+                                                         0    1
+                                               M =                                                             (21a)
+                                                        −a −b
+with the real scalars a and b and that the characteristic polynomial associated with the matrix M is given by
+                                     F (z) := det (zI − M ) = z 2 + b z + a.                                            (21b)
+We next utilize the Jury stability criterion [56, Chap. 4-3] to provide conditions for stability of the matrix M given
+by (21a).
+   Lemma 1: For the matrix M ∈ R2×2 given by (21a),
+                                            ρ(M ) < 1 ⇐⇒ (b, a) ∈ ∆                                                     (22a)
+where the stability set
+                                         ∆ := {(b, a) | |b| − 1 < a < 1}                                                (22b)
+is an open triangle in the (b, a)-plane with vertices
+                                    X = (−2, 1),         Y = (2, 1),      Z = (0, −1).                                  (22c)
+      Proof: The characteristic polynomial F (z) associated with the matrix M is given by (21b) and the Jury stability
+criterion [56, Chap. 4-3] provides necessary and sufficient conditions for stability, |a| < 1, F (±1) = 1 ± b + a > 0.
+The condition a > −1 is ensured by the positivity of F (±1).
+   For any ρ > 0, the spectral radius ρ(M ) of the matrix M is smaller than ρ if and only if ρ(M/ρ) is smaller
+than 1. This observation in conjunction with Lemma 1 allow us to obtain necessary and sufficient conditions for
+stability with the linear convergence rate ρ of the two-step momentum algorithm (2).
+   Lemma 2: For any positive scalar ρ < 1 and the matrix M ∈ R2×2 given by (21a), we have
+                                           ρ(M ) ≤ ρ ⇐⇒ (b, a) ∈ ∆ρ                                                     (23a)
+where the ρ-linear convergence set
+                                                   (b, a) | ρ (|b| − ρ) ≤ a ≤ ρ2
+                                               
+                                      ∆ρ :=                                                                             (23b)
+is a closed triangle in the (b, a)-plane with vertices
+                                 Xρ = (−2ρ, ρ2 ), Yρ = (2ρ, ρ2 ), Zρ = (0, −ρ2 ).                                       (23c)
+
+June 21, 2024                                                                                                           DRAFT
+                                                                                                                                               10
+
+
+
+      Proof: See Appendix C.
+
+                                                                          a
+                                               X = (−2, 1)                                              Y = (2, 1)
+                                                    •                                                       •
+                                                                     2        h                     2
+                                                         Xρ = (−2ρ, ρ )               Yρ = (2ρ, ρ )
+                                                             •                                  •
+                                                                 d                    l                          b
+                                                                         •
+                                                                              •
+                                                                                  Zρ = (0, −ρ2 )
+
+                                                                              •
+                                                                                  Z = (0, −1)
+
+Figure 2. The stability set ∆ (the open, cyan triangle) in (22b) and the ρ-linear convergence set ∆ρ (the closed, yellow triangle) in (23b)
+along with the corresponding vertices. For (b, a) (black dot) associated with the matrix M in (21a), the distances (d, h, l) in (30) are marked by
+black lines.
+   Figure 2 illustrates the stability and the ρ-linear convergence sets ∆ and ∆ρ . We note that for any ρ ∈ (0, 1), we
+have ∆ρ ⊂ ∆. This can be verified by observing that the vertices (Xρ , Yρ , Zρ ) of ∆ρ all lie in ∆.
+   Remark 5: The characterization of the sets ∆ and ∆ρ in both continuous and discrete-time settings along with
+extensions to higher-order systems has been discussed in the literature; e.g., see [57], [58]. In particular, it has been
+shown that ∆ρ is the convex hull of the coefficients associated with the special polynomials (z − ρ)2 , (z + ρ)2 , and
+(z − ρ)(z + ρ).
+   For the two-step momentum algorithm (2), the functions a(λ) and b(λ) given by (19c) satisfy the affine relation,
+                                                  (1 + γ) a(λ) + γ b(λ) = β − γ.                                                            (24)
+This fact in conjunction with Lemmas 1 and 2 allow us to derive conditions for stability and the convergence rate.
+A similar approach for polynomials of arbitrary degree has been taken in [58], where the authors analyzed affine
+constraints on the coefficients in optimizing the convergence rate. For second order polynomials, we note that the
+rate of convergence can also be directly characterized as a function of (a(λ), b(λ)). This approach was utilized
+in [43, Lemma 3.1].
+  Lemma 3: The two-step momentum algorithm (2) with constant parameters (α, β, γ) is stable for all functions
+f ∈ QLm if and only if the following equivalent conditions hold:
+  1) (b(λ), a(λ)) ∈ ∆ for all λ ∈ [m, L];
+  2) (b(λ), a(λ)) ∈ ∆ for λ ∈ {m, L}.
+Furthermore, the linear convergence rate ρ < 1 is achieved for all functions f ∈ QL
+                                                                                  m if and only if the following
+equivalent conditions hold:
+  1) (b(λ), a(λ)) ∈ ∆ρ for all λ ∈ [m, L];
+  2) (b(λ), a(λ)) ∈ ∆ρ for λ ∈ {m, L}.
+Here, (b(λ), a(λ)) is given by (19c), and the stability and ρ-linear convergence triangles ∆ and ∆ρ are given
+by (22b) and (23b), respectively.
+     Proof: The conditions in 1) follow from combing (20) with Lemma 1 (for stability) and Lemma 2 (for ρ-linear
+convergence). The conditions in 2) follow from the facts that ∆ and ∆ρ are convex sets and that (b(λ), a(λ)) is a
+line segment with end points corresponding to λ = m and λ = L.
+   Lemma 3 exploits the affine relation (24) between a(λ) and b(λ) and the convexity of the sets ∆ and ∆ρ to
+establish necessary and sufficient conditions for stability and ρ-linear convergence: the inclusion of the end points of
+the line segment (b(λ), a(λ)) associated with the extreme eigenvalues m and L of the matrix Q in the corresponding
+triangle. A similar approach was taken in [41, Appendix A.1], where the affine nature of the conditions resulting
+from the Jury stability criterion with respect to λ was used to conclude that ρ(Â(λ)) is a quasi-convex function of
+λ and show that the extreme points m and L determine ρ(A). In contrast, we exploit the triangular shapes of the
+stability and ρ-linear convergence sets ∆ and ∆ρ and utilize this geometric insight to identify the parameters that
+optimize the convergence rate and to establish tradeoffs between noise amplification and convergence rate.
+   The following corollary is immediate.
+  Corollary 1: Let the two-step momentum algorithm (2) with constant parameters (α, β, γ) minimize a function
+f ∈ QL                                                                                           L
+     m with a linear rate ρ < 1. Then, the convergence rate ρ is achieved for all functions f ∈ Qm .
+
+
+June 21, 2024                                                                                                                             DRAFT
+                                                                                                                                            11
+
+
+                                 a                                    a                                      a
+                     Xρ                       Yρ          Xρ                        Yρ           Xρ                       Yρ
+                     •                        •           •                         •            •                        •
+                                                                                                             •
+                                                b                                     b                         •           b
+                                                                                                                  ′
+                Gradient descent •
+                                 Zρ                   Polyak’s method •
+                                                                      Zρ                   Nesterov’s method •Z Xρ
+                                                                                                                 ρ
+
+Figure 3. For a fixed ρ-linear convergence triangle ∆ρ (yellow), dashed blue lines mark the line segments (b(λ), a(λ)) with λ ∈ [m, L] for
+gradient descent, Polyak’s heavy-ball, and Nesterov’s accelerated methods as particular instances of the two-step momentum algorithm (2) with
+constant parameters. The solid blue line segments correspond to the parameters for which the algorithm achieves rate ρ for the largest possible
+condition number given by (29).
+
+
+
+
+    Proof: Lemma 3 implies that only the extreme eigenvalues m and L of Q determine ρ. Since all functions
+f ∈ QL
+     m share the same extreme eigenvalues, this completes the proof.
+   For the two-step momentum algorithm (2) with constant parameters, Lemma 3 leads to a a simple alternative
+proof for the fundamental lower bound (7) on the settling time established by Nesterov. Our proof utilizes the fact
+that for any point (b(λ), a(λ)) ∈ ∆ρ , the horizontal signed distance to the edge XZ of the stability triangle ∆
+satisfies
+                                                   d(λ) := a(λ) + b(λ) + 1 = αλ.                                                          (25)
+where a and b are given by (19c); see Figure 2.
+   Proposition 1: Let the two-step momentum algorithm (2) with constant parameters (α, β, γ) achieve the conver-
+gence rate ρ < 1 for all functions f ∈ QL
+                                        m . Then, lower bound (7) on the settling time holds and it is achieved by
+the heavy-ball method with the parameters provided in Table I.
+     Proof: Let d(m) = αm and d(L) = αL denote the values of the function d(λ) associated with the
+points (b(m), a(m)) and (b(L), a(L)), where (b, a) and d are given by (19c) and (25), respectively. Lemma 3
+implies that (b(L), a(L)) and (b(m), a(m)) lie in the ρ-linear convergence triangle ∆ρ . Thus,
+                                                    dmax /dmin ≥ d(L)/d(m) = κ                                                            (26)
+where dmax and dmin are the largest and smallest values of d among all points (b, a) ∈ ∆ρ . From the shape of ∆ρ ,
+we conclude that dmax and dmin correspond to the vertices Yρ and Xρ of ∆ρ given by (23c); see Figure 2. Thus,
+                                          dmax = dYρ = 1 + ρ2 + 2 ρ = (1 + ρ)2                                                          (27a)
+                                                                          2                       2
+                                          dmin = dXρ = 1 + ρ − 2 ρ = (1 − ρ) .                                                          (27b)
+Combining (26) with (27) yields
+                                                        d(L)   dmax   (1 + ρ)2
+                                                κ =          ≤      =          .                                                          (28)
+                                                        d(m)   dmin   (1 − ρ)2
+Rearranging terms in (28) gives lower bound (7).
+   To provide additional insight, we next examine the implications of Lemma 3 for gradient descent, Polyak’s heavy-
+ball, and Nesterov’s accelerated algorithms. In all three cases, our dual approach recovers the optimal convergence
+rates provided in Table I. From the affine relation (24), it follows that (b(λ), a(λ)) with λ ∈ [m, L] for,
+   • gradient descent (β = γ = 0), is a horizontal line segment parameterized by a(λ) = 0;
+   • heavy-ball method (γ = 0), is a horizontal line segment parameterized by a(λ) = β; and
+   • Nesterov’s accelerated method (β = γ), is a line segment parameterized by a(λ) = −βb(λ)/(1 + β).
+These observations are illustrated in Figure 3 and, as we show in the proof of Lemma 3, to obtain the largest
+possible condition number for which the convergence rate ρ is feasible for each algorithm, one needs to find the
+largest ratio d(L)/d(m) = κ among all possible orientations for the line segment (b(λ), a(λ)) with λ ∈ [m, L] to
+lie within ∆ρ .
+   • For gradient descent, the largest ratio d(L)/d(m) corresponds to the intersections of the horizontal axis and
+      the edges Yρ Zρ and Xρ Zρ of the triangle ∆ρ , which are given by (ρ, 0) and (−ρ, 0), respectively. Thus,
+                                                   κ = d(L)/d(m) ≤ (1 + ρ)/(1 − ρ).                                                     (29a)
+
+
+June 21, 2024                                                                                                                          DRAFT
+                                                                                                                           12
+
+
+
+     Rearranging terms in (29a) yields a lower bound on the settling time for gradient descent 1/(1 − ρ) ≥ (κ + 1)/2.
+     This lower bound is tight as it can be achieved by choosing the parameters in Table I, which place (b(λ), a(λ))
+     to (ρ, 0) and (−ρ, 0) for λ = L and λ = m, respectively.
+   • For the heavy-ball method, the optimal rate is recovered by designing the parameters (α, β) such that the
+     vertices Xρ and Yρ belong to the horizontal line segment (b(λ), a(λ)),
+                                          κ = d(L)/d(m) ≤ (1 + ρ)2 /(1 − ρ)2 .                                         (29b)
+     By choosing d(L) = dYρ and d(m) = dXρ , we recover the optimal parameters provided in Table I and achieve
+     the fundamental lower bound (7) on the convergence rate.
+                                                                                                             ′
+   • For Nesterov’s accelerated method, the largest ratio d(L)/d(m) corresponds to the line segment Xρ Xρ that
+     passes through the origin, where Xρ′ = (2ρ/3, −ρ2 /3) lies on the edge Yρ Zρ ; see Appendix C in supplementary
+     material. Thus,
+                                     κ = d(L)/d(m) ≤ (1 + ρ)(3 − ρ)/(3(1 − ρ)2 ).                                      (29c)
+                                                                                                          √
+      Rearranging terms in this inequality provides a lower bound on the settling time 1/(1 − ρ) ≥ 3κ + 1/2. This
+      lower bound is tight and it can be achieved with the parameters provided in Table I, which place (b(L), a(L))
+      to Xρ′ and (b(m), a(m)) to Xρ .
+Figure 3 illustrates the optimal orientations discussed above.
+C. Noise amplification
+  To quantify the noise amplification of the two-step momentum algorithm (2), we utilize an alternative characteri-
+zation of the stability triangle ∆. As illustrated in Figure 2, let d and l denote the horizontal signed distances of the
+point (a, b) to the edges XZ and Y Z,
+                                              d(λ) := a(λ) + b(λ) + 1
+                                                                                                                       (30a)
+                                              l(λ) := a(λ) − b(λ) + 1
+and let h denote its vertical signed distance to the edge XY ,
+                                                   h(λ) := 1 − a(λ).                                                   (30b)
+Then, the equivalence condition
+                                             (b, a) ∈ ∆ ⇐⇒ h, d, l > 0                                                  (31)
+follows from the definition of the set ∆ in (22b).
+   While analytical expressions for J in terms of the spectrum of the Hessian matrix and the algorithmic parameters
+have been derived in the literature (e.g., see [59, Theorem 1] for gradient decent, heavy-ball, and Nesterov’s
+accelerated algorithms, and [39, Appendix A] and [43, Lemma A.1] for the general case), the novelty of Theorem 5
+lies in expressing J in terms of the reciprocals of the distances d(λi ), h(λi ), and l(λi ) of the point (b(λi ), a(λi )) to
+the edges of the stability triangle for the noisy two-step momentum algorithm (2). This geometric insight facilitates
+proofs of our main results. The proof of Theorem 5 is straightforward and it is omitted for brevity.
+   Theorem 5: For a strongly convex quadratic objective function f ∈ QLm with the Hessian matrix Q, the steady-
+state variance of xt − x⋆ for the two-step momentum algorithm (2) with any stabilizing parameters (α, β, γ) is
+determined by
+                                      n     2
+                                                                      n
+                                     X     σw      1         1         X
+                                                                           ˆ
+                               J =                      +           =:     J(λi )
+                                     i=1
+                                         2h(λi ) l(λi )    d(λi )      i=1
+
+Here, ˆ
+      J(λi ) denotes the modal contribution of the ith eigenvalue λi of Q to the steady-state variance, (d, h, l) are
+defined in (30), and (a, b) are given by (19c).
+   In Appendix E, we describe how the algebraic Lyapunov equation for the steady-state covariance matrix of the
+error in the optimization variable can be used to compute the noise amplification J. Theorem 5 demonstrates that J
+depends on the entire spectrum of the Hessian matrix Q and not only on its extreme eigenvalues m and L, which
+
+
+
+June 21, 2024                                                                                                         DRAFT
+                                                                                                                      13
+
+
+
+determine the convergence rate. Since for any f ∈ QL
+                                                   m the extreme eigenvalues of Q are fixed at m and L, we have
+                                             ˆ
+                                      Jmax = J(m)   ˆ
+                                                  + J(L) + (n − 2)Jˆmax
+                                                                                                                    (32)
+                                             ˆ
+                                      Jmin = J(m)   ˆ
+                                                  + J(L) + (n − 2)Jˆmin
+where Jˆmax := maxλ∈[m,L] J(λ),
+                            ˆ    Jˆmin := minλ∈[m,L] J(λ).
+                                                      ˆ     We use (32) to determine explicit bounds on Jmax and
+Jmin in terms of the condition number and the settling time.
+
+          V. D ESIGNING ORDER - WISE PARETO - OPTIMAL ALGORITHMS WITH ADJUSTABLE PARAMETERS
+   We now utilize the geometric insight developed in Section IV to design algorithmic parameters that tradeoff
+settling time and noise amplification. In particular, we introduce two parameterized families of heavy-ball-like
+(γ = 0) and Nesterov-like (γ = β) algorithms that provide continuous transformations from gradient descent to the
+corresponding accelerated algorithm (with the optimal convergence rate) via a homotopy path parameterized by the
+settling time Ts . For both the iterate and gradient noise models, we establish an order-wise tight scaling Θ(κ2 ) for
+Jmax × Ts and Jmin × Ts in accelerated regime (i.e., when Ts is smaller than the settling time of gradient descent
+with the optimal stepsize, (κ + 1)/2). This is a direct extension of [40, Theorem 4] which studied gradient descent
+and its accelerated variants for the parameters that optimize the corresponding convergence rates.
+   We also examine performance tradeoffs for the parameterized family of heavy-ball-like algorithms with negative
+momentum parameter β < 0. This decelerated regime corresponds to settling times larger than (κ + 1)/2 and it
+captures a key difference between the two noise models: for Ts ≥ (κ + 1)/2, Jmax and Jmin grow linearly with the
+settling time Ts for the iterate noise model and they remain inversely proportional to Ts for the gradient noise model.
+Comparison with the lower bounds in Theorems 2 and 3 shows that the parameterized family of heavy-ball-like
+methods yields order-wise optimal (in κ and Ts ) Jmax and Jmin for both noise models. The results presented here
+prove all upper bounds in Theorems 3 and 4.
+A. Parameterized family of heavy-ball-like methods
+   For the two-step momentum algorithm (2) with γ = 0, the line segment (b(λ), a(λ)) parameterized by λ ∈ [m, L]
+is parallel to the b-axis in the (b, a)-plane and it satisfies a(λ) = β. As described in Section IV, gradient descent and
+heavy-ball methods with the optimal parameters provided in Table I are obtained for β = 0 and β = ρ2 , respectively,
+and the corresponding end points (b(m), a(m)) and (b(L), a(L)) lie at the edges Xρ Zρ and Yρ Zρ of the ρ-linear
+convergence triangle ∆ρ . Inspired by this observation, we propose a family of parameters for which β = cρ2 , for
+some scalar c ∈ [−1, 1], and determine the stepsize α such that the above end points lie at Xρ Zρ and Yρ Zρ ,
+                                  α = (1 + ρ)(1 + cρ)/L, β = cρ2 , γ = 0.                                           (33)
+This yields a continuous transformation between the standard heavy-ball method (c = 1) and gradient descent (c = 0)
+for a fixed condition number κ. In addition, the momentum parameter β in (33) becomes negative for c < 0; see
+Figure 3 for an illustration. In Lemma 4, we provide expressions for the scalar c as well as for Jˆmax and Jˆmin
+defined in (32) in terms of the condition number κ and the convergence rate ρ.
+   Lemma 4: For the class of functions QLm with the condition number κ = L/m, let the scalar ρ be such that
+                                                            √
+                                       Ts = 1/(1 − ρ) ≥ ( κ + 1 )/2.
+Then, the two-step momentum algorithm (2) with parameters (33) achieves the convergence rate ρ, and the largest
+and smallest values Jˆmax and Jˆmin of J(λ)
+                                       ˆ    satisfy
+                                                                     2
+                                                                    σw (κ + 1)
+                               Jˆmax = J(m)
+                                       ˆ      ˆ
+                                            = J(L) =                 2
+                                                             2(1 − cρ )(1 + ρ)(1 + cρ)
+                                                             2
+                                                           σw
+                               Jˆmin = J(
+                                       ˆ λ̂) =
+                                                   (1 + cρ2 )(1 − cρ2 )
+where λ̂ := (m + L)/2 and the scalar c is given by
+                                             κ − (1 + ρ)/(1 − ρ)
+                                    c :=                           ∈ [−1, 1].                                       (34)
+                                           ρ (κ + (1 + ρ)/(1 − ρ))
+
+
+
+
+June 21, 2024                                                                                                     DRAFT
+                                                                                                                          14
+
+
+
+      Proof: See Appendix D.
+   The parameters in (33) with c given by (34) are equivalent to the parameters presented in Theorem 4. Lemma 4
+in conjunction with (32) allow us to compute Jmax and Jmin .
+   Corollary 2: The parameterized family of heavy-ball-like methods (33) satisfies Jmax = n ˆ J(m) = n ˆJ(L) and
+Jmin = 2 ˆJ(m) + (n − 2) ˆJ(λ̂), where ˆ
+                                       J(m) and ˆJ(λ̂) are given in Lemma 4, and Jmax and Jmin defined in (10) are
+the largest and smallest values of J when the algorithm is applied to f ∈ QL
+                                                                           m with the condition number κ = L/m.
+   Proposition 2 uses the expressions in Corollary 2 to establish order-wise tight upper and lower bounds on Jmax
+and Jmin for the parameterized family of heavy-ball-like algorithms (33). Our upper and lower bounds are within
+constant factors of each other and they are expressed in terms of the problem size n, condition number κ, and
+settling time Ts .
+   Proposition 2: For the parameterized family of heavy-ball-like methods (33), Jmax and Jmin in (10) satisfy,
+                                           2
+                              Jmax × Ts = σw p1c (ρ) n κ(κ + 1)                                                       (35a)
+                                               2
+                              Jmin × Ts =     σw κ (2 p1c (ρ) (κ + 1) + (n − 2) p2c (ρ)) .                            (35b)
+Furthermore, for the gradient noise model (σw = ασ),
+                               Jmax × Ts = σ 2 p3c (ρ) n κ(κ + 1)                                                     (36a)
+                                                 2
+                               Jmin × Ts = σ κ (2 p3c (ρ) (κ + 1) + (n − 2) p4c (ρ))                                  (36b)
+where
+                                     p1c (ρ) := qc (ρ)/(2(1 + ρ)2 (1 + cρ)2 )
+                                     p2c (ρ) := qc (ρ)/((1 + ρ)(1 + cρ2 )(1 + cρ))
+                                     p3c (ρ) := qc (ρ)/(2L2 )                                                          (37)
+                                     p4c (ρ) := qc (ρ)q−c (ρ)(1 + ρ)/L2
+                                      qc (ρ) := (1 − cρ)/(1 − cρ2 ).
+In addition, for c ∈ [0, 1], p1c (ρ) ∈ [1/64, 1/2] and p2c (ρ) ∈ [1/16, 1]; and for c ∈ [−1, 1], p3c (ρ) ∈ [1/(4L2 ), 1/L2 ]
+and p4c (ρ) ∈ [1/(4L2 ), 4/L2 ].
+      Proof: See Appendix D.
+   Proposition 3: For the parameterized family of heavy-ball-like methods (33) with c ∈ [−1, 0], Jmax and Jmin
+in (10) satisfy,
+                                       2
+                               Jmax = σw p5c (ρ) n (1 + 1/κ) Ts                                                       (38a)
+                                          2
+                                                                                    
+                               Jmin =    σw   2 p5c (ρ) (1 + 1/κ) + p6c (ρ)(n − 2)/κ Ts                               (38b)
+where p5c (ρ) := 1/(2(1 + |c|ρ)(1 + |c|ρ2 )) ∈ [1/8, 1/2] and p6c (ρ) := 2(1 + ρ)p5c (ρ)q−c (ρ) ∈ [1/8, 2].
+      Proof: See Appendix D.
+  The upper bounds in Theorems 4 and 3 follow from Propositions 2 and 3, respectively. Since these upper bounds
+have the same scaling as the corresponding lower bounds in Theorems 2 and 3 that hold for all stabilizing parameters
+(α, β, γ), this demonstrates tightness of lower bounds for all settling times and for both noise models.
+B. Parameterized family of Nesterov-like methods
+   For the two-step momentum algorithm (2) with γ = β, the line segment (b(λ), a(λ)) parameterized by λ ∈ [m, L]
+passes through the origin. As described in Section IV, gradient descent and Nesterov’s method with the optimal
+parameters provided in Table I are obtained for a = 0 and a = −(ρ/2)b, respectively, and the corresponding end
+points (b(m), a(m)) and (b(L), a(L)) lie on the edges Xρ Zρ and Yρ Zρ of the ρ-linear convergence triangle ∆ρ . To
+provide a continuous transformation between these two standard algorithms, we introduce a parameter c ∈ [0, 1/2],
+and let the line segment satisfy a(λ) = −cρb(λ) and take its end points at the edges Xρ Zρ and Yρ Zρ ; see Figure 3
+for an illustration. This can be accomplished with the following choice of parameters,
+                                       α = (1 + ρ)(1 + c − cρ)/(L(1 + c))
+                                                                                                                       (39)
+                                       γ = β = cρ2 /((αL − 1)(1 + c)).
+
+June 21, 2024                                                                                                        DRAFT
+                                                                                                                                         15
+
+
+                                                                  a
+                                                 Xρ                        (2c′ρ, ρ2) Yρ
+                                                 •                             •      •
+                                                                      (cρ, 0)
+                                                          •             • •              b
+                                                    (−ρ, 0)                  (ρ, 0)
+                                                                      •
+                                                                      Zρ
+                                           Parameters (40)                     Parameters (41)
+Figure 4. The triangle ∆ρ (yellow) and the line segments (b(λ), a(λ)) with λ ∈ [m, L] (blue) for gradient descent with reduced stepsize (40)
+and heavy-ball-like method (41), which place the end point (b(m), a(m)) at Xρ and the end point (b(L), a(L)) at (2c′ ρ, ρ2 ) on the edge
+Xρ Yρ , where c′ := κ(1 − ρ)2 /ρ − (1 + ρ2 )/ρ ranges over the interval [−1, 1].
+
+
+For the parameterized family of Nesterov-like algorithms (39), Proposition 4 establishes the settling time and
+characterizes the dependence of Jmin × Ts and Jmax × Ts on the condition number κ and the problem size n.
+   Proposition 4: For the class of functions QL
+                                              m with the condition number κ = L/m, let the scalar ρ be such that
+                                                        √
+                                  Ts = 1/(1 − ρ) ∈ [( 3κ + 1)/2, (κ + 1)/2].
+The two-step momentum algorithm (2) with parameters (39) achieves the convergence rate ρ and satisfies
+                                         2
+                                                                     √         
+                         Jmax × Ts ≥ σw      (n − 1)κ(κ + 1)/32 + 3κ + 1/2
+                                           2
+                         Jmax × Ts ≤ 6 σw    n κ(3κ + 1)
+                                         2
+                                                                    √         
+                          Jmin × Ts ≥ σw κ(κ + 1)/32 + (n − 1) 3κ + 1/2
+                                         2
+                          Jmin × Ts ≤ σw   (6 κ(3κ + 1) + (n − 1)(κ + 1)/2)
+where Jmax and Jmin are the largest and smallest values that J can take when the algorithm is applied to f ∈ QL
+                                                                                                              m
+with the condition number κ = L/m, and the scalar c ∈ [0, 1/2] is the solution to the quadratic equation
+                                κ(1 − ρ)(1 − cρ − c2 (1 + ρ)) = (1 + ρ)(1 − cρ − c2 (1 − ρ)).
+      Proof: See Appendix D in supplementary material.
+Since α in (39) satisfies αL ∈ [1, 3], comparing the upper bounds in Proposition 4 with the lower bounds in
+Theorem 2 shows that, for settling times Ts ≤ (κ + 1)/2, (39) achieves order-wise optimal Jmax and Jmin for both
+the iterate (σw = σ) and gradient (σw = ασ) noise models.
+C. Impact of reducing the stepsize
+   When the only source of uncertainty is a noisy gradient, i.e., σw = ασ, one can attempt to reduce the noise
+amplification J by decreasing the stepsize α at the expense of increasing the settling time Ts = 1/(1 − ρ) [13],
+[24], [39], [41]. In particular, for gradient descent, α can be reduced from its optimal value 2/(L + m) by keeping
+(b(m), a(m)) at (−ρ, 0) and moving the point (b(L), a(L)) from (ρ, 0) towards (−ρ, 0) along the horizontal axis;
+see Figure 4. This can be accomplished with
+                                                α = (1 + cρ)/L,            γ = β = 0                                                   (40)
+for some c ∈ [−1, 1] parameterizing (b(L), a(L)) = (cρ, 0). In this case, the settling time satisfies Ts = (κ + c)/(c +
+1) ∈ [(κ + 1/2), ∞) and similar arguments to those presented in the proof of Lemma 4 can be used to obtain
+                                                Jˆmax = J(m)
+                                                        ˆ    = σ 2 κ2 (1 − ρ)/L2
+
+                                                       ˆ
+                                                (
+                                                       J(L) = σ 2 α2 /(1 − c2 ρ2 ) c ≤ 0
+                                     Jˆmin =
+                                                    ˆ
+                                                    J(1/α) = σ 2 α2                          c ≥ 0.
+For a fixed n, the stepsize in (40) yields a Θ(κ2 ) scaling for both Jmax × Ts and Jmin × Ts for all c ∈ [−1, 1].
+Thus, gradient descent with reduced stepsize order-wise matches the lower bounds in Theorem 2. An IQC-based
+approach [40, Lemma 1] was utilized in [41, Theorem 13] to show that α in (40) also yields the above discussed
+convergence rate and worst-case noise amplification for one-point
+                                                            √      m-strongly convex L-smooth functions.
+  Remark 6: Any desired settling time Ts = 1/(1 − ρ) ∈ [( κ + 1)/2, ∞) can be achieved by the heavy-ball-like
+
+
+June 21, 2024                                                                                                                        DRAFT
+                                                                                                                                            16
+
+
+                                                                           a
+                                                   Xρ                                                Yρ
+                                                   •                                                 •
+                                                                       •
+                                                                               •                          b
+                                                   (−2cρ, cρ2)                 •
+                                                                               Zρ
+
+Figure 5. The triangle ∆ρ (yellow) and the line segments (b(λ), a(λ)) with λ ∈ [m, L] (blue) for the Nesterov-like method with reduced
+stepsize (40), which places the end point (b(m), a(m)) at Xρ and the end point (b(L), a(L)) at (−2cρ, cρ2 ), where c := κ − 1/(1 − ρ)2
+ranges over the interval [0, 1].
+                                                      X•                   a                        Y•
+                                                           •                                    •
+                                                               •                            •
+                                                                   •
+                                                                   •   •                •
+
+                                                                               •
+                                                           k=0                 •
+                                                                                                    b
+                                                                               •
+                                                           k=1                 •
+                                                                               •
+                                                           k=2                     Z
+Figure 6. The exponential stability triangles ∆ρk along with the line segments (bk (λ), ak (λ)) with λ ∈ [m, L] associated with the first three
+stages k = 0, 1, 2 of M-ASG. The parabola b2 = 4a determines the locus of vertices Xρ and Yρ .
+
+
+method with reduced stepsize,
+                                             α = (1 − ρ)2 /m,                      β = ρ2 ,              γ = 0.                           (41)
+This choice yields Jmax = σ 2 nκ2 (1 − ρ4 )/(L2 (1 + ρ)4 ) for the gradient noise model σw = ασ [41, Theorem 9]; see
+Figure 4. In addition, by considering the error in y t = xt + γ(xt − xt−1 ) as the performance metric, it was stated and
+numerically verified in [41] that the choice of parameters (41) yields Pareto-optimal algorithms for simultaneously
+optimizing Jmax and ρ for the gradient noise model σw = ασ. We note that the settling time Ts = Θ(κ) of gradient
+descent with standard stepsizes (α = 1/L or 2/(m + L)) can be achieved via (41) by reducing α to O(1/(κL)). In
+contrast, the parameterized family of heavy-ball-like methods (33) is order-wise Pareto-optimal (cf. Theorems 2-3)
+while maintaining α ∈ [1/L, 4/L].                               √
+  Remark 7: Any desired settling time Ts = 1/(1 − ρ) ∈ [ κ, ∞) can be achieved by the Nesterov-like method
+with reduced stepsize,
+                                                                             ρ
+                                      α = (1 − ρ)2 /m, β = γ =                    .                                 (42)
+                                                                           2−ρ
+This choice makes the line segment (b(λ), a(λ)) for λ ∈ [m, L] pass through the origin with the endpoint (b(m), a(m))
+at the vertex Xρ = (−2ρ, ρ2 ) of the ρ-exponential stability triangle ∆ρ , and it yields (b(L), a(L)) = (−2cρ, cρ2 ),
+where c := κ − Ts2 is a non-negative constant; see Figure 5. For the gradient noise model σw = ασ, these parameters
+lead to
+                                                       σ 2 κ2 (1 + ρ2 )      σ 2 κ2
+                                   Jˆmax = ˆJ(m) = 2               3
+                                                                        ≊                                         (43)
+                                                       L (1 + ρ) Ts         4L2 Ts
+We note that, as ρ → 1, the largest modal contribution to noise amplification Jˆmax becomes inversely proportional
+to the settling time Ts . The family of parameters in (42) were utilized in [39] to propose the Multistage Accelerated
+Stochastic Gradient (M-ASG) algorithm as a means to systematically tradeoff convergence rate and noise amplification.
+For strongly convex problems, this algorithm optimally reduces the error in function values, thereby matching the
+fundamental lower bound established in [60]. In particular, at every stage k ∈ {0, 1, . . .}, M-ASG performs a specific
+restart that balances the initial condition followed by Nk Nesterov-like-iterations with
+                                                                           √
+                                                 1                    1 − αk m
+                                      αk := k , βk = γk :=                 √                                      (44)
+                                               4 L                    1 + αk m
+where Nk is proportional to 2k /κ, m is the parameter of strong convexity, and L is the Lipschitz constant. When
+restricted to strongly convex quadratic
+                                  √        problems, the parameters in (44) are identical to those in (42) with the
+convergence rate ρk = 1 − 1/(2k κ); see Figure 6. It is straightforward to show that while M-ASG reduces the
+largest contribution to noise amplification ˆ
+                                            J(m) to half by going to the next stage, it also doubles the settling time.
+
+
+June 21, 2024                                                                                                                           DRAFT
+                                                                                                                     17
+
+
+
+Finally, contrasting (43) with the lower bounds in (51a) and (14a), established in Theorem 3, allows us to conclude
+that M-ASG preserves J × Ts near the Pareto-optimal curve at each stage while achieving the optimal iteration
+complexity [60] by successively reducing the stepsize to half of its previous value and utilizing a suitable iteration
+count Nk .
+                                          VI. P ROOFS OF T HEOREMS 1-4
+A. Proof of Theorem 1
+   From Theorem 5 it follows that we can use upper bounds on J(λ)        ˆ    over λ ∈ [m, L] to establish an upper
+bound on J. Since the algorithm achieves the convergence rate ρ, combining equation (20) and Lemma 2 yield
+(b(λ), a(λ)) ∈ ∆ρ for all λ ∈ [m, L]. As we demonstrate in Appendix B, the function Jˆ is convex in (b, a) over the
+stability triangle ∆. In addition, ∆ρ ⊂ ∆ is the convex hull of the points Xρ , Yρ , Zρ in the (b, a)-plane. Since the
+maximum of a convex function over the convex hull of a finite set of points is attained at one of these points, Jˆ
+attains its maximum over ∆ρ at Xρ , Yρ , or Zρ .
+   Using the definition of Xρ , Yρ , and Zρ in (23c), the affine relations (30), and the analytical expression for Jˆ in
+Theorem 5, it follows that the maximum occurs at vertices Xρ and Yρ ,
+                             Jˆmax := max ˆ                2
+                                                             (1 + ρ2 )/ (1 − ρ)3 (1 + ρ)3
+                                                                                          
+                                               J(λ) = σw
+                                       λ∈[m,L]
+
+where we use dXρ = lYρ = (1 − ρ) , lXρ = dYρ = (1 + ρ)2 , and hXρ = hYρ = 1 − ρ2 . Combining the above
+                                      2
+
+identity with Theorem 5 completes the proof of (12a).
+   We use an argument similar to the proof of Proposition 1 to prove (12b). In particular, since (b(L), a(L)) ∈ ∆ρ ,
+we have
+                                          αL = d(L) ≤ dmax = (1 + ρ)2
+where d given by (25) is the horizontal signed distance to the edge XZ of the stability triangle ∆. On the other
+hand, dmax is the largest value that d can take among all points (b, a) ∈ ∆ρ and it corresponds to the vertex Yρ ;
+see equation (27a). Combining this inequality with σw = ασ and (12a) completes the proof of Theorem 1.
+B. Proof of Theorem 2
+  Using the expression J = i ˆ
+                             P
+                                 J(λi ) established in Theorem 5, we have the decomposition
+                                                              n−1
+                                              J = ˆ                 ˆ
+                                                              X
+                                                  J(m) +            J(λi ).                                        (45)
+                                                              i=1
+
+                                                                                  ˆ
+To prove the lower bounds (13b) and (14b) on Jmin , we establish a lower bound on J(m)×Ts that scales quadratically
+                                       ˆ
+with κ, and a general lower bound on J(λ) × Ts .
+  Case σw = σ: The proof of (13b) utilizes the inequalities
+                                          ˆ
+                                          J(m)         2 2
+                                               × Ts ≥ σw κ /(2(1 + ρ)5 )                                          (46a)
+                                                          √
+                                           ˆ × Ts ≥ σw
+                                          J(λ)         2
+                                                         ( κ + 1)/2.                                              (46b)
+   We first prove (46a). Our approach builds on the proof of Proposition 1. In particular, d(λ) = αλ for the point
+(b(λ), a(λ)), where d and (b, a) are defined in (30) and (19c), respectively. Thus, d(m) = d(L)/κ. Furthermore,
+Lemma 3 implies (b(λ), a(λ)) ∈ ∆ρ for λ ∈ [m, L]. Thus, the trivial inequality d(L) ≤ dmax leads to
+                                          d(m) ≤ dmax /κ = (1 + ρ)2 /κ                                             (47)
+where dmax = (1 + ρ)2 is the largest value that d can take among all points (b, a) ∈ ∆ρ ; see equation (27a). We
+now use Theorem 5 to write
+                                  ˆ         σ 2 (d(λ) + l(λ))         2
+                                                                     σw
+                                  J(λ)  = w                   ≥             .                                (48)
+                                             2d(λ)h(λ)l(λ)       2d(λ)h(λ)
+Next, we lower bound the right-hand side of (48). Let L be the line that passes through (b(λ), a(λ)) which is
+parallel to the edge XZ of the stability triangle ∆, and let G be the intersection of L and the edge Xρ Zρ of the
+ρ-stability triangle ∆ρ ; see Figure 7 for an illustration. It is easy to verify that
+                                             hG ≥ h(λ),       dG = d(λ)                                           (49a)
+
+
+June 21, 2024                                                                                                    DRAFT
+                                                                                                                                           18
+
+
+
+where hG and dG correspond to the values of h and d associated with the point G. In addition, since G lies on the
+edge Xρ Zρ , hG and dG satisfy the affine relation
+                                                   hG = 1 − ρ + dG ρ/(1 − ρ).                                                          (49b)
+This follows from the equation of the line Xρ Zρ in the (b, a)-plane and from the definitions of d and h in (30).
+Furthermore, combining (49a) and (49b) implies
+                                      h(λ)(1 − ρ) ≤ hG (1 − ρ) = (1 − ρ)2 + ρ d(λ).                                                    (50a)
+For λ = m, we can further write
+                                         2 d(m) (1 − ρ)2 + ρ d(m)               ≤ 2 (1 + ρ)5 /κ2
+                                                                            
+                                                                                                                                       (50b)
+where the inequality is obtained from (28) and (47). Combining (48), (50a), and (50b) completes the proof of (46a).
+
+                                                 a   X                                 Y
+                                                     •              •       •          •
+                                                           Xρ       h(λ)    Yρ
+                                                           • d(λ)           •
+                                                            •     •      hG
+
+                                                                   Zρ •
+                                                                   • dG •G
+                                                                   Z•            L         b
+
+Figure 7. The line L (blue, dashed) and the intersection point G, along with the distances d1 , h1 , dG , and hG as introduced in the proof of
+Theorem 2.
+
+   Next, we prove the general lower bound in (46b). As we demonstrate in Appendix B, the modal contribution Jˆ to
+the noise amplification is a convex function of (b, a) which takes its minimum Jˆmin = σw
+                                                                                        2
+                                                                                          over the stability triangle
+∆ at the origin b = a = 0. Combining this fact with the lower bound in (7) on ρ completes the proof of (46b).
+   Finally, we can obtain the lower bound (13b) on Jmin by combining (45) and (46).
+   Case σw = ασ: The proof of (14b) utilizes the inequalities
+                                                  ˆ × Ts ≥ σ 2 /(2λ2 (1 + ρ))
+                                                  J(λ)                                                                                 (51a)
+                                                  ˆ                     2
+                                                  J(λ) × Ts ≥ σ (1 − ρ) κ /L .   3 2       2
+                                                                                                                                       (51b)
+In particular, (14b) follows from using (51a) for λ = m and taking the maximum of (51a) and (51b) for the other
+eigenvalues to bound the expression for J in Theorem 5.
+   We first prove (51a). By combining (48) and (50a), we obtain
+                                               ˆ
+                                              J(λ)              α2 σ 2
+                                                   ≥                            .                                                        (52)
+                                              1−ρ    2 d(λ) ((1 − ρ)2 + ρ d(λ))
+Since d(λ) ≥ dmin := (1 − ρ)2 , where dmin is the smallest value of d over ∆ρ , [cf. (27b)], we can write
+                                           α2 σ 2         α2 σ 2      σ 2 d(λ)
+                                            2
+                                                     ≥             = 2         .                                                         (53)
+                                     (1 − ρ) + ρd(λ)   d(λ)(1 + ρ)   λ (1 + ρ)
+Combining (52) and (53) completes the proof of (51a).
+   To prove (51b) we use d(λ) ≥ dmin := (1 − ρ)2 and d(m) = αm, to obtain α ≥ (1 − ρ)2 κ/L. Combining this
+inequality with Jˆmin = σw
+                         2
+                           = α2 σ 2 yields (51b). Finally, we obtain the lower bound (14b) on Jmin by combining (45)
+and (51).
+   To obtain the lower bounds (13a) and (14a) on Jmax , we consider a quadratic function for which the Hessian has
+n − 1 eigenvalues at λ = m and one eigenvalue at λ = L. For such a function, we can use Theorem 5 to write
+                                               Jmax ≥ J = (n − 1) ˆ
+                                                                 J(m) + ˆ
+                                                                       J(L).                                                             (54)
+   Case σw = σ: To prove (13a), we use inequalities in (46a) and (46b) to bound ˆ
+                                                                                J(m)/(1 − ρ) and ˆ
+                                                                                                 J(L)/(1 − ρ)
+in (54), respectively.
+                                                                                            ˆ
+   Case σw = ασ: To prove (14a), we use inequality in (51a) with λ = m to lower bound J(m)/(1       − ρ), and
+                                        ˆ
+combine (51a) and (51b) to lower bound J(L)/(1 − ρ) in (54).
+
+June 21, 2024                                                                                                                          DRAFT
+                                                                                                                      19
+
+
+
+C. Proof of Theorem 3
+   The following proposition allows us to prove the lower bounds in Theorem 3.
+   Proposition 5: Let ρ = ρ(A) = 1 − 1/Ts be the convergence rate of the two-step momentum algorithm (2). Then,
+the largest and smallest modal contributions to noise amplification given by (32) satisfy Jˆmax ≥ σw2
+                                                                                                      /(2(1 + ρ)2 ) Ts
+and Jˆmin ≥ σw .
+               2
+
+     Proof: The inequality Jˆmin ≥ σw  2
+                                         follows from the fact that J, ˆ as a function of (b, a), takes its minimum
+value at the origin; see Appendix B. The proof for Jˆmax utilizes the fact that for any constant parameters (α, β, γ)
+and fixed condition number, the spectral radius ρ(A) corresponds to the smallest ρ-linear convergence triangle ∆ρ
+that contains the line segment (b(λ), a(λ)) for λ ∈ [m, L]. Thus, at least one of the end points (b(m), a(m)) or
+(b(L), a(L)) will be on the boundary of the triangle ∆ρ(A) . Combining this with the fact that d(m) ≤ d(L), it
+follows that at least one of the following holds
+                                          (b(m), a(m)) ∈ Xρ Zρ or Xρ Yρ ,
+                                           (b(L), a(L)) ∈ Yρ Zρ or Xρ Yρ .
+Together with the concrete values of vertices (22c) in terms of ρ, this yields
+                            1 − ρ ≥ min {h(m), h(L), l(L)/(1 + ρ), d(m)/(1 + ρ)}                                   (55)
+Also, using Theorem 5 and noting that the maximum values that h(λ), d(λ), and l(λ) can take among ∆ρ are given
+by 1 + ρ2 , (1 + ρ)2 , and (1 + ρ)2 , respectively, we can write
+                                          2                        2             2
+                                                                                          
+                         ˆ              σw                       σw            σw
+                        J(m) ≥                    ≥ max                  ,                   ,
+                                  2h(m)d(m)                2h(m)(1 + ρ)2 2d(m)(1 + ρ2 )
+                                                                                                          (56)
+                                         2                       2            2
+                                                                                      
+                         ˆ             σw                       σw           σw
+                         J(L) ≥                 ≥ max                  ,                 .
+                                  2h(L)l(L)               2h(L)(1 + ρ)2 2l(L)(1 + ρ2 )
+Finally, by the convexity of Jˆ (see Appendix B), we have Jˆmax ≥ max{ ˆ
+                                                                      J(m), ˆ
+                                                                           J(L)}. Combining this with (55)
+and (56) completes the proof.
+   The lower bounds in Theorem 3 follow from combining Proposition 5 with the expression for J in Theorem 5.
+D. Proof of Theorem 4
+   As described in Section V, the parameters in Theorem 4 are obtained by placing the end points of the horizontal
+line segment (b(λ), a(λ)) parameterized by λ ∈ [m, L] at the edges Xρ Zρ and Yρ Zρ of the ρ-linear convergence
+triangle ∆ρ . These parameters can be equivalently represented by (33) where the scalar c given in Lemma 4 satisfies
+c ∈ [0, 1] if and only if Ts ≤ (κ + 1)/2 and it satisfies c ∈ [−1, 0] if and only if Ts ≥ (κ + 1)/2. The proof of
+Theorem 4 follows from combining Lemma 4 and Propositions 2 and 3.
+
+                                           VII. C ONCLUDING REMARKS
+   We have examined the amplification of stochastic disturbances for a class of two-step momentum algorithms in
+which the iterates are perturbed by an additive white noise which arises from uncertainties in gradient evaluation
+or in computing the iterates. For both noise models, we establish lower bounds on the product of the settling
+time and the smallest/largest steady-state variance of the error in the optimization variable. These bounds scale
+with κ2 for all stabilizing parameters, which reveals a fundamental limitation imposed by the condition number
+κ in designing algorithms that tradeoff noise amplification and convergence rate. In addition, we provide a novel
+geometric viewpoint of stability and ρ-linear convergence. This viewpoint brings insight into the relation between
+noise amplification, convergence rate, and algorithmic parameters. It also allows us to (i) take an alternative approach
+to optimizing convergence rates for standard algorithms; (ii) identify key similarities and differences between the
+iterate and gradient noise models; and (iii) introduce parameterized families of algorithms for which the parameters
+can be continuously adjusted to tradeoff noise amplification and settling time. By utilizing positive and negative
+momentum parameters in accelerated and decelerated regimes, respectively, we demonstrate that a parameterized
+family of the heavy-ball-like algorithms can achieve order-wise Pareto optimality for all settling times and both
+noise models.
+
+
+
+June 21, 2024                                                                                                     DRAFT
+                                                                                                                     20
+
+
+
+   Our ongoing work focuses on extending these results to algorithms with more complex structures including update
+strategies that utilize information from more than the last two iterates and time-varying algorithmic parameters [61].
+It is also of interest to identify fundamental performance limitations of stochastic gradient descent algorithms in
+which both additive and multiplicative stochastic disturbances exist [62], [63].
+
+                                                ACKNOWLEDGMENTS
+   We thank Laurent Lessard for his comments on an earlier draft of this manuscript.
+
+                                                      A PPENDIX
+A. Settling time
+  If ρ denotes the linear convergence rate, Ts = 1/(1 − ρ) quantifies the settling time. The inequality in (5) shows
+that cρt ≤ ϵ provides a sufficient condition for reaching the accuracy level ϵ with ∥ψ t ∥2 /∥ψ 0 ∥2 ≤ ϵ. Taking the
+logarithm of cρt ≤ ϵ and using the first-order Taylor series approximation log (1 − x) ≈ −x around x = 0 yields a
+sufficient condition on the number of iterations t for an algorithm to reach ϵ-accuracy,
+                                   t ≥ log (ϵ/c)/ log (1 − 1/Ts ) ≈ Ts log (c/ϵ).
+In continuous time, the sufficient condition for reaching ϵ-accuracy ce−ρt ≤ ϵ yields t ≥ log (c/ϵ)/ρ, and Ts = 1/ρ
+can be used to asses the settling time.
+B. Convexity of modal contribution Jˆ to noise amplification
+   To show the convexity of J, ˆ we use the fact that the function g(x) = Qd x−1 is convex over the positive
+                                                                           i=1 i
+orthant Rd++ . This can be verified by noting that its Hessian satisfies
+                                      ∇2 g(x) = g(x) diag(x) + xxT ≻ 0
+                                                                         
+
+where diag(·) is the diagonal matrix. By Theorem 5, we have
+                                          Jˆ   d+l     1     1
+                                           2
+                                             =      =     +
+                                          σw   2dhl   2hd   2hl
+where we have dropped the dependence on λ for simplicity. The functions 1/(2hd) and 1/(2hl) are both convex
+over the positive orthant d, h, l > 0. Thus, Jˆ is convex with respect to (d, h, l). In addition, since d, h, and l are
+all affine functions of a and b, we can use the equivalence relation in (31) to conclude that Jˆ is also convex in
+(b, a) over the stability triangle ∆. Finally, since b(λ) and a(λ) are affine in λ, it follows that for any stabilizing
+parameters, Jˆ is also convex with respect to λ over the interval [m, L].
+   Convexity of Jˆ allows us to use first-order conditions to find its minimizer. In particular, since for σw = 1
+                              ∂ Jˆ      1          ∂ Jˆ      1       ∂ Jˆ    l +d
+                                   = −      ,           = −      ,        = − 2
+                              ∂d       2hd2        ∂l       2hl2     ∂h      2h dl
+                              ∂d      ∂l      ∂h     ∂d        ∂l            ∂h
+                                  =      = −      =       = −       = 1,         = 0
+                              ∂a      ∂a      ∂a      ∂b       ∂b            ∂b
+it is easy to verify that ∂ ˆ
+                           J/∂a = ∂ ˆ
+                                   J/∂b = 0 at a = b = 0. Thus, Jˆ takes its minimum Jˆmin = σw
+                                                                                              2
+                                                                                                over the stability
+triangle ∆ at a = b = 0, which corresponds to d = h = l = 1.
+C. Proofs of Section IV
+  1) Proof of Lemma 2: We start by noting that ρ(M ) ≤ ρ if and only if ρ(M ′ ) ≤ 1 where M ′ := M/ρ. The
+characteristic polynomial associated with M ′ , Fρ (z) = z 2 + (b/ρ)z + a/ρ2 , allows us to use similar arguments to
+those presented in the proof of Lemma 1 to show that
+                                     ρ(M ′ ) ≤ 1      ⇐⇒      (b/ρ, a/ρ2 ) ∈ ∆1                                   (57)
+where ∆1 := {(b, a) | |b| − 1 ≤ a ≤ 1} is the closure of the set ∆ in (22b). Finally, the condition on the right-hand
+side of (57) is equivalent to (b, a) ∈ ∆ρ , where ∆ρ is given by (23b).
+
+
+
+
+June 21, 2024                                                                                                    DRAFT
+                                                                                                                    21
+
+
+
+D. Proofs of Section V
+  1) Proof of Lemma 4: We show that the parameters (α, β, γ) in (33) place the points (b(m), a(m)) and (b(L), a(L))
+on the edges Xρ Zρ and Yρ Zρ of the ρ-linear convergence triangle ∆ρ , respectively. In particular, we can use a
+scalar c ∈ [−1, 1] to parameterize the end points as
+                                        (b(m), a(m)) = (−(1 + c)ρ, cρ2 )
+                                         (b(L), a(L)) = ((1 + c)ρ, cρ2 ).
+Using the definition of a and b in (19c), we can solve the above equations for (α, β, γ) to verify the desired
+parameters. Thus, the algorithm achieves the convergence rate ρ. In addition the points c = 0 and c = 1 recover
+gradient descent and heavy-ball method with the parameters that optimize the convergence rate; see Table I.
+  Furthermore, h, d, and l in (30) are given by
+                                        h(m) = h(L) = 1 − cρ2
+                                        d(m) = l(L) = (1 − ρ)(1 − cρ)                                            (58a)
+                                        l(m) = d(L) = (1 + ρ)(1 + cρ)
+and the condition number is determined by
+                                  κ = αL/(αm) = d(L)/d(m) = l(m)/d(m).                                           (58b)
+Combining (58b) with (58a), and rearranging terms yields the desired expression for c in terms of ρ and κ.
+                                                                                               ˆ
+   The analytical expressions in Theorem 5 imply that for the parameters in (33), the function J(λ) is symmetric
+                   ˆ      ˆ                                                                               ˆ
+over [m, L], i.e., J(λ) = J(m + L − λ) for all λ ∈ [m, L]. In addition, as we demonstrate in Appendix B, J(λ) is
+                ˆ                                                                              ˆ
+convex. Thus, J(λ) attains its maximum at λ = m and λ = L and we can use the expression for J(λ) in Theorem 5
+to obtain the maximum,
+
+                                   ˆ      σ 2 (d(m) + l(m))   σ 2 (κ + 1)
+                                   J(m) = w                 = w                                                  (58c)
+                                          2h(m)d(m)l(m)       2h(m)l(m)
+where the second equality follows from (58b). Combining (58a) and (58c) yields the expression for J(m).   ˆ
+                                               ˆ
+   Also, symmetry and convexity imply that J(λ) attains its minimum at the midpoint λ = λ̂ := (m + L)/2 =
+(1 + β)/α. This point corresponds to (b(λ̂), a(λ̂)) = (0, cρ2 ) in the (b, a)-plane and it thus satisfies
+                                   h(λ̂) = 1 − cρ2 , d(λ̂) = l(λ̂) = 1 + cρ2 .                                   (58d)
+Using (58d) to evaluate the expression for ˆ
+                                           J(λ) at the point λ = λ̂ yields the desired minimum value.
+  2) Proof of Proposition 2: Using the expressions established in Lemma 4, it is straightforward to verify that
+                                         ˆ
+                                         J(m)         2
+                                              × Ts = σw p1c (ρ)κ(κ + 1)
+                                         ˆ             2
+                                         J(λ̂) × Ts = σw κ p2c (ρ)
+and that, for the gradient noise model (σw = ασ), we have
+                                         ˆ
+                                         J(m) × Ts = σ 2 p3c (ρ)κ(κ + 1)
+                                               ˆ λ̂) = σ 2 κ p2c (ρ)
+                                               J(
+where the functions p1c (ρ)-p4c (ρ) are given by (37). Thus, the expressions for Jmax and Jmin follow from Corollary 2.
+The bounds on p1c (ρ)-p4c (ρ) follow from the fact that, for ρ ∈ (0, 1), we have
+                                         1 − cρ
+                                                     
+                                                         [1/(1 + cρ), 1]     c ∈ [0, 1]
+                             qc (ρ) =             ∈
+                                         1 − cρ2         [1/2, 2]            c ∈ [−1, 0].
+This completes the proof.
+  3) Proof of Proposition 3: Using the expressions established in Lemma 4, it is straightforward to verify that
+                                         ˆ
+                                         J(m)    2
+                                              = σw p5c (ρ) (1 + 1/κ) Ts
+                                          ˆ        2
+                                          J(λ̂) = σw p6c (ρ)Ts /κ
+
+
+
+June 21, 2024                                                                                                   DRAFT
+                                                                                                                                              22
+
+
+
+where p5c and p6c are given by Proposition 3. Thus, the expressions for Jmax and Jmin follow from Corollary 2.
+The bounds on p5c and p6c follow from c ∈ [−1, 0] and ρ ∈ (0, 1).
+E. Lyapunov equation and the steady-state variance
+   For discrete-time LTI system (4a), the covariance matrix P t := E ψ t (ψ t )T of the state vector ψ t satisfies the
+                                                                                
+linear recursion
+                                           P t+1 = A P t AT + BB T                                               (59a)
+and its steady-state limit
+                                                       P := lim E ψ t (ψ t )T
+                                                                             
+                                                                                                                                          (59b)
+                                                                 t→∞
+
+is the unique solution to the algebraic Lyapunov equation [55],
+                                                        P = A P AT + BB T .                                                               (59c)
+For stable LTI systems, performance measure (8) can be computed using
+                                                                t
+                                                        1 X
+                                                            trace Z k = trace (Z)
+                                                                     
+                                            J = lim                                                                                       (59d)
+                                                    t→∞ t
+                                                              k=0
+
+where Z = CP C T is the steady-state limit of the output covariance matrix Z t := E z t (z t )T = CP t C T . We can
+                                                                                              
+prove Theorem 5 by finding the solution P to (59c) for the two-step momentum algorithm.
+
+                                                               R EFERENCES
+ [1] B. T. Polyak, “Some methods of speeding up the convergence of iteration methods,” USSR Comput. Math. & Math. Phys., vol. 4, no. 5, pp.
+     1–17, 1964.
+ [2] Y. Nesterov, “A method for solving the convex programming problem with convergence rate O(1/k2 ),” in Dokl. Akad. Nauk SSSR, vol. 27,
+     1983, pp. 543–547.
+ [3] Y. Nesterov, “Gradient methods for minimizing composite objective functions,” Math. Program., vol. 140, no. 1, pp. 125–161, 2013.
+ [4] L. Bottou and Y. Le Cun, “On-line learning for very large data sets,” Appl. Stoch. Models Bus. Ind., vol. 21, no. 2, pp. 137–151, 2005.
+ [5] M. Hong, M. Razaviyayn, Z.-Q. Luo, and J.-S. Pang, “A unified algorithmic framework for block-structured optimization involving big
+     data: With applications in machine learning and signal processing,” IEEE Signal Process. Mag., vol. 33, no. 1, pp. 57–77, 2016.
+ [6] A. Badithela and P. Seiler, “Analysis of the heavy-ball algorithm using integral quadratic constraints,” in Proceedings of the 2019 American
+     Control Conference. IEEE, 2019, pp. 4081–4085.
+ [7] I. Sutskever, J. Martens, G. Dahl, and G. Hinton, “On the importance of initialization and momentum in deep learning,” in Proc. ICML,
+     2013, pp. 1139–1147.
+ [8] Y. Nesterov, Lectures on convex optimization. Springer Optimization and Its Applications, 2018, vol. 137.
+ [9] L. Lessard, B. Recht, and A. Packard, “Analysis and design of optimization algorithms via integral quadratic constraints,” SIAM J. Optim.,
+     vol. 26, no. 1, pp. 57–95, 2016.
+[10] B. Hu and L. Lessard, “Dissipativity theory for Nesterov’s accelerated method,” in Proceedings of the 34th International Conference on
+     Machine Learning, ser. Proc. Mach. Learn. Res., 2017, pp. 1549–1557.
+[11] S. Cyrus, B. Hu, B. Van Scoy, and L. Lessard, “A robust accelerated optimization algorithm for strongly convex functions,” in Proceedings
+     of the 2018 American Control Conference, 2018, pp. 1376–1381.
+[12] B. Van Scoy, R. A. Freeman, and K. M. Lynch, “The fastest known globally convergent first-order method for minimizing strongly convex
+     functions,” IEEE Control Syst. Lett., vol. 2, no. 1, pp. 49–54, 2018.
+[13] M. Fazlyab, A. Ribeiro, M. Morari, and V. M. Preciado, “Analysis of optimization algorithms via integral quadratic constraints: Nonstrongly
+     convex problems,” SIAM J. Optim., vol. 28, no. 3, pp. 2654–2689, 2018.
+[14] C. W. Scherer, C. Ebenbauer, and T. Holicki, “Optimization algorithm synthesis based on integral quadratic constraints: A tutorial,” 2023,
+     arXiv: 2306.00565.
+[15] Y. Drori and M. Teboulle, “Performance of first-order methods for smooth convex minimization: A novel approach,” Math. Program., vol.
+     145, no. 1, pp. 451–482, 2014.
+[16] D. Kim and J. A. Fessler, “Generalizing the optimized gradient method for smooth convex minimization,” SIAM J. Optim., vol. 28, no. 2,
+     pp. 1920–1950, 2018.
+[17] A. B. Taylor, “Convex interpolation and performance estimation of first-order methods for convex optimization.” Ph.D. dissertation,
+     Universite Catholique de Louvain, 2017.
+[18] A. Beck and M. Teboulle, “A fast iterative shrinkage-thresholding algorithm for linear inverse problems,” SIAM J. Imaging Sci., vol. 2,
+     no. 1, pp. 183–202, 2009.
+[19] Y. Ouyang, Y. Chen, G. Lan, and E. Pasiliao Jr, “An accelerated linearized alternating direction method of multipliers,” SIAM J. Imaging
+     Sci., vol. 8, no. 1, pp. 644–681, 2015.
+[20] J. Bai, W. W. Hager, and H. Zhang, “An inexact accelerated stochastic admm for separable convex optimization,” Comput. Optim. Appl., pp.
+     1–40, 2022.
+[21] B. T. Polyak, “Comparison of the convergence rates for single-step and multi-step optimization algorithms in the presence of noise,”
+     Engrg.Cybern., vol. 15, no. 1, pp. 6–10, 1977.
+[22] Y. Bengio, “Gradient-based optimization of hyperparameters,” Neural Comput., vol. 12, no. 8, pp. 1889–1900, 2000.
+[23] D. Maclaurin, D. Duvenaud, and R. Adams, “Gradient-based hyperparameter optimization through reversible learning,” in Proc. ICML,
+     2015, pp. 2113–2122.
+
+
+June 21, 2024                                                                                                                            DRAFT
+                                                                                                                                               23
+
+
+
+[24] K. Yuan, B. Ying, and A. H. Sayed, “On the influence of momentum acceleration on online learning,” J. Mach. Learn. Res., vol. 17, no. 1,
+     pp. 6602–6667, 2016.
+[25] A. Beirami, M. Razaviyayn, S. Shahrampour, and V. Tarokh, “On optimal generalizability in parametric learning,” in Proc. Neural
+     Information Processing (NIPS), 2017, pp. 3458–3468.
+[26] S. Michalowsky, C. Scherer, and C. Ebenbauer, “Robust and structure exploiting optimisation algorithms: an integral quadratic constraint
+     approach,” Int. J. Control, pp. 1–24, 2020.
+[27] Z.-Q. Luo and P. Tseng, “Error bounds and convergence analysis of feasible descent methods: a general approach,” Ann. Oper. Res., vol. 46,
+     no. 1, pp. 157–178, 1993.
+[28] H. Robbins and S. Monro, “A stochastic approximation method,” Ann. Math. Statist., pp. 400–407, 1951.
+[29] A. Nemirovski, A. Juditsky, G. Lan, and A. Shapiro, “Robust stochastic approximation approach to stochastic programming,” SIAM J.
+     Optim., vol. 19, no. 4, pp. 1574–1609, 2009.
+[30] O. Devolder, “Exactness, inexactness and stochasticity in first-order methods for large-scale convex optimization,” Ph.D. dissertation,
+     Louvain-la-Neuve, 2013.
+[31] P. Dvurechensky and A. Gasnikov, “Stochastic intermediate gradient method for convex problems with stochastic inexact oracle,” J. Optimiz.
+     Theory App., vol. 171, no. 1, pp. 121–145, 2016.
+[32] B. O’Donoghue and E. Candes, “Adaptive restart for accelerated gradient schemes,” Found. Comput. Math., vol. 15, pp. 715–732, 2015.
+[33] B. T. Polyak and G. V. Smirnov, “Transient response in matrix discrete-time linear systems,” Autom. Remote Control, vol. 80, no. 9, pp.
+     1645–1652, 2019.
+[34] H. Mohammadi, S. Samuelson, and M. R. Jovanović, “Transient growth of accelerated optimization algorithms,” IEEE Trans. Automat.
+     Control, vol. 68, no. 3, pp. 1823–1830, March 2023.
+[35] B. Can, M. Gurbuzbalaban, and L. Zhu, “Accelerated linear convergence of stochastic momentum methods in Wasserstein distances,” in
+     International Conference on Machine Learning. PMLR, 2019, pp. 891–901.
+[36] O. Devolder, “Stochastic first order methods in smooth convex optimization,” Catholic Univ. Louvain, Louvain-la-Neuve, Tech. Rep., 2011.
+[37] M. B. Cohen, J. Diakonikolas, and L. Orecchia, “On acceleration with noise-corrupted gradients,” in Proceedings of the 35th International
+     Conference on Machine Learning, ser. Proc. Mach. Learn. Res., vol. 80, 2018, pp. 1019–1028.
+[38] S. Ghadimi and G. Lan, “Optimal stochastic approximation algorithms for strongly convex stochastic composite optimization, ii: Shrinking
+     procedures and optimal algorithms,” SIAM J. Opt., vol. 23, no. 4, pp. 2061–2089, 2013.
+[39] N. S. Aybat, A. Fallah, M. Gurbuzbalaban, and A. Ozdaglar, “A universally optimal multistage accelerated stochastic gradient method,” in
+     Proc. Neural Information Processing (NIPS), 2019.
+[40] H. Mohammadi, M. Razaviyayn, and M. R. Jovanović, “Robustness of accelerated first-order algorithms for strongly convex optimization
+     problems,” IEEE Trans. Automat. Control, vol. 66, no. 6, pp. 2480–2495, 2021.
+[41] B. Van Scoy and L. Lessard, “The speed-robustness trade-off for first-order methods with additive gradient noise,” 2021, arXiv:2109.05059.
+[42] N. S. Aybat, A. Fallah, M. Gurbuzbalaban, and A. Ozdaglar, “Robust accelerated gradient methods for smooth strongly convex functions,”
+     SIAM J. Opt., vol. 30, no. 1, pp. 717–751, 2020.
+[43] B. Can and M. Gurbuzbalaban, “Entropic risk-averse generalized momentum methods,” 2022, arXiv:2204.11292.
+[44] I. Gitman, H. Lang, P. Zhang, and L. Xiao, “Understanding the role of momentum in stochastic gradient methods,” Proc. Neural Information
+     Processing (NIPS), vol. 32, 2019.
+[45] N. Kuru, S. Ilker Birbiil, M. Gurbuzbalaban, and S. Yildirim, “Differentially private accelerated optimization algorithms,” SIAM J. Opt.,
+     vol. 32, no. 2, pp. 795–821, 2022.
+[46] Y. Nesterov, Introductory lectures on convex optimization: A basic course. Springer Science & Business Media, 2004, vol. 87.
+[47] Y. Arjevani, S. Shalev-Shwartz, and O. Shamir, “On lower and upper bounds in smooth and strongly convex optimization,” J. Mach. Learn.
+     Res., vol. 17, no. 1, pp. 4303–4353, 2016.
+[48] Z. He, A. S. Rakin, and D. Fan, “Parametric noise injection: Trainable randomness to improve deep neural network robustness against
+     adversarial attack,” in Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition, 2019, pp. 588–597.
+[49] B. T. Polyak, “Introduction to optimization,” Optimization Software Inc., New York, vol. 1, 1987.
+[50] R. Bassily, A. Smith, and A. Thakurta, “Private empirical risk minimization: Efficient algorithms and tight error bounds,” in 2014 IEEE
+     55th Annual Symposium on Foundations of Computer Science, 2014, pp. 464–473.
+[51] S. B. Gelfand and S. K. Mitter, “Recursive stochastic algorithms for global optimization in Rd ,” SIAM J. Control Optim., vol. 29, no. 5, pp.
+     999–1018, 1991.
+[52] M. Raginsky, A. Rakhlin, and M. Telgarsky, “Non-convex learning via stochastic gradient Langevin dynamics: a nonasymptotic analysis,”
+     in Proceedings of the Conference on Learning Theory, ser. Proc.Mach. Learn. Res., vol. 65, 2017, pp. 1674–1703.
+[53] Y. Zhang, P. Liang, and M. Charikar, “A hitting time analysis of stochastic gradient Langevin dynamics,” in Proceedings of the 2017
+     Conference on Learning Theory, ser. Proc. Mach. Learn. Res., vol. 65, 2017, pp. 1980–2022.
+[54] V. Ugrinovskii, I. R. Petersen, and I. Shames, “A robust control approach to asymptotic optimality of the heavy ball method for optimization
+     of quadratic functions,” Automatica, vol. 155, p. 111129, 2023.
+[55] H. Kwakernaak and R. Sivan, Linear optimal control systems. Wiley-Interscience, 1972.
+[56] K. Ogata, Discrete-time control systems. New Jersey: Prentice-Hall, 1994.
+[57] A. Fam and J. Meditch, “A canonical parameter space for linear systems design,” IEEE Trans. Automat. Control, vol. 23, no. 3, pp. 454–458,
+     1978.
+[58] V. D. Blondel, M. Gurbuzbalaban, A. Megretski, and M. L. Overton, “Explicit solutions for root optimization of a polynomial family with
+     one affine constraint,” IEEE Trans. Autom. Control, vol. 57, no. 12, pp. 3078–3089, 2012.
+[59] H. Mohammadi, M. Razaviyayn, and M. R. Jovanović, “Variance amplification of accelerated first-order algorithms for strongly convex
+     quadratic optimization problems,” in Proceedings of the 57th IEEE Conference on Decision and Control, Miami, FL, 2018, pp. 5753–5758.
+[60] A. S. Nemirovskij and D. B. Yudin, “Problem complexity and method efficiency in optimization,” 1983.
+[61] R. Padmanabhan and P. Seiler, “Analysis of gradient descent with varying step sizes using integral quadratic constraints,” 2022,
+     arXiv:2210.00644.
+[62] B. Hu, P. Seiler, and A. Rantzer, “A unified analysis of stochastic optimization methods using jump system theory and quadratic constraints,”
+     in Proceedings of the 2017 Conference on Learning Theory, ser. Proc. Mach. Learn. Res., 2017, pp. 1157–1189.
+[63] B. Hu, P. Seiler, and L. Lessard, “Analysis of biased stochastic gradient descent using sequential semidefinite programs,” Math. Program.,
+     vol. 187, no. 1, pp. 383–408, 2021.
+
+
+
+
+June 21, 2024                                                                                                                             DRAFT
+

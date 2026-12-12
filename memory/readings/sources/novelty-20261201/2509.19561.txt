@@ -1,0 +1,3843 @@
+Inexact and Stochastic Gradient Optimization Algorithms with Inertia
+and Hessian Driven Damping
+Harsh Choudhary∗
+
+Jalal Fadili†
+
+Vyacheslav Kungurtsev‡
+
+September 15, 2026
+
+arXiv:2509.19561v2 [math.OC] 12 Sep 2026
+
+Abstract
+In a real Hilbert space setting, we study the convergence properties of an inexact gradient algorithm
+featuring both viscous and Hessian driven damping for convex differentiable optimization. In this algorithm, the gradient evaluation can be subject to deterministic and stochastic perturbations. In the
+deterministic case, we show that under appropriate summability assumptions on the perturbation, our
+algorithm enjoys fast convergence of the objective values, of the gradients and weak convergence of the
+iterates toward a minimizer of the objective. In the stochastic case, assuming the perturbation is zeromean, we can weaken our summability assumptions on the error variance and provide fast convergence
+of the values both in expectation and almost surely. We also improve the convergence rates from O(·) to
+o(·) in almost sure sense. We also prove almost sure summability property of the gradients, which implies
+the almost sure fast convergence of the gradients towards zero. We will highlight the trade-off between
+fast convergence and the applicable regime on the sequence of errors in the gradient computations. We
+finally report some numerical results to support our findings.
+
+1
+
+Introduction
+
+1.1
+
+Problem statement and motivations
+
+In this paper, we seek to solve
+min f (x),
+x∈H
+
+(1)
+
+where H is a real Hilbert space with inner product ⟨·, ·⟩ and associated norm ∥·∥. Throughout the paper,
+we make the following standing assumptions:
+
+
+f is a convex smooth function on H,
+(Hf )
+∇f , the gradient of f , is L-Lipschitz continuous,
+
+
+and S := argminH f ̸= ∅.
+
+Our aim is to propose and study an inertial gradient algorithm, featuring both viscous damping (friction)
+and Hessian-driven geometric damping, where the first-order gradient information is only accessible up to
+some additive error, either deterministic or stochastic.
+One of our motivations for this additive perturbation model comes from optimization, where the gradient
+may be accessed only inaccurately, either because of physical, numerical or computational reasons. The
+prototype example we think of is the stochastic optimization problem where
+Z
+f (x) =
+F (x, ξ)dµ(ξ) =: Eξ∼µ [F (x, ξ)], F : H × Ξ → R
+(2)
+Ξ
+
+wherein ξ ∼ µ is a random variable taking values in Ξ, F (x, ·) is µ-integrable for each x ∈ H, and F (·, ξ) ∈
+C 1 (H) and convex for each ξ. Stochastic optimization is a prominent and active field of research for solving
+∗
+
+Department of Computer Science and Engineering, Czech Technical University, Prague. choudharyharsh122@gmail.com
+Normandie Univ, ENSICAEN, CNRS, GREYC, Caen, France. Jalal.Fadili@greyc.ensicaen.fr
+‡
+, Prague. vyacheslav.kungurtsev@fel.cvut.cz
+†
+
+1
+
+problems arising in many applications including machine learning and signal processing. Computing ∇f (x)
+(or even f (x)) is either impossible or computationally very expensive. Rather, one draws m independent
+samples of ξ, say (ξi )1≤i≤m , and compute the average estimate
+c (x) = 1
+∇f
+N
+
+N
+X
+
+∇F (x, ξi ).
+
+(3)
+
+i=1
+
+In our setting, the error at iteration k of an algorithm based on the first-order information ∇f (xk ) is then
+c (xk ). Observe that conditioned on xk , and by independent sampling, ek has indeed
+ek = ∇f (xk ) − ∇f
+zero-mean and its variance is the square of the standard error associated with a sample average, which
+scales as O(1/N ). Thus, to make this variance verify appropriate summability assumptions in k, that will
+be made clear in our analysis, one has to take N increase fast enough with k (see our theoretical results as
+well as the numerical section for a detailed example). Our analysis will also reveal that under the weaker
+condition that ∥ek ∥ vanishes (in expectation), we will establish convergence (and rate of convergence) of the
+objective values to a “noise-dominated region” around the optimal value, and we will characterize precisely
+the size of this region. Of course, summability is stronger. However, one has to keep in mind that our goal
+is to establish additional convergence guarantees, including fast convergence of the gradient and o(·) rates.
+Deriving such guarantees is more challenging and cannot be proved under a mere smallness condition on
+the error.
+
+1.2
+
+Previous work
+
+Exact inertial dynamics and algorithms Damped inertial dynamics have a natural mechanical and
+physical interpretation. Asymptotically, they tend to stabilize the system at a minimizer of the global
+energy function. As such, they offer an intuitive way to develop fast optimization methods. In [42], B.
+Polyak initiated the use of inertial dynamics to accelerate the gradient method in optimization based on
+a second order in time inertial dynamical system with a fixed viscous damping coefficient; the so-called
+Heavy Ball with Friction (HBF) method. (HBF) provided momentum to the dynamics that accelerated the
+convergence for strongly convex objectives. In 1983, Nesterov introduced a momentum method, known in
+the literature as Nesterov accelerated gradient (NAG for short) [40]. The Ravine method (RAG for short)
+was introduced by Gelfand and Tsetlin in 1961 [28]. For a long time, the RAG and NAG algorithms were
+confused with each other and only recently, connections between the two methods were brought to the
+forefront in [13].
+To obtain a continuous ODE surrogate of the NAG algorithm, a crucial step was taken by Su-BoydCandès in 2016 [47]. They introduced an asymptotic vanishing damping coefficient of the form αt , where
+α > 0 and t > 0 represents the time variable in the inertial system. In particular, for a general L-smooth
+convex function
+f , the condition α > 3 guarantees the asymptotic convergence rate of the values with a rate
+
+2
+of o 1/t , as well as the weak convergence of each trajectory toward an optimal solution [10]. Results in
+the algorithmic case can be found in [3]. In recent years, there has been an in-depth study linking the NAG
+method to inertial dynamics with vanishing viscous damping; see [1, 2, 5, 11, 13, 16, 22, 43]
+The above inertial systems may suffer from transverse oscillations, and it is desirable to dampen them.
+This is precisely the motivation behind the introduction of geometric Hessian-driven damping in [8]. Several
+recent studies have been devoted to inertial dynamics that combine asymptotic vanishing damping with
+geometric Hessian-driven damping (sometimes called Newton-type inertial dynamics). See, for example,
+[8, 17, 18, 46]. For instance, the inertial system
+ẍ(t) +
+
+α
+d
+ẋ(t) + β(t) ∇f (x(t)) + ∇f (x(t)) = 0,
+t
+dt
+
+(4)
+
+was introduced in [17] and studied in detail in [8]. It was found to have favorable fast convergence properties
+in both the objective values as well as the gradients.
+In [8,9], the IGAHD algorithm, as a gradient-type discretization of (4) was introduced and its convergence
+properties were analyzed, including the reduction of the oscillatory behaviour. A detailed comparative study
+of the IGAHD, NAG, and RAG methods was reported in [1].
+
+2
+
+Inertial dynamics and algorithms with deterministic and stochastic perturbations Due to the
+importance of the subject in optimization and control, several papers have been devoted to the study of
+perturbations in dissipative inertial systems and in the corresponding accelerated first-order algorithms.
+This was first considered in the case of a fixed viscous damping, [12, 31]. Then it was studied within
+the framework of the NAG, and of the corresponding inertial dynamics with vanishing viscous damping,
+see [7, 10, 19, 45, 46, 48]. In the presence of an additional Hessian driven damping, first results have been
+obtained in [8, 9, 18] in the case of a smooth function. In [14], the dynamical system (4) with (integrable)
+errors was considered, and it was found that the favorable convergence properties of this method was robust,
+i.e., the rates were maintained. This form of analysis, of considering the asymptotic dynamics of an ODE
+using Lyapunov theory, is insightful for the understanding and development of optimization algorithms.
+These results were extended to stochastic continuous time inertial dynamics in [38, 39]
+Stochastic gradient descent methods with inertia/momentum are widely used in optimization subroutines
+in many applications. These algorithms are the subject of an active research work to understand their
+convergence behavior and were studied in several works, focusing exclusively on stochastic versions of the
+HBF and NAG/RAG methods; see [4, 6, 15, 24–27, 29, 30, 32–37, 49].
+
+1.3
+
+Contributions and relation to prior work
+
+In this work, we analyze a perturbed version, in the deterministic and stochastic settings, of the IGAHD
+algorithm proposed in [8] for solving infinite-dimensional optimization problems of the form (1) over a real
+Hilbert space. We are not aware of any work handling perturbations for inertial algorithms featuring both
+viscous and Hessian driven damping terms. Our work appears to be the first in this direction. This paves
+the way of using the stochastic version of such an algorithm for optimization problems of the form (2). Our
+contributions can summarized as follows:
+• Deterministic errors: we show that under appropriate summability assumptions on the perturbation,
+our algorithm enjoys fast convergence of the objective values, of the gradients and weak convergence
+of the iterates toward a minimizer of the objective. This extends to the algorithmic case our previous
+work in [14] on the deterministic perturbed version of (4).
+• Stochastic errors: assuming the perturbation is a random variable that is zero-mean, we can assume
+relatively weak conditions on the error variance and provide fast convergence of the values both in
+expectation and almost surely. We also improve the convergence rates from O(·) to o(·) in expectation
+and almost sure sense. We also prove almost sure summability property of the gradients, which implies
+the almost sure fast convergence of the gradients towards zero.
+• Speed-accuracy tradeoff: throughout, we will highlight and discuss the tradeoff between fast convergence, the choice of the algorithm parameters, and the required properties on the sequence of errors
+in the gradient computations.
+
+1.4
+
+Paper organization
+
+The rest of the paper is organized as follows. In Section 2 we first introduce the inexact IGAHD algorithm. We then focus on deterministic errors/noise and carry out a Lyapunov analysis before deriving its
+convergence results (rates and weak convergence) under appropriate summability assumptions on the errors.
+We also characterize the corresponding noise-dominated region. Section 3 will be devoted to the case of
+stochastic errors/noise. The latter is not a mere extension of the results in Section 2 and requires new and
+different arguments. Most prominently, the estimates of the gradients will not be independent and this has
+to be addressed very carefully. Section 4 reports some numerical results to support our theoretical findings
+before finally drawing some general insights and conclusions in Section 5.
+
+2
+
+Deterministic Errors
+
+We begin by considering the case of deterministic errors and derive convergence rates in the case of their
+integrability. In particular, algorithmically we consider that every attempted evaluation of ∇f (x) is subject
+to an error. The main steps are summarized in Algorithm 1.
+3
+
+Algorithm 1 Inexact Inertial Gradient Algorithm with Hessian Driven Damping (I-IGAHD)
+Input: Initial point x1 = x0 ∈ H, step-sizes sk ∈]0, 1/L], parameters (α, βk ) satisfying α ≥ 3, 0 ≤ βk <
+√
+2 sk .
+1: for k = 1, 2, ... do
+2:
+Set αk = 1 − αk .
+3:
+Set,
+
+
+
+√
+1
+√
+x
+x
+yk = xk + αk (xk − xk−1 ) − βk sk (∇f (xk ) + Mk ) + βk−1 sk−1 1 −
+∇f (xk−1 ) + Mk−1
+. (5)
+k
+Set,
+
+4:
+
+xk+1 = yk − sk (∇f (yk ) + Mky ).
+
+(6)
+
+5: end for
+
+2.1
+
+Main estimate
+
+We now proceed to derive a Lyapunov analysis for Algorithm 1. To this end, let x⋆ ∈ S and define the
+energy function
+∞
+X
+1
+Ek := sk t2k (f (xk ) − min f ) + ∥vk ∥2 −
+⟨vi+1 , Mi ⟩,
+∀k ≥ 1,
+H
+2
+i=k
+
+where
+k
+α−1
+√
+vk := (xk−1 − x⋆ ) + tk (xk − xk−1 + βk−1 sk−1 ∇f (xk−1 ))
+
+√
+√
+x
++ sk tk+1 Mky .
+Mk := βk sk tk+1 Mkx − βk−1 sk−1 tk Mk−1
+
+tk+1 :=
+
+We will take α0 = t0 = 0. We have the useful properties that we will used repeatedly:
+t2k+1 − t2k ≤ tk+1 ,
+
+and
+
+tk+1 αk = tk − 1.
+
+(7)
+
+We will also use the shorthand notation
+fk (x) := f (x) + ⟨Mky , x⟩.
+
+(8)
+
+Lemma
+2.1. Let f satisfy (Hf ) and (xk )k∈N be a sequence generated by Algorithm 1, with α ≥ 3, 0 ≤
+√
+sk
+βk ≤ 2 and sk ∈]0, 1/L] is nonincreasing. Then ∃k0 ≥ 1 large enough and a sequence (ϵk )k∈N obeying
+√
+ϵk ∈ [0, βk (2 sk − βk )] such that for all k ≥ k0 , we have
+
++
+
+s2k 2
+t
+2 k+1
+
+
+
+
+
+ϵk
+f (xk ) − min f − sk t2k+1 ∥∇f (yk )∥2
+H
+4
+
+
+
+
+2sk
+2sk
+2
+2
+2
+x
+Mky + βk2 sk t2k+1
++ 1 ∥Mkx ∥2 + βk−1
+sk−1 t2k
++ 1 Mk−1
+. (9)
+ϵk
+ϵk
+
+Ek+1 − Ek ≤ sk t2k+1 − tk+1 − t2k
+
+
+
+Before we prove the result, a few important observations are in order, that will be useful for the derivations
+in the sequel.
+Remark 2.1. Observe that since α ≥ 3, we have t2k+1 − tk+1 ≤ t2k , and thus the first term in the rhs of (9)
+√
+is negative. Moreover, if inf k sk > 0, then one can take 0 < βk ≤ sk /2, and, in turn, inf k ϵk > 0. This
+remark is important in view of proving fast summability of the gradients.
+
+4
+
+Proof. Applying Lemma A.1 to the function fk at y = yk and x = xk , and then at y = yk and x = x⋆ , and
+using xk+1 = yk − sk ∇fk (yk ) and ∇fk (x⋆ ) = Mky , we get
+sk
+sk
+∥∇fk (yk )∥2 − ∥∇fk (xk ) − ∇fk (yk )∥2
+2
+2
+sk
+sk
+2
+= fk (xk ) + ⟨∇fk (yk ), yk − xk ⟩ − ∥∇fk (yk )∥ − ∥∇f (xk ) − ∇f (yk )∥2
+2
+2
+sk
+sk
+⋆
+⋆
+2
+fk (xk+1 ) ≤ fk (x ) + ⟨∇fk (yk ), yk − x ⟩ − ∥∇fk (yk )∥ − ∥∇fk (yk ) − Mky ∥2
+2
+2
+sk
+sk
+⋆
+⋆
+2
+≤ fk (x ) + ⟨∇fk (yk ), yk − x ⟩ − ∥∇fk (yk )∥ − ∥∇f (yk )∥2 .
+2
+2
+
+fk (xk+1 ) ≤ fk (xk ) + ⟨∇fk (yk ), yk − xk ⟩ −
+
+(10)
+
+(11)
+
+where we used that ∇fk (x) = ∇f (x) + Mky for any x. Multiplying (10) by tk+1 − 1 ≥ 0 and adding (11), we
+obtain
+tk+1 (fk (xk+1 ) − fk (x⋆ )) ≤(tk+1 − 1)(fk (xk ) − fk (x⋆ ))
++ ⟨∇fk (yk ), (tk+1 − 1)(yk − xk ) + yk − x⋆ ⟩
+sk
+sk
+− tk+1 ∥∇fk (yk )∥2 − (tk+1 − 1)∥∇f (xk ) − ∇f (yk )∥2
+2
+2
+sk
+2
+−
+∥∇f (yk )∥
+2
+=(tk+1 − 1)(fk (xk ) − fk (x⋆ ))
++ ⟨∇fk (yk ), (tk+1 − 1)(yk − xk ) + yk − x⋆ ⟩
+sk
+sk
+− (tk+1 + 1)∥∇f (yk )∥2 − (tk+1 − 1)∥∇f (xk ) − ∇f (yk )∥2
+2
+2
+sk
+y
+− sk tk+1 ⟨∇f (yk ), Mk ⟩ − tk+1 ∥Mky ∥2 .
+2
+We then multiply both sides by tk+1 to arrive at
+t2k+1 (fk (xk+1 ) − fk (x⋆ )) ≤ t2k (fk (xk ) − fk (x⋆ )) + (t2k+1 − tk+1 − t2k ) (fk (xk ) − fk (x⋆ ))
++ tk+1 ⟨∇fk (yk ), (tk+1 − 1)(yk − xk ) + yk − x⋆ ⟩
+sk
+− tk+1 (tk+1 + 1)∥∇f (yk )∥2
+2
+sk
+− tk+1 (tk+1 − 1)∥∇f (xk ) − ∇f (yk )∥2
+2
+sk
+− sk t2k+1 ⟨∇f (yk ), Mky ⟩ − t2k+1 ∥Mky ∥2 .
+2
+
+(12)
+
+Recalling the definition of fk , plugging it in the last inequality and rearranging the terms (where we shifted
+all the error terms to the rightmost part of the expression) we get
+
+t2k+1 (f (xk+1 ) − f (x⋆ )) ≤ t2k (f (xk ) − f (x⋆ )) + t2k+1 − tk+1 − t2k (f (xk ) − f (x⋆ ))
++ tk+1 ⟨∇f (yk ), (tk+1 − 1) (yk − xk ) + yk − x⋆ ⟩
+sk
+− tk+1 (tk+1 + 1) ∥∇f (yk )∥2
+2
+sk
+− tk+1 (tk+1 − 1) ∥∇f (xk ) − ∇f (yk )∥2
+2
+
+− Mky , t2k+1 (xk+1 − x⋆ ) − t2k+1 − tk+1 (xk − x⋆ )
+
+(13)
+
++ tk+1 Mky , (tk+1 − 1) (yk − xk ) + yk − x⋆
+sk
+2
+− sk t2k+1 Mky , ∇f (yk ) − t2k+1 Mky .
+2
+Multiplying by sk on both sides of (13), using that sk is nonincreasing, we can plug this expression into Ek
+
+5
+
+to yield:
+Ek+1 − Ek ≤sk t2k+1 − tk+1 − t2k
+
+
+
+
+
+f (xk ) − min f
+H
+
++ sk tk+1 ⟨∇f (yk ) , (tk+1 − 1) (yk − xk ) + yk − x⋆ ⟩
+s2
+s2k
+tk+1 (tk+1 + 1) ∥∇f (yk )∥2 − k tk+1 (tk+1 − 1) ∥∇f (xk ) − ∇f (yk )∥2
+2
+2
+1
+1
++ ∥vk+1 ∥2 − ∥vk ∥2
+2
+2
+− sk tk+1 Mky , tk+1 (xk+1 − xk ) + (xk − x⋆ )
+
+−
+
+(14)
+
++ sk tk+1 Mky , (tk+1 − 1) (yk − xk ) + yk − x⋆
+− s2k t2k+1 Mky , ∇f (yk ) −
+
+s2k 2
+2
+Mky + ⟨Mk , vk+1 ⟩ .
+t
+2 k+1
+
+By the well-known three point identity, we have
+1
+1
+1
+∥vk+1 ∥2 − ∥vk ∥2 = ⟨vk+1 − vk , vk+1 ⟩ − ∥vk+1 − vk ∥2
+2
+2
+2
+By definition of vk , and given the recursion on xk+1 and afterwards the expression for yk Algorithm 1 and
+that tk − 1 = tk+1 αk , we have
+√
+√
+vk+1 − vk = xk − xk−1 + tk+1 (xk+1 − xk + βk sk ∇f (xk )) − tk (xk − xk−1 + βk−1 sk−1 ∇f (xk−1 ))
+ √
+
+√
+= tk+1 (xk+1 − xk ) − (tk − 1)(xk − xk−1 ) + βk sk tk+1 ∇f (xk ) − βk−1 sk−1 tk ∇f (xk−1 )
+
+  √
+
+√
+= tk+1 xk+1 − (xk + αk (xk − xk−1 ) + βk sk tk+1 ∇f (xk ) − βk−1 sk−1 tk ∇f (xk−1 )
+
+
+
+√
+1
+√
+x
+= tk+1 (xk+1 − yk ) − βk sk tk+1 (∇f (xk ) + Mkx ) + βk−1 sk−1 tk+1 1 −
+∇f (xk−1 ) + Mk−1
+k
+ √
+
+√
++ βk sk tk+1 ∇f (xk ) − βk−1 sk−1 tk ∇f (xk−1 )
+
+
+
+
+1
+√
+y
+− tk ∇f (xk−1 )
+= −sk tk+1 ∇f (yk ) + Mk + βk−1 sk−1 tk+1 1 −
+k
+
+
+√
+1
+√
+x
+Mk−1
+− βk sk tk+1 Mkx + βk−1 sk−1 tk+1 1 −
+k
+
+√
+√
+x
+= −sk tk+1 ∇f (yk ) − βk sk tk+1 Mkx − βk−1 sk−1 tk Mk−1
+− sk tk+1 Mky
+= −sk tk+1 ∇f (yk ) − Mk .
+
+(15)
+
+This expression can now be substituted into the previous equation to obtain
+1
+1
+1
+∥vk+1 ∥2 − ∥vk ∥2 = − ∥sk tk+1 ∇f (yk ) + Mk ∥2
+2
+2
+2
+√
+− ⟨sk tk+1 ∇f (yk ) + Mk , (xk − x⋆ ) + tk+1 (xk+1 − xk + βk sk ∇f (xk ))⟩
+s2k t2k+1
+1
+∥∇f (yk )∥2 − sk tk+1 ⟨∇f (yk ), Mk ⟩ − ∥Mk ∥2
+2
+2
+√
+− ⟨sk tk+1 ∇f (yk ) + Mk , (xk − x⋆ ) + tk+1 (xk+1 − xk + βk sk ∇f (xk ))⟩ .
+
+=−
+
+6
+
+Plugging this into (14), we obtain
+Ek+1 − Ek ≤sk t2k+1 − tk+1 − t2k
+
+
+
+
+
+
+f (xk ) − min f
+H
+
++ sk tk+1 ⟨∇f (yk ) , (tk+1 − 1) (yk − xk ) + yk − x⋆ ⟩
+s2k
+s2
+tk+1 (2tk+1 + 1) ∥∇f (yk )∥2 − k tk+1 (tk+1 − 1) ∥∇f (xk ) − ∇f (yk )∥2
+2
+2
+√
+− sk tk+1 ⟨∇f (yk ), (xk − x⋆ ) + tk+1 (xk+1 − xk + βk sk ∇f (xk ))⟩
+1
+− sk tk+1 ⟨Mk , ∇f (yk )⟩ − ∥Mk ∥2 − ⟨Mk , vk+1 ⟩
+2
+y
+− sk tk+1 Mk , tk+1 (xk+1 − xk ) + (xk − x⋆ )
+−
+
+(16)
+
++ sk tk+1 Mky , (tk+1 − 1) (yk − xk ) + yk − x⋆
+− s2k t2k+1 Mky , ∇f (yk ) −
+
+s2k 2
+2
+t
+Mky + ⟨Mk , vk+1 ⟩ .
+2 k+1
+
+Observe that
+√
+(tk+1 − 1)(yk − xk ) + yk − xk − tk+1 (xk+1 − xk + βk sk ∇f (xk ))
+√
+= tk+1 (yk − xk ) − tk+1 (xk+1 − xk ) − tk+1 βk sk ∇f (xk )
+√
+= tk+1 (yk − xk+1 ) − tk+1 βk sk ∇f (xk )
+
+√
+= sk tk+1 ∇f (yk ) + Mky − tk+1 βk sk ∇f (xk ),
+and
+(tk+1 − 1)(yk − xk ) + (yk − x⋆ ) − tk+1 (xk+1 − xk ) − (xk − x⋆ )
+= tk+1 (yk − xk+1 )
+
+= sk tk+1 ∇f (yk ) + Mky .
+Thus (16) equivalently reads
+Ek+1 − Ek ≤sk t2k+1 − tk+1 − t2k
+
+
+
+
+
+
+f (xk ) − min f
+H
+
+
+√
++ sk tk+1 ∇f (yk ) , sk tk+1 ∇f (yk ) + Mky − tk+1 βk sk ∇f (xk )
+s2k
+s2
+tk+1 (2tk+1 + 1) ∥∇f (yk )∥2 − k tk+1 (tk+1 − 1) ∥∇f (xk ) − ∇f (yk )∥2
+2
+2
+1
+2
+− sk tk+1 ⟨Mk , ∇f (yk )⟩ − ∥Mk ∥ − ⟨Mk , vk+1 ⟩
+2
+
++ sk tk+1 Mky , sk tk+1 ∇f (yk ) + Mky
+
+−
+
+− s2k t2k+1 Mky , ∇f (yk ) −
+
+s2k 2
+2
+t
+Mky + ⟨Mk , vk+1 ⟩ .
+2 k+1
+
+Simplifying, we get
+Ek+1 − Ek ≤ sk t2k+1 − tk+1 − t2k
+
+
+
+
+
+f (xk ) − min f − sk tk+1 Ak
+H
+
+1
+− sk tk+1 ⟨Mk , ∇f (yk )⟩ − ∥Mk ∥2
+2
+s2
+2
++ s2k t2k+1 Mky , ∇f (yk ) + k t2k+1 Mky ,
+2
+where
+√
+sk
+sk
+∥∇f (yk )∥2 +
+(tk+1 − 1) ∥∇f (xk ) − ∇f (yk )∥2 .
+Ak := tk+1 βk sk ⟨∇f (yk ), ∇f (xk )⟩ +
+2
+2
+7
+
+(17)
+
+Replacing Mk by its expression, developing and ignoring the negative terms, we arrive at
+
+
+
+Ek+1 − Ek ≤ sk t2k+1 − tk+1 − t2k f (xk ) − min f − sk tk+1 Ak
+H
+
+√
+√
+x
+x
+− sk tk+1 βk sk tk+1 Mk − βk−1 sk−1 tk Mk−1
+, ∇f (yk )
+
+√
+√
+x
+x
+− sk tk+1 βk sk tk+1 Mk − βk−1 sk−1 tk Mk−1 , Mky .
+Let us show that Ak is nonnegative. Set X = ∇f (xk ) and Y = ∇f (yk ). Thus
+√
+sk
+sk
+Ak = (tk+1 − 1) ∥X∥2 + tk+1 ∥Y ∥2 + (tk+1 (βk sk − sk ) + sk ) ⟨X, Y ⟩
+2
+2
+which is a quadratic form of X and Y . For βk ≡ 0, Ak is obviously nonnegative. Let us now focus on βk ≥ 0.
+Since tk is of order k, Sylvester’s criterion shows that for any k ≥ k0 with k0 large enough (that depends on
+α), Ak is nonnegative if and only if
+√
+(tk+1 (βk sk − sk ) + sk )2 ≤ s2k tk+1 (tk+1 − 1) ,
+or equivalently
+
+
+√
+√
+t2k+1 (1 − βk / sk )2 − 1 ≤ tk+1 (2(1 − βk / sk ) − 1) − 1.
+
+Using again that tk is of order k, a sufficient condition for this inequality to be satisfied for any k ≥ k0
+(enlarging k0 if necessary) is that
+√
+√
+(sk − βk sk )2 ≤ s2k and 2(1 − βk / sk ) − 1 ≥ 0.
+√
+√
+Both hold true if 0 ≤ βk ≤ sk /2 as devised. Similar arguments entail that for 0 ≤ ϵk ≤ βk (2 sk − βk ) ≤ sk
+√
+(such ϵk exists according to assumption 0 ≤ βk ≤ sk /2), we have
+Ak ≥
+Therefore
+
+ϵk
+tk+1 ∥∇f (yk )∥2 .
+2
+
+
+
+ϵk
+f (xk ) − min f − sk t2k+1 ∥∇f (yk )∥2
+H
+2
+
+√
+√
+x
+x
+βk sk tk+1 Mk − βk−1 sk−1 tk Mk−1 , ∇f (yk )
+
+√
+√
+x
+, Mky .
+βk sk tk+1 Mkx − βk−1 sk−1 tk Mk−1
+
+Ek+1 − Ek ≤ sk t2k+1 − tk+1 − t2k
+− sk tk+1
+− sk tk+1
+
+
+
+(18)
+
+Applying Young’s and Jensen’s inequalities to the last two terms and rearragining then yields (9).
+
+2.2
+
+Convergence guarantees
+
+The main results of this section are summarized in the following theorem.
+Theorem
+2.1. Let f satisfy (Hf ) and (xk )k∈N be a sequence generated by Algorithm 1, with α ≥ 3,
+√
+sk
+βk = η 2 , η ∈]0, 1], and sk ∈]0, 1/L] is nonincreasing. Assume that
+X
+X
+sk k∥Mkx ∥ < +∞ and
+sk k∥Mky ∥ < +∞.
+(J0 )
+k∈N
+
+k∈N
+
+Then the following convergence rates hold on objective values and gradients:
+
+
+(i) f (xk ) − minH f = O sk1k2 as k → ∞.
+(ii) We have
+X
+
+sk k 2 ∥∇f (yk )∥2 < +∞.
+
+k∈N
+
+If inf k∈N sk > 0, then
+X
+
+k 2 ∥∇f (xk )∥2 < +∞
+
+and
+
+k∈N
+
+X
+k∈N
+
+Suppose now that α > 3. Then
+8
+
+k 2 ∥∇f (yk )∥2 < +∞.
+
+(iii)
+
+P
+
+k∈N sk k(f (xk ) − minH f ) < +∞.
+
+(iv) If sk ≡ s > 0, then
+(a) supk∈N k ∥xk − xk−1 ∥ < +∞.
+P
+2
+(b)
+k∈N k ∥xk − xk−1 ∥ < +∞.
+(c) (xk )k∈N converges weakly to a minimizer of f .
+Remark 2.2. The choice of a constant step-size is crucial for obtaining the rates on velocity, and hence
+the convergence of the sequence. See Section B.3 for a detailed discussion.
+√
+Proof. We start from (9) in Lemma 2.1, taking ϵk = βk (2 sk − βk2 ) = ηsk (1 − η/4), and ignoring the first
+negative term in the rhs of (9) since t2k+1 − tk+1 ≤ t2k when α ≥ 3 (see Remark 2.1). We get for all k ≥ k0 ,
+η(1 − η/4) 2
+sk tk+1 ∥∇f (yk )∥2
+4
+
+
+
+
+s2k 2
+2
+2
+η 2 2
+η 2 2
+2
+y 2
+x 2
+x
++ tk+1 Mk + sk tk+1
++ η ∥Mk ∥ + sk−1 tk
++ η Mk−1
+. (19)
+2
+4
+1 − η/4
+4
+1 − η/4
+
+Ek+1 − Ek ≤ −
+
+Iterating and dropping the negative term, we get, in view of the definition of Ek and using k0 as defined in
+Lemma 2.1
+k
+
+X
+1
+1
+⟨vi+1 , Mi ⟩
+sk t2k (f (xk ) − min f ) + ∥vk ∥2 ≤ sk0 t2k0 (f (xk0 ) − min f ) + ∥vk0 ∥2 −
+H
+H
+2
+2
+i=k0
+
++
+
+k
+X
+i=k0
+
+η
+s2i 2
+2
+ti+1 ∥Miy ∥ +
+2
+
+2
+
+
+
+2
++η
+1 − η/4
+
+ X
+k
+
+s2i t2i+1 ∥Mix ∥2 . (20)
+
+i=k0 −1
+
+Since tk is of the order of k, the last two series in (20) converge, hence are bounded thanks to assumption (J0 ).
+This implies that there exists a constant C > 0 such that
+∥vk ∥2 ≤ C + 2
+
+k+1
+X
+
+∥vi ∥∥Mi−1 ∥ ≤ C + 2
+
+i=1
+
+k+1
+X
+
+y
+x
+∥vi ∥ ηsi ti ∥Mi−1
+∥ + si ti ∥Mi−1
+∥
+
+
+
+i=1
+
+where we dropped the nonnegative term sk t2k (f (xk ) − minH f ) in (20). In view of assumption (J0 ), the
+Gronwall-Bellman inequality in Lemma A.2 applies which gives
+X
+√
+
+C ′ := sup ∥vk ∥ ≤ C +
+(21)
+ηsk tk ∥Mkx ∥ + sk tk ∥Mky ∥ < +∞.
+k≥k0
+
+k∈N
+
+We then infer, in view of the definition of Ek , that
+1
+st2k (f (xk ) − min f ) + ∥vk ∥2 ≤ C +
+H
+2
+
+∞
+X
+
+⟨vi+1 , Mi ⟩ ≤ C + C
+
+′
+
+i=k
+
++∞
+X
+
+∥Mi ∥ < +∞,
+
+∀k ≥ k0 ,
+
+i=k
+
+k−1
+This gives claim (i) as tk = α−1
+.
+
+Summing (19) from k0 to k gives
+k
+
+η(1 − η/4) X 2
+si ti+1 ∥∇f (yi )∥2 ≤ Ek0 − Ek+1
+4
+i=k0
+
++
+
+k
+X
+s2
+
+η
+2
+i 2
+ti+1 ∥Miy ∥ +
+
+i=k0
+
+2
+
+2
+
+9
+
+
+
+2
++η
+1 − η/4
+
+ X
+k
+i=k0 −1
+
+s2i t2i+1 ∥Mix ∥2 .
+
+The proof of (i) has also shown that Ek is bounded (in fact even converges thanks to Lemma A.3). The
+conclusions of (ii) at yk follow by invoking the summability assumption (J0 ). To prove those at xk , just
+observe from Lipschitz continuity of ∇f and (6) that
+∥∇f (xk+1 )∥2 ≤ 2(1 + Lsk )2 ∥∇f (yk )∥2 + 2L2 s2k Mky
+
+2
+
+.
+
+k
+α−3
+To show (iii), we first observe that t2k − t2k+1 + tk+1 ≥ (α−1)
+2 k since tk+1 = α−1 . Now, returning to (9)
+and discarding the gradient term, we get
+
+
+
+α−3
+Ek+1 − Ek ≤ −
+sk k f (xk ) − min f
+H
+(α − 1)2
+
+
+
+
+2
+sk 2
+η 2 2
+2
+2
+η 2 2
+2
+y 2
+x 2
+x
++ η ∥Mk ∥ + sk−1 tk
++ η Mk−1
+.
++ tk+1 Mk + sk tk+1
+2
+4
+1 − η/4
+4
+1 − η/4
+Arguing as in the proof of (ii), we get the claim.
+Let us now prove the claims of (iv). Applying Lemma A.1 with x = xk and y = yk , rearranging the
+inner product, and using that xk+1 = yk − s∇fk (yk ), we get
+fk (xk+1 ) +
+
+1
+1
+∥xk+1 − xk ∥2 ≤ fk (xk ) + ∥yk − xk ∥2 .
+2s
+2s
+
+(22)
+
+Denote
+f (xk ) = ∇f (xk ) + M x ,
+∇f
+k
+
+f (xk−1 ) = ∇f (xk−1 ) + M x .
+∇f
+k−1
+
+Let us estimate the last term of (22). According to the definition of yk with constant step-size, i.e., sk ≡ s,
+along with the Cauchy-Schwarz inequality, we obtain
+2
+ β √s
+√ 
+f (xk−1 )
+f (xk ) − ∇f
+f (xk−1 ) −
+∥yk − xk ∥ = αk (xk − xk−1 ) − β s ∇f
+∇f
+k
+2
+f (xk ) − ∇f
+f (xk−1 )∥2 + β s ∥∇f
+f (xk−1 )∥2
+≤αk2 ∥xk − xk−1 ∥2 + β 2 s∥∇f
+2
+k
+√
+2
+2βαk s
+f (xk−1 )⟩ + 2β s ⟨∇f
+f (xk ) − ∇f
+f (xk−1 ), ∇f
+f (xk−1 )⟩
+−
+⟨xk − xk−1 , ∇f
+k
+k
+√
+f (xk ) − ∇f
+f (xk−1 )⟩
+− 2βαk s⟨xk − xk−1 , ∇f
+2
+
+2
+
+f (xk ) − ∇f
+f (xk−1 )∥2 + β s ∥∇f
+f (xk−1 )∥2
+≤αk2 ∥xk − xk−1 ∥2 + β 2 s∥∇f
+2
+k
+√
+2
+2βαk s
+f (xk−1 )∥ + 2β s ∥∇f
+f (xk ) − ∇f
+f (xk−1 )∥∥∇f
+f (xk−1 )∥
++
+∥xk − xk−1 ∥∥∇f
+k√
+k
+√
+x
+− 2βαk s⟨xk − xk−1 , ∇f (xk ) − ∇f (xk−1 )⟩ + 2βαk s∥xk − xk−1 ∥∥Mkx − Mk−1
+∥
+2
+
+f (xk−1 )∥2
+f (xk ) − ∇f
+f (xk−1 )∥2 + β s ∥∇f
+≤αk2 ∥xk − xk−1 ∥2 + β 2 s∥∇f
+2
+k
+√
+2
+2βαk s
+f (xk−1 )∥ + 2β s ∥∇f
+f (xk ) − ∇f
+f (xk−1 )∥∥∇f
+f (xk−1 )∥
+∥xk − xk−1 ∥∥∇f
++
+k√
+k
+x
++ 2βαk s∥xk − xk−1 ∥∥Mkx − Mk−1
+∥,
+where we used monotonicity of ∇f . To lighten notation, let gk :=
+
+√
+x ∥ . The last inequality now reads
+ek = s ∥Mkx − Mk−1
+∥yk − xk ∥2 ≤ αk2 ∥xk − xk−1 ∥2 + β 2 gk2 +
+
+
+√  f
+f (xk−1 )∥ and
+s ∥∇f (xk )∥ + ∥∇f
+
+β 2 2 2βαk
+2β 2 2
+g
++
+∥x
+−
+x
+∥g
++
+g + 2βαk ∥xk − xk−1 ∥ek .
+k
+k−1
+k
+k2 k
+k
+k k
+
+10
+
+Plugging this into (22), we obtain
+fk (xk+1 ) +
+
+α2
+1
+β2
+β2 2
+∥xk+1 − xk ∥2 ≤ fk (xk ) + k ∥xk − xk−1 ∥2 + gk2 +
+g
+2s
+2s
+2s
+2sk 2 k
+βαk
+β2
+αk β
++
+∥xk − xk−1 ∥gk + gk2 +
+∥xk − xk−1 ∥ek .
+sk
+sk
+s
+
+Using the definition of fk , we can write:
+f (xk+1 ) + ⟨Mky , xk+1 ⟩ +
+
+1
+1
+1
+1 β 2 gk2
+∥xk+1 − xk ∥2 ≤ f (xk ) + ⟨Mky , xk ⟩ + αk2 ∥xk − xk−1 ∥2 + β 2 gk2 +
+2s
+2s
+2s
+2s k 2
+2
+2
+β gk
+βαk
+αk β
++
+∥xk − xk−1 ∥gk +
++
+∥xk − xk−1 ∥ek .
+k
+ks
+s
+
+Multiplying by s, and using Cauchy-Schwarz inequality we get
+
+
+
+
+1
+1
+1
+2
+s f (xk+1 ) − min f + ∥xk+1 − xk ∥ ≤ s f (xk ) − min f + s∥Mky ∥∥xk+1 − xk ∥ + αk2 ∥xk − xk−1 ∥2 + β 2 gk2
+H
+H
+2
+2
+2
+2
+2
+2
+2
+β gk
+βαk s
+1 β gk
++
+∥xk − xk−1 ∥gk +
++ αk β∥xk − xk−1 ∥ek .
++
+2 k2
+k
+k
+Let θk = s (f (xk ) − minH f ) and dk = 21 ∥xk − xk−1 ∥2 . The last inequality now reads
+
+
+
+
+β 2 gk2
+(k − α)2
+1 2
+βαk
+θk+1 + dk+1 ≤ θk +
+1+
++ ∥xk − xk−1 ∥
+dk +
+gk + βαk ek + s∥Mky ∥∥xk+1 − xk ∥
+k2
+2
+k
+k
+!
+
+
+β 2 gk2
+(k − α)2 + 1
+1 2
+2
+≤ θk +
+dk +
+1+
++ αk + ∥xk − xk−1 ∥βαk ek + s∥Mky ∥∥xk+1 − xk ∥.
+k2
+2
+k
+Multiplying by k 2 and rearranging, we get
+
+k 2 θk+1 + k 2 dk+1 + 2(α − 1)k − α2 dk ≤ (k − 1)2 θk + (k − 1)2 dk + (2k − 1) θk
+β2
+(1 + αk2 )(k + 1)2 gk2 + k∥xk − xk−1 ∥ (kβαk ek )
+2
++ k∥xk+1 − xk ∥(sk∥Mky ∥).
+
++
+
+(23)
+
+Let us denote for short mk := βkαk ek . The term (2(α − 1)k − α2 )dk is non-negative for k ≥ k0 large enough
+since α > 1. We can then discard it from the lhs of (23). Moreover 0 ≤ αk ≤ 1. Thus iterating from k = k0
+to k = K > k0 we get
+K 2 dK+1 ≤ (k0 − 1)2 θk0 + (k0 − 1)2 dk0 + 2
+
+K
+X
+
+kθk + β 2
+
+k=k0
+
++
+
+K
+X
+k=k0
+
+mk k∥xk − xk−1 ∥ + s2
+
+K+1
+X
+
+k=k0
+
+k=k0
+K
+X
+
+kθk + β 2
+
+k=k0
+
++
+
+(k + 1)2 gk2
+
+y
+((k − 1) Mk−1
+)(k − 1)∥xk − xk−1 ∥
+
+= (k0 − 1)2 θk0 + (k0 − 1)2 dk0 + 2
+K
+X
+
+K
+X
+
+K
+X
+
+(k + 1)2 gk2
+
+k=k0
+
+y
+(mk + s2 k Mk−1
+)k∥xk − xk−1 ∥ + (s2 K Mky )K∥xK+1 − xK ∥
+
+k=k0
+
+≤ (k0 − 1)2 θk0 + (k0 − 1)2 dk0 + 2
+
+K
+X
+k=k0
+
++
+
+K
+X
+
+kθk + β 2
+
+K
+X
+
+(k + 1)2 gk2
+
+k=k0
+
+y
+(mk + s2 k Mk−1
+)k∥xk − xk−1 ∥ + s4 K 2 Mky
+
+k=k0
+
+11
+
+2
+
++
+
+K2
+dK+1 .
+2
+
+(24)
+
+From claims (i), (ii) and (iii) proved above as well as assumption (J0 ), we have
+X
+X
+kθk < +∞ and
+k 2 gk2 < +∞.
+k∈N
+
+(25)
+
+k∈N
+
+Thus there exists a constant C > 0 such that
+(K∥xK+1 − xK ∥)2 ≤4C +
+
+K
+X
+
+y
+4(mk + s2 k Mk−1
+) (k∥xk − xk−1 ∥) ,
+
+k=1
+
+Using assumption (J0 ), we can claim that
+X
+y
+(mk + s2 k Mk−1
+) < +∞.
+
+(26)
+
+k∈N
+
+Applying Lemma A.2, we obtain
+sup k∥xk − xk−1 ∥ < +∞.
+k∈N
+
+To see that assertion(iv)b holds, let us return to (23) and this time without discarding the nonnegative
+term 2(α − 1)k − α2 dk . Summing (23) gives
+K
+X
+
+K
+K
+X
+X
+
+2(α − 1)k − α2 dk ≤ (k0 − 1)2 θk0 + (k0 − 1)2 dk0 + 2
+kθk + β 2
+(k + 1)2 gk2
+
+k=k0
+
+k=k0
+
++
+
+K
+X
+
+mk k∥xk − xk−1 ∥ + s2
+
+k=k0
+
+K
+X
+
+k=k0
+
+(k Mky )(k + 1)∥xk+1 − xk ∥.
+
+k=k0
+
+In view of claim (iv)a, there exists a constant C > 0 such that
+(α − 1)
+
+K
+X
+
+2
+
+2
+
+(2k − α − 1) dk ≤ (k0 − 1) θk0 + (k0 − 1) dk0 + 2
+
+k=k0
+
+K
+X
+
+kθk + β
+
+k=k0
+
++C
+
+K
+X
+
+2
+
+K
+X
+
+(k + 1)2 gk2
+
+k=k0
+
+(mk + s2 k Mky ).
+
+k=k0
+
+Passing to the limit as K → +∞, using (25) and (26) gives claim (iv)b.
+The proof for (iv)c is based on Opial’s lemma (Lemma A.8) with S = argminH f . From (i), we have
+√
+f (xk ) → minH f . Moreover, recall that vk := (xk−1 − x⋆ ) + tk (xk − xk−1 + β s∇f (xk−1 )) is bounded, as
+shown in (21). Claim (iv)a also shows that tk (xk − xk−1 ) is bounded and so is tk ∇f (xk−1 ) thanks to (ii)
+(it is even o(1)). We then deduce that (xk )k∈N is also bounded. Thus, for any weak subsequential cluster
+point of xk , say xkj → x̄ as j → ∞, the continuity of f yields f (x̄) = limj→∞ f (xkj ) = minH f , that is,
+x̄ ∈ S. This shows that item (i) of Lemma A.8 holds. It remains to verify item (ii) of this lemma, that is,
+that limk→∞ ∥xk − x⋆ ∥ exists for any x⋆ ∈ S.
+Denote for short the anchor sequence hk = 12 ∥xk − x⋆ ∥2 . The idea of the proof is to establish a discrete
+second-order differential inequality satisfied by the sequence (hk )k∈N . We recall the three-point identity
+1
+1
+1
+∥a − b∥2 + ∥a − c∥2 = ∥b − c∥2 + ⟨a − b, a − c⟩,
+2
+2
+2
+which holds for any a, b, c ∈ H. Applying this identity with b = x⋆ , a = xk+1 , c = xk , we obtain
+1
+hk − hk+1 = ∥xk+1 − xk ∥2 + ⟨xk+1 − x⋆ , xk − xk+1 ⟩.
+2
+
+12
+
+(27)
+
+By the definition of yk , we have:
+√
+
+
+
+
+x
+x
+xk − xk+1 = yk − xk+1 − αk (xk − xk+1 ) + β s (∇f (xk ) + Mk ) − ∇f (xk−1 ) − Mk−1
+√
+
+β s
+x
+.
+∇f (xk−1 ) + Mk−1
++
+k
+Thus
+1
+hk − hk+1 = ∥xk+1 − xk ∥2 + ⟨xk+1 − x⋆ , yk − xk+1 ⟩ − αk ⟨xk+1 − x⋆ , xk − xk+1 ⟩
+2
+√
+√
+β s
+⋆
++ ⟨xk+1 − x , β s (∇f (xk ) − ∇f (xk−1 ))⟩ +
+⟨xk+1 − x⋆ , ∇f (xk−1 )⟩
+k
+√
+
+√
+β s
+⋆
+x
+x
+x
++ ⟨xk+1 − x , β s Mk − Mk−1 ⟩ +
+⟨xk+1 − x⋆ , Mk−1
+⟩.
+k
+Rearranging the equation, we can write
+1
+−⟨xk+1 − x⋆ , yk − xk+1 ⟩ =hk+1 − hk + ∥xk+1 − xk ∥2 − αk ⟨xk+1 − x⋆ , xk − xk+1 ⟩
+2
+√
+√
+β s
+⋆
++ ⟨xk+1 − x , β s (∇f (xk ) − ∇f (xk−1 ))⟩ +
+⟨xk+1 − x⋆ , ∇f (xk−1 )⟩
+k
+√
+
+√
+β s
+x
+x
+x
+⋆
+⟨xk+1 − x⋆ , Mk−1
+⟩.
++ ⟨xk+1 − x , β s Mk − Mk−1 ⟩ +
+k
+
+(28)
+
+Let us rewrite the rhs using the definition of xk+1 from Algorithm 1
+−⟨xk+1 − x⋆ , yk − xk+1 ⟩ = −s⟨xk+1 − x⋆ , ∇f (yk ) + Mky ⟩
+= −s⟨yk − s∇f (yk ) − sMky − x⋆ , ∇f (yk )⟩ − s⟨xk+1 − x⋆ , Mky ⟩
+= −s⟨yk − x⋆ , ∇f (yk )⟩ + s2 ∥∇f (yk )∥2 + s2 ⟨Mky , ∇f (yk )⟩ − s⟨xk+1 − x⋆ , Mky ⟩.
+Since x⋆ ∈ S, −s⟨yk − x⋆ , ∇f (yk )⟩ ≤ 0 due to the monotonicity of ∇f , hence we can write
+−⟨xk+1 − x⋆ , yk − xk+1 ⟩ ≤ s2 ∥∇f (yk )∥2 + s2 ⟨Mky , ∇f (yk )⟩ − s⟨xk+1 − x⋆ , Mky ⟩.
+Therefore, plugging this relation into (28), we get the inequality
+√
+1
+hk+1 − hk + ∥xk+1 − xk ∥2 − αk ⟨xk+1 − x⋆ , xk − xk−1 ⟩ + ⟨xk+1 − x⋆ , β s(∇f (xk ) − ∇f (xk−1 ))⟩
+2
+√
+
+√
+β s
+x
+⟨xk+1 − x⋆ , ∇f (xk−1 )⟩ + ⟨xk+1 − x⋆ , β s Mkx − Mk−1
+⟩
++
+k
+√
+β s
+x
++
+⟨xk+1 − x⋆ , Mk−1
+⟩ − s2 ∥∇f (yk )∥2 − s2 ⟨Mky , ∇f (yk )⟩ + s⟨xk+1 − x⋆ , Mky ⟩ ≤ 0.
+k
+
+(29)
+
+Observe from (27) that
+hk−1 − hk =
+
+1
+2
+⋆
+2 ∥xk − xk−1 ∥ − ⟨xk − x , xk − xk−1 ⟩.
+
+Combining (29) and (30), we get
+
+
+1
+1
+hk+1 − hk − αk (hk − hk−1 ) ≤ − ∥xk+1 − xk ∥2 + αk
+∥xk − xk−1 ∥2 + ⟨xk − xk−1 , xk+1 − xk ⟩
+2
+2
+√
+√
+β s
+⋆
+− β s⟨xk+1 − x , ∇f (xk ) − ∇f (xk−1 )⟩ −
+⟨xk+1 − x⋆ , ∇f (xk−1 )⟩
+k
+√
+√
+β s
+⋆
+x
+x
+x
+− β s⟨xk+1 − x , Mk − Mk−1 ⟩ −
+⟨xk+1 − x⋆ , Mk−1
+⟩
+k
++ s2 ∥∇f (yk )∥2 + s2 ⟨Mky , ∇f (yk )⟩ − s⟨xk+1 − x⋆ , Mky ⟩.
+13
+
+(30)
+
+Let us now group all the terms directly involving the noise terms as
+
+√
+x
+x
++ k −1 Mk−1
+− sMky , xk+1 − x⋆ ⟩ + s2 ⟨Mky , ∇f (yk )⟩|.
+εk := |⟨β s Mkx − Mk−1
+So, the last inequality above now reads
+
+
+1
+1
+2
+2
+hk+1 − hk − αk (hk − hk−1 ) ≤ − ∥xk+1 − xk ∥ + αk
+∥xk − xk−1 ∥ + ⟨xk − xk−1 , xk+1 − xk ⟩
+2
+2
+√
+√
+β s
+⋆
+⟨xk+1 − x⋆ , ∇f (xk−1 )⟩
+− β s⟨xk+1 − x , ∇f (xk ) − ∇f (xk−1 )⟩ −
+k
++ s2 ∥∇f (yk )∥2 + εk .
+
+(31)
+
+Let us rewrite first inner product on the rhs of (31) as
+⟨xk+1 − x⋆ , ∇f (xk ) − ∇f (xk−1 )⟩ = ⟨xk − x⋆ , ∇f (xk )⟩ − ⟨xk−1 − x⋆ , ∇f (xk−1 )⟩
++ ⟨xk+1 − xk , ∇f (xk )⟩ − ⟨xk+1 − xk−1 , ∇f (xk−1 )⟩ .
+Inserting this into (31), we obtain
+
+
+1
+1
+2
+2
+∥xk − xk−1 ∥ + ⟨xk − xk−1 , xk+1 − xk ⟩
+hk+1 − hk − αk (hk − hk−1 ) ≤ − ∥xk+1 − xk ∥ + αk
+2
+2
+√
+√
+− β s ⟨xk − x⋆ , ∇f (xk )⟩ + β s ⟨xk−1 − x⋆ , ∇f (xk−1 )⟩
+√
+√
+− β s⟨xk+1 − xk , ∇f (xk )⟩ + β s⟨xk+1 − xk−1 , ∇f (xk−1 )⟩
+√
+β s
+⟨xk+1 − x⋆ , ∇f (xk−1 )⟩ + s2 ∥∇f (yk )∥2 + εk .
+−
+k
+Rearranging the terms in the expression can yield
+√
+√
+hk+1 − hk − αk (hk − hk−1 ) + β s⟨xk − x⋆ , ∇f (xk )⟩ − β s⟨xk−1 − x⋆ , ∇f (xk−1 )⟩
+
+
+1
+1
+2
+2
+≤ − ∥xk+1 − xk ∥ + αk
+∥xk − xk−1 ∥ + ⟨xk − xk−1 , xk+1 − xk ⟩
+2
+2
+√
+√
+− β s⟨xk+1 − xk , ∇f (xk )⟩ + β s⟨xk+1 − xk−1 , ∇f (xk−1 )⟩
+√
+β s
+−
+⟨xk+1 − x⋆ , ∇f (xk−1 )⟩ + s2 ∥∇f (yk )∥2 + εk .
+k
+
+(32)
+
+(33)
+
+The motivation behind the last rearrangement will be made clear later when we reason that all the terms
+√
+on the rhs are part of a summable sequence. Set θk := hk − hk−1 + β s⟨xk−1 − x⋆ , ∇f (xk−1 )⟩. From (33),
+and using the relation αk = 1 − αk we infer that
+
+
+√
+β s
+1
+1
+⋆
+2
+2
+θk+1 − αk θk ≤ α
+⟨xk−1 − x , ∇f (xk−1 )⟩ − ∥xk+1 − xk ∥ + αk
+∥xk − xk−1 ∥ + ⟨xk − xk−1 , xk+1 − xk ⟩
+k
+2
+2
+√
+√
+− β s⟨xk+1 − xk , ∇f (xk )⟩ + β s⟨xk+1 − xk−1 , ∇f (xk−1 )⟩
+√
+β s
+−
+⟨xk+1 − x⋆ , ∇f (xk−1 )⟩ + s2 ∥∇f (yk )∥2 + εk .
+k
+Applying Young’s inequality to each inner product in the rhs, ignoring the square negative term and rearranging, we get
+(α2 + 1)β 2 C 2 s 3
++ k∥∇f (xk−1 )∥2
+2k 3
+2
+(1 + β 2 s)
++ ∥xk − xk−1 ∥2 +
+∥xk+1 − xk ∥2
+2
+1
+β2s
++ ∥∇f (xk )∥2 +
+∥xk+1 − xk−1 ∥2 + s2 ∥∇f (yk )∥2 + εk .
+2
+2
+
+θk+1 − αk θk ≤
+
+14
+
+(34)
+
+where we have used that αk ≤ 1 and supk∈N ∥xk − x⋆ ∥ ≤ C for some constant C > 0 as proved above.
+Gathering the rhs of (34) in a nonnegative summable single term ek , we can write (34) as
+θk+1 ≤ αk θk + ek .
+Taking the positive part (following same line of reasoning as in [10]), we can write
+[θk+1 ]+ ≤ αk [θk ]+ + ek .
+P
+At this point, we can safely argue that k∈N kek < +∞. In fact,
+P for the terms involving the gradients and
+discrete velocities, this is due to (ii) and (iv)b. We also have k∈N kεk < +∞ due to the boundedness of
+the sequence (xk )k∈N and the assumption (J0 ). We are then in position to invoke Lemma A.5 to deduce
+that
+X
+
+√
+hk − hk−1 + β s⟨xk−1 − x⋆ , ∇f (xk−1 )⟩ + < +∞.
+k∈N
+
+The sequence (∥∇f (xk )∥)k∈N is also summable. To see this we have
+∥∇f (xk )∥ ≤
+
+1
+1
++ k 2 ∥∇f (xk )∥2 .
+2
+2k
+2
+
+P
+The first term is summable and that of the second follows from (ii). We then deduce that k [hk − hk−1 ]+ <
++∞, which implies that the limit of the sequence (hk )k∈N exists. This completes the proof.
+From O(·) to o(·) rates The O(1/k 2 ) convergence rate on values and velocities be improved to the even
+faster asymptotic rate o(1/k 2 ).
+Theorem 2.2. Let f satisfy (Hf ) and (xk )k∈N be a sequence generated by Algorithm 1, with α > 3, a
+constant step-size sk ≡ s > 0, and assume that (J0 ) holds. Then
+
+(i) f (xk ) − minH f = o k12 as k → +∞ and
+
+(ii) ∥xk − xk−1 ∥ = o k1 as k → +∞.
+Proof. Let us start from (23) and recall the notation there. Let us define: Wk := (k − 1)2 dk + (k − 1)2 θk ,
+where we have for k ≥ k0 large enough that
+β2
+(1 + αk2 )(k + 1)2 gk2 + k∥xk − xk−1 ∥mk .
+2
+P
+We have already shown in the proof of Theorem 2.1(iv) that k∈N qk < +∞. It then follows from Lemma A.3
+that Wk converges as k → +∞. Theorem 2.1(iii) and (iv) also ensure that (Wk /k)k∈N is summable. The
+claim then follows from Lemma A.4.
+Wk+1 ≤ Wk + qk ,
+
+3
+
+where
+
+qk = (2k − 1) θk +
+
+Stochastic Errors
+
+Our goal now is to address the case where the errors in the gradient computation become stochastic. Note
+that in the deterministic case of the previous section, we did not exploit any particular structure on the
+noise, necessitating meticulous handling of numerous cross-terms. In this section, we will focus on objectives
+of the form (2) and leverage random sampling to get conditional unbiasedness of gradient estimates, which
+will allow us to get rid of many of these cross-terms involving the noise. This assumption is reasonable
+and widely accepted in the stochastic optimization literature. Of course, the stochastic setting brings other
+challenges that must be addressed properly. We will not only provide convergence rates in expectation,
+which is the dominant approach in the literature, but we will also establish a.s. rates as well as other a.s.
+convergence guarantees.
+We denote by (Ω, F, P) our probability space. We assume that
+∇f (x) = Eζ∼µ [∇F (x, ζ)],
+where
+15
+
+(35)
+
+• F (x, ·) is µ-integrable for each x ∈ H;
+• F (·, ξ) is continuously differentiable and convex for each ξ;
+• ∃l : Ξ → R+ such that
+Eζ∼µ [l(ζ)2 ] < +∞
+
+and
+
+for every ζ ∈ Ξ, ∥∇F (x, ζ) − ∇F (z, ζ)∥ ≤ l(ζ) ∥x − z∥ ,
+
+∀x, z ∈ H. (36)
+
+This assumption implies that f is convex and ∇f is well-defined and L-Lipschitz continuous with
+Z
+L=
+l(ζ)dµ(ζ) ≤ Eζ∼µ [l(ζ)2 ]1/2 < +∞.
+Ξ
+
+In our setting, we consider the setting where the randomness at each iteration is introduced through the
+−
+stochastic gradient estimates Gxk , Gxk and Gyk of ∇f (xk−1 ), ∇f (xk ) and ∇f (yk ) respectively. We denote
+−
+the corresponding events as ωkx , ωkx and ωky :
+• Event ωkx corresponds to sampling (ζix )i∈[Nkx ] ∼iid µ, and taking
+Nx
+
+k
+1 X
+x
+Gk = x
+∇F (xk , ζix ).
+Nk
+
+i=1
+
+−
+
+−
+
+• Similarly, event ωkx corresponds to sampling (ζix )i∈[N x− ] ∼iid µ, and computing
+k
+
+x−
+
+x−
+
+Gk
+
+Nk
+1 X
+−
+= x−
+∇F (xk−1 , ζix ).
+Nk i=1
+
+• Event ωky corresponds to sampling (ζiy )i∈[Nk ] ∼iid µ, and taking
+Ny
+
+k
+1 X
+∇F (yk , ζiy ).
+Gyk = y
+Nk
+
+i=1
+
+−
+
+−
+
+−
+
+We will use the shorthand notation for the events ωkx ,x = (ωkx , ωkx ) and ωk = (ωkx ,x , ωky ). We also define
+the stochastic noise components as
+−
+
+−
+
+Mkx = Gxk − ∇f (xk ),
+
+Mkx = Gxk − ∇f (xk−1 ),
+
+Mky = Gyk − ∇f (yk ).
+
+(37)
+
+The filtration F := (Fk )k∈N is a sequence increasing sub-σ-algebras, where Fk = σ(xi , ωi−1 | i ≤ k).
+Clearly, Fk is the algorithm history that includes all past iterates x0 , x1 , . . . , xk and all sampling events up
+to iteration k − 1.
+One can see that
+−
+E[Mkx | Fk ] = 0
+and
+E[Mkx | Fk ] = 0.
+−
+
+However, this is not the case for Mky . Indeed, yk depends on the event ωkx ,x , and thus is a random variable
+−
+conditioned on Fk , and so is ∇f (yk ). Since Mky then ultimately depends on Mkx and Mkx , conditionally on
+Fk , we have
+Ny
+
+E[Gyk | Fk ] =
+
+k
+−
+1 X
+E x− ,x [Eζ [∇F (yk , ζ) | Fk , ωkx ,x ] | Fk ] = E[∇f (yk ) | Fk ].
+y
+ω
+Nk
+k
+
+i=1
+
+In turn
+E[Mky | Fk ] = E[Gyk | Fk ] − E[∇f (yk ) | Fk ] = 0.
+16
+
+(38)
+
+3.1
+
+Stochastic IGAHD
+
+Generically, the stochastic inertial gradient algorithm we study, coined (S-IGAHD), is presented as Algorithm 2.
+Algorithm 2 Stochastic Inertial Gradient Algorithm with Hessian Driven Damping (S-IGAHD)
+Input: Initial point x0 ∈ H, step-sizes sk ∈]0, 1/L], parameters (α, βk ) satisfying α ≥ 3, 0 < βk <
+−
+sizes of the minibatches (Nkx )k∈N , (Nkx )k∈N and (Nky )k∈N ;
+1: for k = 1, 2, . . . do
+2:
+Set αk = 1 − αk .
+−
+3:
+Draw independent samples (ζix )i∈[Nkx ] ∼iid µ, (ζix )i∈[N x− ] ∼iid µ.
+k
+4:
+Compute gradient estimates
+x
+
+Nk
+1 X
+x
+Gk = x
+∇F (xk , ζix )
+Nk
+
+−
+
+Gxk =
+
+i=1
+
+5:
+
+sk
+2 , and
+
+−
+
+1
+−
+∇F (xk−1 , ζix )
+−
+x
+Nk i=1
+X
+
+(39)
+
+Update,
+yk = xk + αk (xk − xk−1 ) − βk
+
+6:
+
+Nkx
+
+√
+
+√
+
+√
+sk Gxk + βk sk−1
+
+
+
+1
+1−
+k
+
+
+
+Gxk
+
+−
+
+(40)
+
+Draw another independent sample (ζky )i∈[N y ] ∼iid µ and compute
+k
+
+Ny
+
+Gyk =
+
+k
+1 X
+∇F (yk , ζiy ).
+y
+Nk
+
+(41)
+
+i=1
+
+7:
+
+Update,
+xk+1 = yk − sk Gyk .
+
+(42)
+
+8: end for
+
+We will use the following shorthand notation for the quantities:
+−
+
+σx− ,k = E[∥Mkx ∥2 | Fk ]1/2 ,
+
+σx,k = E[∥Mkx ∥2 | Fk ]1/2 ,
+
+σy,k = E[∥Mky ∥2 | Fk ]1/2 .
+
+(43)
+
+−
+
+2 are conditional variances of Gx and Gx respectively, it is
+We insist on the fact that while σx2− ,k and σx,k
+k
+k
+2
+not the case for σy,k as it contains a bias term as well.
+Moreover, by independent sampling we have the following
+
+1 
+1
+2
+σx,k
+= x Eζ [∥∇F (xk , ζ)∥2 | Fk ] − ∥∇f (xk )∥2 ≤ x Eζ [∥∇F (xk , ζ)∥2 | Fk ] and
+(44)
+Nk
+Nk
+1
+(45)
+σx2− ,k ≤ x− Eζ [∥∇F (xk−1 , ζ)∥2 | Fk ].
+Nk
+
+On the other hand,
+2
+
+2
+σy,k
+= E[ Gyk − ∇f (yk ) | Fk ]
+
+
+ 
+h
+i 2
+−
+−
+= E x− ,x E Gyk − E Gyk | Fk , ωkx ,x
+| Fk , ωkx ,x | Fk
+ωk
+h
+h
+i
+i
+−
+= E x− ,x Var Gyk | Fk , ωkx ,x | Fk
+ωk
+h
+h
+i
+i
+−
+1
+= y E x− ,x Varζ ∇F (yk , ζ) | Fk , ωkx ,x | Fk
+Nk ωk
+1
+≤ y E[∥∇F (yk , ζ)∥2 | Fk ].
+Nk
+
+We will make use of the following spaces of random sequences.
+17
+
+(46)
+
+Definition 3.1. We denote by ℓ+ (F ) the set of sequences of [0, +∞[-valued random variables (ak )k∈N such
+that, for each k ∈ N, ak is Fk -measurable. For p ∈ ]0, +∞[, we define the set of p-summable random variables
+as:
+(
+)
+X p
+p
+ℓ+ (F ) := (ak )k∈N ∈ ℓ+ (F )
+ak < +∞ (P-a.s.) .
+k∈N
+
+The set of non-negative p-summable deterministic sequences is denoted by ℓp+ .
+
+3.2
+
+Convergence guarantees
+
+We start by making a slight change in notation to our Lyapunov function
+Vk := sk t2k (f (xk ) − min f ) +
+H
+
+1
+dist(zk , S)2 ,
+2
+
+where
+
+
+√
+zk = xk−1 + tk xk − xk−1 + βk−1 sk−1 ∇f (xk−1 ) ,
+(47)
+
+where dist(zk , S) is the distance of point zk from the set of minimizers S. Moreover, we let
+ √
+
+−
+√
+Mk := βk sk tk+1 Mkx − βk−1 sk−1 tk Mkx + sk tk+1 Mky .
+
+(K1 )
+
+Also, for convenience, we evaluate the following expression to be used later
+−
+
+2
+E[∥Mk ∥2 | Fk ] = βk2 sk t2k+1 E[∥Mkx ∥2 | Fk ] + βk−1
+sk−1 t2k E[∥Mkx ∥2 | Fk ] + s2k t2k+1 E[∥Mky ∥2 | Fk ]
+√ √
+−
+3/2
++ 2βk sk t2k+1 E[⟨Mkx , Mky ⟩ | Fk ] − 2βk βk−1 sk sk−1 tk tk+1 E[⟨Mkx , Mkx ⟩ | Fk ]
+√
+− 2βk−1 sk sk−1 tk tk+1 E[⟨Mkx− , Mky ⟩ | Fk ].
+−
+
+The inner product E[⟨Mkx , Mkx ⟩ | Fk ] = 0 by independence. Consider the term E[⟨Mkx , Mky ⟩ | Fk ]. We have
+E[⟨Mkx , Mky ⟩ | Fk ] = E[⟨Gyk − ∇f (yk ), Mkx ⟩ | Fk ]
+−
+
+= E x− ,x [E[⟨Gyk − ∇f (yk ), Mkx ⟩ | Fk , ωkx ,x ] | Fk ]
+ωk
+
+x− ,x
+
+= E x− ,x [⟨Eζ [Gyk − ∇f (yk ) | Fk , ωk
+ωk
+
+(48)
+
+], Mkx ⟩ | Fk ] = 0.
+
+−
+
+Similarly, we have E[⟨Mkx , Mky ⟩ | Fk ] = 0. Combining this, we rewrite
+−
+
+2
+s2k−1 t2k E[∥Mkx ∥2 | Fk ] + s2k t2k+1 E[∥Mky ∥2 | Fk ].
+E[∥Mk ∥2 | Fk ] = βk2 s2k t2k+1 E[∥Mkx ∥2 | Fk ] + βk−1
+
+(49)
+
+We are now ready to establish the convergence properties of Algorithm 2.
+Theorem 3.1. Let f be as given (35) under the required assumptions on F . Assume that S := argminH f ̸=
+∅. Let (xk )k∈N be the sequence
+generated by Algorithm 2 with α ≥ 3, where sk ∈]0, 1/L] is a nonincreasing
+√
+sk
+sequence and 0 < βk < 2 , and the stochastic gradient estimates are such that:
+(sk kσx,k )k∈N ∈ ℓ2+ (F ),
+
+(sk kσx− ,k )k∈N ∈ ℓ2+ (F ),
+
+(sk kσy,k )k∈N ∈ ℓ2+ (F ).
+
+(i) We have the following convergence rates on the objective values:
+
+
+1
+f (xk ) − min f = O
+as k → ∞
+H
+sk k 2
+and
+
+
+
+
+E f (xk ) − min f
+H
+
+(K2 )
+
+(P-a.s.),
+
+(50)
+
+P
+(α−1)2
+dist(x0 , S)2 + ki=1 i2 ei
+2
+≤
+sk (k − 1)2
+
+(51)
+
+where
+2
+2
+2
+ek := 4βk2 sk σx,k
++ βk−1
+sk−1 σx2− ,k + 4s2k σy,k
+
+18
+
+(52)
+
+(ii) The gradient sequence obeys the summability properties:
+X
+X
+X
+sk k 2 E[∥∇f (yk )∥2 | Fk ] < +∞ (P-a.s.),
+sk k 2 E[∥∇f (yk )∥2 ] < +∞ and
+sk k 2 E[∥∇f (xk )∥2 ] < +∞.
+k∈N
+
+k∈N
+
+k∈N
+
+(53)
+Thus,
+2
+
+∥∇f (yk )∥ = o
+
+
+
+1
+sk k 2
+
+
+(P-a.s.)
+
+and
+
+2
+
+∥∇f (xk )∥ = o
+
+
+
+1
+sk k 2
+
+
+(P-a.s.).
+
+(54)
+
+(iii) If, moreover, α > 3, then
+X
+k∈N
+
+
+
+sk k f (xk ) − min f < +∞
+H
+
+(P-a.s.).
+
+(55)
+
+√
+
+(iv) Suppose also that α > 3, sk ≡ s ∈]0, 1/L], βk ≡ β ∈]0, 2s [, and (K2 ) is replaced by
+
+
+
+
+
+
+2
+2
+∈ ℓ1+ ,
+kE[ Mky ]1/2
+∈ ℓ1+ ,
+kE[ Mkx− ]1/2
+kE[∥Mkx ∥2 ]1/2
+k∈N
+
+k∈N
+
+k∈N
+
+∈ ℓ1+ .
+
+(K2+ )
+
+Then
+(a) supk∈N kE[∥xk − xk−1 ∥] < +∞.
+P
+2
+2
+(b)
+k∈N kE[∥xk − xk−1 ∥ ] < +∞ and thus k ∥xk − xk−1 ∥ → 0 (P-a.s.).
+
+
+(c) E[f (xk ) − minH f ] = o k12 and E[∥xk − xk−1 ∥] = o k1 as k → +∞.
+Before proving the result, we present a few remarks interpreting the main insight and conclusions of the
+theorem, which can be informative for choosing the appropriate algorithm parameters to the setting and
+convergence desiderata of interest.
+Remark 3.1. Unlike the deterministic case, we have modified the Lyapunov function to make it independent
+of the choice of the minimizer x⋆ ∈ S. The reason behind this is to make the almost sure claims independent
+of that choice, as otherwise, the set of events of probability one on which these claims hold would depend
+on x⋆ , which may not be unique in the general case. This is an important point to keep in mind in the
+stochastic setting.
+Remark 3.2 (Rates and variance summability). When the gradients are bounded (P-a.s.)(e.g., logistic loss,
+or if the sequences are a priori bounded (P-a.s.)), then for (K2 ) to hold, it follows from (44), (45) and (46)
+P
+−
+s2k k2
+that it is sufficient to assume that k∈N N
+< +∞, where Nk = min(Nkx , Nkx , Nky ). One can then choose
+k
+a sufficiently fast increasing minibatch size and/or a step-size sequence that decreases fast enough. For
+instance, one needs Nk to grow at least as k 3−ϵ if sk = s0 /(k + 1)ϵ for ϵ ∈]0, 1/2] and s0 > 0. For ϵ small but
+bounded away from zero, this would give a convergence rate O(1/k 2−ϵ ) on the objective values in expectation.
+For a smaller minibatch size growing only as k 2−δ , δ ∈ [0, 1/2], one has to take sk = s0 /(k + 1)(1+ϵ)/2 for
+ϵ ∈]δ, 1/2]. This comes at the price of the slower convergence rate O(1/k (3−ϵ)/2 ).
+If the minibatch sizes and/or step-sizes do not increase/decrease fast enough, then (51) tells us that the
+objective values converge in expectation to a noise-dominated region around the optimal value, and the size
+of this region depends on the second moment of the errors. If the error is constant, i.e., the minibatch size
+√
+is fixed to say N , βk is set to say sk /8, and the gradients are bounded so that the variances are O(1/N )
+(see (44), (45) and (46)), then one has
+!
+Pk−1
+
+
+
+
+2 2
+1
+i=0 (i + 1) si
+E f (xk ) − min f ≤ O
++O
+.
+H
+sk (k − 1)2
+N sk (k − 1)2
+For sk = s0 /(k + 1), one has
+
+
+
+
+1
+1
+E f (xk ) − min f ≤ O
++
+.
+H
+k N
+To solve the problem to accuracy ϵ > 0, one can run the algorithm with N ≳ ϵ−1 for k ≳ ϵ−1 iterations.
+19
+
+Remark 3.3 (Convergence of iterates). Unlike the deterministic case, we do not have a proof of almost
+sure weak convergence of iterates (xk )k∈N in the general stochastic setting. The deep reason is that yk is
+a random variable even conditioned on the past Fk . Consequently, we do not have a sufficient control on
+the summability of the gradients neither at yk nor at xk in the almost sure sense, but only in (conditional)
+expectation. This summability control in almost sure sense is instrumental in order to invoke Opial’s lemma.
+In the deterministic setting, such a control allowed to prove rates and summability claims on the velocity
+sequence (∥xk − xk−1 ∥)k∈N whence we deduce the boundedness of the iterates (xk )k∈N and were able to invoke
+Opial’s lemma. While we have control on the velocity sequence in expectation, transferring these arguments
+in the almost sure sens is far from straightforward. Consequently, the weak convergence of the iterates of
+the stochastic Algorithm 2 remains an open question. Nevertheless, under the additional assumption that
+the iterates are almost surely bounded, one can show almost weak convergence of the iterates. This will be
+the subject of Section 3.3.
+Proof. Denote
+vk = zk − x⋆ ,
+where x⋆ is the closest element in S to zk . We first start from (18) and using the definition of Ek with a
+−
+x
+slight change of notation using Mkx instead of Mk−1
+as this noise component in the stochastic setting is
+not carried over from past iterate but is due to sampling at the current time. We get
+1
+1
+sk+1 t2k+1 (f (xk+1 ) − min f ) − sk t2k (f (xk ) − min f ) + ∥vk+1 ∥2 − ∥vk ∥2 + ⟨vk+1 , Mk ⟩ ≤
+H
+H
+2
+2
+
+
+ϵ
+k
+sk t2k+1 − tk+1 − t2k f (xk ) − min f − sk t2k+1 ∥∇f (yk )∥2
+H
+2
+D √
+
+E
+−
+√
+− sk tk+1 βk sk tk+1 Mkx − βk−1 sk−1 tk Mkx , ∇f (yk )
+D √
+E
+
+−
+√
+− sk tk+1 βk sk tk+1 Mkx − βk−1 sk−1 tk Mkx , Mky .
+Now, using the fact
+dist(zk+1 , S) ≤ ∥vk+1 ∥
+
+and
+
+dist(zk , S) = ∥vk ∥
+
+and the definition of Vk , we obtain
+
+
+
+
+ϵk 2
+sk tk+1 ∥∇f (yk )∥2
+H
+2
+D √
+
+E
+−
+√
+− sk tk+1 βk sk tk+1 Mkx − βk−1 sk−1 tk Mkx , ∇f (yk )
+D √
+
+E
+−
+√
+− sk tk+1 βk sk tk+1 Mkx − βk−1 sk−1 tk Mkx , Mky .
+
+Vk+1 − Vk + ⟨vk+1 , Mk ⟩ ≤ sk t2k+1 − tk+1 − t2k
+
+
+
+f (xk ) − min f
+
+−
+
+Replacing vk+1 by vk − sk tk+1 ∇f (yk ) − Mk from (15), and using the definition of Mk on the rhs, we get
+
+
+
+2
+2
+2
+Vk+1 − Vk + ⟨vk , Mk ⟩ − sk tk+1 ⟨∇f (yk ), Mk ⟩ − ∥Mk ∥ ≤ sk tk+1 − tk+1 − tk f (xk ) − min f
+H
+
+ϵk
+− sk t2k+1 ∥∇f (yk )∥2
+2
+− sk tk+1 Mk − sk tk+1 Mky , ∇f (yk )
+
+D √
+E
+−
+√
+− sk tk+1 βk sk tk+1 Mkx − βk−1 sk−1 tk Mkx , Mky .
+Using the definition of Mk from (K1 ) and simplifying, we get
+
+
+
+ϵk
+2
+2
+Vk+1 − Vk ≤ sk tk+1 − tk+1 − tk f (xk ) − min f − sk t2k+1 ∥∇f (yk )∥2
+H
+2
+√
+−
+√
+y
+x
+2 2
++ sk tk+1 Mk , ∇f (yk ) − ⟨βk sk tk+1 Mk , sk tk+1 Mky ⟩ + ⟨βk−1 sk−1 tk Mkx , sk tk+1 Mky ⟩
+√
+−
+√
++ ∥βk sk tk+1 Mkx − βk−1 sk−1 tk Mkx + sk tk+1 Mky ∥2 − ⟨vk , Mk ⟩
+20
+
+Taking expectation conditionally on Fk gives
+E[Vk+1 | Fk ] ≤ Vk + sk t2k+1 − tk+1 − t2k
+
+
+
+
+
+ϵ
+f (xk ) − min f − sk t2k+1 E[∥∇f (yk )∥2 | Fk ]
+H
+2
+3/2
+
++ sk t2k+1 E[⟨Mky , ∇f (yk )⟩ | Fk ] − βk sk t2k+1 E[⟨Mkx , Mky ⟩ | Fk ]
+−
+√
++ βk βk−1 sk sk−1 tk+1 tk E[⟨Mkx , Mky ⟩ | Fk ]
+
+(56)
+
++ E[∥Mk ∥2 | Fk ] − E[⟨vk , Mk ⟩ | Fk ].
+−
+
+Using (48), we can write E[⟨Mkx , Mky ⟩ | Fk ] = 0 and E[⟨Mkx , Mky ⟩ | Fk ] = 0. Moreover, using the
+expression for E[∥Mk ∥2 | Fk ] from (49), we can write
+
+
+
+ϵ
+2
+2
+E[Vk+1 | Fk ] ≤ Vk + sk tk+1 − tk+1 − tk f (xk ) − min f − sk t2k+1 E[∥∇f (yk )∥2 | Fk ]
+H
+2
+−
+
+2
++ sk t2k+1 E[⟨Mky , ∇f (yk )⟩ | Fk ] + βk2 s2k t2k+1 E[∥Mkx ∥2 | Fk ] + βk−1
+s2k−1 t2k E[∥Mkx ∥2 | Fk ]
+
++ s2k t2k+1 E[∥Mky ∥2 | Fk ].
+−
+
+In the above inequality, we expanded the term ∥Mk ∥2 and used the fact that E[⟨Mkx , Mkx ⟩ | Fk ] = 0, and
+that E[⟨vk , Mk ⟩ | Fk ] = 0 since, conditionally on Fk , vk is deterministic and Mk is zero-mean.
+We then have that
+E[ Mky , ∇f (yk ) | Fk ] = E[ Gyk , ∇f (yk ) | Fk ] − E[∥∇f (yk )∥2 | Fk ]
+i
+i
+h h
+−
+= E x− ,x E Gyk , ∇f (yk ) | Fk , ωkx ,x | Fk − E[∥∇f (yk )∥2 | Fk ]
+ωk
+i
+i
+E
+hD h
+−
+= E x− ,x Eζ Gyk | Fk , ωkx ,x , ∇f (yk ) | Fk − E[∥∇f (yk )∥2 | Fk ]
+ωk
+
+= E[∥∇f (yk )∥2 | Fk ] − E[∥∇f (yk )∥2 | Fk ] = 0.
+Observing that the assumption (7) implies tk+1 ≤ 2tk , and using (K2 ), and applying the definition of ek
+(52), we arrive at
+
+
+
+ϵk
+2
+2
+E[Vk+1 | Fk ] ≤ Vk + sk tk+1 − tk+1 − tk f (xk ) − min f − sk t2k+1 E[∥∇f (yk )∥2 | Fk ] + t2k+1 ek . (57)
+H
+2
+Using (7), the second term of rhs in (57) is nonpositive and can then be dropped which entails
+E[Vk+1 | Fk ] ≤ Vk −
+
+ϵk 2
+sk tk+1 E[∥∇f (yk )∥2 | Fk ] + t2k+1 ek .
+2
+
+Now thanks to the second part of (K2 ) and the fact that Vk is bounded from below, we are in position
+to apply Lemma A.6 to say that Vk converges (P-a.s.), and in particular it is bounded, i.e., there exists a
+[0, ∞[-valued random variable ν such that supk∈N Vk ≤ ν < +∞ (P-a.s.). Therefore, for all k ∈ N
+s2k t2k (f (xk ) − min f ) ≤ Vk ≤ ν < +∞
+
+(P-a.s.),
+
+(58)
+
+which shows (50). Lemma A.6 also subsequently shows that
+X
+sk t2k+1 E[∥∇f (yk )∥2 | Fk ] < +∞
+
+(P-a.s.).
+
+(59)
+
+k∈N
+
+which is the first part of (53). Now going back to (57), taking the total expectation and summing, we get
+X
+X
+sk t2k E[∥∇f (yk )∥2 ] ≤
+sk t2k+1 E[∥∇f (yk )∥2 ] < +∞,
+(60)
+k∈N
+
+k∈N
+
+and
+s2k t2k E
+
+
+
+
+f (xk ) − min f ≤ E [Vk ] ≤ V0 +
+H
+
+k
+X
+
+k
+
+t2i+1 ei ≤ s0 t20 (f (x0 ) − min f ) +
+H
+
+i=0
+
+21
+
+X
+1
+dist(x0 , S)2 +
+t2i+1 ei ,
+2
+i=0
+
+where we used the fact that sk is non-increasing and x0 = x−1 , s−1 = 0 and α0 = 0. This shows (51) and
+the second part of (53). For the third summability claim of (53), we start using Lipschitz continuity of ∇f
+and (42) to see that
+2
+∥∇f (xk+1 )∥2 ≤ 2(1 + Lsk )2 ∥∇f (yk )∥2 + 2L2 s2k Mky .
+Taking expectation on both sides and multiplying by sk t2k+1 , we get
+
+
+sk t2k+1 E[∥∇f (xk+1 )∥2 ] ≤ 2(1 + Lsk )2 sk t2k+1 E[∥∇f (yk )∥2 ] + 2L2 s0 s2k t2k+1 E ∥Mky ∥2 .
+
+(61)
+
+The first term on the right hand side is summable (see (60)). The second one is also summable using the
+tower property of conditional expectation, and Fubini-Tonelli’s Theorem together with (K2 ). Since sk is
+nonincrasing, we get the claim.
+In turn, (54) follows from (53) and Lemma A.7.
+To prove (55), we start from (57) and use that when α > 3, then t2k+1 − t2k ≤ mtk+1 with m ∈]0, 1[. Thus
+dropping the negative term − ϵ2k sk t2k+1 E[∥∇f (yk )∥2 | Fk ], we have
+
+
+E [Vk+1 | Fk ] ≤ Vk − sk (1 − m)tk+1 f (xk ) − min f + t2k+1 ek .
+(62)
+H
+
+We can again invoke Lemma A.6 to get the desired claim.
+We now turn to proving the claims of (iv). We embark from (24) that we write in the stochastic setting
+as
+K
+
+K
+
+K
+
+k=k0
+
+k=k0
+
+k=k0
+
+X
+X
+X
+K2
+2
+dK+1 ≤ (k0 − 1)2 θk0 + (k0 − 1)2 dk0 + 2
+kθk + β 2
+(k + 1)2 gk2 +
+mk k∥xk − xk−1 ∥ + s4 K 2 Mky ,
+2
+
+
+
+√ 
+√
+−
+−
+y
+where mk := sβαk k ∥Mkx ∥ + ∥Mkx ∥ + s2 k∥Mk−1
+∥, gk := s ∥Gxk ∥ + ∥Gxk ∥ . Taking the full expectation on both sides and using Hölder’s inequality, we have
+K
+
+K
+
+k=k0
+
+k=k0
+
+X
+X
+K2
+E[dK+1 ] ≤ (k0 − 1)2 θk0 + (k0 − 1)2 dk0 + 2
+kE[θk ] + β 2
+(k + 1)2 E[gk2 ]
+2
++
+
+K
+X
+
+2
+
+E[m2k ]1/2 kE[∥xk − xk−1 ∥2 ]1/2 + s4 K 2 E[ Mky
+
+].
+
+k=k0
+
+Taking the full expectation in (62) we have
+−
+
+E[Vk+1 ] ≤ E[Vk ] − s(1 − m)tk+1 E[θk ] + t2k+1 (4β 2 sE[∥Mkx ∥2 ] + β 2 sE[∥Mkx ∥2 ] + 4s2 E[∥Mky ∥2 ]).
+We have
+K
+X
+k=0
+
+t2k+1 E[∥Mkx ∥2 ] ≤
+
+K
+X
+
+(63)
+
+!2
+tk+1 E[∥Mkx ∥2 ]1/2
+
+,
+
+k=0
+
+and thus the last term in the rhs of (63) is summable thanks to (K2+ ). It then follows that (kE[θk ])k∈N ∈ ℓ1+ .
+We also have
+
+
+−
+gk2 ≤ 4 ∥∇f (xk )∥2 + ∥∇f (xk−1 )∥2 + ∥∇f (xk )∥2 + ∥Mkx ∥2 + ∥Mkx ∥2 .
+Arguing as above for the error terms and using (53), we infer that (k 2 E[gk2 ])k∈N ∈ ℓ1+ . Therefore, there exists
+a constant C1 > 0 such that
+K
+X
+
+(KE[∥xK+1 − xK ∥2 ]1/2 )2 ≤ 4C1 + 4
+
+E[m2k ]1/2 kE[∥xk − xk−1 ∥2 ]1/2 .
+
+k=k0
+
+We have
+
+
+
+−
+E[m2k ]1/2 ≤ C2 kE[∥Mkx ∥2 ]1/2 + kE[∥Mkx ∥2 ]1/2 + kE[∥Mky ∥2 ]1/2 ,
+22
+
+for a constant C2 > 0, and thus (E[m2k ]1/2 )k∈N ∈ ℓ1+ thanks to (K2+ ). We are then in position to invoke
+Lemma A.2 and Jensen’s inequality to get (iv)a. Let C3 < +∞ the uniform bound in (iv)a.
+We now argue similarly to the proof of Theorem 2.1(iv)b. Let Wk := (k − 1)2 E[dk ] + (k − 1)2 E[θk ].
+Starting from (23), taking the full expectation, we have
+
+Wk+1 + 2(α − 1)k − α2 E[dk ] ≤ Wk + qk ,
+2
+
+where qk = 2kE[θk ] + β 2 (k + 1)2 E[gk ]2 + C3 E[m2k ]1/2 + C3 s2 kE[ Mky ]1/2P
+. For k ≥ k0 large enough, the
+second term on the lhs is nonnegative. We have already shown above that k∈N qk < +∞ thanks to (K2+ ).
+Applying Lemma A.3 shows that (iv)b holds and Wk converges as k → +∞. We have already shown that
+(kE[θk ])k∈N ∈ ℓ1+ . This together with claim (iv)b ensure that (Wk /k)k∈N is summable. Upon invoking
+Lemma A.4, we get that Wk → 0 when (iv)c follows immediately.
+
+3.3
+
+Convergence of the iterates
+
+To prove convergence of iterates, we will rely on the law of the iterated logarithm (LIL) for iid variables.
+Recall the Lipschitz continuity modulus function l : Ξ → R+ from (36). We will also make the following
+assumption
+E[∥∇F (0, ζ)∥2 ] < ∞.
+(64)
+Observe that by standard embedding of Lp (H, µ) spaces, the first part of this assumption implies that l is
+also integrable wrt µ as we required in the beginning.
+We start by showing the following lemma.
+Lemma 3.1. Assume (36) and (64) hold. Let ζ1 , ζ2 , . . . be iid from µ. For any fixed x ∈ Rn , the following
+holds
+PN
+i=1 (∇F (x, ζi ) − ∇f (x))
+p
+lim sup
+≤ E[∥∇F (0, ζ)∥2 ]1/2 + ∥x∥ E[l(ζ)2 ]1/2 < +∞ almost surely.
+2N
+log(log(N
+))
+N →+∞
+Proof. Let v be a vector on the unit sphere of H. Define Zi := ⟨v, ∇F (x, ζi )⟩ and z := ⟨v, ∇f (x)⟩. It follows
+by assumption on the ζi ’s that the Zi ’s are also iid. Moreover, E[Zi ] = z and the variance is
+σZ2 := Var[Z1 ] = E[⟨v, ∇F (x, ζ1 ) − ∇f (x)⟩2 ] ≤ E[∥∇F (x, ζ1 )∥2 ].
+Invoking Minkowski’s inequality and l(ζ)-Lipschitz continuity of ∇F (·, ζ), we get
+σZ ≤ E[∥∇F (0, ζ1 )∥2 ]1/2 + ∥x∥ E[l(ζ1 )2 ]1/2 .
+We now apply the LIL (in its Khintchine form) to the random variables Zi , see e.g., [20], to get that
+PN
+⟨v, ∇F (x, ζi ) − ∇f (x)⟩
+lim sup i=1 p
+= σZ almost surely.
+2N log(log(N ))
+N →+∞
+Taking the supremum over v on the unit sphere and the upper bound on σZ above, we get the claim.
+Our assumption (64) is mild and holds many situations of interest. These include the two examples
+considered in Section 4 as we now show (we recall the notations from there).
+Example 3.1 (Logistic loss). In this case, f has the form (69) and thus, ζ = (y, ϕ), H = Rn and
+F (x, ζ) = y log(1 + e−⟨x,ϕ⟩ ) + (1 − y) log(1 + e⟨x,ϕ⟩ ).
+It is immediate to see that
+
+−y + (1 − y)e⟨x,ϕ⟩
+ϕ.
+1 + e⟨x,ϕ⟩
+Since y takes values in {0, 1}, we get that ∀x ∈ Rn ,
+∇F (x, ζ) =
+
+E[∥∇F (x, ζ)∥2 ] ≤ E[∥ϕ∥2 ].
+23
+
+Clearly, from the proof of Lemma 3.1, we actually have in this case that σZ2 ≤ E[∥ϕ∥2 ]. Thus, if E[∥ϕ∥2 ] <
++∞, then the conclusion of the lemma can be improved to
+PN
+lim sup
+N →+∞
+
+i=1 (∇F (x, ζi ) − ∇f (x))
+
+≤ E[∥ϕ∥2 ]1/2 < +∞
+
+p
+2N log(log(N ))
+
+almost surely,
+
+independently of x and l.
+Example 3.2 (Quadratic loss). Here we consider H = Rn and ζ = (y, ϕ) with
+F (x, ζ) =
+
+1
+∥y − ⟨x, ϕ⟩∥2 ,
+2
+
+where y takes values in R. It is easy to see that
+∇F (x, ζ) = ϕϕ⊤ x − ϕy.
+Clearly ∇F (0, ζ) = −ϕy and l(ζ) = ∥ϕ∥2 . Therefore, for assumption (64) to hold, it is sufficient that
+E[∥ϕ∥4 ] < +∞
+
+and
+
+E[∥y∥2 ] < +∞.
+
+Theorem 3.2. Assume that H is a separable real Hilbert space. Let f be as given (35) under the required
+assumptions on F and l and such that (64) also holds. Assume
+that S := argminH f ̸= ∅. Let (xk )k∈N be
+√
+sk
+the sequence generated by Algorithm 2 with α ≥ 3, βk = η 2 , η ∈]0, 1], and sk ∈]0, 1/L] is nonincreasing.
+Let Nk = min(Nkx , Nkx− , Nky ) and assume that
+s
+X
+log(log(Nk ))
+sk k
+< +∞.
+Nk
+k∈N
+
+Suppose that (xk )k∈N is almost surely bounded. Then the following holds:
+
+
+(i) f (xk ) − minH f = O sk1k2 as k → ∞ (P-a.s.).
+(ii) We have
+X
+
+sk k 2 ∥∇f (yk )∥2 < +∞
+
+(P-a.s.).
+
+k∈N
+
+If inf k∈N sk > 0, then
+X
+k 2 ∥∇f (xk )∥2 < +∞
+
+and
+
+k∈N
+
+X
+
+k 2 ∥∇f (yk )∥2 < +∞
+
+(P-a.s.).
+
+k∈N
+
+Suppose now that α > 3. Then
+P
+(iii)
+k∈N sk k(f (xk ) − minH f ) < +∞ (P-a.s.).
+(iv) If sk ≡ s > 0, then
+(a) supk∈N k ∥xk − xk−1 ∥ < +∞ (P-a.s.).
+P
+2
+(b)
+k∈N k ∥xk − xk−1 ∥ < +∞ (P-a.s.).
+(c) (xk )k∈N converges weakly (P-a.s.) to an S-valued random variable.
+−
+
+Proof. Applying Lemma 3.1 to Mkx in (37), we have, almost surely, that
+s
+−
+Nkx
+−
+Mkx ≤ E[∥∇F (0, ζ)∥2 ]1/2 + νE[l(ζ)2 ]1/2 < +∞
+lim sup
+−
+x
+−
+2 log(log(Nk ))
+N x →+∞
+k
+
+24
+
+almost surely,
+
+where ν is a [0, +∞[-valued random variable such that supk∈N ∥xk ∥ ≤ ν < +∞. Then there exists a
+[0, ∞[-valued random variable κ such that almost surely
+s
+s
+x− ))
+log(log(N
+log(log(Nkx ))
+−
+x
+k
+Mkx ≤ κ
+and
+∥M
+∥
+≤
+κ
+.
+−
+k
+Nkx
+Nkx
+−
+
+The same bound also holds for ∥Mkx ∥ replacing N x by N x . For Mky , we need first to bound ∥yk ∥ using
+almost sure boundedness of xk . From (40), we have
+1
+1
+∥∇f (xk ) + Mkx ∥ +
+∇f (xk−1 ) + Mkx−1
+2L
+2L
+3
+1
+1
+1
+5
+Mkx− .
+∥Mkx ∥ +
+≤ ∥xk ∥ + ∥xk−1 ∥ + ∥∇f (0)∥ +
+2
+2
+L
+2L
+2L
+
+∥yk ∥ ≤ 2 ∥xk ∥ + ∥xk−1 ∥ +
+
+It then follows that ∥yk ∥ is almost surely bounded, and thus, there there exists a [0, ∞[-valued random
+variable κ′ such that
+s
+log(log(Nky ))
+y
+′
+Mk ≤ κ
+almost surely.
+Nky
+We now obtain that, almost surely,
+∥Mk ∥ :=
+
+
+√
+√
+βk sk tk+1 Mkx − βk−1 sk−1 tk Mkx− + sk tk+1 Mky
+s
+s
+s
+log(log(Nkx ))
+log(log(Nkx− ))
+log(log(Nky ))
+′
++ κsk−1 tk
+.
++ κ sk tk+1
+≤ κsk tk+1
+Nkx
+Nky
+Nkx−
+
+We will now proceed as in the proof of Theorem 2.1 and all the following claims will hold almost surely
+(so we will avoid repeating the latter statement to lighten the exposition). We recall (47) and embark from
+(19) to see that
+η(1 − η/4) 2
+Vk+1 − Vk ≤ −
+sk tk+1 ∥∇f (yk )∥2 + ∥vk+1 ∥ ϵk + ϵ2k ,
+4
+where
+s
+s
+s
+!
+log(log(Nkx ))
+log(log(Nkx− ))
+log(log(Nky ))
++ sk tk+1
+.
++ sk−1 tk
+ϵk = O sk tk+1
+Nkx
+Nky
+Nkx−
+Let Nk = min(Nkx , Nkx− , Nky ). Assumption (J0 ) thus reads
+s
+X
+log(log(Nk ))
+sk k
+< +∞,
+Nk
+k∈N
+
+P
+P
+which implies that k∈N ϵ2k ≤ ( k∈N ϵk )2 < +∞. We then conclude that all statements from (i) until (iv)b
+of Theorem 2.1 hold almost surely. It remains to show that this is also the case for claim (iv)c.
+From Theorem 2.1(i), we have f (xk ) → minH f almost surely. Let Ω̂ be the set of events on which
+the last statement holds and Ω̌ on which boundedness of (xk )k∈N holds (by assumption). Both sets are of
+probability one. For any ω ∈ Ω̂ ∩ Ω̌, let (xkj (ω))j≥1 be any converging subsequence, and x̄(ω) its weak
+cluster point. We have
+f (x̄(ω)) = lim f (xkj (ω)) = lim f (xk (ω)) = min f,
+j→∞
+
+k→∞
+
+which means that x̄(ω) ∈ S. This implies that almost surely, each weak cluster point of (xk )k∈N belongs to
+S = argminH f . In other words, the first condition of Opial’s lemma (Lemma A.8) holds almost surely. We
+will now show that the second condition of this lemma also verified almost surely.
+Recall hk = 21 ∥xk − x⋆ ∥2 for some x⋆ ∈ S. Following the proof of Theorem 2.1(iv)b, we get that hk
+converges almost surely. However, it is important to realize that the set of events of probability 1 on which
+this claim holds, exists depends on x⋆ . To make this uniform on S we use a separability argument, hence
+our assumption that H is also separable.
+25
+
+We have just shown that there exists a set of events Ωx⋆ (that depends on x⋆ ) of probability one such
+⋆
+that for all ω ∈ Ωx⋆ , limk→+∞ ∥x
+T k (ω) − x ∥ exists. Since H is separable, there exists a countable set U ⊆ S,
+such that cl(U ) = S. Let Ω̃ = u∈U Ωu . Since U is countable, a union bound shows that
+!
+[
+X
+P(Ω̃) = 1 − P
+Ωcu ≥ 1 −
+P(Ωcu ) = 1.
+u∈U
+
+u∈U
+
+For arbitrary x⋆ ∈ S, there exists a sequence (uj )j∈N ⊂ U such that uj converges strongly to x⋆ . Thus for
+every j ∈ N there exists τj : Ωuj → R+ such that
+lim ∥xk (ω) − uj ∥ = τj (ω),
+
+k→+∞
+
+∀ω ∈ Ωuj .
+
+(65)
+
+Now, let ω ∈ Ω̃. Since Ω̃ ⊂ Ωuj for any j ≥ 1, and using the triangle inequality and (65), we obtain that
+τj (ω) − ∥uj − x⋆ ∥ ≤ lim inf ∥xk (ω) − x⋆ ∥ ≤ lim sup ∥xk (ω) − x⋆ ∥ ≤ τj (ω) + ∥uj − x⋆ ∥ .
+k→+∞
+
+k→+∞
+
+Passing to j → +∞, we deduce
+lim sup τj (ω) ≤ lim inf ∥xk (ω) − x⋆ ∥ ≤ lim sup ∥xk (ω) − x⋆ ∥ ≤ lim inf τj (ω),
+j→+∞
+
+k→+∞
+
+k→+∞
+
+j→+∞
+
+whence we deduce that limj→+∞ τj (ω) exists for all ω ∈ Ω̃. The latter being independent of x⋆ , we have
+just proved that almost surely, for any x⋆ ∈ S, ∥xk − x⋆ ∥ converges and its limit is equal to limj→+∞ τj .
+We are finally in position to apply Opial’s lemma at any ω ∈ Ω̂ ∩ Ω̌ ∩ Ω̃, since P(Ω̂ ∩ Ω̌ ∩ Ω̃) = 1, to
+conclude.
+
+4
+
+Numerical Illustrations
+
+In this section, we compare three algorithms: our algorithm with β > 0 (S-IGAHD), β = 0 (the stochastic
+version of Nesterov’s method, S-FISTA), and the stochastic version of HBF (S-HBF). These algorithms were
+applied to machine learning problems involving the minimization of convex population risk for classification
+and regression. Randomness is brought by sampling batches (of increasing size) and evaluating the gradient
+on these batches.
+
+4.1
+
+Problem Specifications
+
+4.1.1
+
+Binary classification
+
+Each data sample consists of a six-dimensional input feature vector ϕ drawn from a multivariate normal
+distribution:
+ϕ ∼ N (m, Σ),
+(66)
+where m and Σ denote the mean vector and covariance matrix, respectively. Each sample is assigned a
+binary output label y taking values in {0, 1} which tells whether ϕ belongs to the first or second class.
+The classification model predicts the probability of the positive class using a linear transformation
+followed by a sigmoid activation function:
+h(x, ϕ) = σ(⟨x, ϕ⟩),
+
+(67)
+
+where x ∈ R6 is a learnable weight vector, and σ(·) denotes the sigmoid function,
+σ(z) =
+
+1
+.
+1 + e−z
+
+(68)
+
+Conditioned on x and ϕ, y is a Bernoulli random variables with success probability (or mean) h(⟨x̄, ϕ⟩).
+By a standard maximum likelihood argument, the population loss, which represents the expected classification loss over the true data distribution, is given by
+Rpop (x) = E(ϕ,y)∼µ [−y log h(x, ϕ) − (1 − y) log(1 − h(x, ϕ))] ,
+26
+
+(69)
+
+where µ denotes the joint distribution of ζ = (ϕ, y). The expectation is computed using numerical quadrature, specifically tensor-product Gauss–Hermite quadrature:
+Rpop (θ) ≈
+
+n
+h 
+
+
+i
+X
+1
+x⊤
+−x⊤
+0,ijk θ
+1,ijk θ
+w
+w
+w
+log
+1
++
+e
++
+log
+1
++
+e
+,
+i j k
+2π 3/2 i,j,k=1
+
+√
+where xc,ijk = µc + 2 Lc (ti , tj , tk )⊤ , Lc L⊤
+c = Σc , and ti , wi are the Gauss–Hermite nodes and weights for
+2
+the weight e−t . Both classes have prior probability 1/2.
+4.1.2
+
+Regression
+
+Each data sample consists of a six-dimensional input feature vector ϕ drawn from a multivariate normal
+distribution,
+ϕ ∼ N (m, Σ),
+(70)
+The corresponding output observation is generated through a linear mapping,
+y = M ϕ,
+where M is a fixed regression coefficient matrix.
+To estimate the underlying relationship, we employ a linear regression model, predicting outputs as
+b = Xϕ,
+y
+where X is a learnable regression coefficient matrix.
+The regression loss is formulated as the expected squared error under the data distribution,
+
+
+Rpop (X) = E(ϕ,y)∼µ ∥Xϕ − y∥2 ,
+
+(71)
+
+where µ represents the true underlying data distribution of ζ = (ϕ, y). For regression, the population
+squared loss is approximated using tensor-product Gauss–Hermite quadrature:
+h
+
+⊤
+
+⊤
+
+∗ 2
+
+Rpop (θ) = E (X θ − X w )
+
+i
+
+≈
+
+1
+
+n
+X
+
+π 3/2 i,j,k=1
+
+h
+
+∗
+wi wj wk x ⊤
+ijk (θ − w )
+
+i2
+
+,
+
+√
+where xijk = µ + 2 L(ti , tj , tk )⊤ , LL⊤ = Σ, and ti , wi are the Gauss–Hermite nodes and weights for the
+2
+weight e−t . For this quadratic integrand, the rule is exact up to numerical precision when n ≥ 2.
+
+4.2
+
+Training Specifications
+
+The minibatch sizes start at 2 and increase with iterations k as Nk = 2k 2 . For S-FISTA and S-IGAHD, we
+set α = 3.1, and for S-HBF, which has a constant damping factor, we use α = 0.1. For all algorithms, we
+0
+used a decreasing step-size strategy with sk = ks0.6
+. The gradual increase of Nk along with the decreasing
+step-size ensures the summability assumption in (K2 ); see the discussion in Remark 3.2. For S-IGAHD, the
+√
+parameter βk is taken very close, but strictly smaller than sk /2. Training is carried out over 200 epochs
+for both classification and regression problems.
+
+4.3
+
+Results
+
+In Figure 2, we observe that for all 25 independently and randomly initialized weight vectors, the population loss values converge to the minimal value. This behavior is consistent across all runs, with both the
+population loss and its gradient decreasing monotonically during training.
+Now we see the convergence rates for the three algorithms for a problem with an ill-conditioned objective.
+Here we scale one of the features such that λmax /λmin ∼ 1000, where λmax and λmin are the largest and
+smallest eigenvalues of the Hessian of feature matrix respectively. We show the trend of population loss
+and gradient of population loss along with the proven theoretical bounds. We can see that S-IGAHD with
+27
+
+(a)
+
+(b)
+
+Figure 1: Plots showing representative distribution of individual features for (a) classification (b) regression
+problem where the full dataset is sampled from a multivariate Gaussian where feature 3 is disproportionally
+scaled w.r.t. rest of the features.
+
+(a)
+
+(b)
+
+Figure 2: The plots show (a) the evolution of the sequence objective function which is the population risk
+over the entire distribution. (b) the gradient values for 25 randomly sampled initial weight vectors between
+(-1, 1) of dimension (6, 1) where 6 is the number of input features.
+β > 0 converges faster and with less violent oscillations in population loss and gradients of population loss
+which is consistent with the observations in [8] (see also Section B.2 for more details). We see an even
+more pronounced trend in Figure 4 where S-IGAHD converges in objective values and gradients according
+to the theoretical rates after a few initial oscillations, whereas the other two algorithms fail to converge at
+all within the allotted training period.
+
+5
+
+Conclusion
+
+It has been observed in the smooth deterministic and exact setting that incorporating a damping term
+driven by the Hessian into inertial first-order optimization algorithms can significantly reduce oscillations
+and fast convergence of the objective and gradients, which works particularly well for ill-conditioned objectives. This is in stark contrast with other accelerated first-order methods, which often exhibit persistent
+oscillatory behavior under such conditions. In this work, we extend these insights to the inexact case, both
+in the deterministic and stochastic settings. Our algorithm is first-order and does not involve computing the
+Hessian explicitly whatsoever. Our results demonstrate the algorithm’s practical utility in machine learning
+applications, particularly in settings where ill-conditioning is prevalent, such as in convex regression problems. We prove theoretical fast convergence rates on the objective, the gradient and velocities, both in the
+deterministic and stochastic settings, provided that the errors vanish fast enough. This holds for instance in
+28
+
+(a)
+
+(b)
+
+Figure 3: For the classification problem: (a) convergence of objective values (population loss) for the three
+algorithms, and (b) the gradient values such that λmax /λmin ∼ 1000, along with the theoretical bounds
+proven above for S-IGAHD.
+
+(a)
+
+(b)
+
+Figure 4: For the regression problem: (a) convergence of objective values (population loss) for the three
+algorithms, and (b) gradient values such that λmax /λmin ∼ 1000, along with the theoretical bounds proven
+above for S-IGAHD.
+the stochastic case by balancing the choice of the step-size sequence and that of the minibatch size sequence.
+While we also prove convergence of the iterates themselves in the deterministic case, extending such result
+to the stochastic case is much more challenging due to intricate dependencies between the gradient estimates. Our work lays the foundation for further exploration of Hessian-driven first-order methods in noisy
+or data-driven optimization, particularly in large-scale machine learning problems where ill-conditioning is
+intrinsic. Beyond proving convergence of the iterates, future work may include designing adaptive variants
+of the algorithm and variance-reduced versions for finite sums.
+
+Acknowledgements
+HC and VK acknowledge support from the Czech National Science Foundation under Project 24-11664S
+
+29
+
+References
+[1] S. Adly, H. Attouch, and J. Fadili. Comparative analysis of accelerated gradient algorithms for convex
+optimization: High and super resolution ode approach. Optimization, 2024.
+[2] Samir Adly and Hedy Attouch. Accelerated optimization through time-scale analysis of inertial dynamics with asymptotic vanishing and hessian-driven dampings. Optimization, pages 1–38, 2024.
+[3] Samir Adly and Hedy Attouch. Complexity analysis based on tuning the viscosity parameter of the
+su-boyd-candès inertial gradient dynamics. Set-Valued and Variational Analysis, 32(2):17, 2024.
+[4] Zeyuan Allen-Zhu. Katyusha: the first direct acceleration of stochastic gradient methods. J. Mach.
+Learn. Res., 18:Paper No. 221, 51, 2017.
+[5] Vassilis Apidopoulos, Jean-François Aujol, and Charles Dossal. Convergence rate of inertial forwardbackward algorithm beyond Nesterov’s rule. Mathematical Programming, 180(1):137–156, 2020.
+[6] M. Assran and M. Rabbat. On the convergence of Nesterov’s accelerated gradient method in stochastic
+settings. In Proceedings of the 37th International Conference on Machine Learning, volume 119, pages
+410–420, 2020.
+[7] Hedy Attouch, Alexandre Cabot, Zaki Chbani, and Hassan Riahi. Inertial forward-backward algorithms
+with perturbations: application to Tikhonov regularization. J. Optim. Theory Appl., 179(1):1–36, 2018.
+[8] Hedy Attouch, Zaki Chbani, Jalal Fadili, and Hassan Riahi. First-order optimization algorithms via
+inertial systems with Hessian driven damping. Math. Program., 193(1, Ser. A):113–155, 2022.
+[9] Hedy Attouch, Zaki Chbani, Jalal Fadili, and Hassan Riahi. Convergence of iterates for first-order
+optimization algorithms with inertia and Hessian driven damping. Optimization, 72(5):1199–1238,
+2023.
+[10] Hedy Attouch, Zaki Chbani, Juan Peypouquet, and Patrick Redont. Fast convergence of inertial
+dynamics and algorithms with asymptotic vanishing viscosity. Mathematical Programming, 168(1):123–
+175, 2018.
+[11] Hedy Attouch, Zaki Chbani, and Hassan Riahi. Rate of convergence of the Nesterov accelerated gradient
+method in the subcritical case α ≤ 3. ESAIM Control Optim. Calc. Var., 25:Paper No. 2, 34, 2019.
+[12] Hedy Attouch and Marc-Olivier Czarnecki. Asymptotic control and stabilization of nonlinear oscillators
+with non-isolated equilibria. J. Differential Equations, 179(1):278–310, 2002.
+[13] Hedy Attouch and Jalal Fadili. From the Ravine method to the Nesterov method and vice versa: A
+dynamical system perspective. SIAM Journal on Optimization, 32(3):2074–2101, 2022.
+[14] Hedy Attouch, Jalal Fadili, and Vyacheslav Kungurtsev. On the effect of perturbations in first-order
+optimization methods with inertia and Hessian driven damping. Evolution Equations and Control
+Theory, 12(1):71–117, 2023.
+[15] Hedy Attouch, Jalal Fadili, and Vyacheslav Kungurtsev. The stochastic Ravine accelerated gradient
+method with general extrapolation coefficients. arXiv2403.04860, 2024.
+[16] Hedy Attouch, Radu Ioan Boţ, and Dang-Khoa Nguyen. Fast convex optimization via time scale and
+averaging of the steepest descent. Mathematics of Operations Research, 2024.
+[17] Hédy Attouch, Juan Peypouquet, and Patrick Redont. A dynamical approach to an inertial forwardbackward algorithm for convex minimization. SIAM J. Optim., 24(1):232–256, 2014.
+[18] Hedy Attouch, Juan Peypouquet, and Patrick Redont. Fast convex optimization via inertial dynamics
+with Hessian driven damping. J. Differential Equations, 261(10):5734–5783, 2016.
+
+30
+
+[19] J.-F. Aujol and Ch. Dossal. Stability of over-relaxations for the forward-backward algorithm, application
+to FISTA. SIAM J. Optim., 25(4):2408–2433, 2015.
+[20] N. H. Bingham. Variants on the law of the iterated logarithm. Bulletin of the London Mathematical
+Society, 18(5):433–467, 1986.
+[21] Haim Brezis. Functional analysis, Sobolev spaces and partial differential equations, volume 2. Springer,
+2011.
+[22] Alexandre Cabot, Hans Engler, and Sébastien Gadat. Second-order differential equations with asymptotically small dissipation and piecewise flat potentials. Electronic Journal of Differential Equations,
+17:33–38, 2009.
+[23] Patrick L. Combettes. Quasi-fejérian analysis of some optimization algorithms. In Dan Butnariu, Yair
+Censor, and Simeon Reich, editors, Inherently Parallel Algorithms in Feasibility and Optimization and
+their Applications, volume 8 of Studies in Computational Mathematics, pages 115–152. Elsevier, 2001.
+[24] Aaron Defazio and Samy Jelassi. Adaptivity without compromise: a momentumized, adaptive, dual
+averaged gradient method for stochastic optimization. J. Mach. Learn. Res., 23:Paper No. [144], 34,
+2022.
+[25] Derek Driggs, Matthias J. Ehrhardt, and Carola-Bibiane Schönlieb. Accelerating variance-reduced
+stochastic gradient methods. Math. Program., 191(2, Ser. A):671–715, 2022.
+[26] Roy Frostig, Rong Ge, Sham Kakade, and Aaron Sidford. Un-regularizing: approximate proximal
+point and faster stochastic algorithms for empirical risk minimization. In International Conference on
+Machine Learning, pages 2540–2548. PMLR, 2015.
+[27] Sébastien Gadat, Fabien Panloup, and Sofiane Saadane. Stochastic heavy ball. Electron. J. Stat.,
+12(1):461–529, 2018.
+[28] I. M. Gelfand and M. Tsetlin. Printszip nelokalnogo poiska v sistemah avtomatich. Optim. Dokl. SSSR,
+137:295–298, 1961. in Russian.
+[29] Saeed Ghadimi, Guanghui Lan, and Hongchao Zhang. Mini-batch stochastic approximation methods
+for nonconvex stochastic composite optimization. Mathematical Programming, 155(1):267–305, 2016.
+[30] Kanan Gupta, Jonathan W. Siegel, and Stephan Wojtowytsch. Nesterov acceleration despite very noisy
+gradients. In Advances in Neural Information Processing Systems, 2024.
+[31] Alain Haraux and Mohamed Ali Jendoubi. On a second order dissipative ODE in Hilbert space with
+an integrable source term. Acta Math. Sci. Ser. B (Engl. Ed.), 32(1):155–163, 2012.
+[32] Rahul Kidambi, Praneeth Netrapalli, Prateek Jain, and Sham Kakade. On the insufficiency of existing momentum schemes for stochastic optimization. In 2018 Information Theory and Applications
+Workshop (ITA), pages 1–9. IEEE, 2018.
+[33] Maxime Laborde and Adam Oberman. A lyapunov analysis for accelerated gradient methods: from
+deterministic to stochastic case. In Silvia Chiappa and Roberto Calandra, editors, Proceedings of
+the Twenty Third International Conference on Artificial Intelligence and Statistics, volume 108 of
+Proceedings of Machine Learning Research, pages 602–612. PMLR, 26–28 Aug 2020.
+[34] Guanghui Lan. An optimal method for stochastic composite optimization. Mathematical Programming,
+133(1):365–397, 2012.
+[35] Guanghui Lan. First-order and stochastic optimization methods for machine learning. Springer Series
+in the Data Sciences. Springer, 2020.
+[36] Hongzhou Lin, Julien Mairal, and Zaid Harchaoui. Catalyst acceleration for first-order convex optimization: from theory to practice. J. Mach. Learn. Res., 18:54, 2017.
+31
+
+[37] Nicolas Loizou and Peter Richtárik. Momentum and stochastic momentum for stochastic gradient,
+newton, proximal point and subspace descent methods. Computational Optimization and Applications,
+77(3):653–710, 2020.
+[38] Rodrigo Maulen-Soto, Jalal Fadili, Hedy Attouch, and Peter Ochs. Stochastic inertial dynamics via
+time scaling and averaging. arXiv preprint arXiv:2403.16775, 2024.
+[39] Rodrigo Maulen-Soto, Jalal Fadili, and Peter Ochs. Inertial methods with viscous and hessian driven
+damping for non-convex optimization. arXiv preprint arXiv:2407.12518, 2024.
+[40] Yurii Nesterov. A method for solving the convex programming problem with convergence rate o (1/k2).
+In Dokl akad nauk Sssr, volume 269, page 543, 1983.
+[41] Zdzislaw Opial. On a theorem of o. aramă. Journal of Differential Equations, 3(1):88–91, 1967.
+[42] Boris T Polyak. Some methods of speeding up the convergence of iteration methods. Ussr computational
+mathematics and mathematical physics, 4(5):1–17, 1964.
+[43] BT Polyak. Accelerated gradient methods: History and properties. In 7th International Conference on
+Control and Optimization with Industrial Applications, volume 1, pages 23–25. IAM, 2020.
+[44] Herbert Robbins and David Siegmund. A convergence theorem for non negative almost supermartingales
+and some applications. In Optimizing methods in statistics, pages 233–257. Elsevier, 1971.
+[45] Mark Schmidt, Nicolas Le Roux, and Francis Bach. Convergence rates of inexact proximal-gradient
+methods for convex optimization. In Proceedings of the 24th International Conference on Neural Information Processing Systems, pages 1458–1466, 2011.
+[46] Bin Shi, Simon S. Du, Michael I. Jordan, and Weijie J. Su. Understanding the acceleration phenomenon
+via high-resolution differential equations. Math. Program., 195(1-2, Ser. A):79–148, 2022.
+[47] Weijie Su, Stephen Boyd, and Emmanuel Candes. A differential equation for modeling Nesterov’s
+accelerated gradient method: theory and insights. Advances in neural information processing systems,
+27, 2014.
+[48] Silvia Villa, Saverio Salzo, Luca Baldassarre, and Alessandro Verri. Accelerated and inexact forwardbackward algorithms. SIAM J. Optim., 23(3):1607–1633, 2013.
+[49] Bowei Yan. Theoretical Analysis for Convex and Non-Convex Clustering Algorithms. ProQuest LLC,
+Ann Arbor, MI, 2018. Thesis (Ph.D.)–The University of Texas at Austin.
+
+Auxiliary Lemmas A
+Lemma A.1 (Extended Descent Lemma). Let g : H → R be a convex function whose gradient is L-Lipschitz
+continuous. Let s ∈ [0, 1/L]. Then for all (x, y) ∈ H2 , we have
+s
+s
+g(y − s∇g(y)) ≤ g(x) + ⟨∇g(y), y − x⟩ − ∥∇g(y)∥2 − ∥∇g(x) − ∇g(y)∥2 .
+2
+2
+See [8, Lemma 1] for a proof.
+Lemma A.2 (Discrete Gronwall-Bellman Inequality [21]). Let (ak )k∈N be a sequence of nonnegative numbers
+such that
+k
+X
+a2k ≤ c2 +
+βj aj
+j=1
+
+for all k ∈ N, where (βk )k∈N is a summable sequence of nonnegative numbers, and c ≥ 0. Then
+ak ≤ c +
+
+∞
+X
+
+βj
+
+j=1
+
+32
+
+for all k ∈ N.
+
+he following lemma is standard and can be found in e.g., [23].
+Lemma A.3. Let (ak )k∈N be a real sequence which is bounded from below such that
+ak+1 ≤ ak − bk + βk
+for all k ∈ N, where
+(βk )k∈N is a nonnegative real sequence and (βk )k∈N is nonnegative summable real
+P
+sequence. Then k∈N bk < +∞ and ak converges.
+A simple contradiction argument yields the following result.
+Lemma A.4. Let (ck )k∈N and (dk )k∈N be two nonnegative sequences such that
+P
+k∈N ck = +∞. Then lim inf k→+∞ dk = 0.
+
+P
+
+k∈N ck dk
+
+< +∞ and
+
+Lemma A.5. Given α > 1, let (ak )k∈N , (ωk )k∈N be two sequences of nonnegative numbers such that
+
+α
+ak+1 ≤ 1 −
+ak + ω k
+k
+P
+P
+for all k ≥ 1. If k∈N kωk < +∞, then k∈N ak < +∞ and ak = o(1/k).
+Proof. Multiplying both sides by k + 1, we obtain
+(k + 1)ak+1 ≤ kak − (α − 1)ak + (k + 1)ωk .
+Lemma A.3 yields the summability claim and limk→+∞ kak exists. Applying Lemma A.4 with ck = 1/k and
+dk = kak gives limk→+∞ kak = 0.
+Lemma A.6 (Convergence of Non-negative Almost Supermartingales [44]). Given a filtration R = (Rk )k∈N
+and the sequences of real-valued random variables (rk )k∈N ∈ ℓ+ (R), (ak )k∈N ∈ ℓ+ (R), and (zk )k∈N ∈ ℓ1+ (R)
+satisfying, for each k ∈ N,
+E [rk+1 | Rk ] − rk ≤ −ak + zk (P-a.s.),
+it holds that (ak )k∈N ∈ ℓ1+ (R) and (rk )k∈N converges (P-a.s.) to a random variable valued in [0, +∞).
+P
+Lemma A.7. Let (Xk )k∈N be a sequence of random variables such that k∈N E[|Xk |] < +∞. Then Xk →
+0 (P-a.s.).
+Proof. The proof is standard using Markov’s inequality and Borel-Cantelli lemma. Indeed, for any ε > 0,
+we have
+E[|Xk |]
+P(|Xk | > ε) ≤
+.
+ε
+Thus
+P
+X
+E[|Xk |]
+P(|Xk | > ε) ≤ k∈N
+< +∞,
+ε
+k∈N
+
+and we conclude by the Borell-Cantelli lemma.
+Lemma A.8 (Opial’s lemma [41]). Let S be a nonempty subset of H and (xk ) be a sequence of elements of
+H. Assume that:
+(i) Every sequential weak cluster point of (xk ), as k → ∞, belongs to S.
+(ii) For every z ∈ S, limk→∞ ∥xk − z∥ exists.
+Then (xk ) weakly converges as k → +∞ to a point in S.
+
+33
+
+Auxiliary Results B
+Closed form solutions of (DIN − AVD) for quadratic functions
+
+B.1
+
+We consider a slightly general version of (4) that we write
+ẍ(t) +
+
+α
+d
+ẋ(t) + β(t) ∇f (x(t)) + b(t)∇f (x(t)) = 0.
+t
+dt
+
+(DIN − AVD)
+
+In [8], the authors derived closed-form solutions to (DIN − AVD) for a quadratic objective function f : Rn →
+⟨Ax, x⟩, which is responsible for the observed exponential asymptotic convergence for β > 0. Here A is a
+symmetric positive definite matrix. The case of a positive semidefinite matrix A can be treated similarly by
+restricting the analysis to ker(A)⊥ . Projecting (DIN − AVD) onto the eigenspace of A, one has to solve n
+independent one-dimensional ODEs of the form:
+α
+
+ẍi (t) +
++ β(t)λi ẋi (t) + λi b(t)xi (t) = 0, i = 1, . . . , n,
+(72)
+t
+where λi > 0 is an eigenvalue of A. In the following, we drop the subscript i.
+Case:
+
+β(t) ≡ β, b(t) = b + γt , with β ≥ 0, b > 0, γ ≥ 0. The ODE then reads:
+
+
+α
+γ
++ βλ ẋ(t) + λ b +
+x(t) = 0.
+ẍ(t) +
+t
+t
+
+(73)
+
+• If β 2 λ2 ̸= 4bλ, we set:
+ξ=
+
+p
+
+β 2 λ2 − 4bλ,
+
+κ=λ
+
+γ − αβ/2
+,
+ξ
+
+σ=
+
+α−1
+.
+2
+
+The solution to the ODE can be written as:
+
+α
+i
+h
+α
+− κ, α, ξt + c2 U
+− κ, α, ξt ,
+x(t) = ξ α/2 e−(βλ+ξ)t/2 c1 M
+2
+2
+
+(74)
+
+where c1 and c2 are constants determined by the initial conditions. M and U are respectively the
+Whittaker functions and Kummer’s confluent hypergeometric functions.
+r 
+
+2
+2
+• If β λ = 4bλ, set ζ = 2 λ γ − αβ
+2 . The solution to (73) takes the form:
+x(t) = t−
+
+(α−1)
+2
+
+βλt
+
+e− 2
+
+h
+
+√
+√ i
+c1 J(α−1)/2 (ζ t) + c2 Y(α−1)/2 (ζ t) ,
+
+where Jν and Yν are the Bessel functions of the first and second kind. When β > 0, one can clearly
+see the exponential decrease brought by the Hessian damping.
+Moreover, for large t, |x(t)| behaves as:
+• If β 2 λ2 > 4bλ, we have:
+ α
+
+ 2b α
+
+βλ−ξ
+− t− −|κ|) log t
+|x(t)| = O t− 2 +|κ| e− 2 t = O e β ( 2
+.
+• If β 2 λ2 < 4bλ, whence ξ ∈ iR+
+∗ and κ ∈ iR, we have:
+ α βλ 
+|x(t)| = O t− 2 e− 2 t .
+• If β 2 λ2 = 4bλ, we have:
+ 2α−1 βλ 
+|x(t)| = O t− 4 e− 2 t .
+
+34
+
+B.2
+
+Role of positive damping parameter βk in convergence
+
+We now show through numerical results that the Hessian damping parameter βk is indeed responsible for
+exponential asymptotic convergence of values. We consider the case of regression loss in (??) where in we
+−8 ) where in case (a) it stays
+investigate two cases where in we initialize β to a small positive value (10
+√
+sk
+constant (b) increases quadratically w.r.t. iteration number k, s.t. βk ≤ 2 for all k. Figure 5 shows the
+two cases. One can clearly see the dampening of oscillations and rapid convergence as ξ 2 which depends on
+βk becomes positive in (b) which drives the exponential decay, where in contrast in case (a) the oscillations
+persist as ξ 2 is always negative which is in agreement with (74). We can see that the loss still decreases
+in both cases but in (a) with higher oscillations which is due to the fact that (74) has an oscillation factor
+introduced by a negative ξ 2 as seen in case (a) whereas in case (b) we get an exponential decay factor as ξ 2
+becomes positive.
+
+(a)
+
+(b)
+
+Figure 5: Comparison of convergence
+of objective value with (a) βk ∼ 0 (similar to FISTA) and (b) non-zero
+√
+sk
+decreasing βk s.t. 0 < βk < 2 .
+
+B.3
+
+Role of step-size sk in convergence
+
+In Theorem 2.1(iv), we assumed a constant step-size bounded away from 0 to derive rates on velocities, this
+can broadly be understood by considering the way the Hessian-driven damping term influences the dynamics
+in the continuous system
+ẍ(t) + α(t)ẋ(t) + β(t)∇2 f (x(t))ẋ(t) + b(t)∇f (x(t)) = 0.
+
+(75)
+
+The Hessian-driven damping term introduces a force given by F d = β(t)∇2 f (x(t))ẋ(t), when we use the
+discretized version of the ODE as given by Algorithm 1 with a step-size sk , the damping force at any iteration
+k can be described as
+√
+√
+(76)
+Fkd = βk sk ∇f (xk ) − βk−1 sk−1 ∇f (xk−1 ).
+for this term to physically represent a damping force, the above equation should satisfy monotonicity conditions at all times, which can’t be guaranteed unless the step-size sk is constant. In the stochastic case,
+we prove the convergence of values and gradients but not iterates and step-size plays an important role in
+achieving the rates. Specifically, it ensures that the summability conditions in (K2 ) are satisfied. However,
+the step-size is not the only way to control the variance, where it can also be controlled by using an increasing
+batch-size but is useful in case of problems with limited data availability. For the same regression problem
+0
+above, we analyze two cases where: in case 1, we use a less aggressive step-size reduction where sk ∼ ks0.2
+,
+s0
+whereas in case 2, the step-size decreases more rapidly as sk ∼ k0.6 , In Figure 6(a) we see that the quantity
+(sk kσx,k ) decreases slower than O(1/k) rate and hence we see that the objective values do not converge at
+35
+
+the theoretically proven rates whereas (b) clearly shows that the derived theoretical rates are achieved when
+the quantity is summable follows the summability relation (K2 ).
+
+(a)
+
+(b)
+
+Figure 6: Representatve plots showing the evolution of population loss for 2 different step-size schemes (a)
+0
+0
+sk = ks0.2
+(b)sk = ks0.6
+along with the variance term, when the stochastic variance sequence decreases faster
+1
+than the Θ( k ) rates, the observed rate for the objective matches the theoretical one.
+
+36
+
+

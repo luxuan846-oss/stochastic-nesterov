@@ -1,0 +1,7713 @@
+Noname manuscript No.
+(will be inserted by the editor)
+
+Computation of Strong Solutions to Stochastic Variational Inequalities
+Yao Ji · Guanghui Lan · Jason Zhu
+
+arXiv:2609.04188v2 [math.OC] 17 Sep 2026
+
+the date of receipt and acceptance should be inserted later
+
+Abstract This paper studies the computation of strong solutions of monotone variational inequalities (VIs)
+with Lipschitz continuous operators. Building on the idea of accumulative regularization (AR), we develop a
+general framework for VIs, with particular emphasis on stochastic settings. Under unbiased stochastic oracles
+with uniformly bounded variance σ 2 , AR computes an approximate solution with expected operator residual
+bounded by ε using at most
+
+
+
+e
+O
+
+LD0
+LD0 3
+σ2
+ε + ε2 (log ε )
+
+stochastic oracle calls, where L is the Lipschitz constant and D0 bounds the initial distance to the solution.
+This substantially improves the existing O(σ 2 /ε4 ) complexity for residual reduction and matches the lower
+bound up to logarithmic factors. For strongly monotone VIs, measured by the distance to the solution, AR
+achieves the optimal oracle complexity when the strong monotonicity modulus is known. By treating the
+problem as merely monotone, AR still achieves nearly optimal complexity without knowledge of this modulus.
+We further introduce a state-dependent noise model applicable to general monotone VIs with potentially
+nonunique solutions, extending state-dependent noise analysis beyond the strongly monotone setting. Under
+this model, AR, when equipped with an enhanced stochastic operator extrapolation (SOE) method, achieves
+nearly optimal complexity with the stochastic term depending on the variance at a solution. We apply these
+results to policy evaluation in reinforcement learning, where we show that estimators of the projected Bellman
+operator satisfy our state-dependent noise condition. This yields improved rates for fast temporal-difference
+(FTD) learning, including optimal Bellman-residual rates in the long-horizon regime without dependence on the
+deteriorating strong-monotonicity parameter. To the best of our knowledge, the AR framework, the improved
+complexity under uniformly bounded noise, the state-dependent noise model and its guarantees, the adaptivity
+to an unknown strong monotonicity modulus, and the improved guarantees for FTD learning are all new in
+the VI literature.
+
+1 Introduction
+We consider the general variational inequality (VI) problem of finding a point
+x∗ ∈ X
+
+such that
+
+⟨F (x∗ ), x − x∗ ⟩ ≥ 0,
+
+∀ x ∈ X,
+
+(1.1)
+
+where X ⊆ Rn is a nonempty closed convex set and F : X → Rn is an L-Lipschitz continuous map, i.e., there
+exists L > 0 such that
+∥F (x) − F (z)∥ ≤ L∥x − z∥,
+∀ x, z ∈ X.
+(1.2)
+VIs satisfying (1.2) are often referred to as Lipschitz continuous and points x∗ satisfying (1.1) are referred to
+as strong solutions.
+GL, YJ and JZ were partially supported by Air Force Office of Scientific Research grant FA9550-22-1- 0447 and American
+Heart Association grant 23CSA1052735.
+The results of this work were presented at the Modeling and Optimization: Theory and Applications (MOPTA) Conference,
+Lehigh University, Bethlehem, PA, August 18–19, 2026.
+Y. Ji · G. Lan · J. Zhu
+H. Milton Stewart School of Industrial and Systems Engineering, Georgia Institute of Technology, 225 North Ave, Atlanta,
+GA 30332, USA
+E-mail: yaoji@gatech.edu, george.lan@isye.gatech.edu, jzhu657@gatech.edu
+
+2
+
+Yao Ji et al.
+
+Throughout this paper, we assume that the solution set X ∗ satisfying (1.1) is nonempty. Moreover, we
+assume that F satisfies the (strong) monotonicity condition
+⟨F (x) − F (z), x − z⟩ ≥ µ∥x − z∥2 ,
+
+∀ x, z ∈ X,
+
+(1.3)
+
+for some µ ≥ 0. When µ > 0, F is said to be strongly monotone; when µ = 0, F is monotone.
+In order to analyze the complexity of VI algorithms, we first need to discuss a few different termination
+criteria for the VI problem in (1.1) to measure the accuracy of a given candidate solution x̄ ∈ X. If F satisfies
+the strong monotonicity condition in (1.3) for some µ > 0, then the solution x∗ is unique, and the distance to
+the optimal solution ∥x̄ − x∗ ∥ is a natural measure of solution accuracy. For monotone VIs, the solution need
+not be unique, and there exist at least three other widely used termination criteria. One is called the weak
+gap, defined as
+gapW (x̄) := max⟨F (x), x̄ − x⟩
+(1.4)
+x∈X
+
+for a given x̄ ∈ X. A stronger notion of gap function is given by
+gapS (x̄) := max⟨F (x̄), x̄ − x⟩.
+x∈X
+
+(1.5)
+
+Both of these gap functions work only in the case when X is bounded, but their extensions to the unbounded
+case have been investigated by Monteiro and Svaiter in [35]. Note that under monotonicity condition, gapS (x̄) ≤
+ε implies gapW (x̄) ≤ ε, but not vice versa. Also, under the strong monotonicity assumption, the condition
+gapS (x̄) ≤ ε implies µ∥x̄ − x∗ ∥2 ≤ ε.
+In this paper, we adopt a strong notion called the operator residual, which applies to both the bounded
+and unbounded settings, for solving the general VI problem (1.1). Let us denote the normal cone of X at x̄ by
+NX (x̄) := {y ∈ Rn | ⟨y, x − x̄⟩ ≤ 0, ∀ x ∈ X}.
+
+(1.6)
+
+Noting that x̄ ∈ X is an optimal solution for problem (1.1) if and only if F (x̄) ∈ −NX (x̄). We define the
+operator residual of x̄ as
+resF (x̄) := min ∥y − F (x̄)∥.
+(1.7)
+y∈−NX (x̄)
+
+n
+
+In particular, if X = R , then NX (x̄) = {0} and resF (x̄) = ∥F (x̄)∥, which is exactly the residual of solving the
+nonlinear equation F (x̄) = 0. It can also be easily verified that in the bounded case,
+resF (x̄) ≤ ε =⇒ gapW (x̄) ≤ gapS (x̄) ≤ DX ε,
+
+(1.8)
+
+where DX = maxx,z∈X ∥x − z∥, and thus this is a stronger notion than both the weak and strong gaps defined
+in (1.4) and (1.5), respectively. Note that this criterion is also stronger than the modified two-parameter strong
+gap function studied by [35]. For strongly monotone problems, one may use both the operator residual resF (x̄)
+and the distance ∥x̄ − x∗ ∥; in particular, a small residual resF (x̄) ≤ ε implies a small distance ∥x̄ − x∗ ∥ ≤ ε/µ.
+These observations motivate our choice of the operator residual as the solution criterion: it directly quantifies
+the violation of the optimality condition F (x̄) ∈ −NX (x̄) and remains well defined even when X is unbounded.
+Consequently, a convergence guarantee in terms of the operator residual certifies approximate optimality and,
+in view of the implications above, automatically yields guarantees for the weaker solution criteria whenever
+they are applicable.
+The complexity of solving VIs has been well studied, especially in the deterministic setting. Nemirovski,
+in his seminal work [37], introduced the mirror-prox method by modifying the extragradient scheme [26] and
+established an O(1/ε) iteration complexity in terms of the weak gap in (1.4) for smooth monotone VIs. This rate
+is optimal for first-order VI methods, as demonstrated by matching lower complexity bounds [39, 36, 40]. The
+mirror-prox framework subsequently inspired extensive developments [35, 13, 34, 38, 24, 11, 45, 20, 12]. In terms
+of the residual defined in (1.7), Monteiro et al. [35] showed that the hybrid proximal extragradient framework
+achieves an O(ε−2 ) complexity bound for monotone VIs with Lipschitz-continuous operators. Early uses of
+fixed regularization in convex programming can be found in Lan and Monteiro ’s works [30, 31]. Kotsalis et al.
+[27] showed that a simple operator extrapolation method attains the same complexity for the broader class of
+generalized monotone VIs with Lipschitz-continuous operators. For definitions of generalized monotonicity, see,
+e.g., [17, 13]. For monotone Lipschitz operators, Alves et al. [4] showed that a regularized method achieves the
+near-optimal iteration complexity of O(ε−1 log(1/ε)); see also the related earlier works on convex optimization
+by Lan and Monteiro [30, 31]. This technique was later studied in the form of Halpern-type iterations [15].
+Under the additional assumption of cocoercivity, Halpern-type methods attain the optimal O(ε−1 ) complexity
+[15, 16]. For unconstrained monotone Lipschitz equations, [7] establishes an O(1/k) residual decay, where k
+denotes the iteration count; this rate, however, relies on an asymptotic argument. Explicit nonasymptotic
+O(1/ε) residual bounds have been established for extragradient methods for unconstrained monotone VIs with
+Lipschitz-continuous operators [44]. There are a few works [42, 9] that establish an O(1/ε) complexity bound
+using fixed regularization methods.
+
+Computation of Strong Solutions to Stochastic Variational Inequalities
+
+3
+
+The complexity of solving stochastic VIs depends critically on the noise model. A standard assumption is
+that we have access to a conditionally unbiased estimator (or stochastic oracle) of F [24, 27]. Specifically, for
+every Fk -measurable x ∈ X,
+E[F̃ (x, ζk ) | Fk ] = F (x),
+
+a.s.
+
+(1.9)
+
+It should be noted that most of our developments can be extended straightforwardly to estimators with
+vanishing bias. For simplicity, we focus on the unbiased case in this paper. In addition to (1.9), we often need
+to impose different assumptions on the variance of the estimator to derive stochastic oracle complexity bounds.
+Under the classical uniformly bounded variance assumption, i.e., for every Fk -measurable x ∈ X,
+E ∥F̃ (x, ζk ) − F (x)∥2 | Fk ≤ σ 2 ,
+
+
+
+
+
+∀ x ∈ X.
+
+(1.10)
+
+there has been extensive work on stochastic VIs using the expected weak gap as the termination criterion. Juditsky et al. [24] showed that stochastic mirror-prox attains the optimal O(1/ε2 ) stochastic-oracle complexity
+under this criterion. More recently, Kotsalis et al. [27] showed that the simpler stochastic operator extrapolation
+(SOE) method not only achieves the same optimal weak-gap complexity for monotone VIs, but also attains the
+optimal O((L/µ) log(1/ε) + σ 2 /(µ2 ε)) stochastic-oracle complexity under the mean-squared-distance criterion
+for strongly monotone VIs. In contrast, the existing literature remains considerably less satisfactory in terms
+of operator-residual guarantees in the stochastic setting. For stochastic generalized monotone VIs, under a
+standard i.i.d. single-point stochastic oracle with uniformly bounded variance, SOE achieves a complexity of
+O(1/ε4 ) for producing a point x satisfying E[res(x)] ≤ ε [27]. For unconstrained Lipschitz-monotone problems,
+stochastic Halpern-type methods improve this complexity to O(1/ε3 ) [8]. However, this latter result relies on
+a multi-point oracle that permits the same random sample to be reused at different query points, together
+with mean-square Lipschitz continuity of the stochastic operator, an assumption strictly stronger than Lipschitz continuity of the expected operator. Moreover, the constrained extension in [8] requires cocoercivity.
+Consequently, under the standard single-point oracle with uniformly bounded variance, the best-known general guarantee for stochastic Lipschitz-monotone VIs remains O(1/ε4 ). This is substantially worse than the
+optimal O(1/ε2 ) stochastic-oracle complexity under the weak-gap criterion. For the more restrictive class of
+unconstrained minimax problems, whose optimality conditions take the form of monotone equations rather
+than general VIs, the near optimal O(σ 2 (log 1/ε)3 /ε2 ) dependence has been established in [10].
+A complementary lower bound is provided by stochastic convex optimization, where an Ω(ε−2 log(1/ε))
+lower bound is established for stochastic gradient-norm minimization under a local stochastic first-order oracle
+[18]. This problem is a special case of residual minimization for monotone VIs: taking X = Rn and F = ∇f
+for a smooth convex function f gives E[res(x)] = E[∥∇f (x)∥]. Their result therefore yields a Ω(ε−2 log(1/ε))
+2
+e
+lower bound for the broader VI class. This naturally raises the question of whether a O(1/ε
+) stochastic-oracle
+complexity, matching the lower bound in its polynomial dependence on ε for residual reduction, can be attained
+for stochastic monotone VIs with Lipschitz-continuous operators.
+Addressing this question under a more broadly applicable noise model presents an additional challenge. In
+many stochastic VIs, the uniform variance bound in (1.10) fails to hold [20], as the variance of the stochastic
+oracle may depend on the query point x [22]. This has motivated a growing body of work on weaker, statedependent noise assumptions that relax (1.10) [20, 28, 2, 1]. Such assumptions typically take the form [28]
+E ∥F̃ (x, ζk ) − F (x)∥2 | Fk ≤ σ∗2 + ς∥x − x∗ ∥2 ,
+
+
+
+
+
+∀x ∈ X,
+
+(1.11)
+
+where σ∗2 characterizes the variance at the solution x∗ , and ς is the state-dependent variance parameter. This
+distance-based relaxation is natural in the strongly monotone case, where the solution x∗ is unique. For merely
+monotone VIs, however, the solution need not be unique, making the distance to a particular solution less
+intrinsic to the problem. In the special case of convex optimization, Ilandarideva et al. [19] considers statedependent noise characterized by the function-value optimality gap and derives optimal convergence rates
+under that state-dependent noise assumption. For a general SVI, however, there is no corresponding notion of
+a function-value optimality gap, and hence this assumption is not directly applicable.
+In this paper, we introduce a natural state-dependent noise model not only for strongly monotone VIs,
+but also for general monotone problems. Specifically, we assume that for any x∗ ∈ X ∗ , there exist constants
+σ∗2 ≡ σ∗2 (x∗ ) ≥ 0 and ς∗ ≡ ς∗ (x∗ ) ≥ 0 such that, for every Fk -measurable x ∈ X,
+E ∥F̃ (x, ζk ) − F (x)∥2 | Fk ≤ σ∗2 + ς∗ ⟨F (x) − F (x∗ ), x − x∗ ⟩.
+
+
+
+
+
+(1.12)
+
+Unlike the distance-based condition in (1.11), the state-dependent term in (1.12) vanishes between any two
+solutions of a monotone VI when the solution is not unique. Indeed, if both x̄ and x∗ solve the VI (1.1), their
+optimality conditions together with monotonicity of F imply ⟨F (x̄) − F (x∗ ), x̄ − x∗ ⟩ = 0. More generally, if x̄
+is an ε-approximate strong gap solution, then
+0 ≤ ⟨F (x̄) − F (x∗ ), x̄ − x∗ ⟩ ≤ ε.
+
+4
+
+Yao Ji et al.
+
+Thus, (1.12) controls stochastic variation through an intrinsic VI optimality measure that itself is controlled
+by the strong gap, rather than through the Euclidean distance to an arbitrarily selected solution. Moreover,
+σ∗2 still provides an upper bound on the variance on x∗ .
+In addition to important applications such as sparse regression [19], policy evaluation in reinforcement
+learning provides a natural instance of this framework. For a fixed policy π, its value function V π is characterized
+as a fixed point of the Bellman operator and, under linear function approximation, can be formulated as a
+stochastic VI [28, 33]. As the discount factor γ approaches one, the strong-monotonicity parameter µ associated
+with the projected Bellman operator typically deteriorates, and the problem increasingly resembles a merely
+monotone VI. Distance-based guarantees may consequently become poorly conditioned, whereas the VI residual
+remains meaningful because it directly measures the projected Bellman error without requiring a favorable
+strong-monotonicity parameter. We show that a simple stochastic estimator of the projected Bellman operator
+satisfies the state-dependent noise (1.12), thereby placing policy evaluation within our proposed noise model
+and allowing our residual-based convergence guarantees to apply directly. Interestingly, for strongly monotone
+problems, a direct application of strong monotonicity suggests that (1.12) holds with ς∗ = ς/µ under (1.11).
+However, for policy evaluation, we show that (1.12) in fact holds with ς∗ ≈ ς, independent of µ. This highlights
+an important distinction between the two state-dependent noise assumptions.
+The state-dependent noise model (1.12), however, introduces a new challenge in the design and analysis of
+stochastic VI methods. To control the effect of the state-dependent variance term ς∗ ⟨F (x) − F (x∗ ), x − x∗ ⟩,
+the algorithm must simultaneously control this intrinsic optimality measure, which can in turn be related
+to the operator residual. Consequently, obtaining sharp residual complexity bounds is essential for handling
+the state-dependent noise: without sufficiently tight residual guarantees, the additional variance induced by
+the state-dependent term cannot be effectively controlled. Developing stochastic VI methods that exploit
+this relationship while attaining sharp residual complexity bounds requires new algorithmic and analytical
+techniques. To the best of our knowledge, this problem has not been studied previously, even under strong
+monotonicity.
+
+1.1 Contributions and organization
+This paper attempts to address the aforementioned challenges in stochastic VIs. Our main contributions are
+summarized as follows.
+First, inspired by the accumulative regularization technique for convex optimization [32, 21], we develop
+a general AR framework for VIs that allows a broad class of algorithms to serve as subroutines for solving
+a sequence of regularized VI subproblems, and converts their convergence guarantees into operator-residual
+guarantees for the original problem. In the deterministic setting, we show that AR computes a point xS
+satisfying resF (xS ) ≤ ε after O (LD0 /ε) evaluations of F (cf. Theorem 1), where D0 ≥ ∥x0 − x∗ ∥ is an upper
+bound on the distance between the initial point x0 and the solution x∗ . This achieves the optimal dependence on
+the target accuracy. Notice that, unlike fixed regularization methods in the existing literature, AR is not tailored
+to a particular algorithm but instead provides a general framework. It requires only that its subroutine attain
+a relatively slow residual rate and a suboptimal convergence rate in distance for the regularized subproblems.
+Consequently, it can transfer many existing VI algorithms, such as OE and extragradient type methods, with
+optimal residual guarantees. Unlike in convex optimization, where function values can serve as a proxy for
+monitoring algorithmic progress, no such proxy is generally available for VIs. Consequently, the analysis of our
+AR framework differs significantly from that developed for convex optimization in [32, 21]. We further equip
+AR with stochastic subroutines p
+under the classic uniformly bounded variance assumptions. In this setting, AR
+computes a point xS satisfying E[resF (xS )2 ] ≤ ε after
+
+e
+O
+
+
+
+LD0
+σ2
+ε + ε2
+
+0
+log LD
+ε
+
+3 
+
+(1.13)
+
+e hides factors polynomial in log log( LD0 ). By
+calls to the stochastic oracle (SO) (cf. Theorem 2), where O
+ε
+Jensen’s inequality, this guarantee implies E[resF (xS )] ≤ ε. The stochastic term exhibits the nearly optimal
+dependence on the target accuracy, up to logarithmic factors. By comparison, existing results require a sample
+complexity of order O(σ 2 /ε4 ) to guarantee E[resF (xS )] ≤ ε.
+Second, we extend the AR framework to stochastic monotone
+p VIs under the state-dependent noise assumption (1.12). We show that AR computes a point xS satisfying E[resF (xS )2 ] ≤ ε using
+e
+O
+
+
+
+ς∗ D0
+LD0
+ε + ε
+
+0
+log LD
+ε
+
+3
+
+σ2
+
+0
++ ε2∗ log LD
+ε
+
+3 
+
+(1.14)
+
+calls to the SO (cf. Theorem 3). Here, ς∗ characterizes the state-dependent component of the noise, while
+σ∗2 denotes an upper bound on the noise variance at the solution. This improves upon the e
+O(ε−4 ) samplecomplexity bound established in [28] for finding a point with a slightly weaker guarantee E[resF (xS )] ≤ ε under
+
+Computation of Strong Solutions to Stochastic Variational Inequalities
+
+5
+
+the distance-based state-dependent noise assumption (1.11). Moreover, under the proposed assumption, the
+state-dependent contribution has a more favorable dependence on the target accuracy and the noise parameter.
+Specifically, the state-dependent component of the existing bound scales as e
+O(ς 4 ε−4 ) [28, Theorem 3.23],
+−1
+e
+whereas the corresponding component in our bound scales as O(ς∗ ε ).
+Third, to achieve the complexity bound in (1.14), we derive an improved convergence guarantee for the
+stochastic operator extrapolation (SOE) method [28] applied to strongly monotone VIs under the proposed
+state-dependent noise assumption. For a µ-strongly monotone and L-Lipschitz continuous operator, our SOE
+method computes a point x
+b satisfying E[∥x
+b − x∗ ∥2 ] ≤ ε after
+O
+
+
+
+∗ 2
+
+∥x0 −x ∥
+L+ς∗
+µ log
+ε
+
+σ2
+
++ µ2∗ε
+
+
+
+(1.15)
+
+calls to the SO; see Corollary 3. For comparison, [28, Corollary 3.6] establishes the sample complexity
+
+
+
+O max
+
+n
+
+∗
+∥ σ∗2 +∥F (x∗ )∥2
+max{L,L̃}2 +ς 2
+log ∥x0 −x
+,
+log 1ε
+µ2
+ε
+µ2 ε
+
+o
+
+for achieving the same distance guarantee. This bound depends quadratically on the condition number and
+involves the potentially larger sample-wise Lipschitz constant L̃. Moreover, its stochastic term also contains
+an additional logarithmic factor and depends on ∥F (x∗ )∥2 , which does not diminish under variance reduction.
+In contrast, (1.15) exhibits the optimal linear dependence on L/µ in the deterministic term and the optimal
+O(σ∗2 /(µ2 ε)) stochastic term. Because σ∗2 bounds the oracle variance at a solution x∗ , it can be substantially
+reduced through variance-reduction mechanisms, such as parallel or distributed implementations that aggregate multiple stochastic operator evaluations, mini-batching, and other averaging strategies. Such mechanisms
+reduce the effective noise level without increasing the number of algorithmic iterations.
+Fourth, we extend the AR framework to obtain high-probability guarantees. We establish the sample complexity of AR under the uniform and state-dependent noise models for both monotone and strongly monotone
+VIs. Specifically, given any p ∈ (0, 1), we estimate the number of calls to SO for AR to compute a point xS
+satisfying resF (xS ) ≤ ε with probability at least 1 − p. To establish these high-probability sample-complexity
+guarantees, we also derive convergence rates for SOE applied to strongly monotone VIs under the new state
+dependent noise model. Under the uniform noise model, we establish slightly sharper convergence bounds for
+both AR and SOE.
+Finally, we apply the proposed methods to online policy evaluation. We consider accumulatively regularized
+fast temporal-difference learning (AR-FTD), obtained by applying the proposed AR framework to the projected
+Bellman equation. We show that an unbiased minibatch stochastic estimator under a generative model naturally
+satisfies the new state-dependent noise assumption (1.12). Consequently, with problem-dependent constants
+omitted for simplicity, AR-FTD computes a point whose value-function mean-squared error is at most ε using
+
+e
+O
+
+
+
+σ∗2
+1
+1
+1−γ log ε + (1−γ)2 ε
+
+
+
+samples (cf. Proposition 4). Thus, AR-FTD achieves optimal deterministic and stochastic complexity. We
+further
+show that
+
+ AR-FTD computes a point θS with a small Bellman residual, namely, E[∥F (θS )∥] ≤ ε, using
+
+e
+O
+
+σ∗2
+1 3
+ε2 (log ε )
+
+samples (cf. Proposition 5). Moreover, whenever the projected Bellman operator is strongly
+
+monotone (i.e., discount factor γ small), this residual guarantee can be translated into a distance-to-solution
+guarantee of nearly the same order as that in Proposition 4. By contrast, to find a point θS with a small
+Bellman residual, AR-FTD does not require strong monotonicity of the projected Bellman operator and can
+therefore be implemented without knowledge of a strong monotonicity parameter.
+The above result also reveals an interesting adaptivity property of the AR framework for monotone VIs.
+For any prescribed residual accuracy, AR can be run without assuming strong monotonicity or knowing the
+strong monotonicity parameter µ. This is valuable because methods whose parameters are tuned from an
+estimate of µ can converge extremely slowly when µ is overestimated; see the well-known example in [38,
+page 1578]. Existing parameter-adaptive procedures can avoid prior knowledge of µ when the total iteration
+budget is fixed and a lower bound on µ is available, but generally incur an additional logarithmic factor
+and do not directly accommodate a prescribed target accuracy when such a lower bound is unavailable [25].
+Interestingly, we show that when the VI is in fact µ-strongly monotone and the stochastic error dominates,
+one can simply ignore strong monotonicity, apply AR as a general monotone VI method, and then translate its
+residual guarantee into a distance-to-solution guarantee. Here, we consider the uniform noise model. A similar
+result can be derived under the state-dependent noise model. Specifically, for any ε > 0, AR computes xS such
+2
+that E[∥xS − x∗ ∥ ] ≤ ε using
+
+
+e
+O
+
+2
+LD
+√ 0 + σ2
+µ ε
+µ ε
+
+
+
+√0
+log LD
+µ ε
+
+3 
+
+6
+
+Yao Ji et al.
+
+samples (cf. Proposition 2). The resulting complexity is nearly optimal: up to logarithmic factors, it matches
+the dominant stochastic term achieved by SOE [27] for strongly monotone operators, without requiring prior
+knowledge of µ.
+This paper is organized as follows. Section 2 develops the AR framework for finding strong solutions of
+monotone VIs (1.1) satisfying (1.2) and (1.3). The framework applies to both deterministic problems and
+stochastic problems under the uniformly bounded variance assumption. Section 3 introduces the new statedependent noise assumption, extends the AR framework to this setting, and analyzes the SOE method under
+the proposed assumption. Section 4 develops high-probability guarantees under different noise assumptions.
+Section 5 presents new results for policy evaluation based on the AR framework and the proposed statedependent noise assumption. Finally, Section 6 provides some brief concluding remarks.
+
+1.2 Notation and terminology
+Throughout this paper, we use the symbol R, Z, and N to denote the real numbers, integers, and natural
+numbers respectively. We correspondingly use R+ to denote the nonnegative real numbers, Z+ to denote the
+nonnegative integers, and N+ to denote the positive natural numbers respectively. We use Rn and Zn to denote
+n
+the sets of n-tuples of real numbers and integers, respectively. We denote the standard inner
+pproduct on R by
+⊤
+n
+⟨a, b⟩ = a b for a, b ∈ R . Additionally, we denote ∥ · ∥ as the Euclidean norm, i.e., ∥a∥ = ⟨a, a⟩ for a ∈ Rn .
+For any real number s, ⌈s⌉ and ⌊s⌋ denote the nearest integers to s from above and below, respectively. Let
+Qk−1
+[m] ≜ {1, . . . , m}, with m ∈ N+ . Let ζ1 , . . . , ζk−1 be i.i.d. random variables on (Ω, F). Set Ωk := i=0 Ω and
+define
+Fk := σ({A0 × · · · × Ak−1 : Ai ∈ F, i = 0, . . . , k − 1}) .
+
+Qk−1
+
+We denote by P := i=0 µ the corresponding product measure on (Ωk , Fk ). For any event A ∈ F, we denote
+Ac as the complement of A. For any sub-σ-algebra G ⊆ Fk , we write E[· | G] for the conditional expectation
+given G. We use SO to denote the stochastic oracle. The notation O(·) refers to standard big-O notation, while
+the use of e
+O(·) suppresses any factors polynomial in log log(1/ε).
+
+2 An Accumulative Regularization Method for Monotone Variational Inequalities
+In this section, we present accumulative regularization (AR) method for finding strong solutions of monotone
+VIs which satisfy (1.2) and (1.3) with µ = 0. As a preliminary result, we first establish the convergence of AR
+when a general deterministic subroutine is used as the inner-loop method, with the goal of finding a strong
+solution in the sense that the residual defined in (1.7) is small. We then establish the convergence of AR when
+a general stochastic subroutine is used as the inner-loop method, with the goal of finding a strong solution in
+the sense of a small expected residual E[resF (x̄)].
+
+2.1 Algorithm
+The AR method for finding strong solutions of monotone VIs which satisfy (1.2) and (1.3) with µ = 0 targets a
+series of regularized VI subproblems and computes their approximate solutions {xs } through some subroutine
+A. Specifically, it consists of an outer loop indexed by the epoch s, where it solves the regularized VI subproblem:
+find
+
+x∗s ∈ X
+
+such that
+
+⟨Fs (x∗s ), x − x∗s ⟩ ≥ 0,
+
+∀ x ∈ X,
+
+(2.1)
+
+where the regularized operator Fs is defined as
+Fs (x) := F (x) + rs (x − x̄s ).
+
+(2.2)
+
+Here, rs ≥ 0 is referred to as the regularization parameter, and x̄s , defined in (2.4) as a convex combination
+of the previous epochs’ approximate solutions, is referred to as the prox-center. Within each epoch s, the AR
+method calls some subroutine A to approximately solve the regularized problem, and denotes the approximate
+solution by xs . Then, at the next epoch s + 1, the AR method restarts from the point xs and targets the next
+regularized VI problem.
+It is immediate that when rs > 0, the operator Fs is rs -strongly monotone:
+⟨Fs (x) − Fs (y), x − y⟩ ≥ rs ∥x − y∥2 ,
+
+∀ x, y ∈ X.
+
+(2.3)
+
+Computation of Strong Solutions to Stochastic Variational Inequalities
+
+7
+
+The subroutine A is used to solve this strongly monotone VI problem. Depending on the oracle model, the
+algorithm may have either deterministic access to the operator F or only stochastic oracle access to it. Accordingly, the subroutine A used within AR can be either deterministic or stochastic. In both cases, for AR
+to obtain a point with a residual at most ε of the original VI problem (1.1), which satisfy (1.2) and (1.3) with
+µ = 0, the subroutine A needs to satisfy analogous sublinear convergence guarantees, which we will specify in
+detail in the next two subsections. The proposed AR method is formally described in Algorithm 1. The name
+
+Algorithm 1 An accumulative regularization method for monotone VI
+Require: Total number of subproblems S, strictly increasing regularization parameters {rs }S
+s=0 with r0 = 0, iteration
+n.
+counts {Ns }S
+,
+and
+initial
+point
+x
+∈
+R
+0
+s=1
+1: Set initial prox-center to x̄0 := x0 .
+2: for s = 1, . . . , S do
+3:
+Set
+x̄s := (1 − γs )x̄s−1 + γs xs−1 with γs := 1 − rs−1 /rs .
+(2.4)
+4:
+
+Compute an approximate solution xs of the regularized VI subproblem
+⟨Fs (x∗s ), x − x∗s ⟩ ≥ 0,
+
+∀ x ∈ X,
+
+(2.5)
+
+5:
+by running subroutine A for Ns iterations with the initialization xs−1 .
+6: end for
+7: Output: xS := xS,NS .
+
+accumulative regularization refers both to the fact that the regularization strength rs increases across epochs
+and that the prox-center x̄s accumulates a convex combination of previous approximate solutions:
+x̄s =
+
+Ps
+
+i=1
+
+ri −ri−1
+xi−1 .
+rs
+
+(2.6)
+
+AR starts with a small regularization parameter, with the first positive rs typically chosen on the order of
+the target accuracy ε, and an epoch length Ns inversely proportional to rs . As rs increases, the regularized
+subproblems become better conditioned
+PSand Ns decreases geometrically. Consequently, the first few epochs
+dominate the computational cost, and s=1 Ns remains of the same order as the first-epoch cost. Meanwhile,
+the prox-center update in (2.6) assigns greater weight to recent approximate solutions, such as xs−1 , xs−2 , . . .,
+while gradually reducing the influence of x0 . Compared with fixed-center regularization anchored at x0 , AR
+therefore adapts the centers while controlling the total complexity through the joint choice of rs and Ns . It
+can thus be viewed as a refined restarting scheme with adaptive centers.
+The idea of accumulative regularization has long been widely adopted, for example, with a similar strategy
+appearing in [3], although the resulting method did not attain the optimal deterministic oracle complexity. This
+optimal complexity in the deterministic setting was later achieved by the first order AR method in [32], and
+was subsequently extended to higher order methods in [21]. However, these methods focus on gradient norm
+minimization and rely on function value guarantees provided by the subroutine A. This structure is unavailable
+for the VIs (1.1), where the operator F need not be the gradient of a scalar objective function. Consequently,
+it is not immediate how to instantiate the AR framework in this setting, what requirements should be imposed
+on the subroutine A, and what type of residual guarantees the resulting method can provide. Our analysis
+addresses this gap by developing an AR scheme directly for monotone VIs, with convergence guarantees stated
+in terms of the residual defined in (1.7).
+We start with providing the residual decomposition. By the definition of the residual in (1.7), we relate
+the residual of the original VI problem (1.1) at xS to that of the final regularized subproblem. By the triangle
+inequality, we have
+resF (xS ) =
+min
+∥y − F (xS )∥
+y∈−NX (xS )
+
+≤
+
+min
+y∈−NX (xS )
+
+∥y − FS (xS )∥ + ∥FS (xS ) − F (xS )∥
+
+(2.7)
+
+= resFS (xS ) + rS ∥xS − x̄S ∥
+≤ resFS (xS ) + rS ∥xS − x∗S ∥ + rS ∥x∗S − x̄S ∥.
+This inequality provides the basic residual decomposition used in the analysis. The first term is the residual
+of xS with respect to the regularized operator FS and therefore measures how accurately the subroutine
+A solves the final regularized VI subproblem. The remaining terms bound the regularization error, which
+measures the discrepancy between FS and the original operator F . Thus, to obtain a point with a small
+residual for the original problem, it suffices to control both the residual of the final regularized subproblem
+and the regularization error.
+
+8
+
+Yao Ji et al.
+
+Define the initial distance to the solution set as
+dist(x0 , X ∗ ) := min
+∥x0 − x∗ ∥.
+∗
+∗
+x ∈X
+
+(2.8)
+
+We next present a result showing that AR yields certain epoch-wise relations between the iterates xs , the
+prox-centers x̄s , and the exact solutions x∗s of the regularized subproblems. In the deterministic setting, these
+relations reduce to two deterministic inequalities. In the stochastic setting, they hold along every sample path.
+The detailed convergence results for the two cases are deferred to the next two subsections.
+Proposition 1 In Algorithm 1, for all s ≥ 1, for all x∗ ∈ X ∗ we have
+∥x0 − x∗1 ∥ ≤ ∥x0 − x∗ ∥,
+
+(2.9)
+
+∥xs − x∗s+1 ∥ ≤ ∥xs − x∗s ∥,
+Ps
+rs ∥x̄s − x∗s ∥ ≤ i=1 (ri + ri−1 )∥xi−1 − x∗i−1 ∥,
+∥x∗s − x∗ ∥ ≤ 2
+
+Ps−1
+
+∗
+k=0 ∥xk − xk ∥.
+
+(2.10)
+(2.11)
+(2.12)
+
+Proof. Observe that r0 = 0, so that F0 = F and we denote x∗0 := x∗ , where x∗ ∈ X ∗ . Given that x∗s−1 is the
+optimal solution of ⟨Fs−1 (x∗s−1 ), x − x∗s−1 ⟩ ≥ 0 for all x ∈ X, we obtain
+⟨F (x∗s−1 ) + rs−1 (x∗s−1 − x̄s−1 ), x∗s − x∗s−1 ⟩ ≥ 0.
+
+(2.13)
+
+By the definition of Fs in (2.5) and the center x̄s in (2.4), we obtain
+Fs (x) = F (x) + rs−1 (x − x̄s−1 ) + (rs − rs−1 )(x − xs−1 ).
+Combining it with the fact that x∗s is the optimal solution of ⟨Fs (x∗s ), x − x∗s ⟩ ≥ 0 for all x ∈ X, we obtain
+⟨F (x∗s ) + rs−1 (x∗s − x̄s−1 ) + (rs − rs−1 )(x∗s − xs−1 ), x∗s−1 − x∗s ⟩ ≥ 0.
+
+(2.14)
+
+Combining (2.13) with (2.14), we have
+rs−1 ⟨x∗s−1 − x∗s , x∗s − x∗s−1 ⟩ + (rs − rs−1 )⟨x∗s − xs−1 , x∗s−1 − x∗s ⟩ ≥ ⟨F (x∗s ) − F (x∗s−1 ), x∗s − x∗s−1 ⟩.
+
+(2.15)
+
+By the monotonicity of F , it holds that ⟨F (x∗s ) − F (x∗s−1 ), x∗s − x∗s−1 ⟩ ≥ 0. Moreover, for all a, b ∈ Rn , it holds
+that 2⟨a, b⟩ = ∥a + b∥2 − ∥a∥2 − ∥b∥2 . Therefore, we have
+⟨x∗s − xs−1 , x∗s−1 − x∗s ⟩ = 12 ∥x∗s−1 − xs−1 ∥2 − 12 ∥x∗s − xs−1 ∥2 − 21 ∥x∗s − x∗s−1 ∥2 .
+Thus, substituting it into (2.15), we have
+rs −rs−1
+∥x∗s−1 − xs−1 ∥2 ≥ rs −r2 s−1 ∥x∗s − xs−1 ∥2 + r2s ∥x∗s − x∗s−1 ∥2 .
+2
+
+Therefore, for every s ≥ 1, ∥xs−1 − x∗s ∥ ≤ ∥xs−1 − x∗s−1 ∥. Taking s = 1 and using the choice of x∗0 ∈ X ∗ gives
+∥x0 − x∗1 ∥ ≤ dist(x0 , X ∗ ),
+which proves (2.9). Replacing s by s + 1 proves (2.10). Furthermore, by the definition of the center x̄s in (2.4),
+it holds that
+
+rs−1
+rs ∥x∗s − x̄s ∥ = rs x∗s − rs−1
+rs x̄s−1 − xs−1 + rs xs−1
+
+≤ rs ∥x∗s − xs−1 ∥ + rs−1 ∥xs−1 − x̄s−1 ∥
+≤ rs ∥x∗s − xs−1 ∥ + rs−1 ∥xs−1 − x∗s−1 ∥ + rs−1 ∥x∗s−1 − x̄s−1 ∥
+(2.10)
+
+≤ (rs + rs−1 )∥x∗s−1 − xs−1 ∥ + rs−1 ∥x∗s−1 − x̄s−1 ∥.
+
+Iteratively applying (2.16) yields the conclusion (2.11).
+We prove (2.12) by induction. The case s = 1 follows from the following.
+(2.9)
+
+∥x∗1 − x∗ ∥ ≤ ∥x∗1 − x0 ∥ + ∥x0 − x∗ ∥ ≤ 2∥x0 − x∗ ∥.
+Suppose (2.12) holds for s − 1. Then, for index s, it holds that
+(2.10)
+
+∥x∗s − x∗ ∥ ≤ ∥x∗s − xs−1 ∥ + ∥xs−1 − x∗s−1 ∥ + ∥x∗s−1 − x∗ ∥ ≤ 2∥xs−1 − x∗s−1 ∥ + ∥x∗s−1 − x∗ ∥.
+Combining this with (2.12), we have ∥x∗s − x∗ ∥ ≤ 2
+
+Ps−1
+
+∗
+k=0 ∥xk − xk ∥.
+
+(2.16)
+
+Computation of Strong Solutions to Stochastic Variational Inequalities
+
+9
+
+2.2 Deterministic variational inequalities
+In this subsection, we consider the AR method for solving deterministic VIs with µ = 0, where convergence
+is measured in terms of the residual. Although we focus on the monotone case, the AR method also applies
+to strongly monotone VIs. The stochastic results developed in later sections cover both the monotone and
+strongly monotone cases.
+We make the following assumption regarding the convergence of the subroutine A = A(F, rs , x̄s , xs−1 ).
+Assumption 1. The subroutine A(F, rs , x̄s , xs−1 ) for solving the regularized problem (2.5) exhibits the following performance guarantee after k iterations, for all k ≥ 1,
+2
+
+s)
+∥xs,k − x∗s ∥2 ≤ cA (L+r
+∥xs−1 − x∗s ∥2 ,
+r2 k2
+
+(2.17)
+
+resFs (xs,k ) ≤ cA (L + rs )∥xs−1 − x∗s ∥,
+
+(2.18)
+
+s
+
+where cA is a constant depending only on the subroutine A.
+The above assumption is satisfied by many algorithms. For example, operator extrapolation (OE) [27,
+Theorem 3.3] satisfies it with cA = 64. In particular, the residual guarantee in (2.18) is mild: it requires only
+a relatively slow residual convergence rate, which depends on the initial distance ∥xS−1 − x∗S ∥ at epoch S.
+We are now ready to state the convergence guarantee of AR for computing a strong solution of the monotone
+VI (1.1) under the Lipschitz condition (1.2) and the monotonicity condition (1.3) with µ = 0.
+Theorem 1 Assume that 0 < ε ≤ LD0 , where D0 ≥ dist(x0 , X ∗ ). In Algorithm 1, suppose
+0
+S = 1 + log2 c̃A LD
+,
+ε
+
+
+
+
+
+s−1
+
+rs = 2c̃A D0ε ,
+
+Ns =
+
+l √
+
+4 cA (L+rs )
+rs
+
+m
+
+,
+
+(2.19)
+
+where c̃A = max{8cA + 1, 10/3}. Then, Algorithm 1 computes a point xS such that resF (xS ) ≤ ε after
+8c̃A
+
+√
+
+√
+cA LD0
+0
++ (4 cA + 1)(S + 1) = O( LD
+ε
+ε )
+
+(2.20)
+
+evaluations of F .
+Proof. We first show that for each s ∈ [S],
+D2
+
+∥xs − x∗s ∥2 ≤ 160s ,
+
+(2.21)
+
+where xs = xs,Ns for all s ∈ [S].
+When s = 1, by Assumption 1 and Proposition 1, it holds that
+(2.17)
+
+∥x1 − x∗1 ∥2 ≤
+
+2
+cA (L+r1 )2 ∥x0 −x∗
+1∥
+r12 N12
+
+(2.9)
+
+≤
+
+cA (L+r1 )2 D02
+r12 N12
+
+(i)
+
+D2
+
+≤ 160 ,
+
+where in (i), we used the condition on the inner iteration number Ns in (2.19).
+Let s ∈ {2, . . . , S} and suppose that the claim holds at epoch s−1. Then by Assumption 1 and Proposition 1,
+it holds that
+(2.17)
+
+∥xs − x∗s ∥2 ≤
+
+2
+cA (L+rs )2 ∥xs−1 −x∗
+s∥
+rs2 Ns2
+
+(2.10) c (L+r )2 ∥x
+∗
+2 (2.19)
+2
+∥xs−1 −x∗
+D2
+s
+s−1 −xs−1 ∥
+s−1 ∥
+≤ A
+≤
+≤ 160s .
+rs2 Ns2
+16
+
+(2.22)
+
+Hence, (2.21) holds.
+By the residual decomposition in (2.7) and Assumption 1, it holds that
+(2.7)
+
+resF (xS ) ≤ resFS (xS ) + rS ∥xS − x∗S ∥ + rS ∥x∗S − x̄S ∥
+(2.18)
+
+≤ cA (L + rS )∥xS−1 − x∗S ∥ + rS ∥xS − x∗S ∥ + rS ∥x∗S − x̄S ∥
+
+(ii)
+
+≤ cA (L + rS )∥xS−1 − x∗S−1 ∥ + rS ∥xS − x∗S ∥ +
+
+(2.23)
+
+PS
+
+∗
+s=1 (rs + rs−1 )∥xs−1 − xs−1 ∥,
+
+where in (ii), we used Proposition 1. Substituting (2.21) into (2.23), we obtain
+S )D0
++
+resF (xS ) ≤ cA (L+r
+4S−1
+
+PS
+
+s=1
+
+(rs +rs−1 )D0
+0
++ rS4D
+S .
+4s−1
+
+Observe that for the first term in (2.24), we have
+cA (L+rS )D0
+4S−1
+
+(iii)
+
+rS D0
+≤ 2c4AS−1
+,
+
+(2.24)
+
+10
+
+Yao Ji et al.
+
+where in (iii), we used rS ≥ L due to the choice of S and rS in (2.19). Combining it with (2.24), we obtain
+rS D 0
+resF (xS ) ≤ 2c4AS−1
++
+
+PS
+
+s=1
+
+PS
+(rs +rs−1 )D0
+s−1 )D0
+0
+0
+= (8cA + 1) rS4D
++ s=1 (rs +r
++ rS4D
+≤ c̃A r4SSD0 + 2c̃5εA ≤ ε.
+S
+S
+4s−1
+4s−1
+
+The total iteration complexity is bounded as
+
+PS
+
+s=1 Ns =
+
+PS
+
+l √
+
+s=1
+
+4 cA (L+rs )
+rs
+
+m
+
+≤
+
+8c̃A
+
+√
+
+√
+cA LD0
++ (4 cA + 1)(S + 1).
+ε
+
+This concludes the proof.
+Theorem 1 highlights the role of accumulative regularization in improving the total complexity of finding strong solutions. As the regularization strength rs increases geometrically across epochs, the regularized
+subproblems become better conditioned, allowing the epoch lengths Ns to decrease geometrically until they
+reach constant order. Consequently, the subproblems in later epochs need only be solved coarsely. Nevertheless,
+the overall method requires only O(LD0 /ε) = O(1/ε) operator evaluations to compute a strong solution xS
+satisfying resF (xS ) ≤ ε for a monotone VI (1.1) satisfying (1.2) and (1.3) with µ = 0.
+
+2.3 Stochastic variational inequalities under uniform noise
+In this section, we study the problem of finding strong solutions of the monotone VI (1.1), where F satisfies (1.2)
+and (1.3) with µ ≥ 0. We assume that F is accessible only through noisy evaluations returned by successive
+calls to a stochastic oracle (SO). Our goal is to bound the total number of oracle calls required to produce an
+iterate xS satisfying E[resF (xS )] ≤ ε for a prescribed accuracy ε > 0.
+We assume that all data {ζk } are i.i.d random variables. Throughout this section, we impose the uniformly
+bounded noise assumption (1.10) and unbiased estimator assumption (1.9).
+We now supply Algorithm 1 with a stochastic subroutine A for approximately solving the regularized
+problem (2.5). In the stochastic case, due to the presence of noise, using mini-batches of samples will play
+an important role in deriving accelerated convergence rates. Hence, at iteration k of epoch s, we construct a
+ms,k
+i
+mini-batch estimator of F from a block of ms,k i.i.d. samples, denoted by {ζs,k
+}i=1
+. We fix the batch size
+within each epoch, setting ms,k ≡ ms ; together with the i.i.d. sampling, this ensures that the unbiasedness
+and variance bounds are uniform across inner iterations, even though the mini-batch realization changes with
+(s, k). Hence, for brevity, we suppress the batch indices and write F̃s,k (xs,k ). Specifically, given the point xs,k ,
+the mini-batch estimator is defined as
+F̃s,k (xs,k ) := m1s
+
+Pms
+
+i
+i=1 F̃ (xs,k , ζs,k ).
+
+(2.25)
+
+We let Fs,k denote the filtration generated by the global trajectory up to, but not including, the samples
+used to form F̃s,k . Accordingly, we assume that (1.9) and (1.10) hold with Fk and ζk replaced by their doublei
+indexed counterparts Fs,k and ζs,k
+. By the definition of Fs,k , both xs,k and x∗s are Fs,k -measurable. Then,
+from the construction of the mini-batch estimator and assumptions (1.9) and (1.10), it holds that
+E[F̃s,k (xs,k ) | Fs,k ] = F (xs,k ),
+
+2
+
+σ
+E ∥F̃s,k (xs,k ) − F (xs,k )∥2 | Fs,k ≤ m
+,
+s
+
+
+
+
+
+a.s.
+
+(2.26)
+
+We make the following assumption regarding the convergence of the subroutine A = A(SO, rs , x̄s , xs−1 , ms ).
+Assumption 2. The subroutine A(SO, rs , x̄s , xs−1 , ms ) for solving the regularized problem (2.5) exhibits the
+following performance guarantee after k iterations:
+2
+
+2
+
+cA σ
+∗ 2
+A (L+rs )
+E ∥xs,k − x∗s ∥2 Fs,0 ≤ c(µ+r
+2 2 ∥xs−1 − xs ∥ + km (µ+r )2 ,
+s) k
+s
+s
+
+(2.27)
+
+p
+
+(2.28)
+
+
+
+
+
+√
+√σ k ,
+E [resFs (xs,k )2 | Fs,0 ] ≤ cA (L + rs )∥xs−1 − x∗s ∥ + cA
+ms
+
+where cA is a constant depending only on the subroutine A.
+The above assumption can be readily verified for existing algorithms by slightly modifying their analyses.
+For example, stochastic operator extrapolation (SOE) [27] satisfies it with cA = 64. The residual guarantee in
+(2.28) is relatively mild and easy to satisfy, as its deterministic term is independent of k, while its stochastic
+term is not required to decrease with k. We later establish such a guarantee for SOE under the more general
+state-dependent noise model and omit its derivation here for simplicity.
+We are now ready to state the convergence guarantee of AR for computing a strong solution of the monotone
+VI (1.1), where F satisfies (1.2) and (1.3) with µ ≥ 0.
+
+Computation of Strong Solutions to Stochastic Variational Inequalities
+
+11
+
+Theorem 2 Assume that 0 < ε ≤ LD0 , where D0 ≥ dist(x0 , X ∗ ). In Algorithm 1, suppose
+
+l
+
+S = 2 + log4
+
+
+
+16(16cA +4)LD0
+S0 log(4S0 )
+ε
+
+m
+
+s−1
+
+4
+ε
+, rs = (16cA +4)D
+,
+0 s log S
+
+(2.29)
+
+where S0 is defined as
+S0 := log4
+
+
+
+16(16cA +4)LD0
+ε
+
+
+
+.
+
+(2.30)
+
+For each epoch, the epoch length and the batch size satisfy
+Ns =
+
+l √
+
+4 2cA (L+rs )
+rs
+
+m
+m
+l s−1 2
+16
+Ns σ
++
+1
+.
+, ms = (L+r
+2
+2
+s) D
+
+(2.31)
+
+0
+
+Then, at epoch S, Algorithm 1 computes an approximate solution xS such that
+
+e
+O
+
+
+
+LD0
+LD0 3
+σ2
+ε + ε2 (log ε )
+
+p
+
+E [resF (xS )2 ] ≤ ε after
+
+
+
+(2.32)
+
+e hides factors polynomial in log log( LD0 ).
+calls to the SO, where O
+ε
+Proof. We first show that for each s ∈ [S],
+D2
+
+E[∥xs − x∗s ∥2 ] ≤ 160s ,
+
+(2.33)
+
+where xs = xs,Ns .
+When s = 1, by Assumption 2 and Proposition 1, it holds that
+(i)
+
+E[∥x1 − x∗1 ∥2 ] ≤
+
+2
+cA (L+r1 )2 ∥x0 −x∗
+c (L+r )2 D 2
+1∥
++ A(µ+r1 )12 N 2 0
+(µ+r1 )2 N12
+1
+
+(2.9)
+
+≤
+
+2cA (L+r1 )2 D02
+(µ+r1 )2 N12
+
+(ii)
+
+D2
+
+≤ 160 ,
+
+where in (i), we used (2.27) from Assumption 2 and the condition on the batch size ms in (2.31); in (ii), we
+used the condition on the inner iteration number N1 in (2.31) and µ ≥ 0.
+Suppose that (2.33) holds at epoch s − 1. Then, for epoch s, similarly, by Assumption 2, Proposition 1,
+and the condition on the batch size ms in (2.31), it holds that
+E[∥xs − x∗s ∥2 ] ≤
+
+2
+cA (L+rs )2 E[∥xs−1 −x∗
+cA (L+rs )2 D02
+s−1 ∥ ]
+1
++ N 2 (µ+r
+2 ·
+Ns2 (µ+rs )2
+16s−1
+s)
+s
+
+(iii)
+
+c (L+r )2 D 2
+
+s
+A
+1
+0
+≤ 16s−1
+N 2 (µ+rs )2 + N 2 (µ+rs )2 ·
+s
+
+s
+
+cA (L+rs )2 D02
+16s−1
+
+(iv)
+
+D2
+
+≤ 160s ,
+
+where in (iii), we used the induction hypothesis; in (iv), we again used the condition on the inner iteration
+number Ns in (2.31) and µ ≥ 0.
+By the residual decomposition in (2.7), it follows that
+
+p
+
+r h
+i
+2
+≤
+E (resFS (xS ) + rS ∥xS − x∗S ∥ + rS ∥x∗S − x̄S ∥)
+
+(2.7)
+
+E [resF (xS
+
+)2 ]
+
+(iv) p
+
+≤
+
+E [resFS (xS )2 ] + rS
+
+p
+
+E [∥xS − x∗S ∥2 ] + rS
+
+p
+
+(2.34)
+
+E [∥x∗S − x̄S ∥2 ],
+
+where in (iv), we used Minkowski’s inequality. Furthermore, by the (2.28) in Assumption 2, we have
+
+p
+(2.28)
+E [resFS (xS )2 ] ≤
+
+s 
+
+2 
+√
+cA√
+σ NS
+∗
+E cA (L + rS )∥xS−1 − xS ∥ +
+mS
+
+(2.35)
+
+q
+√
+≤ cA (L + rS ) E[∥xS−1 − x∗S−1 ∥2 ] + cA√σmSNS ,
+
+(v)
+
+where in (v), we used Proposition 1 and Minkowski’s inequality. Similarly, by Proposition 1 and Minkowski’s
+inequality, we have
+p
+p
+PS
+rS E [∥x∗S − x̄S ∥2 ] ≤ s=1 (rs + rs−1 ) E[∥xs−1 − x∗s−1 ∥2 ].
+(2.36)
+Substituting (2.33), (2.35), (2.36) into (2.34), we obtain
+√
+p
+PS
+s−1 )D0
+S )D0
+0
+E [resF (xS )2 ] ≤ cA (L+r
++ cA√σmSNS + s=1 (rs +r
++ rS4D
+S .
+4s−1
+4S−1
+
+(2.37)
+
+Observe that for the first term in (2.37), we have
+cA (L+rS )D0
+4S−1
+
+(vi)
+
+rS D 0
+≤ 2c4AS−1
+.
+
+(2.38)
+
+12
+
+Yao Ji et al.
+
+Here in (vi), we used rS ≥ L, which follows from the choice of S and rS in (2.29) and will be established at the
+end of the proof. For the second term in (2.37), by the choice of the mini-batch size mS in (2.31), we obtain
+√
+(2.38)
+cA√
+σ NS
+rS D 0
+S )D0
+≤ cA (L+r
+.
+≤ 2c4AS−1
+mS
+4S−1
+
+(2.39)
+
+Substituting (2.38) and (2.39) into (2.37), we obtain
+
+p
+
+rS D 0
++
+E [resF (xS )2 ] ≤ cA4S−2
+
+PS
+
+s=1
+
+PS
+(rs +rs−1 )D0
+rs
+S D0
+0
+0
++ rS4D
+≤ (16cA +1)r
++ 5D
+S
+s=1 4s−1 ,
+4
+4s−1
+4S
+
+where in the last step, we used r0 = 0. Observe that by the choice of the regularization rs in (2.29), we obtain
+rs (2.29)
+=
+s=1 4s−1
+
+PS
+
+(16cA +1)rS D0
+≤ 4ε ,
+4S
+
+4s−1 ε
+s=1 (16cA +4)D0 s log S
+
+PS
+
+
+S)
+ε
+1 s−1
+≤ 2D
+,
+≤ (16cε(1+log
+4
+0
+A +4)D0 log S
+
+S
+where in the last step, we used 1+log
+log S ≤ 2 and 16cA +4 ≥ 4, due to S ≥ 3. Hence
+
+p
+
+E [resF (xS )2 ] ≤ 4ε + 45 · 2ε ≤ ε.
+
+It remains to prove rS ≥ L. Since ε ≤ LD0 and 16(16cA + 4) ≥ 64, we have S0 ≥ log4 64 = 3. Moreover,
+S ≤ 3 + log4
+
+
+
+16(16cA +4)LD0
+S0 log(4S0 )
+ε
+
+
+
+= 3 + S0 + log4 S0 + log4 log(4S0 ) ≤ 4S0 ,
+
+(2.40)
+
+where the last step uses S0 ≥ 3. Hence, by the definition of S in (2.29) and its bound in (2.40),
+4S ≥ 16(16cAε+4)LD0 S0 log(4S0 ),
+
+S log S ≤ 4S0 log(4S0 ),
+
+S
+
+4(16cA +4)LD0
+4
+which together yield S log
+. Therefore, we have
+S ≥
+ε
+S−1
+
+4
+ε
+0
+≥ (16cAε+4)D0 · (16cA +4)LD
+= L.
+rS = (16cA +4)D
+ε
+0 S log S
+
+The total sample complexity can be bounded as
+
+PS
+
+s=1
+
+PNs
+
+h
+ih
+i
+√
+4 2cA (L+rs )
+16s−1 Ns σ 2
+2
++
+2
++
+s=1
+rs
+(L+rs )2 D02
+
+
+2
+LD0
+LD0 2
+LD0 3
+σ
+0
+= O LD
+log
+log
++
+)
+(log
+log
+)
+.
+(log
+2
+ε
+ε
+ε
+ε
+ε
+
+i=1 ms ≤
+
+PS
+
+It is worth noting that the stochastic setting requires a stronger regularization schedule than the deterministic one. In the deterministic case, the choice rs = O(2s−1 ε/D0 ) is sufficient, although this schedule is
+not unique. In the stochastic case, however, the operator information is noisy, and such a schedule is not
+sufficient for the present stochastic analysis. When rs is too small, the oracle noise may be amplified by the illconditioning of the regularized subproblems and can dominate the epoch-wise progress. The stochastic analysis
+therefore uses larger regularization parameters to stabilize the iterates and compensate for the accumulated
+stochastic error. When the noise level vanishes, i.e., σ = 0, the stochastic bound recovers the deterministic
+0
+O(1/ε) polynomial dependence on the target accuracy, up to the additional polynomial in log log( LD
+ε ) induced
+by the stochastic regularization schedule.
+The complexity
+p bound in Theorem 2 is nearly optimal up to logarithmic factors. By Jensen’s inequality,
+E [resF (xS )] ≤ E [resF (xS )2 ]. Consequently, the sample complexity guarantee in Theorem 2 for finding a
+
+e σ 2 ε−2 (log 1 )3 . Existing residual guarantees for stochastic monotone
+point xS satisfying E [resF (xS )] ≤ ε is O
+ε
+VIs typically yield a stochastic complexity term of order O(σ 2 ε−4 ) for directly controlling the strong residual;
+see, for example, [27]. In the stochastic regime σ > 0, this dependence matches the Ω σ 2 ε−2 log(LD/ε)
+stochastic optimization lower bound of [18] up to logarithmic factors.
+Proposition 2 Suppose the conditions of Theorem 2 hold and F is µ-strongly monotone. Let x∗ be the unique
+2
+solution of the VI. Then, for any ε̃ > 0, AR computes xS such that E[∥xS − x∗ ∥ ] ≤ ε̃ after
+
+
+e
+O
+calls to the stochastic oracle.
+
+2
+LD
+√ 0 + σ2
+µ ε̃
+µ ε̃
+
+
+
+√0
+log LD
+µ ε̃
+
+3 
+
+(2.41)
+
+Computation of Strong Solutions to Stochastic Variational Inequalities
+
+13
+
+Proof. For any x ∈ X and y ∈ −NX (x), we have ⟨y, x − x∗ ⟩ ≤ 0, while the optimality of x∗ implies ⟨F (x∗ ), x −
+x∗ ⟩ ≥ 0. Hence, by the strong monotonicity of F ,
+2
+
+µ ∥x − x∗ ∥ ≤ ⟨F (x) − F (x∗ ), x − x∗ ⟩ ≤ ⟨F (x) − y, x − x∗ ⟩ ≤ ∥F (x) − y∥ ∥x − x∗ ∥ .
+Taking the infimum over y ∈ −NX (x) gives µ ∥x − x∗ ∥ ≤ resF (x). Therefore, applying Theorem 2 with residual
+tolerance ε yields
+
+
+2
+2
+E[∥xS − x∗ ∥ ] ≤ µ12 E resF (xS )2 ≤ µε 2 := ε̃.
+Substituting the sample-complexity bound from (2.32) in terms of ε̃ completes the proof.
+Notice that the stochastic complexity term in (2.41) matches the optimal dependence on the target accuracy
+established in [27, Corollary 3.4] up to logarithmic factors.
+In general, it is difficult to certify that the distance to the optimal solution is less than a prescribed tolerance
+without knowing µ. However, for our method AR, even if we do not know µ, we can use an estimate while
+preserving the nearly optimal stochastic sample complexity. Specifically, let ε̃ be the desired mean squared
+distance accuracy. If we overestimate µ by µ̃ > µ, then the targeted residual accuracy is set as ε2 := µ̃2 ε̃ > µ2 ε̃,
+2
+i.e., we can only guarantee the mean squared distance accuracy µ̃µ2 ε̃ > ε̃, which is less accurate than the desired
+ε̃. By Proposition 2, the number of calls to the SO is bounded by
+
+
+e
+O
+
+2
+LD
+√ 0 + σ2
+µ̃ ε̃
+µ̃ ε̃
+
+
+
+√0
+log LD
+µ̃ ε̃
+
+3 
+
+,
+
+(2.42)
+
+which is correspondingly lower than the one using the true value of µ c.f. (2.41). On the other hand, if we
+underestimate µ by µ̃ < µ, then the targeted residual accuracy satisfies ε2 = µ̃2 ε̃ < µ2 ε̃, i.e., the guaranteed
+2
+accuracy is higher since µ̃µ2 ε̃ < ε̃, but the bound on the number of calls to the SO is also higher according to
+(2.42). In both cases, AR converges and remains nearly optimal in its stochastic part. Thus, using AR, we can
+obtain an optimal convergence guarantee in terms of the distance to the optimal solution without knowing µ.
+Notice that the above µ-free property does not generally hold for other algorithms that directly control
+the distance to the optimal solution, for which an incorrect estimate of µ may cause the algorithm not to
+converge or to converge extremely slowly. The classical example in [38] illustrates the latter behavior when µ
+is overestimated; see also SOE method in [27], when µ is overestimated, SOE may not converge. When µ is
+underestimated, SOE still converges but with a slower convergence rate dictated by the underestimated value
+µ̃ of µ.
+Observe that the µ-free property above does not recover the optimal deterministic term for strongly monotone problems. When µ is known, however, this limitation can be removed by directly restarting AR. We next
+show that the resulting restarted scheme achieves the optimal convergence rate for strongly monotone VIs and,
+in particular, recovers the deterministic linear convergence rate in terms of the distance to the unique solution.
+Corollary 1 Assume that F is L-Lipschitz continuous and µ-strongly monotone, and 0 < ε ≤ ∥x0 −x∗ ∥2 ≤ D02 .
+In Algorithm 1, suppose the parameters satisfy
+
+l
+
+S = log16
+
+
+
+D02
+ε
+
+m
+
+,
+
+rs = 0.
+
+(2.43)
+
+For each epoch, the epoch length Ns and the batch size ms satisfy
+Ns =
+
+l √
+
+4 2cA L
+µ
+
+m
+,
+
+ms = max
+
+nl
+
+32·16s−1 cA σ 2
+Ns µ2 D02
+
+m
+
+o
+
+,1 .
+
+(2.44)
+
+Then, at epoch S, Algorithm 1 computes an approximate solution xS such that E[∥xS − x∗ ∥2 ] ≤ ε after
+O
+
+ l
+ 2 m
+
+D0
+L
+σ2
+log
++
+2
+16
+µ
+ε
+µ ε
+
+calls to the SO.
+Proof. We show that for each s ∈ [S],
+∗ 2
+
+−x ∥
+E[∥xs − x∗ ∥2 ] ≤ ∥x016
+,
+s
+
+(2.45)
+
+where xs = xs,Ns for all s ∈ [S].
+Since rs = 0, the regularized operator Fs = F , and hence x∗s = x∗ . Therefore, by Assumption 2, we have
+2
+
+2
+
+cA σ
+∗ 2
+E ∥xs,k − x∗ ∥2 Fs,0 ≤ cµA2 L
+k2 ∥xs−1 − x ∥ + kms µ2 ,
+
+
+
+
+
+(2.46)
+
+14
+
+Yao Ji et al.
+
+Hence, for s = 1, after N1 iterations, it holds that
+(i)
+
+∗ 2
+
+2
+
+(ii)
+
+D2
+
+D2
+
+∥
++ 320 ≤ 160 ,
+E[∥x1 − x∗ ∥2 ] ≤ cA L N∥x20µ−x
+2
+1
+
+where in (i), we used (2.46) and the condition on the batch size ms in (2.44); in (ii), we used the condition on
+the inner iteration number N1 in (2.44).
+Suppose that (2.45) holds at epoch s − 1. Then, for epoch s, similarly, by (2.46), and the condition on the
+batch size ms in (2.44), it holds that
+∗ 2
+
+2
+
+(iii)
+
+2
+
+c L2 D 2
+
+2
+
+(iv)
+
+c L2 D 2
+
+D2
+
+(v)
+
+D2
+
+cA σ
+A
+A
+s−1 −x ∥ ]
+1
+0
+0
+0
+0
++ NcsAmσs µ2 ≤ 16s−1
+E[∥xs − x∗ ∥2 ] ≤ cA L E[∥x
+N 2 µ2
+N 2 µ2 + Ns ms µ2 ≤ 16s−1 N 2 µ2 + 2 · 16s ≤ 16s ,
+s
+
+s
+
+s
+
+where in (iii), we used the induction hypothesis; in (iv), we substituted ms from (2.44); and in (v) we again
+used the condition on the inner iteration number Ns in (2.44). Therefore, (2.45) holds for all s ∈ [S].
+By the choices of Ns , and s ≤ S hence 16s−1 ≤ 16S−1 , we can bound the batch size ms as follows
+s−1
+
+(2.44)
+
+2
+
+cA σ
+ms ≤ 32·16
++1 ≤
+Ns µ2 D 2
+0
+
+√
+√
+(2.43) √ √
+4 2·16s−1 cA σ 2
+4 2 cA σ 2
++
+1
+≤
++ 1.
+2
+µLε
+µLD0
+
+Hence, the total sample complexity can be bounded as
+
+PS
+
+s=1
+
+PNs
+
+i=1 ms ≤
+
+h
+
+PS
+
+s=1
+
+ 2 m
+i
+ l
+
+ih √
+√
+8·16s−1 cA σ 2 1
+D0
+4 2cA L
+L
+σ2
+√ +1
++
+1
+=
+O
+log
++
+2
+2
+16
+µ
+µ
+ε
+µ ε .
+µLD0
+2
+
+We next show that AR also achieves a near-optimal residual complexity when F is µ-strongly monotone
+with known µ > 0. The algorithm remains unchanged: we only modify the regularization parameters rs and
+the number of epochs, while using the same choices of epoch lengths and batch sizes choices as before. The
+resulting complexity is optimal up to logarithmic factors for strongly monotone problems.
+Corollary 2 Assume that 0 < ε ≤ LD0 , where D0 ≥ dist(x0 , X ∗ ). In Algorithm 1, let
+
+l
+
+S1 := 1 + log4
+
+
+
+(16cA +1)µD0
+ε
+
+m
+
+,
+
+l
+
+S := S1 + log4
+
+
+
+8L
+µ log4
+
+
+
+16(16cA +4)L
+µ
+
+m
+
+.
+
+(2.47)
+
+For each epoch s, the regularization parameter rs , the epoch length Ns , and the batch size ms are given by
+
+
+
+0,
+
+s ≤ S1 ,
+
+s−S
+rs =
+,
+ 4 1µ
+
+ 8 log4 16(16cA +4)L
+µ
+
+Ns =
+
+s > S1 ,
+
+l √
+
+4 2cA (L+rs )
+rs +µ
+
+m
+
+,
+
+ms =
+
+l
+
+Then, at epoch S, Algorithm 1 computes an approximate solution xS such that
+O
+
+ 
+L
+µ
+
+
+
+2
+
+L
+σ
+L
+0
+log µD
+ε + log log µ + log µ + ε2
+
+
+
+log L
+µ
+
+16s−1 Ns σ 2
++1
+(L+rs )2 D02
+
+p
+
+m
+
+.
+
+(2.48)
+
+E [resF (xS )2 ] ≤ ε after
+
+3 
+
+(2.49)
+
+calls to the SO.
+D2
+
+Proof. We first show that for each s ∈ [S], E[∥xs − x∗s ∥2 ] ≤ 160s , where xs = xs,Ns . This is the same as
+Theorem 2, thus omitted for simplicity. The residual decomposition is also the same, it remains to bound the
+residual as follows.
+
+p
+
+rS D 0
+E [resF (xS )2 ] ≤ cA4S−2
++
+
+Denote S0 := log4
+
+
+
+16(16cA +4)L
+µ
+
+
+
+PS
+
+s=1
+
+PS
+(rs +rs−1 )D0
+rs
+S D0
+0
+0
+≤ (16cA +1)r
++ 5D
++ rS4D
+S
+s=1 4s−1 ,
+4
+4s−1
+4S
+
+, since S0 ≥ 3, the choices of S and S1 imply
+
+S − S1 ≤ 1 + log4
+
+
+
+8S0 L
+µ
+
+
+
+5
+= 52 + log4 S0 + log4 L
+µ ≤ 2 + 2S0 ≤ 4S0 ,
+
+where we used log4 S0 ≤ S0 and log4 (L/µ) ≤ S0 . Hence,
+(16cA +1)rS D0
++1)µD0
+ε
+= (16cA
+≤ 4C
+≤ 4ε ,
+4S
+C4S1
+PS
+4(S−S1 )µ
+rs
+0µ
+≤ 16S
+= 42µ
+S1
+s=1 4s−1 ≤
+C4S1
+C4S1
+
+ε
+≤ 2(16cAε+1)D0 ≤ 2D
+,
+0
+
+Computation of Strong Solutions to Stochastic Variational Inequalities
+
+15
+
+It remains to prove rS ≥ L. By the choice of S,
+rS =
+8 log4
+
+S−S1
+µ
+ ≥ L.
+16(16cA +4)L
+µ
+
+4
+
+The total sample complexity can be bounded as
+
+PS
+
+s=1 Ns ms =
+
+PS1
+
+s=1 Ns ms +
+
+PS
+
+PNs
+
+i=1 ms
+ih
+ih
+i P
+h
+i
+√
+√
+PS1 h
+s−1
+2
+S
+4 2cA (L+rs )
+16s−1 Ns σ 2
+Ns σ
+AL
+1 + 4 2c
+1
++
++
+2
++
+≤ s=1 2 + 16 L2 D
+2
+2
+2
+s=S1 +1
+µ
+rs +µ
+(L+rs ) D0
+0
+
+
+L
+σ2 3
+L
+= O µ S1 + S0 + µ log S0 + ε2 S0
+ 
+
+
+3 
+µD0
+L
+L
+σ2
+L
+=O L
+log
++
+log
+log
++
+log
++
+log
+.
+µ
+ε
+µ
+µ
+ε2
+µ
+s=S1 +1
+
+3 Stochastic Variational Inequalities under State Dependent Noise
+In this section, we study the problem of finding a strong solution of the monotone VI (1.1), where F satisfies
+(1.2) and (1.3) with µ ≥ 0, and only stochastic evaluations satisfying the state-dependent variance condition
+are available. In subsection 3.1, we introduce the assumptions imposed on the stochastic operators. In subsection 3.2, we establish the convergence rate of the AR method when equipped with a generic subroutine A
+for monotone VIs. In subsection 3.3, we provide a concrete instantiation of this subroutine, namely stochastic operator extrapolation, and analyze its convergence rate for strongly monotone VIs. We also establish an
+improved convergence guarantee for stochastic operator extrapolation (SOE) [28] for strongly monotone VIs
+under state-dependent noise.
+
+3.1 Assumptions
+Our goal in this subsection is to present assumptions on the stochastic estimators that characterize their
+accuracy and play an essential role in the design and analysis of the algorithms for solving the stochastic
+monotone VIs developed in subsequent sections.
+We assume that all data {ζk } are i.i.d. random variables. Throughout this section, we impose the statedependent noise assumption (1.12) and unbiased estimator assumption (1.9).
+The variance condition in (1.12) is state-dependent: the right-hand side depends on the queried point x,
+rather than on a uniform constant, which is commonly assumed in the stochastic VI literature. In particular,
+the variance is controlled by the quantity ς∗ ⟨F (x) − F (x∗ ), x − x∗ ⟩. Since F is monotone, this quantity is
+nonnegative and is motivated by the strong gap of the VI. Furthermore, for any two solutions x̄ and x∗
+of a monotone VI, monotonicity and their corresponding VI imply ⟨F (x̄) − F (x∗ ), x̄ − x∗ ⟩ = 0. Thus, the
+state-dependent term vanishes even when the solution is not unique.
+Unlike distance-based state-dependent noise conditions expressed in terms of ∥x − x∗ ∥2 [28, 2], this new
+formulation does not require uniqueness of the solution, and hence does not rely on strong monotonicity, while
+remaining meaningful for merely monotone VIs. It is new to the literature and is also the key structural assumption underlying our sharper sample-complexity bounds and, in the strongly monotone setting, an improved
+convergence guarantee for stochastic operator extrapolation (SOE) [28].
+In the application section (see section 5), we show that these assumptions are readily satisfied. In particular,
+we consider an i.i.d. sampling model in which a black-box simulator generates samples from the transition kernel
+of the reinforcement learning problem.
+
+3.2 Accumulative regularization for stochastic monotone VIs
+In this subsection, we analyze AR with subroutine A for computing a strong solution of the monotone VI (1.1),
+where F satisfies (1.2) and (1.3) with µ ≥ 0, under the assumptions stated in subsection 3.1.
+Recall that the regularized operator Fs is defined in (2.2). We define its stochastic counterpart as
+Fbs,k (x) := F̃s,k (x) + rs (x − x̄s ),
+
+(3.1)
+
+where F̃s,k (x) is defined in (2.25). We assume that the stochastic estimator F̃s,k satisfies the assumptions
+in subsection 3.1. Furthermore, recall that Fs,k denote the filtration generated by the global trajectory up
+
+16
+
+Yao Ji et al.
+
+to, but not including, the samples used to form F̃s,k . Hence, by the definition of Fs,k , both x̄s and x∗s are
+Fs,k -measurable.
+We start by exploring the properties of the stochastic operator Fbs,k under the assumptions in subsection 3.1.
+Lemma 1 Suppose assumptions (1.9) and (1.12). Let x∗s be a solution of the regularized VI associated with
+Fs , and let x∗ ∈ X ∗ . Then the following properties hold almost surely.
+– Unbiasedness: for any Fs,k -measurable point x ∈ X,
+E[Fbs,k (x) | Fs,k ] = Fs (x).
+
+(3.2)
+
+– Variance at the regularized solution:
+σ2
+
+∗ rs
+E[∥Fbs,k (x∗s ) − Fs (x∗s )∥2 | Fs,k ] ≤ ςm
+∥x∗s − x̄s ∥∥x∗s − x∗ ∥ + m∗s .
+s
+
+(3.3)
+
+Proof. By the definitions of Fs and Fbs,k , it holds that
+E[Fbs,k (x) | Fs,k ] = E[F̃s,k (x) | Fs,k ] + rs (x − x̄s ),
+
+Fs (x) = F (x) + rs (x − x̄s ).
+
+Therefore, it holds that
+(i)
+
+E[Fbs,k (x) | Fs,k ] − Fs (x) = E[F̃s,k (x) | Fs,k ] − F (x) = 0,
+where in (i), we used (1.9). Furthermore, since x∗s and x∗ are Fs,k -measurable, and x̄s is also Fs,k -measurable
+by its definition in (2.4), it holds that
+E[∥x∗s − x̄s ∥∥x∗ − x∗s ∥ | Fs,k ] = ∥x∗s − x̄s ∥∥x∗ − x∗s ∥.
+Therefore, by the definitions of Fs in (2.2), F̃s,k in (2.25), Fbs,k in (3.1), it holds that
+E ∥Fbs,k (x∗s ) − Fs (x∗s )∥2 | Fs,k
+
+
+
+
+
+= E[∥F̃s,k (x∗s ) − F (x∗s )∥2 | Fs,k ]
+(ii)
+
+σ2
+
+ς∗
+≤ m
+⟨F (x∗s ) − F (x∗ ), x∗s − x∗ ⟩ + m∗s
+s
+
+(2.2) ς
+σ2
+ς∗
+ς∗
+= m∗s ⟨−rs (x∗s − x̄s ), x∗s − x∗ ⟩ + m
+⟨F (x∗ ), x∗ − x∗s ⟩ + m
+⟨Fs (x∗s ), x∗s − x∗ ⟩ + m∗s
+s
+s
+(iii)
+
+σ2
+
+ς∗
+≤ m
+⟨−rs (x∗s − x̄s ), x∗s − x∗ ⟩ + m∗s
+s
+σ2
+
+∗ rs
+≤ ςm
+∥x∗s − x̄s ∥∥x∗s − x∗ ∥ + m∗s .
+s
+
+Here, in (ii), we used the state-dependent variance assumption (1.12), the definition of F̃s,k , and the minibatch
+property of the i.i.d. samples; in (iii), we used the definition of x∗ as a solution of the VI problem (1.1), namely
+⟨F (x∗ ), x∗ −x∗s ⟩ ≤ 0, and the fact that x∗s solves the regularized VI problem associated with Fs in (2.1), namely
+⟨Fs (x∗s ), x∗s − x∗ ⟩ ≤ 0. Therefore, (3.3) holds. This concludes the proof.
+In view of (3.3), we define the variance term of the regularized operator at the regularized solution x∗s as
+2
+:= ς∗ rs ∥x∗s − x̄s ∥∥x∗s − x∗ ∥ + σ∗2 ,
+σs,∗
+
+(3.4)
+
+which incorporates the regularization through rs and the distances ∥x∗s − x̄s ∥ and ∥x∗s −x∗ ∥, the state-dependent
+2
+noise level ς∗ , and the variance bound σ∗2 at the solution x∗ . Observe that σs,∗
+is random, as it depends on the
+∗
+2
+prox-center x̄s and the regularized solution xs ; nevertheless, it is immediate that σs,∗
+is Fs,0 -measurable.
+We make the following assumption regarding the convergence of the subroutine A(SO, rs , x̄s , xs−1 , ms ).
+Assumption 3. The subroutine A(SO, rs , x̄s , xs−1 , ms ) for solving the regularized problem (2.5) generates
+c̃A ς∗
+iterates satisfying the following performance guarantees for any mini-batch size ms ≥ L+r
+and all k ≥ 2:
+s
+2
+
+cA σ 2
+
+∗ 2
+s,∗
+A (L+rs )
+E ∥xs,k − x∗s ∥2 Fs,0 ≤ c(µ+r
+2 2 ∥xs−1 − xs ∥ + km (µ+r )2 ,
+s) k
+s
+s
+
+
+
+
+
+(3.5)
+
+√
+
+p
+
+E [resFs (xs,k )2 | Fs,0 ] ≤ cA (L + rs )∥xs−1 − x∗s ∥ +
+
+where cA is a constant depending only on the subroutine A.
+
+cA σs,∗ k
+√
+,
+ms
+
+(3.6)
+
+Computation of Strong Solutions to Stochastic Variational Inequalities
+
+17
+
+Similar to Assumption 2, the deterministic terms in the two guarantees remain unchanged, and the stochastic error terms have the same dependence on the number of iterations and the mini-batch size. The main
+differences lie in the treatment of the stochastic oracle noise. First, in Assumption 2, the stochastic terms are
+controlled by a uniform noise bound σ, whereas (3.5) and (3.6) depend on the effective noise level σs,∗ at the solution x∗s of the regularized subproblem. Second, while the guarantees in the uniform-noise setting hold for any
+mini-batch size, the guarantees under the state-dependent noise model are imposed only for mini-batch sizes
+satisfying ms ≥ c̃A ς∗ /(L + rs ). This condition ensures that the state-dependent variance does not dominate
+the deterministic Lipschitz-dependent terms.
+Although stochastic operator extrapolation (SOE) [27] provides an example of a subroutine satisfying
+guarantees of this type under the distance-dependent noise condition (1.11), its performance under the new
+state-dependent noise assumption (1.12) is unknown. We therefore refine the analysis of SOE under this new
+assumption and prove that it satisfies Assumption 3 (cf. Proposition 3).
+2
+It remains to control the variance proxy σs,∗
+in (3.4). Unlike the uniform variance case, this quantity may
+grow with the regularization level rs through the term rs ∥x∗s − x̄s ∥∥x∗s − x∗ ∥. The next lemma shows that this
+growth remains controlled. Specifically, if the approximate solutions from previous epochs remain geometrically
+2
+close to their corresponding regularized solutions, then σs,∗
+remains bounded by the accumulative regularization
+parameters, σ∗ and ς∗ .
+D2
+
+Lemma 2 Suppose that E[∥xj − x∗j ∥2 ] ≤ 160j for all j ∈ {0, . . . , s − 1}. Then, for s ≥ 2, it holds that
+2
+E[σs,∗
+]≤
+
+8ς∗ D02
+3
+
+Ps
+
+ri +ri−1
+2
+4i−1 + σ∗ .
+
+i=1
+
+(3.7)
+
+Proof. By Proposition 1, (2.12), we obtain
+E[∥x∗s − x∗ ∥] ≤ 2
+
+Ps−1
+
+∗
+k=0 E[∥xk − xk ∥] ≤ 2
+
+Ps−1 D0
+k=0 4k
+
+0
+≤ 8D
+3 .
+
+(3.8)
+
+Hence, we have
+
+p
+(2.12)
+E[∥x∗s − x∗ ∥2 ] ≤
+
+s 
+2  (i) P
+P
+(ii) P
+s−1 p
+s−1
+s−1 D0
+4D0
+∗
+≤ k=0 E[∥xk − x∗k ∥2 ] ≤
+E
+k=0 4k ≤ 3 ,
+k=0 ∥xk − xk ∥
+
+(3.9)
+
+where in (i), we used Minkowski’s inequality; and in (ii), we used Jensen’s inequality and (3.8).
+Similarly, by Proposition 1 and Minkowski’s inequality, we obtain
+rs
+
+p
+
+E[∥x∗s − x̄s ∥2 ]
+
+r h
+2 i
+Ps
+∗
+−
+x
+∥
+(r
++
+r
+)∥x
+E
+≤
+i−1
+i
+i−1
+i−1
+i=1
+
+(2.11)
+
+(iii) P
+p
+s
+≤
+E[∥x∗i−1 − xi−1 ∥2 ],
+i=1 (ri + ri−1 )
+
+where in (iii), we used again the Minkowski’s inequality. Hence, by substituting the condition E[∥xj − x∗j ∥2 ] ≤
+D02
+16j
+
+for all j ∈ {0, . . . , s − 1}, we have
+rs
+
+p
+
+E[∥x∗s − x̄s ∥2 ] ≤ D0
+
+Ps
+
+i=1
+
+ri +ri−1
+4i−1 .
+
+(3.10)
+
+To bound σs,∗ in (3.4), by Cauchy–Schwarz inequality, we have
+E [∥x∗s − x̄s ∥∥x∗s − x∗ ∥] ≤
+
+p
+p
+p
+(3.9)
+0
+E [∥x∗s − x̄s ∥2 ] E [∥x∗s − x∗ ∥2 ] ≤ 4D
+E [∥x∗s − x̄s ∥2 ].
+3
+
+(3.11)
+
+Hence, substituting (3.10) into (3.11), we have
+ς∗ rs E [∥x∗s − x̄s ∥∥x∗s − x∗ ∥] ≤ 38 ς∗ rs D0
+
+p
+Ps
+i−1
+E [∥x∗s − x̄s ∥2 ]≤ 83 ς∗ D02 i=1 ri4+r
+.
+i−1
+
+This concludes the proof.
+We are now ready to state the convergence guarantee for the AR method in Algorithm 1 with µ ≥ 0
+measured in terms of the residual.
+Theorem 3 Assume that ε ≤ LD0 , where D0 ≥ dist(x0 , X ∗ ). In Algorithm 1, suppose S and {rs }Ss=1 satisfy
+(2.29), and {Ns }Ss=1 satisfies (2.31). For each s ∈ [S], choose ms according to
+
+l
+
+ms = max
+
+n
+
+16s−1 Ns
+(L+rs )2 D02
+
+8ς∗ 2
+3 D0
+
+Ps
+
+
+ri +ri−1
+c̃A ς∗
+2
+i=1 4i−1 + σ∗ + 1, L+rs
+
+Then, at epoch S, Algorithm 1 computes an approximate solution xS satisfying
+
+e
+O
+calls to the SO.
+
+
+
+LD0
+ς∗ D0
+ε + ε
+
+0
+log LD
+ε
+
+3
+
+σ2
+
+0
++ ε2∗ log LD
+ε
+
+3 
+
+om
+
+.
+
+(3.12)
+
+p
+E [resF (xS )2 ] ≤ ε after
+(3.13)
+
+18
+
+Yao Ji et al.
+
+Proof. The proof follows the same induction as that of Theorem 2, with the uniform noise bound σ 2 replaced
+2
+by the upper bound on E[σs,∗
+] established in Lemma 2. In particular, by Assumption 3, we have
+2
+
+cA E[σ 2 ]
+
+cA (L+rs )
+∗ 2
+s,∗
++ Ns ms (µ+r
+E ∥xs − x∗s ∥2 ≤ (µ+r
+2
+2 E ∥xs−1 − xs ∥
+2.
+s) N
+s)
+
+
+
+
+
+
+
+
+
+(3.14)
+
+s
+
+By the batch size condition (3.12) and Lemma 2, we have
+2
+
+cA E[σs,∗ ]
+cA (L+rs )2 D02
+Ns ms (µ+rs )2 ≤ 16s−1 Ns2 (µ+rs )2 .
+
+Substituting this bound into (3.14), the remaining steps follow similarly and are omitted for brevity. It remains
+to specify the resulting sample complexity. Observe that
+8ς∗ 2
+3 D0
+
+Ps
+
+ri +ri−1
+
+
+2
+σ2
+i=1 4i−1 + σ∗ (i)
+= O ς∗εD0 + ε2∗ .
+ε2
+
+Ps
+
+Here, in (i), we used the definition of ri in (2.29), which gives
+complexity reads
+
+PS
+
+s=1 Ns ms ≤
+
+PS
+
+h
+
+s=1
+
+s−1
+
+16
+Ns
+2 + (L+r
+2 2 ·
+s) D
+
+8ς∗ 2
+3 D0
+
+0
+
+=O
+
+P
+
+e
+=O
+
+
+
+S
+s=1
+
+h
+
+ς∗
+L+rs
+16s
+rs + rs + rs2 D02
+
+LD0
+ς∗ D 0
+ε + ε
+
+0
+log LD
+ε
+
+3
+
+i=1
+
+ri +ri−1
+=O
+4i−1
+
+ε
+D0
+
+Ps
+
+ c̃A ς∗
+ri +ri−1
+2
+4i−1 + σ∗ + L+rs
+
+ς∗ D02
+
+Ps
+
+i=1
+
+
+ri +ri−1
+2
+i=1 4i−1 + σ∗
+
+σ2
+
+0
++ ε2∗ log LD
+ε
+
+3 
+
+
+
+ih
+
+. Hence, the total sample
+√
+
+s)
+1 + 4 2cAr(L+r
+s
+
+i
+
+i
+
+.
+
+p
+
+By Jensen’s inequality, E [resF (xS )] ≤ E [resF (xS )2 ]. Consequently, the sample complexity guarantee in
+
+e σ∗2 ε−2 (log 1 )3 . This improves upon the
+Theorem 3 for finding a point xS satisfying E [resF (xS )] ≤ ε is O
+ε
+O(ε−4 ) sample complexity established in [28, Theorem 3.23] for achieving a small expected residual under the
+distance-based state-dependent noise assumption (1.11).
+Remark 1 The convergence guarantee holds for any x∗ ∈ X ∗ . Hence, the reference solution can be selected
+according to the dominant term in the sample complexity bound. If the initial-distance term dominates, one
+may choose x∗dist ∈ arg minx∈X ∗ ∥x0 − x∥, so that D0 ≥ dist(x0 , X ∗ ). If the variance term dominates, one may
+instead choose x∗var ∈ arg minx∈X ∗ σ∗2 (x) and take D0 ≥ ∥x0 − x∗var ∥. This choice trades a potentially larger
+initial distance for a smaller variance.
+As in the uniform-noise setting, AR can be applied as a general monotone VI method without exploiting
+strong monotonicity. For a prescribed residual tolerance, its implementation does not require knowledge of µ;
+µ enters only when translating residual accuracy into distance accuracy.
+Remark 2 Suppose
+the conditions of Theorem 3 hold and F is µ-strongly monotone. Setting the residual
+√
+tolerance to µ ε, AR computes xS such that E[∥xS − x∗ ∥2 ] ≤ ε after
+
+
+e
+O
+
+LD
+D0
+√ 0 + ς∗√
+µ ε
+µ ε
+
+
+
+√0
+log LD
+µ ε
+
+3
+
+σ2
++ µ2∗ε
+
+
+
+√0
+log LD
+µ ε
+
+3 
+
+calls to the stochastic oracle.
+In the following, we show that AR can also be used to derive the optimal convergence rate for strongly
+monotone problems (µ > 0) under the state-dependent noise model.
+Corollary 3 Assume that F is L-Lipschitz continuous and µ-strongly monotone, and 0 < ε ≤ ∥x0 −x∗ ∥2 ≤ D02 .
+In Algorithm 1, suppose the parameters satisfy (2.43). For each epoch, the epoch length Ns satisfies (2.44) and
+the batch size ms satisfy
+ms = max
+
+nl
+
+32·16s−1 cA σ∗2
+Ns µ2 D02
+
+m
+
+o
+
+, c̃ALς∗ , 1 .
+
+(3.15)
+
+Then, at epoch S, Algorithm 1 computes an approximate solution xS such that E[∥xS − x∗ ∥2 ] ≤ ε after
+O
+calls to the SO.
+
+
+
+L+ς∗
+µ
+
+l
+ 2 m
+
+D
+σ2
+1 + log16 ε0
++ µ2∗ε
+
+(3.16)
+
+Computation of Strong Solutions to Stochastic Variational Inequalities
+
+19
+
+Algorithm 2 Stochastic operator extrapolation
+Let x0 = x−1 ∈ Rn , and let the nonnegative parameters ηk and λk be given with λ0 = 0.
+for k = 0, 1, . . . , N − 1 do
+Draw a mini-batch of size mk and define
+F̃k (x) := m1
+
+k
+
+Pmk
+i=1
+
+F̃ (x; ζi ).
+
+if k = 0 then
+Set F̃−1 (·) ≡ F̃0 (·).
+end if
+
+
+
+xk+1 = arg min ηk F̃k (xk ) + λk F̃k (xk ) − F̃k−1 (xk−1 ) , x + 12 ∥x − xk ∥2 .
+
+(3.18)
+
+x∈X
+
+end for
+
+Proof. The proof follows the same induction as that of Corollary 1, after replacing σ 2 by a deterministic upper
+bound on σ∗2 in Lemma 2 with ri = 0, for all i ∈ [s], and is therefore omitted for brevity. The total sample
+complexity can be bounded as
+
+PS
+
+s=1
+
+PNs
+
+i=1 ms ≤
+
+PS
+
+h
+
+s=1
+
+ih √
+i
+
+l
+ 2 m
+
+√
+8·16s−1 cA σ∗2 1
+D0
+σ∗2
+4 2cA L
+L+ς∗
+√ + c̃A ς∗ + 1
++
+1
+=
+O
+1
++
+log
++
+.
+2ε
+16
+L
+µ
+µ
+ε
+µ
+µLD02
+2
+
+This result improves the distance-to-solution guarantee for strongly monotone operators established in [28].
+In the latter result (cf. [28, Corollary 3.6]), under the distance-based
+state-dependent
+noise assumption (1.11),
+
+
+the sample complexity to find a solution x
+b ∈ X such that E ∥x
+b − x∗ ∥2 ≤ ε is
+O{max(
+
+∗
+max{L,L̃}2 +ς∗2
+∥ σ∗2 +∥F (x∗ )∥2
+,
+log 1ε )},
+log ∥x0 −x
+µ2
+ε
+µ2 ε
+
+where it depends quadratically on the condition number (also involving the potentially larger sample LLipschitz continuity parameter L̃), and also depends on the state-dependent noise parameter ς and on ∥F (x∗ )∥,
+and therefore does not capture the benefit of incorporating variance-reduction mechanisms. In contrast, even
+in the presence of the state-dependent noise, the deterministic error decays linearly, as shown in (3.16); furthermore, the second term in (3.16) can be substantially reduced through variance-reduction mechanisms, such as
+parallel or distributed implementations that aggregate multiple stochastic operator evaluations, mini-batching,
+or related averaging strategies. These approaches reduce the effective noise level without increasing the number
+of algorithmic iterations.
+We next state a parallel residual guarantee for strongly monotone problems under state dependent noise.
+The result shows that AR attains a near optimal residual complexity. Since the proof is similar to that of
+Corollary 2, we only include the result here and omit its proof for simplicity.
+Corollary 4 Assume that µ > 0 and 0 < ε ≤ LD0 , where D0 ≥ dist(x0 , X ∗ ). In Algorithm 1, suppose S,
+{rs }Ss=1 , and {Ns }Ss=1 are chosen as in Corollary 1. For each s ∈ [S], choose
+ms according to (3.12). Then, at
+p
+epoch S, Algorithm 1 computes an approximate solution xS satisfying E[resF (xS )2 ] ≤ ε after
+O
+
+ 
+L
+µ
+
+
+
+
+
+ς∗ D0
+L
+L
+0
+log µD
+log L
+ε + log log µ + log µ + ε
+µ
+
+3
+
+σ2
+
+
+
++ ε2∗ log L
+µ
+
+3 
+
+(3.17)
+
+calls to the SO.
+
+3.3 Stochastic operator extrapolation for strongly monotone VIs
+In this subsection, we focus on providing a subroutine A that satisfies the convergence guarantee in Assumption 3 used in the AR method. We consider the stochastic operator extrapolation method as A for solving VI
+problems (1.1) which satisfy L-Lipschitz continuity (1.2) and µ-strong monotonicity (1.3) with µ > 0, under
+the assumptions in subsection 3.1. We provide both suboptimal result required in Assumption 3 and an optimal
+result as a byproduct.
+We define the mini-batch estimator as follows
+F̃k (x) := m1k
+
+Pmk
+
+i=1 F̃ (x; ζk,i ),
+
+(3.19)
+
+where mk is the batch size. We let Fk denote the filtration generated by the global trajectory up to, but not
+including, the samples used to form F̃k (·); thus, Fk contains the entire sample history observed before F̃k (·) is
+defined. Since the sampling strategy is fixed within each epoch, the batch size is uniform across inner iterations,
+and we write mk ≡ m.
+Building upon the Assumptions (1.9) and (1.12), we have the following batch-level properties on F̃k .
+
+20
+
+Yao Ji et al.
+
+Lemma 3 Suppose assumptions (1.9) and (1.12). The following properties hold almost surely.
+– Unbiasedness: for any Fk -measurable point x ∈ X,
+E[F̃k (x) | Fk ] = F (x),
+
+a.s.
+
+(3.20)
+
+– State-dependent variance: for every Fk -measurable point x ∈ X, F̃k satisfies
+σ2
+
+E ∥F̃k (x) − F (x)∥2 | Fk ≤ m∗ + ςm∗ ⟨F (x) − F (x∗ ), x − x∗ ⟩,
+
+
+
+
+
+a.s.
+
+(3.21)
+
+These are the 1/m-averaged counterparts of the per-sample conditions and reduce to the latter when m = 1.
+The claim follows from independence and the construction of F̃k .
+Consider the stochastic operator extrapolation (SOE) algorithm [27]. Starting from the initial point x0 =
+x−1 ∈ Rn , the SOE iteration is given in Algorithm 2, where F̃k is defined in (3.19). Define
+∆k := F̃k (xk ) − F (xk ).
+
+(3.22)
+
+We start with a general error bound for the SOE method. Before stating it, we describe the role of the
+conditions imposed. Conditions (3.23)–(3.24) are the standard matching conditions between the stepsizes {ηk },
+the extrapolation weights {λk }, and the weighting sequence {θk }, ensuring that the extrapolation step is
+correctly balanced for convergence; see, for example, [27, 28].
+Lemma 4 Let {xk }k≥−1 denote the iterates generated by the SOE method in Algorithm 2, and let {θk }k≥0 be
+a sequence of positive numbers. Let {ηk }k≥0 and {λk }k≥0 denote the stepsizes and extrapolation weights, with
+λ0 = 0. Suppose that, for all k ≥ 0, they satisfy
+16θk+1 (λk+1 ηk+1 )2 L2 ≤ θk ,
+
+(3.23)
+
+θk+1 ηk+1 λk+1 = θk ηk .
+
+(3.24)
+
+Then, for any x ∈ X, for all N ≥ 1, it holds that
+
+PN −1
+
+3θN
+1
+2
+2
+2
+2
+2
+k=0 θk 2 (∥xk − x∥ − ∥xk+1 − x∥ ) − ηk ⟨F (xk+1 ), xk+1 − x⟩ + 8 ∥xN − x∥ + θN (ηN λN ) ∥∆N −1 ∥
+
+PN −1  θk
+P
+N −2
+≥ k=0 8 ∥xk+1 − xk ∥2 − 4θk (ηk λk )2 (∥∆k ∥2 + ∥∆k−1 ∥2 ) + k=0 θk ηk ⟨∆k+1 , xk+1 − x⟩.
+
+
+
+
+
+(3.25)
+Proof. By the initialization x−1 = x0 and the choice of using the same batch to construct F̃−1 and F̃0 , we have
+(3.22)
+
+F̃−1 (x−1 ) − F̃0 (x0 ) = F̃−1 (x−1 ) − F̃0 (x−1 ) = 0,
+
+(3.26)
+
+where the first equality follows from x−1 = x0 , while the second follows because F̃−1 (·) = F̃0 (·), as the two
+stochastic operators are constructed using the same sample batch. Moreover, by the definition of ∆k in (3.22),
+it follows that ∆−1 = ∆0 . Therefore, for SOE, the three-point lemma [29, Lemma 3.1] implies that, for each
+k ≥ 0 and all x ∈ X, it holds almost surely that
+2
+2
+1
+1
+2 ∥xk − x∥ ≥ 2 ∥xk+1 − x∥ + ηk ⟨F (xk+1 ), xk+1 − x⟩
+
++ ηk λk ⟨∆k − ∆k−1 , xk+1 − xk ⟩ + ηk ⟨∆k+1 , xk+1 − x⟩
++ ηk ⟨F̃k (xk ) − F̃k+1 (xk+1 ), xk+1 − x⟩ − ηk λk ⟨F̃k−1 (xk−1 ) − F̃k (xk ), xk − x⟩
+
+(3.27)
+
++ 21 ∥xk − xk+1 ∥2 + ηk λk ⟨F (xk ) − F (xk−1 ), xk+1 − xk ⟩.
+Multiplying (3.27) by θk , and summing over k = 0, . . . , N − 1, we obtain
+
+PN −1
+
+
+
+
+
+1
+1
+2
+2
+k=0 θk 2 ∥xk − x∥ − 2 ∥xk+1 − x∥ − ηk ⟨F (xk+1 ), xk+1 − x⟩
+PN −1
+PN −1
+≥ k=0 θk ηk λk ⟨∆k − ∆k−1 , xk+1 − xk ⟩ + k=0 θk ηk ⟨∆k+1 , xk+1 − x⟩
+
++ θN −1 ηN −1 ⟨F (xN −1 ) − F (xN ) + ∆N −1 − ∆N , xN − x⟩
++
+
+PN −1 θk
+k=0
+
+2
+2 ∥xk+1 − xk ∥ +
+
+PN −1
+k=0
+
+(3.28)
+
+θk ηk λk ⟨F (xk ) − F (xk−1 ), xk+1 − xk ⟩,
+
+where the inequality follows from the telescoping of the inner-product terms, using (3.24) and (3.26). We first
+bound the deterministic cross terms in the above relation. By Cauchy-Schwarz inequality, Young’s inequality,
+the L-Lipschitz continuity of F, and the condition on the stepsize ηk in (3.23), we have
+
+PN −1 θk
+
+PN −1
+2
+k=0 2 ∥xk+1 − xk ∥ +
+k=0 θk ηk λk ⟨F (xk ) − F (xk−1 ), xk+1 − xk ⟩
+PN −1 3θk
+PN −1
+2
+≥ k=0 8 ∥xk+1 − xk ∥ − 2 k=0 θk (ηk λk )2 L2 ∥xk − xk−1 ∥2
+
+(3.23) P
+N −1 θk
+θN −1
+2
+2
+2 2
+2
+≥
+k=0 4 ∥xk+1 − xk ∥ +
+8 ∥xN −1 − xN ∥ − 2θ0 (η0 λ0 ) L ∥x−1 − x0 ∥
+PN −1 θk
+θ
+= k=0 4 ∥xk+1 − xk ∥2 + N8−1 ∥xN −1 − xN ∥2 ,
+
+(3.29)
+
+Computation of Strong Solutions to Stochastic Variational Inequalities
+
+21
+
+Similarly, by the Cauchy–Schwarz and Young’s inequalities, the L-Lipschitz continuity of F, and the condition
+on the extrapolation weight λk in (3.24), we obtain
+θN −1 ηN −1 ⟨F (xN −1 ) − F (xN ), xN − x⟩ + 2θN (ηN λN )2 L2 ∥xN −1 − xN ∥2 + θ8N ∥xN − x∥2 ≥ 0.
+
+(3.30)
+
+Furthermore, by the condition on the stepsize ηN in (3.23), it holds that
+θN −1
+2
+2 2
+2
+8 ∥xN −1 − xN ∥ − 2θN (ηN λN ) L ∥xN −1 − xN ∥ ≥ 0.
+
+(3.31)
+
+Next, we bound the stochastic cross terms in (3.28). By the Cauchy–Schwarz and Young inequalities, we obtain
+θk ηk λk ⟨∆k − ∆k−1 , xk+1 − xk ⟩ + θ8k ∥xk+1 − xk ∥2 ≥ −4θk (ηk λk )2 (∥∆k ∥2 + ∥∆k−1 ∥2 )
+(3.24)
+
+(3.32)
+
+θN −1 ηN −1 ⟨∆N −1 , xN − x⟩ + θ4N ∥xN − x∥2 ≥ −θN (ηN λN )2 ∥∆N −1 ∥2 .
+Substituting (3.29)–(3.32) into (3.28) concludes the proof.
+We now establish the main convergence properties of SOE under the state-dependent noise assumption.
+In particular, Theorem 4 provides bounds on the expected squared distance to the solution, the aggregated
+successive differences between the iterates, and the state-dependent variance term. Condition (3.34) requires
+the effective state-dependent noise level ς∗ /m is small enough. Here the problem-dependent constants L, µ, σ∗2 ,
+and ς∗ are fixed, while the schedules {θk }, {ηk }, {λk }, and the batch size m are free to be chosen.
+Theorem 4 Let {xk }k≥−1 denote the iterates generated by the SOE method in Algorithm 2, and let {θk }k≥0
+be a sequence of nonnegative numbers. Let {ηk }k≥0 and {λk }k≥0 denote the stepsizes and extrapolation weights,
+with λ0 = 0. Suppose that, for all k ≥ 0, they satisfy (3.23), (3.24) and
+θk+1
+µθk ηk
+θk
+2 ≤ 2 +
+2 .
+
+(3.33)
+
+Furthermore, suppose that for all k ≥ 0, the batch size m is large enough that
+12ς∗
+m
+
+
+
+θk+1 (ηk+1 λk+1 )2 + θk+2 (ηk+2 λk+2 )2 ≤ θk ηk .
+
+(3.34)
+
+Then, for all N ≥ 1, it holds that
+θN
+∗ 2
+8 E[∥xN − x ∥ ] +
+
+≤
+
+n
+
+PN −1 θk
+k=0
+
+2
+8 E[∥xk+1 − xk ∥ ] +
+
+PN
+
+θk−1 ηk−1
+
+k=1
+6
+o 
+ 8σ∗2 PN
+4ς∗ Lθ1 (η1 λ1 )2
+θ0
+∗ 2
+2
+E ∥x0 − x ∥ + m
+k=0 θk (ηk λk ) .
+2 +
+m
+
+E [⟨F (xk ) − F (x∗ ), xk − x∗ ⟩]
+(3.35)
+
+Proof. Taking x = x∗ in (3.25) and applying the following conditional expectation, we obtain
+(i)
+
+(3.22)
+
+σ2
+
+E[∥∆k ∥2 | Fk ] = E[∥F̃k (xk ) − F (xk )∥2 | Fk ] ≤ ςm∗ ⟨F (xk ) − F (x∗ ), xk − x∗ ⟩ + m∗ ,
+
+(3.36)
+
+where, in (i), we used the state dependent variance property (3.21). Similarly, for all k ≥ 1, we have
+σ2
+
+E[∥∆k−1 ∥2 | Fk−1 ] ≤ ςm∗ ⟨F (xk−1 ) − F (x∗ ), xk−1 − x∗ ⟩ + m∗ .
+
+(3.37)
+
+For k = 0, there holds ∆−1 = ∆0 . Furthermore, by the unbiasedness assumption and xk+1 ∈ Fk+1 , we obtain
+
+PN −1
+k=0
+
+θk ηk E[⟨∆k+1 , xk+1 − x∗ ⟩ | Fk+1 ] = 0.
+
+(3.38)
+
+Substituting (3.36), (3.37) and (3.38) into (3.25), we obtain
+
+PN −1
+k=0
+
+θk E
+
+1
+∗ 2
+∗ 2
+∗
+2 ∥xk − x ∥ − 2 ∥xk+1 − x ∥ − ηk ⟨F (xk+1 ), xk+1 − x ⟩
+
+1
+
+
+
+8σ 2 PN
+2
+k=0 θk (ηk λk )
+
++ m∗
+
+(ii) P
+N −1 θk
+3θN
+2
+∗ 2
+≥
+k=0 8 E[∥xk+1 − xk ∥ ] − 8 E[∥xN − x ∥ ]
+P
+N
+−1
+− 4ςm∗ k=0 [θk (ηk λk )2 + θk+1 (ηk+1 λk+1 )2 ]E [⟨F (xk ) − F (x∗ ), xk − x∗ ⟩]
+
+(3.39)
+
+2
+
+2
+
+− 4θ0 (η0mλ0 ) ς∗ E [⟨F (x0 ) − F (x∗ ), x0 − x∗ ⟩] + 4θN (ηNmλN ) ς∗ E [⟨F (xN −1 ) − F (x∗ ), xN −1 − x∗ ⟩]
+2
+
+− θN (ηNmλN ) ς∗ E[⟨F (xN −1 ) − F (x∗ ), xN −1 − x∗ ⟩],
+where, in (ii), we used x−1 = x0 and F̃−1 (·) = F̃0 (·). By the fact that x∗ is the solution to (1.1), it holds that
+⟨F (xk+1 ), xk+1 − x∗ ⟩ ≥ ⟨F (xk+1 ) − F (x∗ ), xk+1 − x∗ ⟩ .
+Thus, combining (3.40) with (3.39), we define IN as follows.
+IN :=
+
+PN 
+k=1
+
+θk−1 ηk−1 − 4ςm∗ θk (ηk λk )2 + θk+1 (ηk+1 λk+1 )2
+
+
+
+
+
+E [⟨F (xk ) − F (x∗ ), xk − x∗ ⟩] .
+
+(3.40)
+
+22
+
+Yao Ji et al.
+
+Substituting IN into (3.39), we obtain
+
+1
+ 8σ2 PN
+1
+∗ 2
+∗ 2
++ m∗ k=0 θk (ηk λk )2 + 3θ8N E[∥xN − x∗ ∥2 ]
+k=0 θk E 2 ∥xk − x ∥ − 2 ∥xk+1 − x ∥
+PN −1
+≥ k=0 θ8k E[∥xk+1 − xk ∥2 ] + IN − ςm∗ [8θ0 (η0 λ0 )2 + 4θ1 (η1 λ1 )2 ]E [⟨F (x0 ) − F (x∗ ), x0 − x∗ ⟩] .
+
+PN −1
+
+(3.41)
+
+By the condition of batch size m in (3.34) and strong monotonicity, we have
+IN
+
+n
+o
+(3.34) P
+N
+θk−1 ηk−1
+θ
+η
+≥
++ k−16 k−1 E [⟨F (xk ) − F (x∗ ), xk − x∗ ⟩]
+k=1
+2
+≥
+
+PN −1 µθk ηk
+k=0
+
+2
+
+E[∥xk+1 − x∗ ∥2 ] +
+
+PN
+
+k=1
+
+θk−1 ηk−1
+E [⟨F (xk ) − F (x∗ ), xk − x∗ ⟩] .
+6
+
+Applying (3.33) to (3.41) for k = 0, . . . , N − 1 telescopes the corresponding terms. Furthermore, for k = N − 1,
+θN
+8
+
+= θ2N − 3θ8N ≤ θN2−1 + µθN −12ηN −1 − 3θ8N .
+
+Moreover, the L-Lipschitz continuity of F implies ⟨F (x0 ) − F (x∗ ), x0 − x∗ ⟩ ≤ L∥x0 − x∗ ∥2 . Applying these
+bounds to (3.41) completes the proof.
+16σ 2 PK−1
+The right-hand side consists of the initial optimality gap ∥x0 −x∗ ∥2 , and a noise term m ∗ k=0 [θk (ηk λk )2 +
+2
+θk+1 (ηk+1 λk+1 ) ] which decreases with the batch size m. Concrete convergence rates can be obtained by specializing the weights, stepsizes, and extrapolation parameters.
+We next specify such a choice in Theorem 4 to derive a sublinear convergence rate for SOE under the
+assumptions in subsection 3.1.
+Corollary 5 Suppose λ0 = 0, and for all k ≥ 1, λk =
+ηk = µ(k+k4 0 −1) ,
+
+k0 = 16L
+µ + 1,
+
+ 
+ηk−1 θk−1
+, m ≥ 6ςL∗ . Let
+η k θk
+
+θk = (k + k0 )(k + k0 − 1),
+
+∀ k ≥ 0.
+
+(3.42)
+
+Then, for all N ≥ 1, SOE satisfies
+(N + k0 )(N + k0 − 1)E[∥xN − x∗ ∥2 ] +
+16
++ 3µ
+
+≤
+
+PN −1
+
+2
+k=0 (k + k0 )(k + k0 − 1)E[∥xk+1 − xk ∥ ]
+
+PN
+
+∗
+∗
+k=1 (k + k0 − 1)E [⟨F (xk ) − F (x ), xk − x ⟩]
+
+(3.43)
+
+1024(N −1)σ∗2
+.
+2 E[∥x0 − x ∥ ] +
+µ2 m
+
+9k02
+
+∗ 2
+
+Proof. It suffices to verify that, under the choices of ηk , λk , θk , and m, the conditions of Theorem 4 hold. For
+θk η k
+all k ≥ 0, setting λk+1 = θk+1
+ηk+1 ensures that (3.24) holds. To verify (3.23), note that for all k ≥ 0, we have
+16θk+1 (λk+1 ηk+1 )2 L2 = 16θk+1
+
+
+
+θk η k
+θk+1
+
+2
+
+(i)
+
+(ii)
+
+L2 ≤ 16θk ηk2 L2 ≤ θk ,
+
+where (i) follows from the monotonicity of {θk } in (3.42); and (ii) follows from the stepsize choice ηk in (3.42),
+1
+which implies ηk ≤ 4L
+, for all k ≥ 0. Therefore, (3.23) holds. Furthermore, notice that
+12θ
+12θk+1 (λk+1 ηk+1 )2 ς∗
+= mk+1
+m
+
+
+
+θk η k
+θk+1
+
+2
+
+(iii)
+
+ς∗ ≤
+
+2
+12θk ηk
+ς∗
+m
+
+(iv)
+
+≤ θk η2k λk ,
+
+12θk+2 (λk+2 ηk+2 )2 ς∗
+θ
+η
+λk+1
+≤ k+1 k+1
+= θk2ηk ,
+m
+2
+
+where (iii) follows again from the monotonicity of {θk }, and (iv) follows by the condition on the state-dependent
+variance parameter ς∗ as ηkmς∗ ≤ λ24k . Hence, (3.34) holds due to λk ≤ 1.
+We proceed with (3.33). Since ηk , θk are chosen as in (3.42), it holds that
+µθk ηk
+θk
+= θ2k
+2 +
+2
+
+
+
+1 + (k+k20 −1)
+
+ (3.42)
+θ
+≥ k+1
+2 .
+
+Therefore, Theorem 4 holds. Substituting the choices for θk , ηk , λk into (3.35), we obtain
+2
+
+9k0
+θ0
+4ς∗ L
+θ0
+4ς∗ L
+θ0
+2
+2
+2
+3
+L
+2 + m [2θ0 (η0 λ0 ) + θ1 (η1 λ1 ) ] = 2 + m θ1 (η1 λ1 ) ≤ 2 + 4 θ1 η1 λ1 ≤ 16 .
+
+(3.44)
+
+Furthermore, notice that
+
+PN
+
+k=1
+
+PN
+8θk−1 ηk−1
+16
+∗
+∗
+E [⟨F (xk ) − F (x∗ ), xk − x∗ ⟩] = 3µ
+k=1 (k + k0 − 1)E [⟨F (xk ) − F (x ), xk − x ⟩] .
+6
+
+Furthermore, by substituting the choices of λk , θk , and ηk , we have
+96ς∗ (k+k0 )
+m ≥ µ(k+k
+2.
+0 −1)
+
+(3.45)
+
+Computation of Strong Solutions to Stochastic Variational Inequalities
+
+23
+
+Since the right-hand side is decreasing in k, its maximum is attained at k = 1. Hence, using k0 = 16L
+µ + 1, it
+ 
+suffices to choose m ≥ 6ςL∗ to guarantee ηkmς∗ ≤ λ24k . It remains to bound the variance term in (3.35).
+
+PN −1 128σ∗2 k+k0 −1
+8σ∗2 PN −1
+128(N −1)σ∗2
+2 (3.42)
+.
+=
+k=0 θk (ηk λk )
+k=1 µ2 m · k+k0 ≤
+m
+µ2 m
+
+(3.46)
+
+Substituting (3.44) and (3.46) into (3.35) concludes the proof.
+It is interesting to note that Corollary 5 also provides a guarantee on the weighted cumulative inner
+products. Let R be sampled according to
+P(R = k) = PNk+k0 −1
+j=1
+
+(j+k0 −1)
+
+0 −1)
+= N2(k+k
+(N +2k0 −1) .
+
+(3.47)
+
+Remark 3 Under the conditions of Corollary 5, the random output xR satisfies
+9k02 E[∥x0 −x∗ ∥2 ]
+1024(N −1)σ∗2
+∗
+∗
+16N
+µ(N +k0 ) E [⟨F (xR ) − F (x ), xR − x ⟩] ≤ 2(N +k0 )(N +k0 −1) + µ2 m(N +k0 )(N +k0 −1) .
+
+Indeed, by the definition of the random output in (3.47), we have
+16
+3µ
+
+PN
+
+8N (N +2k0 −1)
+∗
+∗
+E [⟨F (xR ) − F (x∗ ), xR − x∗ ⟩] .
+k=1 (k + k0 − 1)E [⟨F (xk ) − F (x ), xk − x ⟩] =
+3µ
+
+Combining it with Corollary 5,
+64N (N +2k0 −1)
+∗
+∗
+∗
+∗
+16N
+µ(N +k0 ) E [⟨F (xR ) − F (x ), xR − x ⟩] ≤ 3µ(N +k0 )(N +k0 −1) E [⟨F (xR ) − F (x ), xR − x ⟩]
+9k2 E[∥x −x∗ ∥2 ]
+
+1024(N −1)σ 2
+
+0
+0
++ µ2 m(N +k0 )(N +k∗0 −1) .
+≤ 2(N +k
+0 )(N +k0 −1)
+
+This concludes the proof.
+We next establish a residual guarantee for the last iterate. Together with Corollary 5, this result will later
+be used to verify that SOE satisfies Assumption 3.
+Corollary 6 Suppose the conditions in Corollary 5 hold. Let N ≥ 2. Then, it holds that
+
+p
+
+√
+
+σ∗
+E [resF (xN )2 ] ≤ 28L∥x0 − x∗ ∥ + 29 √N
+.
+m
+
+(3.48)
+
+Proof. For SOE Algorithm 2, by the optimality condition of xk in (3.18), for any k ≥ 2, for all x ∈ X, we have
+⟨F (xk ) + εk−1 , x − xk ⟩ ≥ 0, where
+εk−1 := F̃k−1 (xk−1 ) − F (xk ) + λk−1 [F̃k−1 (xk−1 ) − F̃k−2 (xk−2 )] +
+
+xk −xk−1
+ηk−1 .
+
+Hence, by the definition of the residual in (1.7), it holds that resF (xk ) ≤ ∥εk−1 ∥. Using the Lipschitz continuity
+of F , the triangle inequality, for all k ≥ 2, we obtain
+1
+resF (xk ) ≤ (1 + λk−1 )∥F̃k−1 (xk−1 ) − F (xk−1 )∥ + λk−1 ∥F̃k−2 (xk−2 ) − F (xk−2 )∥ + (L + ηk−1
+)∥xk − xk−1 ∥
+
++ λk−1 L∥xk−1 − xk−2 ∥.
+By Minkowski’s inequality, for all k ≥ 2, we obtain
+
+p
+
+q 
+q 
+
+
+E ∥F̃k−1 (xk−1 ) − F (xk−1 )∥2 + λk−1 E ∥F̃k−2 (xk−2 ) − F (xk−2 )∥2
+(3.49)
+
+p
+p
+1
++ L + ηk−1
+E [∥xk − xk−1 ∥2 ] + λk−1 L E [∥xk−1 − xk−2 ∥2 ].
+
+E [resF (xk )2 ] ≤ (1 + λk−1 )
+
+For any k ≥ 0, by the state-dependent variance bound (3.37), we have
+σ2
+
+E[∥F̃k (xk ) − F (xk )∥2 ] ≤ sk + m∗ ,
+
+where
+
+sk := ςm∗ E [⟨F (xk ) − F (x∗ ), xk − x∗ ⟩] .
+
+(3.50)
+
+By the choices of the parameters in Corollary 5, we have
+(4k+5k0 )µ
+1
+k0 = 16L
+, and (2k +3k0 )2 ≤ 16(k −1+k0 )(k +k0 −2) = 16θk−1 . (3.51)
+µ ≥ 16, λk−1 ≤ 1, L+ ηk−1 ≤
+16
+
+Substituting (3.50) and (3.51) into (3.49), and using Minkowski’s inequality again, for all k ≥ 2, we obtain
+
+p
+p
+p
+√
+√
+3σ∗
+0 )µ
+0
+E [resF (xk )2 ] ≤ (4k+5k
+E [∥xk − xk−1 ∥2 ] + µk
+E [∥xk−1 − xk−2 ∥2 ] + 2 sk−1 + sk−2 + √
+.
+16
+16
+m
+(3.52)
+
+24
+
+Yao Ji et al.
+
+We proceed with bounding each term in (3.52). By Corollary 5, we obtain
+E[∥xN −1 − xN −2 ∥2 ] ≤ θNB−2 ,
+
+E[∥xN − xN −1 ∥2 ] ≤ θNB−1 ,
+
+PN
+
+k=1
+
+4θk−1 ηk−1 E[⟨F (xk )−F (x∗ ),xk −x∗ ⟩]
+≤ B,
+3
+
+(3.53)
+
+where B is defined as follows
+B :=
+
+√
+
+9k02
+1024(N −1)σ∗2
+∗ 2
+,
+2 ∥x0 − x ∥ +
+µ2 m
+
+√
+
+∗
+
+B ≤ 3k0 ∥x√02−x ∥ + 32µ√Nmσ∗ .
+
+(3.54)
+
+It remains to bound sk in (3.52), where 0 ≤ k ≤ N. For all 1 ≤ k ≤ N, by the batch size condition m (3.34)
+and parameter choices (3.42), we have
+θk−1 ηk−1
+12
+
+(3.34)
+
+≥
+
+ς∗
+m
+
+
+ (3.42) 16ς∗  k+k0 −1
+ 16ς∗
+k+k0
+θk (ηk λk )2 + θk+1 (ηk+1 λk+1 )2 = mµ
+2
+k+k0 + k+k0 +1 ≥ mµ2 .
+
+Hence, we have
+2
+
+sk ≤ µ16 ·
+
+θk−1 ηk−1
+E [⟨F (xk ) − F (x∗ ), xk − x∗ ⟩]
+12
+
+(3.53)
+
+≤
+
+µ2 B
+256 ,
+
+∀ k ∈ {1, . . . , N }.
+
+1 ς∗
+For s0 , by the Lipschitz continuity of F , ηm
+≤ λ241 , λ1 ≤ 1, η1 = µk4 0 , and k0 = 16L
+µ , we have
+2
+
+2
+
+λ1 L
+0
+∗L
+s0 ≤ ςm
+∥x0 − x∗ ∥2 ≤ 24η
+∥x0 − x∗ ∥2 = λ1 µLk
+∥x0 − x∗ ∥2 ≤ L6 ∥x0 − x∗ ∥2 ≤ µ256B .
+96
+1
+
+Hence
+
+√
+
+√
+sk ≤ µ B/16, for all k ∈ {0, . . . , N }. Combining it with (3.53) and (3.52), we obtain
+
+p
+
+√
+E [resF (xN )2 ] ≤ µ16B
+
+
+
+4N +5k0
+√
++ √ k0
+θN −1
+
+
+
+θN −2
+
+(i)
+
+√
+
+3σ∗
+3σ∗
+≤ 13µ16 B + √
++3 + √
+,
+m
+m
+
+∀ N ≥ 2,
+
+where in (i), we used (3.51), which implies
+4N
+√ +5k0 ≤ 8
+θN −1
+
+and
+
+√ k0
+
+θN −2
+
+≤ 2.
+
+Combining it with the bound on B in (3.54) concludes the proof.
+For any s ≥ 1 and k ≥ 2, let Rs be independent of the samples generated during epoch s and satisfy
+P(Rs = j) = Pk
+
+j+ks,0 −1
+
+ℓ=1 (ℓ + ks,0 − 1)
+
+2(j+k
+
+−1)
+
+= k(k+2ks,0
+,
+s,0 −1)
+
+j ∈ {1, . . . , k}.
+
+(3.55)
+
+Applying Corollary 5 and Corollary 6 to Fs shows that SOE can serve as the subroutine A in Assumption 3.
+In fact, the following result establishes stronger guarantees for SOE than those required by Assumption 3.
+Proposition 3 Suppose that the conditions of Corollary 5 are satisfied when the Lipschitz and strongly monotone parameters therein are specialized to L + rs and µ + rs , respectively. Then SOE exhibits the following
+performance guarantee after k iterations: for all k ≥ 2, it holds that
+∗
+∗
+16k
+(µ+rs )(k+ks,0 ) E [⟨Fs (xs,Rs ) − Fs (xs ), xs,Rs − xs ⟩ | Fs,0 ] + E
+2
+
+
+
+∥xs,k − x∗s ∥2 Fs,0
+(3.56)
+
+1024σ 2
+
+∗ 2
+s,∗
+s)
+≤ 1301(L+r
+(µ+rs )2 k2 ∥xs−1 − xs ∥ + kms (µ+rs )2 .
+
+Furthermore, we have
+√
+p
+29 kσ
+E [resFs (xs,k )2 | Fs,0 ] ≤ 28(L + rs )∥xs−1 − x∗s ∥ + √mss,∗ ,
+
+(3.57)
+
+2 :=
+where σs,∗
+ς∗ rs ∥x∗s − x̄s ∥∥x∗s − x∗ ∥ + σ∗2 .
+
+Proof. Observe that Fs is Lipschitz continuous with constant L + rs and (µ + rs )-strongly monotone. Moreover,
+Lemma 1 shows that the regularized operator Fs satisfies the monotone-operator assumptions in subsection 3.1
+with the corresponding modified parameters. Applying Corollary 5 together with Remark 3 to Fs using these
+parameters and the definition of Rs in (3.55), dividing both sides of (3.43) by (k + ks,0 )(k + ks,0 − 1), and using
+(k + ks,0 )(k + ks,0 − 1) ≥ k 2 ,
+
+s)
+ks,0 = 16(L+r
++ 1,
+µ+rs
+
+xs,0 = xs−1 ,
+
+k − 1 ≤ k,
+
+we obtain (3.56). It remains to verify the residual guarantees. When Corollary 6 is applied to the regularized
+operator Fs with Lipschitz constant L + rs , strong monotonicity parameter µ + rs , initial point xs−1 , solution
+2
+x∗s , batch size ms , and variance proxy σs,∗
+, its last-iterate bound (3.48) yields (3.57).
+
+Computation of Strong Solutions to Stochastic Variational Inequalities
+
+25
+
+4 High-Probability Convergence Guarantees for Accumulative Regularization
+In this section, we will derive the complexities of AR framework for solving the VI (1.1) with µ ≥ 0 with high
+probability under light-tailed noise assumptions. We show that for any p ∈ (0, 1), AR produces a search point
+xS such that P(resF (xS ) ≤ ε) ≥ 1 − p.
+In subsection 4.1, we introduce the light-tailed state-dependent noise assumption and establish the highprobability convergence rate of the AR framework when equipped with a generic subroutine A satisfying
+subroutine guarantees. Accordingly, in Appendix A we verify that SOE satisfies these subroutine guarantees.
+Moreover, in subsection 4.2, we extend the result to the simpler light-tailed uniform noise case.
+
+4.1 Accumulative regularization for state-dependent light-tailed noise
+In this section, we establish a high-probability convergence guarantee under the state-dependent noise model.
+To this end, we assume that the stochastic oracle SO returns the unbiased estimator in (1.9) and satisfies the
+following light-tailed assumption on the stochastic gradient error.
+For any fixed solution x∗ ∈ X ∗ , there exist constants σ∗2 ≥ 0 and ς∗ ≥ 0 such that, for any Fk -measurable
+point x ∈ X, the following sub-Gaussian state-dependent variance condition holds:
+
+
+E exp
+
+n
+
+∥F̃ (x,ζk )−F (x)∥2
+σ∗2 +ς∗ ⟨F (x)−F (x∗ ),x−x∗ ⟩
+
+o
+
+
+Fk ≤ exp{1},
+
+a.s.
+
+(4.1)
+
+We start with the following result for the stochastic regularized operator Fbs,k define in (3.1).
+Lemma 5 For every Fs,k -measurable point x ∈ X, the estimator Fbs,k (x) satisfies the unbiasedness condition
+(3.2); namely, E[Fbs,k (x) | Fs,k ] = Fs (x). Furthermore, let
+2
+:= 9 ς∗ rs ∥x∗s − x̄s ∥ · ∥x∗s − x∗ ∥ + σ∗2 .
+σs,∗
+
+
+
+
+
+Then the oracle error at x∗s satisfies the conditional exponential-moment bound
+
+h
+
+E exp
+
+n
+
+bs,k (x∗s )−Fs (x∗s )∥2
+ms ∥ F
+2
+σs,∗
+
+o
+
+i
+
+Fs,k ≤ exp(1),
+
+a.s.
+
+(4.2)
+
+Proof. The unbiasedness condition (3.2) follows from Lemma 1. Moreover, by the definition of Fbs,k ,
+Fbs,k (x∗s ) − Fs (x∗s ) = F̃s,k (x∗s ) − F (x∗s ).
+Under the light-tail assumption (4.1), Lemma 11 implies that, for every Fs,k -measurable point x ∈ X,
+
+h
+
+E exp
+
+n
+
+ms ∥F̃s,k (x)−F (x)∥2
+9[σ∗2 +ς∗ ⟨F (x)−F (x∗ ),x−x∗ ⟩]
+
+o
+
+i
+
+Fs,k ≤ exp(1),
+
+a.s.
+
+By the definitions of Fs,0 and x∗s , the point x∗s is Fs,0 -measurable. Since Fs,0 ⊆ Fs,k , the preceding bound
+applies with x = x∗s .
+We next bound the resulting sub-Gaussian parameter. By the definitions of the variational inequalities for
+x∗ and x∗s , the definition of Fs , and the Cauchy–Schwarz inequality, we have
+σ∗2 + ς∗ ⟨F (x∗s ) − F (x∗ ), x∗s − x∗ ⟩ ≤ σ∗2 + ς∗ ⟨F (x∗s ), x∗s − x∗ ⟩
+≤ σ∗2 + ς∗ ⟨F (x∗s ) − Fs (x∗s ), x∗s − x∗ ⟩
+= σ∗2 + rs ς∗ ⟨x̄s − x∗s , x∗s − x∗ ⟩
+≤ σ∗2 + rs ς∗ ∥x∗s − x̄s ∥ · ∥x∗s − x∗ ∥.
+2
+2
+Since x̄s is Fs,0 -measurable, so is σs,∗
+. In particular, σs,∗
+is Fs,k -measurable. Therefore, the denominator in
+∗
+2
+the preceding exponential-moment bound at x = xs is at most σs,∗
+. This concludes the proof.
+
+Unlike under the uniform noise model, the conditional sub-Gaussian variance proxy σ∗2 +ς∗ ⟨F (x)−F (x∗ ), x−
+x ⟩ depends on the iterate x and is therefore random. Hence, the uniform-noise high-probability argument
+based on the deterministic variance proxy σ 2 cannot be applied directly; we instead develop a state-dependent
+analysis for stochastic AR and its inner subroutine, with SOE as a concrete example. Controlling the cumulative
+squared oracle error and the associated martingale sum requires self-normalized concentration, which produces
+logarithmic variance-ratio terms encoded by qs . These terms capture the additional error induced by the
+randomness of the variance proxy.
+∗
+
+26
+
+Yao Ji et al.
+
+To formulate the required subroutine guarantee for AR, fix Λ ≥ 0 and Ns ≥ 2. Let cA > 1 be a constant
+s
+depending only on A, and let {qs }s≥0 satisfy qs ≤ 1 + Λ + log(Ns + L+r
+µ+rs ). For every 2 ≤ k ≤ Ns , define the
+events
+2
+(1+Λ)σs,∗
+(L+rs )2
+∗ 2
+,
+(µ+rs )2 k2 ∥xs−1 − xs ∥ + kms (µ+rs )2
+n
+h
+io
+√ √
+√
+2
+s,∗
+:= resFs (xs,k ) ≤ cA qs (L + rs )∥xs−1 − x∗s ∥ + k √1+Λσ
+Es,k
+.
+ms
+
+n
+
+1
+:= ∥xs,k − x∗s ∥2 ≤ cA qs
+Es,k
+
+h
+
+io
+
+(4.3)
+(4.4)
+
+Compared with their counterparts under the uniform noise model, the distance and residual bounds in (4.3) and
+√
+(4.4) contain the additional factors qs and qs , respectively. These factors arise from controlling the random
+sub-Gaussian parameter along the iterates.
+With this notation, we state the following performance assumption on the subroutine A used by AR.
+∗ cA qs
+⌉, consider the iterates generated by the
+Assumption 4. For any mini-batch size satisfying ms ≥ ⌈ (1+Λ)ς
+L+rs
+subroutine A(SO, rs , x̄s , xs−1 , ms ) for solving the regularized problem (2.5). Suppose the following holds:
+
+1
+2
+P Es,k
+∩ Es,k
+Fs,0 ≥ 1 − 2k exp{−Λ},
+
+
+
+∀ 2 ≤ k ≤ Ns
+
+a.s.
+
+(4.5)
+
+If σ∗ = 0 and ς∗ = 0, we set qs ≡ 1, and the analysis reduces to the deterministic analysis in Theorem 1.
+In Appendix A, we show that SOE satisfies Assumption 4.
+As in the in-expectation setting, Assumption 4 requires a sufficiently large mini-batch size ms to control the
+2
+state-dependent noise. Moreover, since the random sub-Gaussian parameter σs,∗
+contains a term proportional
+2
+to the regularization parameter rs , the following lemma provides a deterministic upper bound on σs,∗
+over the
+good event Es−1 .
+Lemma 6 For any s ≥ 2, define the event
+
+n
+
+D2
+
+Es := ∥xi − x∗i ∥2 ≤ 160i ,
+
+∀i ∈ [s]
+
+o
+
+(4.6)
+
+for each s ≥ 1. Moreover, define
+2
+Eσs,∗ := σs,∗
+≤ 24ς∗ D02
+
+
+
+Ps
+
+i=1
+
+ri +ri−1
+2
+4i−1 + 9σ∗
+
+.
+
+Then Es−1 ⊆ Eσs,∗ .
+Proof. On the event Es−1 , Proposition 1 and the definition of Es−1 yield
+(2.12)
+
+∥x∗s − x∗ ∥ ≤ 2
+
+Ps−1
+
+∗
+k=0 ∥xk − xk ∥ ≤ 2
+
+Ps−1 D0
+
+0
+≤ 8D
+3 ,
+
+k=0 4k
+
+(2.11) P
+Ps (ri +ri−1 )D0
+s
+∗
+.
+i=1
+i=1 (ri + ri−1 )∥xi−1 − xi−1 ∥ ≤
+4i−1
+
+rs ∥x∗s − x̄s ∥ ≤
+
+2
+Consequently, by the definition of the sub-Gaussian parameter σs,∗
+,
+
+Ps
+
+2
+σs,∗
+= 9 ς∗ rs ∥x∗s − x̄s ∥ · ∥x∗s − x∗ ∥ + σ∗2 ≤ 24ς∗ D02
+
+
+
+
+
+i=1
+
+ri +ri−1
+2
+4i−1 + 9σ∗ .
+
+Thus, Es−1 ⊆ Eσs,∗ .
+We next present the convergence rate for AR. Since the subroutine guarantees in Assumption 4 contain
+√
+an additional factor qs in the distance bound and qs in the residual bound compared with the uniform-noise
+case, we need to enlarge the AR epoch length Ns , batch size ms , and the number of total epochs accordingly
+to account for that. For simplicity, we first introduce a few quantities to reflect the effect of qs . Let p ∈ (0, 1),
+0 < ε ≤ LD0 and D0 ≥ dist(x0 , X ∗ ), define
+
+l
+
+S̄ := 3 + log4
+where
+
+
+
+16(16cA +4)LD0
+S0 log(4S0 )
+pε
+
+l
+
+S0 := log4 16(16cApε+4)LD0
+
+m
+
+
+
+
+
+
+
+0
++ 21 log c̃A 1 + log LD
+pε
+
+m
+
+,
+
+c̃A := 16 log4 (16(16cA + 4)).
+
+and
+
+(4.7)
+
+(4.8)
+
+Additionally, define the base iteration count by
+Nbase :=
+
+l √
+
+4 2cA (L+r)
+µ+r
+
+m
+
+,
+
+where
+
+ε
+r := 16(16c +4)D
+.
+log S̄
+A
+
+0
+
+Furthermore, define
+
+
+
+q̄ := 2 1 + log4
+
+
+
+2
+16S̄Nbase
+p
+
+
+
+and
+
+l
+
+N̄ := Nbase
+
+p m
+q̄ .
+
+We are now ready to provide the high-probability convergence guarantee result for AR when µ ≥ 0.
+
+(4.9)
+
+Computation of Strong Solutions to Stochastic Variational Inequalities
+
+27
+
+Theorem 5 Assume that 0 < ε ≤ LD0 , where D0 ≥ dist(x0 , X ∗ ). In Algorithm 1, suppose S and rs satisfy
+
+l
+
+S = 2 + log4
+
+
+
+p m
+q̄ ,
+
+s−1
+
+16(16cA +4)LD0
+S0 log(4S0 )
+pε
+
+rs := 16(16cA4+4)Dε 0 s log S ,
+
+(4.10)
+
+where S0 is defined in (4.7) and q̄ is defined in (4.9). For each epoch, the epoch length satisfies
+
+l
+
+Ns = Ns,0
+
+p m
+q̄
+
+Ns,0 =
+
+where
+
+l √
+
+4 2cA (L+rs )
+rs
+
+m
+
+,
+
+(4.11)
+
+and the batch size satisfies
+ms = max
+
+nl
+
+
+Ps
+16s−1 Ns (1+Λp,ε ) 
+i−1
+24ς∗ D02 i=1 ri4+r
++ 9σ∗2 + 1
+i−1
+(L+rs )2 D02
+
+m
+
+,
+
+(1+Λp,ε )ς∗ cA q̄
+L+rs
+
+o
+
+,
+
+Λp,ε := log
+
+
+
+2S̄ N̄
+p
+
+
+
+.
+
+(4.12)
+Then, at epoch S, Algorithm 1 computes an approximate solution xS such that P(resF (xS ) ≤ ε) ≥ 1 − p after
+
+e
+O
+
+
+
+σ∗2
+LD0 1/2
+LD0 5
+LD0
+0 5
++ ς∗εD0 (log LD
+ε log( pε )
+pε ) + ε2 (log pε )
+
+
+
+(4.13)
+
+calls to SO.
+0
+Proof. Observe that by Lemma 13, q̄ ≤ c̃A (1 + log LD
+pε ), hence we have S ≤ S̄, and thus r̄ ≤ r1 ≤ rs since rs
+is increasing in s. Hence, Ns,0 ≤ Nbase and Ns ≤ N̄ . Thus, by the definition of qs ,
+
+ (i)
+
+(ii)
+
+ (iii)
+
+
+(iv)
+2
+16S̄Nbase
+≤ 1 + log
++ log q̄ ≤ q̄,
+p
+(4.14)
+s
+where in (i) we have used L+r
+≤ Ns ≤ N̄ ; in (ii) we have substituted the definition of Λp,ε from (4.12); in
+rs
+√
+(iii) we used that N̄ ≤ 2Nbase q̄; and in (iv) we used the definition of q̄ in (4.9) with the fact that log q̄ ≤ q̄/2.
+Consequently, by the definition of Ns in (4.11),
+s
+qs ≤ 1 + Λp,ε + log Ns + L+r
+≤ 1 + Λp,ε + log(2N̄ ) ≤ 1 + log
+rs
+
+qs
+1
+2 ,
+Ns2 ≤ Ns,0
+
+
+
+4S̄ N̄ 2
+p
+
+∀s ∈ [S].
+
+(4.15)
+
+Define Es as in (4.6). We show by induction that
+P(Es ) ≥ 1 − 2Ms exp(−Λp,ε ),
+where Ms :=
+
+∀s ∈ [S]
+
+(4.16)
+
+Ps
+
+i=1 Ni , and Es is the event defined in (4.6). Indeed for s = 1, we have
+(v)
+
+2
+
+cA (1+Λp,ε )σ 2
+
+(vi)
+
+cA (L+r1 )
+∗ 2
+1,∗
+∥x1 − x∗1 ∥2 ≤ (µ+r
+≤
+2 ∥x1,0 − x1 ∥ + (µ+r )2 m N
+2
+1
+1 1
+1) N
+1
+
+2cA (L+r1 )2 D02
+2
+r12 N1,0
+
+(vii)
+
+≤
+
+D02
+16 .
+
+where in (v) we have used Assumption 4, (4.3) and (4.15); in (vi) we have used the definition of ms in (4.12)
+along with Lemma 6, and in (vii) we have used the definition of N1,0 in (4.11).
+Suppose now that P(Es−1 ) ≥ 1 − 2Ms−1 exp(−Λp,ε ). Then on Es−1 , by (4.15) and Assumption 4, we have
+(4.3)
+
+∥xs − x∗s ∥2 ≤
+
+(viii)
+(ix)
+2
+cA (1+Λp,ε )σs,∗
+2cA (L+r1 )2 D02
+D2
+cA (L+rs )2
+∗
+2
+≤
+≤ 160s .
+2 ∥xs−1 − xs−1 ∥ + (µ+r )2 m N
+2
+(µ+rs )2 Ns,0
+rs2 Ns,0
+s
+s s,0
+
+2
+where in (viii) we use the inductive hypothesis and the fact that on Es−1 , by Lemma 6, we can bound σs,∗
+≤
+Ps ri +ri−1
+2
+2
+24ς∗ D0 i=1 4i−1 + 9σ∗ ; in (ix) we apply the choice of Ns,0 . Then, using a union bound, we have shown
+through induction that for all s ∈ [S], P(Es ) ≥ 1 − 2Ms exp(−Λp,ε ).
+
+To bound the residual on Es , we combine the residual decomposition (2.7), the residual bound (4.4) in
+Assumption 4, and the bound qs ≤ q̄ in (4.14) to obtain
+resF (xS )
+≤ cA
+(x)
+
+p
+
+≤ cA
+
+(xi)
+
+
+
+√
+√
+PS
+NS 1+Λp,ε σS,∗
+∗
+√
+q̄ (L + rS )∥xS−1 − xS ∥ +
++ rS ∥xS − x∗S ∥ + s=1 (rs + rs−1 )∥xs−1 − x∗s−1 ∥
+mS
+
+√
+√
+√
+√
+PS
+cA q̄σS,∗ 1+Λp,ε NS
+q̄(L+rS )D0
+s−1 )D0
+0
+√
++ s=1 (rs +r
++
++ rS4D
+S
+mS
+4s−1
+4S−1
+√
+
+q̄rS D0
+0
+≤ 4cA4S−1
++ 5D
+4
+
+PS
+
+rs
+s=1 4s−1 ,
+
+(4.17)
+where in (x) we used Proposition 1, (2.10), (2.11) and the induction; in (xi) we used the choice of mS , and the
+fact that r0 = 0 and rS ≥ L, the latter of which which will be established after we bound the residual.
+
+28
+
+Yao Ji et al.
+
+We proceed with with bounding the first term in the residual.
+
+where in (xii), we bound
+
+√
+
+√
+√
+(xii)
+4cA q̄rS D0 (4.10)
+q̄
+cA ε
+ε
+≤ 16ccAAε+4 ≤ 16
+,
+= 4(16c
++4)
+S
+log
+S
+4S−1
+A
+
+(4.18)
+
+q̄/(S log S) as follows. By Young’s inequality and Lemma 13, we have
+p
+√ q
+c̃A
+LD0
+0
+q̄ ≤ c̃A 1 + log4 LD
+pε ≤ 8 + 2(1 + log4 pε ).
+
+Next, to bound S log S from below, we use the definition of S in (4.10) to get
+0
+A
+S log S ≥ S ≥ 2 + log4 ( 16(16cApε+4)LD0 )≥ c̃16
++ (1 + log4 LD
+pε ),
+√
+where the last inequality follows from the definition of the c̃A in (4.8). Hence, q̄/(S log S) ≤ 4 due to
+a+b
+a
+b
+c+d ≤ c + d for a, b, c, d > 0.
+We next bound the second term in the residual.
+
+rs (4.10)
+=
+s=1 4s−1
+
+PS
+
+
+ε(1+log S)
+ε
+1 s−1
+≤ 64D
+,
+≤ 16(16c
+4
+0
+A +4)D0 log S
+
+4s−1 ε
+s=1 16(16cA +4)D0 s log S
+
+PS
+
+(4.19)
+
+S
+where in the final inequality, we used that 1+log
+log S ≤ 2 and 16(16cA + 4) ≥ 64.
+ε
+5ε
+Substituting (4.18) and (4.19) into (4.17) gives that on ES , resF (xS ) ≤ 16
++ 256
+< ε.
+It remains to show rS ≥ L in (4.17). By the definition of S in (4.10), we have
+
+p
+
+S ≥ 2 + S0 + log4 (S0 log4 (S0 )
+
++4)LD0
+q̄), and 4S ≥ 256(16cA
+S0 log4 (4S0 )
+pε
+
+p
+
+q̄.
+
+Using again the definition of S in (4.10), we have the following upper bound
+
+
+
+S ≤ 3 + S0 + log4 S0 log4 (4S0 )
+
+p
+p
+p 
+q̄ = 3 + S0 + log4 (S0 ) + log4 (log4 (4S0 )) + log4 ( q̄) ≤ 4S0 + log4 q̄,
+
+where in the final inequality, we have used that 3 ≤ S0 , log4 (S0 ) ≤ S0 , and log4 log4 (4S0 ) ≤ S0 . Substituting
+the bounds for S and 4S into the definition of rS in (4.10), we have
+√
+
+S
+
+4LS0 log(4S0 ) q̄
+4
+√
+√
+rS = 64(16cAε +4)D0 S log
+≥ L,
+S ≥ (4S0 +log
+q̄) log(4S0 +log
+q̄)
+4
+
+4
+
+√
+0 log(4S0 ) q̄
+√
+where the last inequality holds by the fact that (4S0 +log4S√
+≥ 1 due to S0 ≥ 1 and q̄ ≥ 4.
+q̄)
+log(4S
+q̄)
+0 +log4
+4
+
+To characterize the probability, by the fact that S ≤ S̄ and Ns ≤ N̄ along with the definition of Λp,ε in
+PS
+(4.12), it follows that MS = s=1 Ns ≤ S̄ N̄ and 2MS exp(−Λp,ε ) ≤ p.
+It remains to specify the complexity. Notice that
+24ς∗ D02
+
+
+
+e log LD0
+Since q̄ = O
+pε
+PS
+
+s=1 Ns ms ≤
+
+s=1
+
+
+
+i=1
+
+ri +ri−1
+
+
+2
+2
+4i−1 + 9σ∗ = O ς∗ D0 + σ∗ .
+ε
+ε2
+
+ε2
+
+
+
+
+
+e log LD0 , the sample complexity is
+by Lemma 13 and Λp,ε = O
+εp
+
+h √
+
+PS
+
+e
+=O
+
+
+
+Ps
+
+ih
+i
+√
+Ps ri +ri−1
+16s−1 Ns (1+Λp,ε )
+(1+Λp,ε )ς∗ cA q̄)
+4 2cA (L+rs ) q̄
+2
+2
++
+1
+2
++
+[24ς
+D
++
+9σ
+]
++
+2
+∗ 0
+∗
+i=1 4i−1
+rs
+L+rs
+(L+rs )2 D0
+
+σ∗2
+LD0
+LD0 1/2
+LD0 5
+0 5
++ ς∗εD0 (log LD
+ε log( pε )
+pε ) + ε2 (log pε )
+
+
+
+.
+
+In the strongly monotone case, we have the following result on the squared distance to optimal solution.
+Corollary 7 Assume that F is L-Lipschitz continuous and µ-strongly monotone, and 0 < ε ≤ ∥x0 −x∗ ∥2 ≤ D02 .
+In Algorithm 1, suppose the parameters S and rs satisfy (2.43). Define
+Ns,0 =
+
+l √
+
+4 2cA L
+µ
+
+For each epoch, suppose Ns :=
+
+m
+,
+
+lq
+
+Λp,ε := 2 log
+
+3
+2 Ns,0
+
+ms = max
+
+p
+
+nl
+
+
+
+2S
+p
+
+
+
++ 3 log(Ns,0 ) + 2 log
+
+q
+
+3
+1
+2 + 4
+
+
+.
+
+m
+
+1 + Λp,ε + log(Ns,0 ) , and the batch size ms satisfies
+
+32·16s−1 cA (1+Λp,ε )σ∗2 qs
+Ns µ2 D02
+
+m
+
+,
+
+o
+
+(1+Λp,ε )ς∗ cA qs
+,1
+L
+
+.
+
+(4.20)
+
+Then, at epoch S, Algorithm 1 computes a solution xS such that P{∥xS − x∗ ∥2 ≤ ε} ≥ 1 − p after
+
+
+e
+O
+calls to the SO.
+
+L
+µ log
+
+
+
+D02
+ε
+
+
+
+L
+log pµ
+
+1/2
+
++ ςµ∗ log
+
+
+
+D02
+ε
+
+
+
+L
+log pµ
+
+5/2
+
+σ2
+
+
+
+L
++ µ2∗ε log pµ
+
+2 
+
+(4.21)
+
+Computation of Strong Solutions to Stochastic Variational Inequalities
+
+29
+
+Proof. We highlight the main ideas of the proof. It can be first verified that
+qs = 1 + Λp,ε + log(Ns + L
+µ)
+≤ 1 + Λp,ε + log
+
+q
+
+3
+2 Ns,0
+
+p
+
+1 + Λp,ε + log(Ns,0 ) + 1 + L
+µ
+
+
+(4.22)
+
+(i)
+
+q
+≤ 1 + Λp,ε + log( 32 + 12 ) + log(Ns,0 ) + 21 log(1 + Λp,ε + log(Ns,0 ))
+q
+(ii)
+≤ (1 + log( 32 + 1)) + 32 Λp,ε + 32 log(Ns,0 ),
+N
+
+s,0
+2L
+due to cA ≥ 1; in (ii) we have used the fact that
+where in (i) we have used that 1 ≤ L
+µ and that µ ≤
+2
+log(1 + x) ≤ x. Hence,
+qs
+1
+qs ≤ 32 (1 + Λp,ε + log(Ns,0 )),
+N2 ≤ N2 .
+s
+
+s,0
+
+Hence, by the same inductive strategy as in Theorem 5, it is straightforward to show that with probability at
+least 1 − 2Ms exp(−Λp,ε ), for each s ∈ [S],
+∥xs − x∗ ∥2 ≤ cA qs
+
+h
+
+L2
+µ2 Ns2
+
+∥xs−1 − x∗s ∥2 +
+
+(1+Λp,ε )σ∗2
+Ns ms µ2
+
+i
+
+D2
+
+≤ 160s .
+
+At epoch S, it holds that with probability at least 1 − 2MS exp(−Λp,ε ), ∥xS − x∗ ∥2 ≤ ε. To characterize
+the
+
+probability, notice first that MS = SNs and that 2MS exp(−Λp,ε ) ≤ p if and only if Λp,ε ≥ log
+Indeed, we have
+log
+
+
+
+2S
+p
+
+
+
+(iii)
+
++ log (Ns ) ≤ log( 2S
+p ) + log(
+
+where in (iii) we use the fact that Ns ≤
+
+q
+
+q
+
+3
+1
+1
+2 + 4 ) + log(Ns,0 ) + 2 log(1 + Λp,ε + log(Ns,0 ))
+
+3
+2 Ns,0
+
+2S
+p
+
++ log(NS ).
+
+(iv)
+
+≤ Λp,ε ,
+
+p
+Ns,0
+and in
+1 + Λp,ε + log(Ns,0 ) + 1 along with 1 ≤ L
+µ ≤
+4
+
+(iv) we use the definition of Λp,ε .
+
+
+
+e log L
+It remains to specify the complexity. We have Λp,ε = O
+µp
+and Ns = O
+
+ 
+L
+µ
+
+PS
+
+L
+log µp
+
+1/2 
+
+e
+s=1 Ns ms = O
+
+
+
+
+
+
+
+L
+by definition, qs = O log µp
+
+
+
+by (4.22),
+
+. Hence,
+
+L
+µ log
+
+
+
+D02
+ε
+
+
+
+L
+log µp
+
+1/2
+
++ ςµ∗ log
+
+
+
+D02
+ε
+
+
+
+L
+log µp
+
+5/2
+
+σ2
+
+
+
+L
++ µ2∗ε log µp
+
+2 
+
+.
+
+4.2 Accumulative regularization for uniform light-tailed noise
+In this subsection, we establish the convergence of AR under light-tailed uniform noise. Since this setting is
+simpler than the state-dependent noise setting, we omit the proofs and state only the assumptions and results.
+We assume access to i.i.d data {ζk } and unbiased stochastic operator evaluations (1.9). In addition, we
+assume that there exists σ > 0 such that the following holds. For any Fk -measurable point x ∈ X,
+
+
+
+
+2
+∥[F̃ (x,ζk )−F (x)]∥
+E exp
+σ2
+
+
+Fk ≤ exp{1}
+
+a.s.,
+
+(4.23)
+
+In order for AR to attain resF (xS ) ≤ ε with high probability, we require that the inner subroutine A obey
+1
+2
+a sublinear convergence rate with high probability within each epoch. Fix Λ ≥ 0, and let Es,k
+and Es,k
+denote
+the events defined in (4.3) and (4.4), respectively, with qs ≡ 1.
+Assumption 5. For any mini-batch size ms ≥ 1, the iterates generated by the subroutine A(SO, rs , x̄s , xs−1 , ms )
+for solving the regularized problem (2.5) satisfy
+1
+2
+P Es,k
+∩ Es,k
+Fs,0 ≥ 1 − 2k exp{−Λ},
+
+
+
+a.s.
+
+(4.24)
+
+High-probability performance guarantees of the form in Assumption 5 have not been established for SOE
+in the literature. However, a simplified version of the state-dependent analysis in Appendix A, specialized to
+qs = 1, shows that SOE satisfies this assumption.
+We provide the convergence result for AR below.
+
+30
+
+Yao Ji et al.
+
+Theorem 6 Let p ∈ (0, 1) and assume that 0 < ε ≤ LD0 , where D0 ≥ dist(x0 , X ∗ ). In Algorithm 1, suppose
+S and rs satisfy (2.29) and Ns satisfies (2.31). Moreover, the batch size ms is defined as
+ms =
+
+l
+
+16s−1 Ns (1+Λp,ε )σ 2
++1
+(L+rs )2 D02
+
+m
+
+,
+
+Λp,ε := log
+
+
+
+h
+i
+√
+16 cA
+0 log S
+S + 16(16cA +4)LD
+.
+p
+9ε
+
+(4.25)
+
+Then, at epoch S, Algorithm 1 computes an approximate solution xS such that P(resF (xS ) ≤ ε) ≥ 1 − p after
+
+e
+O
+
+
+
+LD0
+σ2
+ε + ε2
+
+0
+log LD
+ε
+
+3 
+
+0
+log LD
+εp
+
+
+
+(4.26)
+
+calls to the SO.
+Notice that the choice of parameters for Theorem 6 does not require knowledge for µ in its implementation.
+However, when µ > 0 is known, a simpler choice of parameters reduces AR to a direct restarting scheme with
+optimal convergence rates in terms of the distance to the optimal solution.
+Corollary 8 Let p ∈ (0, 1). Assume that F is L-Lipschitz continuous and µ-strongly monotone, and 0 < ε ≤
+∥x0 − x∗ ∥2 ≤ D02 . In Algorithm 1, suppose S and rs satisfy (2.43), Ns satisfies (2.44), and ms is defined as
+ms = max
+
+nl
+
+32·16s−1 cA (1+Λp,ε )σ 2
+Ns µ2 D02
+
+m
+
+o
+
+,1 ,
+
+Λp,ε := log
+
+ l √
+2
+p
+
+4 2cA L
++1
+µ
+
+ml
+
+log16
+
+
+
+D02
+ε
+
+m
+
+(4.27)
+
+Then, at epoch S, Algorithm 1 computes an approximate solution xS s.t. P{∥xS − x∗ ∥2 ≤ ε} ≥ 1 − p after
+
+e
+O
+
+
+
+L
+µ log
+
+
+
+D02
+ε
+
+
+
+2
+
++ µσ2 ε log
+
+
+
+L
+µp
+
+
+
+(4.28)
+
+calls to the SO.
+
+5 Application: Online Policy Evaluation via Variational Inequalities
+In this section, we consider policy evaluation, a key step in reinforcement learning, which computes the value
+function V π associated with a given policy π in a Markov decision process (MDP). We show how the methods
+developed in section 3 can be applied to this problem. In subsection 5.1, we recall the reformulation of the
+projected Bellman equation from [28, 33]; since some properties follow there, we omit the related proofs.
+In subsection 5.2, we introduce stochastic estimators satisfying the assumptions (1.9) and (1.12). Finally,
+in subsection 5.3, we present accumulatively regularized fast temporal difference learning (AR-FTD), which
+applies AR with SOE as a subroutine to both strongly monotone (γ small) and monotone (γ large) cases.
+
+5.1 Projected Bellman equation
+We consider a discounted Markov decision process (MDP) denoted by M = (S, A, P, c, γ), where S is the state
+space, A is the action space, P(· | s, a) is the transition kernel, c(s, a) is the one-stage cost, and γ ∈ (0, 1) is the
+discount factor. A policy π specifies how actions are selected; in particular, π(a | s) denotes the probability of
+choosing action a ∈ A at state s ∈ S. Under a fixed policy π, the trajectory evolves according to at ∼ π(· | st )
+and st+1 ∼ P(· | st , at ). The value function V π associated with policy π is defined as
+V π (s) := Eπ
+
+P∞
+
+
+
+t
+t=0 γ c(st , at ) | s0 = s
+
+,
+
+(5.1)
+
+where Eπ denotes expectation with respect to the trajectory generated by following the policy π.
+Recall that once a policy is fixed, the sequence of states {s0 , s1 , . . . , } becomes a time-homogeneous Markov
+chain with transition probability matrix Pπ , where the (s, s′ )-th entry of Pπ is
+Pπ (s, s′ ) :=
+
+′
+a∈A π(a|s)P(s |s, a),
+
+P
+
+∀ (s, s′ ) ∈ S × S.
+
+(5.2)
+
+P
+
+We denote by cπ (s) := a∈A π(a|s)c(s, a), for all s ∈ S, the expected instantaneous cost associated with state
+s under policy π. By the Bellman equation e.g.,[41, 6], V π must satisfy the linear system
+V π = cπ + γPπ V π ,
+
+V π ∈ R|S| .
+
+(5.3)
+
+For large state and action spaces, (5.3) is often approximated using linear function approximation. In
+particular, we choose d ≪ |S| linearly independent basis vectors and define Φ := [ϕ1 , . . . , ϕd ] and ϕ(s) :=
+[ϕ1 (s), . . . , ϕd (s)]⊤ . Throughout this section, we assume
+|c(s, a)| ≤ c̄,
+
+∀(s, a) ∈ S × A,
+
+∥ϕ(s)∥2 ≤ ϕ̄,
+
+∀s ∈ S.
+
+(5.4)
+
+Computation of Strong Solutions to Stochastic Variational Inequalities
+
+31
+
+√
+Let ν be a positive definite diagonal matrix, with inner product ⟨x, y⟩ν := x⊤ νy and norm ∥x∥ν := x⊤ νx.
+Let S := span{ϕ1 , . . . , ϕd }, and let ΠS (x) denote the projection of x onto S under the ∥ · ∥ν -norm, given by
+ΠS (x) := arg min ∥y − x∥2ν = Φ[Φ⊤ νΦ]−1 Φ⊤ νx.
+
+(5.5)
+
+y∈S
+
+The choice of ν is tied both to desirable properties of the operator Pπ under the ∥ · ∥ν norm and to the
+underlying sampling method from the state space S. In this paper, we mainly focus on the classic choice
+ν := diag({νπ (1), . . . , νπ (|S|)}), where νπ denotes the stationary distribution induced by policy π. We further
+assume that the Markov chain associated with Pπ is ergodic, and hence νs ≡ νπ (s) > 0, for all s ∈ S.
+To compute the value function V π in (5.3), we define v̄ as the solution to the projected Bellman equation:
+v̄ = ΠS (γPπ v̄ + cπ ) = Φ[Φ⊤ νΦ]−1 Φ⊤ ν(γPπ v̄ + cπ ),
+
+(5.6)
+
+where the second equality follows from (5.5). To show that the solution v̄ to (5.6) exists, we first demonstrate
+the nonexpansiveness of the operator Pπ under the ∥ · ∥ν norm.
+Lemma 7 [28] For each vector x ∈ R|S| , we have ∥Pπ x∥ν ≤ ∥x∥ν . Furthermore, the projected Bellman
+equation (5.6) has a unique solution v̄ and ∥v̄∥ν ≤ c̄(1 − γ)−1 .
+Observe that the projected Bellman equation in (5.6) involves computing [Φ⊤ νΦ]−1 . Moreover, the fixedpoint equation (5.6) is defined over the state space and hence involves |S| equations, which can be large. Therefore, solving this system directly can be computationally expensive. To obtain a lower-dimensional equivalent
+formulation, we multiply both sides of (5.6) by Φ⊤ ν, yielding
+Φ⊤ ν v̄ = Φ⊤ ν(γPπ v̄ + cπ ).
+
+(5.7)
+
+In the sequel, for any v ♢ ∈ S, let us use θ♢ to denote its corresponding parameterization in Rd , such that, for
+example, Φθ′ = v ′ or Φθ̄ = v̄. With this shorthand, equation (5.7) can be equivalently rewritten as
+Φ⊤ νΦθ̄ = γΦ⊤ νPπ Φθ̄ + Φ⊤ νcπ .
+
+(5.8)
+
+While any solution v̄ of (5.6) must also satisfy (5.7), and hence admits a corresponding parameter vector θ̄
+solving (5.8), the converse is not immediately obvious. It can be shown that (5.7)-(5.8) are, in fact, equivalent
+to (5.6). Clearly, by (5.8), θ̄ is a solution to the following linear system:
+F (θ) := Φ⊤ ν(Φθ − cπ − γPπ Φθ) = 0.
+
+(5.9)
+
+The approach is to demonstrate that the linear operator F , defined in (5.9), is strongly monotone. As a result,
+(5.9) will have a unique solution θ̄, thereby establishing the equivalence between (5.7)–(5.8) and (5.6).
+To characterize the strong monotonicity and other properties of F , it is often desirable to work with an
+orthonormal basis that spans the subspace S = span{ϕ1 , . . . , ϕd }. To construct such a basis, define the matrix
+B ∈ Rd×d as B = Φ⊤ νΦ, which can be viewed as the covariance matrix of features. Since B is positive definite,
+1
+
+1
+
+1
+
+we can define Φ̄ := [ϕ̄1 , ϕ̄2 , . . . , ϕ̄d ] = ΦB − 2 . By construction, the matrix Φ̄ satisfies Φ̄⊤ ν Φ̄ = B − 2 Φ⊤ νΦB − 2 =
+I, which implies that the vectors ϕ̄1 , . . . , ϕ̄d form an orthonormal set with respect to the ⟨·, ·⟩ν inner product, i.e.,
+⟨ϕ̄i , ϕ̄j ⟩ν = I(i = j). With this orthonormal basis, it can be readily verified that the projection operator in (5.5)
+1
+
+1
+
+simplifies to ΠS (x) = ΦB −1 Φ⊤ νx = [Φ̄B 2 ]B −1 [B 2 Φ̄⊤ ]νx = Φ̄Φ̄⊤ νx. Let us define the scalars β̄ := λmax (B)
+and β := λmin (B), where β̄/β represents the condition number of B. We can readily verify that
+β∥θ∥22 ≤ ∥θ∥2B = ∥θ∥2Φ⊤ νΦ = ∥Φθ∥2ν = ∥v∥2ν ≤ β̄∥θ∥22
+
+(5.10)
+
+1
+
+for v = Φθ. For any θ ∈ Rd , we have ∥θ∥2 = ∥Φ̄θ∥ν , ∥Φθ∥ν = ∥B 2 θ∥2 . These identities are useful for characterizing the smoothness of F (θ). Notice that β̄ ≤ ϕ̄2 as follows, for all θ ∈ Rd , we have
+θ⊤ Φ⊤ νΦθ =
+
+P
+
+s∈S νπ (s)⟨ϕ(s), θ⟩
+
+2
+
+≤
+
+P
+
+2
+2
+2
+2
+s∈S νπ (s)∥ϕ(s)∥2 ∥θ∥2 ≤ ϕ̄ ∥θ∥2 ,
+
+(5.11)
+
+hence β̄ = λmax (B) = λmax (Φ⊤ νΦ) ≤ ϕ̄2 .
+With those setup, we recall F is strongly monotone and smooth as follows. Since strong monotonicity
+implies uniqueness, θ̄ is the unique solution of (5.9).
+Lemma 8 For any θ, θ′ ∈ Rd , we have
+⟨F (θ) − F (θ′ ), θ − θ′ ⟩ ≥ (1 − γ)∥v − v ′ ∥2ν ≥ (1 − γ)β∥θ − θ′ ∥22 ,
+1
+
+∥F (θ) − F (θ′ )∥2 ≤ (1 + γ)β̄ 2 ∥v − v ′ ∥ν ≤ (1 + γ)β̄∥θ − θ′ ∥2
+′ 2
+1
+∥v − v ′ ∥2ν ≤ (1−γ)
+2 β ∥F (θ) − F (θ )∥2 .
+
+(5.12)
+
+32
+
+Yao Ji et al.
+
+Proof. The first two properties follow from [28]. We just prove the third one as follows.
+(i)
+
+(ii)
+
+(1 − γ)∥v − v ′ ∥2ν ≤ ⟨F (θ) − F (θ′ ), θ − θ′ ⟩ ≤ ∥F (θ) − F (θ′ )∥2 ∥θ − θ′ ∥2 ≤ √1β ∥F (θ) − F (θ′ )∥2 ∥v − v ′ ∥ν ,
+where (i) (resp. (ii)) follows from the first (resp. second) equation from (5.12). Dividing by ∥v − v ′ ∥ν and
+squaring proves the claim.
+It is natural to solve (5.9), or equivalently F (θ) = 0, through a root-finding or VI approach [28]. In
+particular, the problem can be written as solving the following VI,
+⟨F (θ), θ′ − θ⟩ ≥ 0,
+
+for all
+
+θ′ ∈ Rd .
+
+(5.13)
+
+5.2 Stochastic estimator
+Our goal in this subsection is to present a stochastic estimator of F and to analyze its statistical properties.
+Specifically, for a given stochastic estimator F̃ (θ, ζt ) of F (θ), we are interested in verifying that the unbiased
+estimates assumption (1.9) and state-dependent noise assumption (1.12) hold.
+To simplify the design of stochastic estimation of policy evaluation operator F , we assume the access to a
+simulator (generative model) that generates samples from the transition kernel. In particular, we observe i.i.d.
+triples ζt = (st , at , s′t ) such that st ∼ νπ , at ∼ π(·|st ), s′t ∼ P(·|st , at ), where νπ is the stationary distribution
+of the Markov chain associated with Pπ . However, the stochastic estimator is not restricted to i.i.d. sampling
+and can incorporate other conditional sampling methods.
+Observe that operator F in (5.9) admits unbiased stochastic estimators under a generative model [28].
+
+
+
+ϕ(s)⊤ θ − cπ (s) − γPπ (s, ·)⊤ Φθ
+
+
+
+P
+P
+= s∈S νπ (s)ϕ(s) ϕ(s)⊤ θ − a∈A π(a | s) c(s, a) + γP(· | s, a)⊤ Φθ
+
+
+
+P
+P
+P
+= s∈S νπ (s)ϕ(s) ϕ(s)⊤ θ − a∈A π(a | s) c(s, a) + γ s′ ∈S P(s′ | s, a)ϕ(s′ )⊤ θ ,
+
+F (θ) =
+
+P
+
+s∈S νπ (s)ϕ(s)
+
+where ϕ(s) denotes the feature vector [ϕ1 (s), ϕ2 (s), . . . , ϕd (s)]⊤ . Then, an unbiased estimator of F (θ) reads
+F̃ (θ, ζ) = ϕ(s) ϕ(s)⊤ θ − c(s, a) − γϕ(s′ )⊤ θ .
+
+
+
+
+
+(5.14)
+
+It remains to bound the variance. The first inequality in the following lemma bounds the noise at the solution
+θ̄ by σ̄ 2 , see [28] for its proof. The second shows that, when st ∼ νπ , the variance of the difference between two
+stochastic operators can be controlled by the inner product ⟨F (θ) − F (θ′ ), θ − θ′ ⟩.
+Lemma 9 Let θ̄ be the solution to F (θ) = 0. Then
+2
+
+2
+
+8c̄ ϕ̄
+2 2
+E[∥F̃ (θ̄, ζt ) − F (θ̄)∥22 ] ≤ σ̄ 2 := (1−γ)
+2 + 2c̄ ϕ̄ ,
+
+(5.15)
+
+where c̄ and ϕ̄ are defined in (5.4), respectively. Furthermore, for any θ and θ′ , we have
+E[∥F̃ (θ, ζt ) − F̃ (θ′ , ζt ) − (F (θ) − F (θ′ ))∥22 ] ≤ 2ϕ̄2 ⟨F (θ) − F (θ′ ), θ − θ′ ⟩.
+
+(5.16)
+
+Proof. Since E[F̃ (θ, ζt )] = F (θ), it follows immediately that
+E[∥F̃ (θ, ζt ) − F̃ (θ′ , ζt ) − (F (θ) − F (θ′ ))∥22 ] ≤ E[∥F̃ (θ, ζt ) − F̃ (θ′ , ζt )∥22 ].
+Next, observe that
+∥F̃ (θ, ζt ) − F̃ (θ′ , ζt )∥22 = ∥ϕ(st )(⟨ϕ(st ) − γϕ(s′t ), θ − θ′ ⟩)∥22
+= (θ − θ′ )⊤ [ϕ(st ) − γϕ(s′t )]ϕ(st )⊤ ϕ(st )[ϕ(st )⊤ − γϕ(s′t )⊤ ](θ − θ′ )
+(i)
+
+≤ ϕ̄2 (θ − θ′ )⊤ [ϕ(st ) − γϕ(s′t )][ϕ(st )⊤ − γϕ(s′t )⊤ ](θ − θ′ )
+
+= ϕ̄2 (θ − θ′ )⊤ ϕ(st )[ϕ(st )⊤ − γϕ(s′t )⊤ ](θ − θ′ ) − γ ϕ̄2 (θ − θ′ )⊤ ϕ(s′t )ϕ(st )⊤ (θ − θ′ )
++ γ 2 ϕ̄2 (θ − θ′ )⊤ ϕ(s′t )ϕ(s′t )⊤ (θ − θ′ )
+(ii)
+
+≤ ϕ̄2 (θ − θ′ )⊤ ϕ(st )[ϕ(st )⊤ − γϕ(s′t )⊤ ](θ − θ′ ) − γ ϕ̄2 (θ − θ′ )⊤ ϕ(s′t )ϕ(st )⊤ (θ − θ′ )
++ ϕ̄2 (θ − θ′ )⊤ ϕ(s′t )ϕ(s′t )⊤ (θ − θ′ )
+
+= ϕ̄2 (θ − θ′ )⊤ [ϕ(st )ϕ(st )⊤ − γϕ(st )ϕ(s′t )⊤ + ϕ(s′t )ϕ(s′t )⊤ − γϕ(s′t )ϕ(st )⊤ ](θ − θ′ ),
+
+Computation of Strong Solutions to Stochastic Variational Inequalities
+
+33
+
+where (i) follows from the bound (5.4), and (ii) uses the fact that γ ∈ [0, 1]. Taking expectation on both sides
+and using the stationarity of νπ , we obtain
+E[ϕ(st )ϕ(st )⊤ ] = E[ϕ(s′t )ϕ(s′t )⊤ ] = Φ⊤ νΦ,
+
+E[ϕ(st )ϕ(s′t )⊤ ] = Φ⊤ νPπ Φ,
+
+E[ϕ(s′t )ϕ(st )⊤ ] = (Φ⊤ νPπ Φ)⊤ .
+
+Substituting these identities yields
+E[∥F̃ (θ, ζt ) − F̃ (θ′ , ζt ) − (F (θ) − F (θ′ ))∥22 ] ≤ ϕ̄2 (θ − θ′ )⊤ [Φ⊤ νΦ − γΦ⊤ νPπ Φ + Φ⊤ νΦ − γ(Φ⊤ νPπ Φ)⊤ ](θ − θ′ )
+= ϕ̄2 (θ − θ′ )⊤ Φ⊤ ν[Φ − γPπ Φ + Φ − γPπ Φ](θ − θ′ )
+= 2ϕ̄2 ⟨F (θ) − F (θ′ ), θ − θ′ ⟩,
+which completes the proof.
+
+5.3 Policy evaluation
+In policy evaluation, TD-type methods can be interpreted as stochastic approximation methods for solving the
+operator equation F (θ) = 0. In particular, classical TD learning can be viewed as a stochastic forward operator
+method that uses a single-sample stochastic estimate of the policy evaluation operator F at each iteration.
+In this section, we develop accelerated algorithms for solving (5.13) by applying the AR method (cf.
+Algorithm 1) within this stochastic approximation framework. By Lemma 8, the linear operator F is strongly
+monotone with parameter (1 − γ)β. Therefore, when γ is bounded away from 1, we can directly apply the
+AR method for strongly monotone VIs (cf. Corollary 3). In the long-horizon regime, however, the strong
+monotonicity parameter degenerates as γ approaches 1, leading to an unfavorable dependence on 1/(1 − γ)
+in the strongly monotone analysis. We instead apply the AR method for monotone VIs (cf. Theorem 3). The
+resulting AR-FTD method combines regularization, restarting, and the FTD subroutine to achieve fast decay
+of the Bellman residual.
+We adopt the notation introduced in section 3. At iteration
+k of epoch s, we construct a stochastic estimator
+Pm
+s
+of F from ms i.i.d. samples as in (2.25): F̃s,k (θs,k ) := m1s i=1
+F̃ (θs,k , ζs,i ). By Lemma 9, F̃s,k satisfies the
+unbiasedness and state-dependent variance assumptions (cf. (1.9) and (1.12)). More precisely, for any θ ∈ Rd ,
+setting ς∗ := 4ϕ̄2 and σ∗2 = 2σ̄ 2 , we have
+σ2
+
+ς∗
+⟨F (θ) − F (θ̄), θ − θ̄⟩ + m∗s .
+E[∥F̃s,k (θ) − F (θ)∥2∗ | Fs,k ] ≤ m
+s
+
+We next present convergence guarantees for AR-FTD in Proposition 4 and Proposition 5. For each s ∈
+{1, . . . , S}, suppose that λs,k ≡ λk , ηs,k ≡ ηk , and ks,0 ≡ k0 , where λk , ηk , and k0 are chosen as in Corollary 5,
+with L, µ, ς∗ , and σ∗2 are defined as
+ς∗ = 4ϕ̄2 ,
+
+µ = (1 − γ)β,
+
+L = (1 + γ)β̄,
+
+and
+
+σ∗2 = 2σ̄ 2 .
+
+(5.17)
+
+When γ is sufficiently small, we apply AR-FTD with µ > 0; see Corollary 3. We measure its performance
+by the mean-square error E[∥v̂S − v̄∥2ν ], where v̄ = Φθ̄ denotes the exact solution of the linear system in (5.9),
+and v̂S = Φθ̂S := ΦθS,RS is the randomized output of the S-th epoch. Specifically, RS is sampled as (3.55), i.e.,
+k+kS,0 −1
+
+P(RS = k) = PNS
+
+j=1
+
+−1)
+
+2(k+k
+
+(j+kS,0 −1)
+
+S,0
+,
+= NS (NS +2k
+S,0 −1)
+
+16(1+γ)β̄
+where NS is the epoch length and kS,0 = 16L
+µ + 1 = (1−γ)β + 1.
+
+Proposition 4 Suppose D0 > 0 and 0 < ε ≤ βD02 /16. Furthermore, suppose the number of epochs is given by
+
+l
+
+S = log16
+
+ β(√c +4)D2 m
+A
+
+√
+16 cA ε
+
+0
+
+,
+
+(5.18)
+
+where D0 ≥ ∥θ0 − θ̄∥. Furthermore, suppose the parameters rs , Ns , and ms of AR (Algorithm 1) are chosen
+as in Corollary 3. Then, AR-FTD returns v̂S satisfying E[∥v̂S − v̄∥2ν ] ≤ ε with a total sample complexity of
+O
+
+
+
+β̄+ϕ̄2
+(1−γ)β log16
+
+ βD2 
+0
+
+ε
+
+2
+
+
+
+σ̄
++ ε(1−γ)
+.
+2β
+
+(5.19)
+
+34
+
+Yao Ji et al.
+
+Proof. By Proposition 3, for each 1 ≤ s ≤ S, AR-FTD with rs = 0 outputs solutions (θs , θ̂s ) such that
+16Ns
+µ(Ns +ks,0 ) E[⟨F (θ̂s ) − F (θ̄), θ̂s − θ̄⟩] + E
+
+
+
+2
+
+cA E[σ 2 ]
+
+D2
+
+L
+2
+0
++ Ns mss,∗
+∥θs − θ̄∥2 ≤ µcA2 N
+2 E ∥θs−1 − θ̄∥
+µ2 ≤ 16s ,
+
+
+
+
+
+
+
+s
+
+where cA = 1301 and θ̂s := θs,Rs , where Rs be sampled according to (3.55).
+2
+Since rs = 0, we have Fs = F , and σs,∗
+= σ∗2 = 2σ̄ 2 . Hence, by Corollary 3, we have
+(i)
+D02
+16Ns
+µ(Ns +ks,0 ) E[⟨F (θ̂s ) − F (θ̄), θ̂s − θ̄⟩] ≤ 16s ,
+
+where in (i), we substituted the choices for the batch size ms and the epoch length Ns , ks,0 . Furthermore, by
+the choices of Ns , and ks,0 = 16L
+µ + 1, we have
+√
+16 cA
+16Ns
+√
+≥
+(1−γ)β(Ns +ks,0 )
+(1−γ)β( cA +4) .
+
+Furthermore, we have
+
+ (ii)
+
+1
+E ∥v̂S − v̄∥2ν ≤ 1−γ
+E[⟨F (θ̂S ) − F (θ̄), θ̂S − θ̄⟩] ≤
+
+
+
+√
+β( cA +4)
+D2
+√
+· 160S ,
+16 cA
+
+
+
+
+
+where in (ii), we used Lemma 8. By choosing the number of epochs as in (5.18), we conclude E ∥v̂S − v̄∥2ν ≤ ε.
+The total number of samples used by AR-FTD with µ > 0 is therefore
+
+PS
+
+s=1
+
+PNs
+
+i=1 ms ≤
+
+PS
+
+s=1
+
+h
+
+ih √
+i
+
+ βD2 
+
+√
+8·16s−1 cA σ∗2 1
+(1+γ)β̄+ϕ̄2
+0
+4L 2cA
+σ̄ 2
+√ + c A ς∗ + 1
++
+1
+=
+O
+log
++
+.
+2β
+16
+L
+µ
+(1−γ)β
+ε
+ε(1−γ)
+µL∥θ0 −θ̄∥22
+2
+
+The discount factor γ determines the relative importance of future rewards. Values of γ close to 1 are
+widely used when long-term rewards are important, including in benchmark deep RL methods [5]. This setting
+is commonly referred to as long-horizon discounted policy evaluation and is central to RL.
+However, the sample complexity bound in (5.19) deteriorates as γ approaches 1 due to its dependence on
+inverse powers of 1 − γ. Thus, although AR-FTD is suitable when strong monotonicity is sufficiently large, its
+guarantee becomes less favorable for long-horizon policy evaluation. This motivates methods whose convergence
+guarantees remain stable as γ approaches 1.
+When γ is close to 1, we apply AR-FTD with µ = 0; see Theorem 3. The performance measure is the
+expected residual E[resF (xS )]. We have the following convergence guarantee for long-horizon policy evaluation.
+Proposition 5 Suppose the parameters S, rs , Ns , and ms of AR
+p (Algorithm 1) are chosen as in Theorem 3.
+Then AR-FTD computes an approximate solution θS such that E[∥F (θS )∥2 ] ≤ ε after
+
+e
+O
+
+
+
+β̄D0
+ϕ̄2 D0
+β̄D0 3
+β̄D0 3
+σ̄ 2
+ε +
+ε (log ε ) + ε2 (log ε )
+
+
+
+samples, where D0 ≥ dist(θ0 , Θ̄), and Θ̄ is the space of the optimal solutions.
+Proof. By Theorem 3, we obtain θS such that
+
+e
+O
+
+
+
+p
+
+E[resF (θS )2 ] ≤ ε after
+
+σ∗2
+LD0
+LD0 3
+ς∗ D0
+LD0 3
+ε + ε (log ε ) + ε2 (log ε )
+
+
+
+samples. In particular, for policy evaluation problem (5.9), it holds that in (1.6) X = Rn , then NX (θ) = {0}
+and resF (θ) = ∥F (θ)∥, which is exactly the residual of solving the linear equation F (x) = 0. Substituting the
+bounds of L, σ∗ , ς∗ from (5.17) concludes the proof.
+The above result shows that AR-FTD is well suited for long-horizon policy evaluation when the goal is to
+obtain a solution with small expected residual. The AR-FTD with small γ guarantee applies in the strongly
+monotone regime and controls the mean-squared distance to the projected solution, while the AR-FTD with
+large γ close to 1 bound applies in the long-horizon, nearly monotone regime and controls the projected
+Bellman residual. Up to logarithmic factors, both guarantees match the lower bounds respectively: distance to
+the solution in strongly monotone problems and residual accuracy for monotone problems.
+The two bounds exhibit different dependencies on the discount factor γ, although they are not directly
+comparable because they control different accuracy criteria. To achieve an estimate vbS such that E[∥vbS −
+
+σ̄ 2
+v ∗ ∥2ν ] ≤ ε, the stochastic term in the FTD sample complexity scales as O β(1−γ)
+2 ε . By contrast, to achieve
+2
+
+e σ̄2 (log β̄D0 )3 . Thus,
+E[∥F (θS )∥] ≤ ε, the stochastic term in the residual complexity of AR-FTD scales as O
+ε
+ε
+−2
+AR-FTD avoids the explicit (1−γ) factor while exhibiting a higher-order dependence on its residual tolerance.
+
+
+Computation of Strong Solutions to Stochastic Variational Inequalities
+
+35
+
+Although AR-FTD still depends on γ through the optimal variance σ̄, determining which bound is preferable
+requires translating the residual guarantee into a value-error guarantee.
+Moreover, the residual guarantee in Proposition 5 can be converted into a value-function guarantee comparable to that in Proposition 4. Indeed, by the third relation in Lemma 8, (5.12), we have
+2
+1
+.
+E ∥vS − v ∗ ∥2ν ≤ (1−γ)
+2 β E resF (θS )
+
+
+
+
+
+
+
+
+
+Therefore, to achieve E[∥vS − v ∗ ∥2ν ] ≤ ε, it suffices to set the residual tolerance in Proposition 5 to (1 − γ)
+Substituting this choice into the residual sample complexity shows that AR-FTD requires
+
+e
+O
+
+2
+(1+γ)β̄D0
+√ + ϕ̄ D√0
+(1−γ) βε
+(1−γ) βε
+
+
+
+(1+γ)β̄D0
+√
+log (1−γ)
+βε
+
+3
+
+σ̄ 2
++ (1−γ)
+2 βε
+
+
+
+(1+γ)β̄D0
+√
+log (1−γ)
+βε
+
+p
+
+βε.
+
+3 !
+.
+
+samples. The dominant stochastic term matches that in the sample-complexity bound of Proposition 4 up to
+logarithmic factors, whereas the deterministic terms do not. Although the residual-to-value conversion and the
+resulting complexity bound depend on the strong-monotonicity parameter (1 − γ)β, the AR-FTD updates do
+not require its value.
+
+6 Concluding Remarks
+In this paper, we present a unified AR framework for finding strong solutions to monotone VIs in both deterministic and stochastic settings. We show that, with appropriately chosen regularization parameters and moving
+centers, AR achieves optimal convergence rates. For the stochastic setting, we introduce a state-dependent
+noise model tailored to monotone VIs and develop algorithms with optimal convergence rates in both the
+monotone and strongly monotone regimes. Thus, AR provides a unified treatment of these two classes of VI
+problems. We further apply AR to policy evaluation and improve several existing convergence-rate results in
+both the long-horizon and short-horizon regimes.
+
+References
+1. Alacaoglu, A., Kim, J.H.: Solving stochastic variational inequalities without the bounded variance assumption. arXiv preprint arXiv:2602.05531 (2026)
+2. Alacaoglu, A., Malitsky, Y., Wright, S.J.: Towards weaker variance assumptions for stochastic optimization.
+arXiv preprint arXiv:2504.09951 (2025)
+3. Allen-Zhu, Z.: How to make the gradients small stochastically: Even faster convex and nonconvex SGD.
+In: Advances in Neural Information Processing Systems, vol. 31, pp. 1165–1175. Curran Associates, Inc.
+(2018)
+4. Alves, M.M., Monteiro, R.D.C., Svaiter, B.F.: Regularized HPE-type methods for solving monotone inclusions with improved pointwise iteration-complexity bounds. SIAM Journal on Optimization 26(4),
+2730–2743 (2016)
+5. Amit, R., Meir, R., Ciosek, K.: Discount factor as a regularizer in reinforcement learning. In: Proceedings
+of the 37th International Conference on Machine Learning, Proceedings of Machine Learning Research, vol.
+119, pp. 269–278. PMLR (2020)
+6. Bertsekas, D.P.: Dynamic Programming and Optimal Control, Vol. II, 4th edn. Athena Scientific, Belmont,
+MA (2012)
+7. Boţ, R.I., Chenchene, E.: Extragradient method with flexible anchoring: Strong convergence and fast
+residual decay. SIAM Journal on Optimization 36(3), 1420–1445 (2026)
+8. Cai, X., Song, C., Guzmán, C., Diakonikolas, J.: Stochastic halpern iteration with variance reduction for
+stochastic monotone inclusions. Advances in Neural Information Processing Systems 35, 24766–24779
+(2022)
+9. Cai, Y., Oikonomou, A., Zheng, W.: Accelerated algorithms for constrained nonconvex-nonconcave minmax optimization and comonotone inclusion. arXiv preprint arXiv:2206.05248 (2022)
+10. Chen, L., Luo, L.: Near-optimal algorithms for making the gradient small in stochastic minimax optimization. Journal of Machine Learning Research 25(387), 1–44 (2024)
+11. Chen, Y., Lan, G., Ouyang, Y.: Accelerated schemes for a class of variational inequalities. Mathematical
+Programming 165(1), 113–149 (2017)
+12. Cui, S., Shanbhag, U.V.: On the analysis of variance-reduced and randomized projection variants of single
+projection schemes for monotone stochastic variational inequality problems. Set-Valued and Variational
+Analysis 29, 453–499 (2021)
+
+36
+
+Yao Ji et al.
+
+13. Dang, C.D., Lan, G.: On the convergence properties of non-euclidean extragradient methods for variational
+inequalities with generalized monotone operators. Computational Optimization and Applications 60(2),
+277–310 (2015)
+14. De La Peña, V.H., Klass, M.J., Lai, T.L.: Self-normalized processes: Exponential inequalities, moment
+bounds and iterated logarithm laws. The Annals of Probability 32(3A), 1902–1933 (2004)
+15. Diakonikolas, J.: Halpern iteration for near-optimal and parameter-free monotone inclusion and strong
+solutions to variational inequalities. In: Proceedings of the Thirty-Third Conference on Learning Theory,
+Proceedings of Machine Learning Research, vol. 125, pp. 1428–1451. PMLR (2020)
+16. Diakonikolas, J., Wang, P.: Potential function-based framework for minimizing gradients in convex and
+min-max optimization. SIAM Journal on Optimization 32(3), 1668–1697 (2022)
+17. Facchinei, F., Pang, J.S.: Finite-Dimensional Variational Inequalities and Complementarity Problems.
+Springer Series in Operations Research and Financial Engineering. Springer, New York, NY (2003)
+18. Foster, D.J., Sekhari, A., Shamir, O., Srebro, N., Sridharan, K., Woodworth, B.: The complexity of making
+the gradient small in stochastic convex optimization. Conference on Learning Theory pp. 1319–1345 (2019)
+19. Ilandarideva, S., Juditsky, A., Lan, G., Li, T.: Accelerated stochastic approximation with state-dependent
+noise. Mathematical Programming 213(1), 239–280 (2025)
+20. Iusem, A.N., Jofré, A., Oliveira, R.I., Thompson, P.: Extragradient method with variance reduction for
+stochastic variational inequalities. SIAM Journal on Optimization 27(2), 686–724 (2017)
+21. Ji, Y., Lan, G.: High-order accumulative regularization for gradient minimization in convex programming.
+arXiv preprint arXiv:2511.03723 (2025)
+22. Juditsky, A., Kulunchakov, A., Tsyntseus, H.: Sparse recovery by reduced variance stochastic approximation. Information and Inference: A Journal of the IMA 12(2), 851–896 (2023)
+23. Juditsky, A., Nemirovski, A.S.: Large deviations of vector-valued martingales in 2-smooth normed spaces.
+arXiv preprint arXiv:0809.0813 (2008)
+24. Juditsky, A., Nemirovski, A.S., Tauvel, C.: Solving variational inequalities with stochastic mirror-prox
+algorithm. Stochastic Systems 1(1), 17–58 (2011)
+25. Juditsky, A., Nesterov, Y.: Deterministic and stochastic primal-dual subgradient algorithms for uniformly
+convex minimization. Stochastic Systems 4(1), 44–80 (2014)
+26. Korpelevich, G.M.: Extrapolation gradient methods and their relation to modified lagrangians. Ekonomika
+i Matematicheskie Metody 19, 694–703 (1983). In Russian; English translation in Matekon
+27. Kotsalis, G., Lan, G., Li, T.: Simple and optimal methods for stochastic variational inequalities, I: Operator
+extrapolation. SIAM Journal on Optimization 32(3), 2041–2073 (2022)
+28. Kotsalis, G., Lan, G., Li, T.: Simple and optimal methods for stochastic variational inequalities, II: Markovian noise and policy evaluation in reinforcement learning. SIAM Journal on Optimization 32(2), 1120–
+1155 (2022)
+29. Lan, G.: First-order and Stochastic Optimization Methods for Machine Learning, Springer Series in the
+Data Sciences, vol. 1. Springer International Publishing, Cham (2020)
+30. Lan, G., Monteiro, R.D.: Iteration-complexity of first-order penalty methods for convex programming.
+Mathematical Programming 138(1), 115–139 (2013)
+31. Lan, G., Monteiro, R.D.: Iteration-complexity of first-order augmented lagrangian methods for convex
+programming. Mathematical Programming 155(1), 511–547 (2016)
+32. Lan, G., Ouyang, Y., Zhang, Z.: Optimal and parameter-free gradient minimization methods for convex
+and nonconvex optimization. Mathematical Programming pp. 1–40 (2026)
+33. Li, T., Lan, G., Pananjady, A.: Accelerated and instance-optimal policy evaluation with linear function
+approximation. SIAM Journal on Mathematics of Data Science 5(1), 174–200 (2023)
+34. Malitsky, Y.: Projected reflected gradient methods for monotone variational inequalities. SIAM Journal
+on Optimization 25(1), 502–520 (2015)
+35. Monteiro, R.D.C., Svaiter, B.F.: On the complexity of the hybrid proximal extragradient method for the
+iterates and the ergodic mean. SIAM Journal on Optimization 20(6), 2755–2787 (2010)
+36. Nemirovski, A.S.: Efficient Methods in Convex Programming. Lecture notes, Technion (1994). Lecture
+notes, Technion
+37. Nemirovski, A.S.: Prox-method with rate of convergence o(1/t) for variational inequalities with lipschitz
+continuous monotone operators and smooth convex-concave saddle point problems. SIAM Journal on
+Optimization 15(1), 229–251 (2004)
+38. Nemirovski, A.S., Juditsky, A., Lan, G., Shapiro, A.: Robust stochastic approximation approach to stochastic programming. SIAM Journal on Optimization 19(4), 1574–1609 (2009)
+39. Nemirovski, A.S., Yudin, D.: Problem Complexity and Method Efficiency in Optimization. WileyInterscience Series in Discrete Mathematics. John Wiley, New York (1983)
+40. Ouyang, Y., Xu, Y.: Lower complexity bounds of first-order methods for convex–concave bilinear saddlepoint problems. Mathematical Programming 185(1–2), 1–35 (2021)
+
+Computation of Strong Solutions to Stochastic Variational Inequalities
+
+37
+
+41. Puterman, M.L.: Markov Decision Processes: Discrete Stochastic Dynamic Programming. John Wiley &
+Sons, New York (1994)
+42. Tran-Dinh, Q.: Extragradient-type methods with o 1/k last-iterate convergence rates for co-hypomonotone
+inclusions. Journal of Global Optimization 89(1), 197–221 (2024)
+43. Vershynin, R.: High-Dimensional Probability: An Introduction with Applications in Data Science, 2nd edn.
+Cambridge Series in Statistical and Probabilistic Mathematics. Cambridge University Press, Cambridge
+(2026)
+44. Yoon, T., Ryu, E.K.: Accelerated algorithms for smooth convex-concave minimax problems with o(1/k 2 )
+rate on squared gradient norm. In: International Conference on Machine Learning, pp. 12098–12109. PMLR
+(2021)
+45. Yousefian, F., Nedić, A., Shanbhag, U.V.: On smoothing, regularization, and averaging in stochastic approximation methods for stochastic variational inequality problems. Mathematical Programming 165(1),
+391–431 (2017)
+
+Appendix A Stochastic operator extrapolation for strongly monotone VIs under
+state-dependent noise
+In this subsection, we show that for strongly monotone problems, SOE satisfies the performance guarantees in
+Assumption 4 under the unbiased estimator assumption (1.9) and the high-probability state-dependent noise
+condition in (4.1). Throughout this section, we suppress the epoch index s since our results hold for any fixed
+epoch.
+We begin with a concentration inequality regarding sums of sub-Gaussian vectors.
+Lemma 10 [23, Theorem 4.1] Let X1,k , · · · , Xm,k ∈ Rd be a sequence of random vectors conditionally independent given Fk such that E[Xi,k | Fk ] = 0 a.s. and E[exp(∥Xi,k ∥2 /σk2 ) | Fk ] ≤ exp(1) a.s. for all i ∈ [m]. It
+holds for any t ≥ 0 that
+ Pm
+√
+P ∥ i=1 Xi,k ∥ ≥ (1 + t) mσk | Fk ≤ exp(−t2 /3) a.s.
+We begin with the following identity for the averaged operator error.
+Lemma 11 Under Assumptions (1.9) and (4.1), it holds that
+
+
+
+n
+o
+m∥F̃k (x)−F (x)∥2
+E exp 9[σ2 +ς∗ ⟨F (x)−F (x∗ ),x−x∗ ⟩]
+Fk ≤ exp(1)
+
+(A.1)
+
+∗
+
+Proof. Notice that the random vectors F̃ (x, ζki ) − F (x) satisfy the conditions of Lemma 10 with σk2 := σ∗2 +
+(x)∥2
+we have
+ς∗ ⟨F (x) − F (x∗ ), x − x∗ ⟩. By defining Wk := ms ∥F̃k (x)−F
+9σ 2
+k
+
+√
+
+
+P(Wk ≥ w | Fk ) ≤ exp −
+
+(3 w−1)
+3
+
+2
+
+
+,
+
+∀w ≥ 91 .
+
+Plugging this into the tail-sum identity for expectations,
+
+R∞
+R 1/9 w
+e P(Wk ≥ w | Fk )dw + 1/9 ew P(Wk ≥ w | Fk )dw
+0
+
+R∞
+√
+≤ e1/9 + 1/9 exp −2w + 2 w − 13 dw ≤ exp(1).
+
+E[exp(Wk ) | Fk ] = 1 +
+
+At each k ≥ 0, define the state-dependent variance proxy and the corresponding weighted variance proxy
+by
+σk2 := ς∗ ⟨F (xk ) − F (x∗ ), xk − x∗ ⟩ + σ∗2 ,
+
+Vk :=
+
+Pk
+
+i=0 [θi (ηi λi )
+
+2
+
++ θi+1 (ηi+1 λi+1 )2 ]σi2 .
+
+(A.2)
+
+We further define
+σ2
+βk := [θk (ηk λk )2 + θk+1 (ηk+1 λk+1 )2 ] Vkk
+
+( m∥∆ ∥2
+k
+
+and
+
+2
+9σk
+
+Wk :=
+0,
+
+,
+
+σk2 > 0,
+σk2 = 0,
+
+(A.3)
+
+m
+1
+:= F̃k (xk ) − F (xk ). Under the
+where we recall from (3.19) and (3.22) that F̃k (x) := m
+i=1 F̃ (x; ζk,i ) and ∆k
+state-dependent noise assumption, σk2 = 0 implies ∆k = 0 a.s. By Lemma 11, for any Fk -measurable point x,
+it holds that
+h
+n
+o
+i
+F̃k (x)−F (x)∥2
+E exp 9[ς∗ ⟨Fm∥
+(A.4)
+| Fk ≤ exp(1).
+(x)−F (x∗ ),x−x∗ ⟩+σ 2 ]
+
+P
+
+∗
+
+Unlike the uniform-noise case, the conditional variance parameters are random. Therefore, we use selfnormalized concentration bounds based on nonnegative supermartingales. We start with the following guarantee
+for the cumulative squared gradient error.
+
+38
+
+Yao Ji et al.
+
+Proposition 6 Suppose unbiased estimator assumption (1.9) and state-dependent noise assumption (4.1) hold.
+Suppose V0 > 0, then, for any Λ ≥ 0, with probability at least 1 − exp{−Λ}, we have
+
+PN −1
+
+k=0 [θk (ηk λk )
+
+2
+
++ θk+1 (ηk+1 λk+1 )2 ]∥∆k ∥2
+
+
+
+≤ 1 + Λ + log VNV0−1
+
+P
+
+2
+N −1 9σk
+2
+2
+k=0 m [θk (ηk λk ) + θk+1 (ηk+1 λk+1 ) ].
+
+(A.5)
+
+Proof. Notice that the algorithmic parameters θk , ηk , λk are deterministic. Furthermore, for all 0 ≤ k ≤ N ,
+Wk is Fk+1 -measurable, while σk2 , Vk , and βk are Fk -measurable, and 0 ≤ βk ≤ 1. Therefore, we obtain
+(i)
+
+βk (A.4)
+≤ 1,
+
+E[exp{βk (Wk − 1)} | Fk ] ≤ exp{−βk } E[exp{Wk } | Fk ]
+
+(A.6)
+
+where in (i), we used the fact x 7→ xβk on R+ is a concave function, and the conditional Jensen’s inequality. Let
+Pn−1
+M0 := 1 and Mn := exp{ k=0 βk (Wk − 1)}. Then, {Mn } is a nonnegative supermartingale shown as follows.
+(A.6)
+
+E[Mn+1 | Fn ] = Mn E[exp{βn (Wn − 1)} | Fn ] ≤ Mn .
+Moreover, by the definition of MN , we have
+AN := {MN ≤ exp{Λ}} =
+
+nP
+N −1
+
+k=0 βk Wk ≤ Λ +
+
+PN −1
+
+o
+
+k=0 βk .
+
+(A.7)
+
+Furthermore, by Markov’s inequality, we obtain
+(ii)
+
+P(AcN ) ≤ P (MN ≥ exp{Λ}) ≤ exp{−Λ}E[MN ] ≤ exp{−Λ}.
+Here (ii) follows from the property of the supermartingale E[MN ] ≤ E[M0 ] = 1. Therefore, on AN , we have
+m
+9VN −1
+
+PN −1
+
+k=0 [θk (ηk λk )
+
+(iv)
+(iii) P
+PN −1 (v)
+N −1
+VN −1
+k=0 βk ≤ 1 + Λ + log V0 .
+k=0 βk Wk ≤ Λ +
+
+2
+
++ θk+1 (ηk+1 λk+1 )2 ]∥∆k ∥2 ≤
+
+where in (iii), we used VN −1 ≥ Vk ; and in (iv), we used (A.7); in (v), we use 1 − x ≤ − log x and hence
+(A.3)
+
+PN −1
+
+k=0 βk = 1 +
+
+PN −1 
+k=1
+
+1−
+
+Vk−1
+Vk
+
+
+
+≤ 1 + log VNV0−1 .
+
+This concludes the proof.
+We next bound the cumulative inner-product term. Define
+dk := θk−1 ηk−1 ⟨∆k , xk − x∗ ⟩,
+
+and
+
+s2k :=
+
+2
+9(θk−1 ηk−1 )2 ∥xk −x∗ ∥2 σk
+,
+m
+
+(A.8)
+
+where ∆k = F̃k (xk ) − F (xk ) and σk2 is defined in (A.2). Furthermore, let ṽ0 > 0 be an arbitrary deterministic
+constant and for all n ≥ 1, define
+Pn
+Ṽn := ṽ0 + k=0 s2k+1 .
+(A.9)
+The following result bounds the cumulative inner-product term.
+Proposition 7 Suppose unbiased estimator assumption (1.9) and state-dependent noise assumption (4.1) hold.
+For any Λ ≥ 0, with probability at least 1 − exp{−Λ}, we have
+
+r
+
+
+2(e + 1)(1 + Λ)ṼN −2 1 + 21 log ṼNṽ0−2
+k=0 θk ηk ⟨∆k+1 , x − xk+1 ⟩ ≤
+
+PN −2
+
+∗
+
+Proof. Notice that dk+1 is Fk+2 -measurable and s2k+1 is Fk+1 -measurable. Since xk+1 is Fk+1 -measurable and
+E[∆k+1 | Fk+1 ] = 0, we have E[dk+1 | Fk+1 ] = 0. Moreover, by the Cauchy–Schwarz inequality, we have
+
+h
+
+E exp
+
+n 2
+
+dk+1
+s2k+1
+
+o
+
+i
+
+h
+
+Fk+1 ≤ E exp
+
+n
+
+m∥∆k+1 ∥2
+2
+9σk+1
+
+o
+
+Fk+1
+
+i (A.4)
+≤ exp{1},
+
+(A.10)
+
+If sk+1 = 0, then dk+1 = 0 almost surely, and we adopt the convention d2k+1 /s2k+1 = 0. Following the proof of
+[43, Proposition 2.6.1, step (iii) ⇒ (iv)], for all t ∈ R, we have
+(i)
+
+2
+
+(ii)
+
+2
+
+E [exp{tdk+1 } | Fk+1 ] ≤ 1 + t2 E d2k+1 exp{|tdk+1 |} | Fk+1
+
+
+
+o h
+n 2 o
+i
+d
+E d2k+1 exp 2sk+1
+Fk+1
+2
+k+1
+n 2 2 o (iv) 
+
+n 2 2 o (v)
+n
+o
+(iii)
+et2 s2k+1
+t sk+1
+et2 s2k+1
+t sk+1
+(e+1)t2 s2k+1
+≤ 1+
+exp
+≤ 1+
+exp
+≤ exp
+,
+2
+2
+2
+2
+2
+(A.11)
+≤ 1 + t2 exp
+
+n 2 2
+
+
+
+t sk+1
+2
+
+Computation of Strong Solutions to Stochastic Variational Inequalities
+
+39
+
+2
+
+where in (i), we used eu ≤ 1 + u + u2 e|u| and E[dk+1 | Fk+1 ] = 0; in (ii), we used |tdk+1 | ≤
+
+t2 s2k+1
+d2
++ 2sk+1
+; in
+2
+2
+k+1
+
+(iii), we used zez/2 ≤ ez with z = d2k+1 /s2k+1 and (A.10); in (iv), we used 1 ≤ exp{t2 s2k+1 /2}; and in (v), we
+used 1 + z ≤ ez .
+Let M̃0 (t) := 1 and for 1 ≤ n ≤ N − 1, define
+
+n P
+
+n−1
+e+1 2
+k=0 dk+1 − 2 t
+
+M̃n (t) := exp t
+
+Ṽn−1 − ṽ0
+
+o
+
+.
+
+−1
+Then, {M̃n (t)}N
+n=0 is a nonnegative supermartingale. Indeed, for all 0 ≤ n ≤ N − 2, we obtain
+2 2
+E M̃n+1 (t) | Fn+1 = M̃n (t)E exp tdn+1 − e+1
+2 t sn+1
+
+
+
+
+
+
+
+
+
+Fn+1
+
+ (A.11)
+≤ M̃n (t).
+
+By the supermartingale property, we have E[M̃N −1 (t)] ≤ E[M̃0 (t)] = 1.
+Therefore, we have E[exp{tX − t2 Y 2 /2}] ≤ 1 for every t ∈ R, where
+X :=
+
+PN −2
+k=0
+
+dk+1
+
+and
+
+
+
+Y 2 := (e + 1) ṼN −2 − ṽ0 .
+
+Hence, the conditions in [14, Corollary 2.2] are satisfied, and we have for all x ≥
+
+√
+
+2, y > 0, it holds that
+
+r
+
+
+
+n 2o
+1
+Y2
+2
+P |X| > x (Y + y) 1 + 2 log 1 + y
+≤ exp − x2 .
+
+
+(A.12)
+2
+
+Therefore, by setting x := 2(1 + Λ) and y := (e + 1)ṽ0 , we obtain Y 2 + y = (e + 1)ṼN −2 and 1 + Yy = ṼNṽ0−2 .
+Substituting these identities into (A.12) and using {X > t} ⊆ {|X| > t} conclude the proof.
+
+p
+
+Unlike the uniform-noise case, both sides of the bounds in Proposition 6 (resp. Proposition 7) are random.
+Indeed, conditional on Fk , the error ∥∆k ∥2 (resp. d2k ) satisfies an exponential-moment bound with the Fk measurable random scale σk2 (resp. s2k ). The proof therefore uses the cumulative variance proxy Vk (resp.
+Ṽk ) to self-normalize the errors and constructs a nonnegative supermartingale to obtain the high-probability
+guarantee. This self-normalization introduces the additional term log(VN −1 /V0 ) (resp. log(ṼN −2 /ve0 )) compared
+with the corresponding uniform-noise bound.
+Let {qs }s≥0 be a deterministic nondecreasing sequence with qs ≥ 1. For fixed cA > 0, Λ ≥ 0, and k ≥ 0,
+define
+Bk := qs
+
+h
+
+c (1+Λ)kσ 2
+cA L2 ∥x0 −x∗ ∥2
++ A µ2 m ∗
+µ2
+
+i
+
+,
+
+Eek := θk ∥xk − x∗ ∥2 ≤ Bk ,
+
+
+
+Ebk :=
+
+k
+\
+
+Eei ,
+
+(A.13)
+
+i=0
+
+For every fixed N ≥ 2, set ve0 :=
+
+144σ02 BN −1
+µ2 m
+
+
+
+
+
+and define ℓN (Λ) := 72(e + 2) 1 + Λ + log VNV0−1 + 21 log ṼN −2 .
+
+e0
+v
+
+Theorem 7 Let {xk }k≥−1 denote the iterates generated by SOE Algorithm 2, and let {θk }k≥0 be a sequence
+of positive numbers. Let {ηk }k≥0 and {λk }k≥0 denote the stepsizes and extrapolation weights, with λ0 = 0.
+Suppose that, for all k ≥ 0, they satisfy (3.23), (3.24) and (3.33). Furthermore, fix N ≥ 2, assume that V0 > 0
+and ve0 > 0, and suppose that, on EbN −1 , for all 0 ≤ k ≤ N − 2,
+3(1+Λ)ℓN (Λ)ς∗
+m
+
+
+
+θk+1 (ηk+1 λk+1 )2 + θk+2 (ηk+2 λk+2 )2 ≤ θk ηk .
+
+(A.14)
+
+Then, with probability at least 1 − 2 exp{−Λ}, either EbN −1 does not hold or the following holds
+θN
+∗ 2
+8 ∥xN − x ∥ +
+
+≤
+
+n
+
+PN −1 θk
+k=0
+
+2
+
+cA qN −1 L
+θ0
+2 +
+16µ2
+
+2
+8 ∥xk+1 − xk ∥ +
+
+PN
+
+k=1
+
+h
+
+θk−1 ηk−1
+⟨F (xk ) − F (x∗ ), xk − x∗ ⟩
+6
+
+N (Λ)Lς∗
++ (1+Λ)ℓm
+θ1 (η1 λ1 )2 + µ162
+
+io
+
+∥x0 − x∗ ∥2
+
+(A.15)
+
+n
+h
+o
+i
+PN −1
+(1+Λ)σ∗2
+−1 (N −1)
++ ℓN (Λ) µ162 + k=0 θk (ηk λk )2 + θk+1 (ηk+1 λk+1 )2 + cA qN16µ
+.
+2
+m
+Proof. By Lemma 4, for every trajectory and any N ≥ 2,
+
+PN −1
+
+3θN
+1
+1
+∗ 2
+∗ 2
+∗
+∗ 2
+2
+2
+k=0 θk 2 ∥xk − x ∥ − 2 ∥xk+1 − x ∥ − ηk ⟨F (xk+1 ), xk+1 − x ⟩ + 8 ∥xN − x ∥ + θN (ηN λN ) ∥∆N −1 ∥
+ PN −2
+PN −1 
+≥ k=0 θ8k ∥xk+1 − xk ∥2 − 4θk (ηk λk )2 (∥∆k ∥2 + ∥∆k−1 ∥2 ) + k=0 θk ηk ⟨∆k+1 , xk+1 − x∗ ⟩.
+
+
+
+
+
+40
+
+Yao Ji et al.
+
+Since ∆−1 = ∆0 and λ0 = 0,
+
+PN −1
+
+2
+2
+2
+2
+2
+k=0 θk (ηk λk ) (∥∆k ∥ + ∥∆k−1 ∥ ) + θN (ηN λN ) ∥∆N −1 ∥
+PN −1
+≤ 4 k=0 [θk (ηk λk )2 + θk+1 (ηk+1 λk+1 )2 ]∥∆k ∥2 .
+
+4
+
+Hence, by Proposition 6, with probability at least 1 − exp{−Λ}, we have
+
+
+
+PN −1
+
+VN −1
+9
+2
+2
+2
+k=0 [θk (ηk λk ) + θk+1 (ηk+1 λk+1 ) ]∥∆k ∥ ≤ m 1 + Λ + log V0
+
+P
+
+N −1
+2
+2 2
+k=0 [θk (ηk λk ) + θk+1 (ηk+1 λk+1 ) ]σk ,
+
+(A.16)
+∗ 2
+b
+is defined in (A.2). Furthermore, on EN −1 , we have θk ∥xk − x ∥ ≤ Bk ≤ BN −1 because rk is
+nondecreasing. By the definition of s2k , we have
+
+where σk2
+
+2
+2
+(3.24)
+9(θk−1 ηk−1 )2 ∥xk −x∗ ∥2 σk
+N −1 (θk−1 ηk−1 )
+N −1
+≤ 9Bm
+σk2 = 9Bm
+θk (ηk λk )2 σk2 ,
+m
+θk
+
+s2k =
+
+Furthermore, by the choice of ve0 =
+
+1 ≤ k ≤ N − 1.
+
+144σ02 BN −1
+µ2 m
+
+and the definition of ṼN −2 , we obtain
+
+(A.9)
+
+h
+
+ṼN −2 ≤
+
+9BN −1
+m
+
+PN −1
+16σ02
+2 2
+k=1 θk (ηk λk ) σk
+µ2 +
+
+i
+
+(A.17)
+
+.
+
+Hence, by Proposition 7, with probability at least 1 − exp(−Λ),
+
+r
+
+PN −2
+
+∗
+k=0 θk ηk ⟨∆k+1 , x − xk+1 ⟩ ≤
+
+
+
+2(e + 1)(1 + Λ)ṼN −2 1 + 12 log ṼN −2
+
+
+
+e0
+v
+
+(i)
+
+i
+ h 2 P
+N −1
+16σ
+· µ2 0 + k=1 θk (ηk λk )2 σk2 ,
+e0
+v
+(A.18)
+
+
+
+≤ BN16−1 + 72(e+1)(1+Λ)
+1 + 12 log ṼN −2
+m
+
+where in (i), we used Young’s inequality and (A.17).
+Substituting (A.16) and (A.18) into Lemma 4, we have
+
+PN −1
+
++ 3θ8N ∥xN − x∗ ∥2
+i
+
+
+PN −1 
+PN −1 
+VN −1
+≥ k=0 θ8k ∥xk+1 − xk ∥2 − 36
+· k=0 θk (ηk λk )2 + θk+1 (ηk+1 λk+1 )2 σk2
+m 1 + Λ + log V0
+ h 2 P
+
+i
+N −1
+16σ
+− BN16−1 − 72(e+1)(1+Λ)
+1 + 21 log ṼN −2 · µ2 0 + k=1 θk (ηk λk )2 σk2 .
+m
+e0
+v
+k=0
+
+θk
+
+1
+∗ 2
+∗ 2
+∗
+2 ∥xk − x ∥ − 2 ∥xk+1 − x ∥ − ηk ⟨F (xk+1 ), xk+1 − x ⟩
+
+1
+
+
+
+h
+
+(A.19)
+
+Furthermore, using VN −1 ≥ V0 , ṼN −2 ≥ ve0 , and Λ ≥ 0, we have
+
+
+h
+i
+
+
+
+1 + Λ + log VNV0−1 + 2(e + 1)(1 + Λ) 1 + 21 log ṼN −2 ≤ 2(e + 2)(1 + Λ) 1 + Λ + log VNV0−1 + 12 log ṼN −2 .
+e0
+v
+e0
+v
+Hence, by λ0 = 0, the L-Lipschitz continuity of F , and θk (ηk λk )2 ≤ θk (ηk λk )2 + θk+1 (ηk+1 λk+1 )2 , we obtain
+
+PN −1
+k=0
+
+θk
+
+1
+∗ 2
+∗ 2
+2 ∥xk − x ∥ − 2 ∥xk+1 − x ∥
+
+1
+
+
+
++ 3θ8N ∥xN − x∗ ∥2
+
+h
+
+∗
++ BN16−1 + 72(e+2)(1+Λ)Lς
+1 + Λ + log VNV0−1 + 12 log ṼN −2
+m
+
+72(e+2)(1+Λ)σ∗2
++
+m
+
+≥
+
+PN −1 θk
+k=0
+
+h
+
+1 + Λ + log VNV0−1 + 21 log ṼN −2
+e0
+v
+
+in
+
+e0
+v
+
+16
+µ2 +
+
+ih
+
+i
+
+θ1 (η1 λ1 )2 + µ162 ∥x0 − x∗ ∥2
+
+o (A.20)
+PN −1 
+2
+2
+k=0 θk (ηk λk ) + θk+1 (ηk+1 λk+1 )
+
+2
+8 ∥xk+1 − xk ∥ + IN .
+
+where, combining with by (3.40), we define IN as
+
+h
+i 
+o
+PN −1 n
+VN −1
+ṼN −2
+72(e+2)(1+Λ)ς∗
+1
+2
+2
+θ
+η
+−
+1
++
+Λ
++
+log
++
+log
+·
+θ
+(η
+λ
+)
++
+θ
+(η
+λ
+)
+k−1 k−1
+k k k
+k+1 k+1 k+1
+k=1
+m
+V0
+2
+e0
+v
+∗
+∗
+∗
+∗
+· ⟨F (xk ) − F (x ), xk − x ⟩ + θN −1 ηN −1 ⟨F (xN ) − F (x ), xN − x ⟩
+i
+h
+(A.14) P
+N
+θ
+η
+θk−1 ηk−1
+≥
++ k−16 k−1 ⟨F (xk ) − F (x∗ ), xk − x∗ ⟩
+k=1
+2
+PN −1
+PN θ η
+≥ k=0 µθk2ηk ∥xk+1 − x∗ ∥2 + k=1 k−16 k−1 ⟨F (xk ) − F (x∗ ), xk − x∗ ⟩,
+
+IN :=
+
+where the last inequality follows from the strong monotonicity of F . Finally, by (3.33), we have
+
+PN −1 θk
+
+∗ 2
+∗ 2
+k=0 2 ∥xk − x ∥ − ∥xk+1 − x ∥
+≤ θ20 ∥x0 − x∗ ∥2 − θ8N ∥xN − x∗ ∥2 .
+
+
+
++ 3θ8N ∥xN − x∗ ∥2 −
+
+PN −1 µθk ηk
+k=0
+
+2
+
+∥xk+1 − x∗ ∥2
+
+Computation of Strong Solutions to Stochastic Variational Inequalities
+
+41
+
+By a union bound, the concentration bounds in (A.16) and (A.18) hold simultaneously with probability at
+least 1 − 2 exp{−Λ}. On this event, by (A.20) and the definition of BN −1 in (A.13), we conclude either EbN −1
+does not hold or (A.15) holds.
+We next bound the logarithmic terms arising from the random state-dependent variance.
+Lemma 12 Suppose k0 , ηk , θk are chosen in (3.42). Let N ≥ 2 and Λ > 0, assume that V0 > 0 and ve0 > 0,
+144σ02 BN −1
+(1+Λ)
+and further suppose that m ≥ ⌈ cA ς∗L
+⌉, and ve0 =
+. Then, on EbN −1 , we have
+µ2 m
+log VNV0−1 ≤ 2 log(N + k0 ) + log(1 + cA ) + log qN −1
+
+(A.21)
+
+log ṼN −2 ≤ 2 log(N + k0 ) + log(1 + cA ) + log qN −1 .
+
+e0
+v
+
+16
+0 −1
+Proof. For all k ≥ 1, substituting the parameters from (3.42), we have θk (ηk λk )2 = µ162 k+k
+k+k0 ≤ µ2 , and hence
+
+ 32N
+PN −1 
+2
+2
+≤ µ2 ,
+k=0 θk (ηk λk ) + θk+1 (ηk+1 λk+1 )
+PN −1 θk (ηk λk )2 +θk+1 (ηk+1 λk+1 )2
+PN −1
+1
+32
+≤ µ322 k=0 (k+k0 )(k+k
+≤ µ2 (k320 −1) ≤ 15µL
+.
+k=0
+θk
+0 −1)
+
+(A.22)
+
+On EbN −1 , the L-Lipschitz continuity of F implies σk2 ≤ σ∗2 + ς∗ LBk /θk for all 0 ≤ k ≤ N − 1. Since Bk ≤ BN −1
+for all 0 ≤ k ≤ N − 1, substituting this and (A.22) into VN −1 defined in (A.2), we obtain
+VN −1 ≤
+
+32N σ 2
+32cA qN −1 ς∗ (1+Λ)(N −1)σ∗2
+32N σ∗2
+BN −1
+ς∗ L2 ∥x0 −x∗ ∥2
++ 32ς∗15µ
+≤ µ2 ∗ + 32cA qN −115µ
++
+.
+3
+µ2
+15µ3 m
+
+(A.23)
+
+Moreover, by the strong monotonicity of F, we have σ02 ≥ σ∗2 + ς∗ µ∥x0 − x∗ ∥2 . Hence, we have
+V0 = θ1 (η1 λ1 )2 σ02 ≥ µ82 σ∗2 + ς∗ µ∥x0 − x∗ ∥2 .
+
+
+
+Combining the batch size condition m ≥
+
+l
+
+cA ς∗ (1+Λ)
+L
+
+m
+
+(A.24)
+
+, (A.23), and (A.24), we obtain
+
+VN −1
+qN −1 L2
+4qN −1 N L
++ 4cA15µ
+≤ (1 + cA )qN −1 (N + k0 )2 .
+2
+V0 ≤ 4N +
+15µ
+
+We next bound ṼN −2 . By the definition of Bk in (A.13) and Bk ≤ BN −1 , for all 1 ≤ k ≤ N − 1, we have
+s2k =
+
+2
+2
+(3.42)
+9(θk−1 ηk−1 )2 ∥xk −x∗ ∥2 σk
+144BN −1 2
+N −1 (θk−1 ηk−1 )
+N −1
+0 −1 2
+≤ 9Bm
+· k+k
+σk2 = 144B
+m
+θk
+µ2 m
+k+k0 σk ≤
+µ2 m σk .
+
+(A.25)
+
+By the L-Lipschitz continuity of F and the choice of θk , we have
+
+PN −1
+k=1
+
+σk2 ≤ (N − 1)σ∗2 + ς∗ LBN −1
+
+Substituting the choice for ve0 =
+
+PN −1
+
+ς∗ µBN −1
+1
+2
+.
+k=1 (k+k0 )(k+k0 −1) ≤ (N − 1)σ∗ +
+16
+
+(A.26)
+
+144σ02 BN −1
+, (A.25) and (A.26) into (A.9), we obtain
+µ2 m
+
+h
+
+i
+
+N −1
+N −1
+ṼN −2 ≤ 144B
+σ02 + (N − 1)σ∗2 + ς∗ µB
+.
+µ2 m
+16
+
+(A.27)
+
+Dividing (A.27) by ve0 , using the lower bound of σ02 in (A.24), and substituting BN −1 from (A.13), we obtain
+ṼN −2
+
+e0
+v
+
+(A.9)
+
+≤ 1+
+
+(N −1)σ∗2
+N −1
++ ς∗ µB
+σ02
+16σ02
+
+(i)
+
+2
+
+∗ (1+Λ)(N −1)
+N −1 L
+≤ N + cA q16µ
++ cA qN −1 ς16µm
+2
+
+(ii)
+
+2
+
+N −1 L
+−1 N L
++ cA q16µ
+≤ (1 + cA )qN −1 (N + k0 )2 ,
+≤ N + qN16µ
+2
+
+where in (i), we used the definition of BN −1 in (A.13) and the lower bound of σ02 in (A.24); in (ii), we used the
+condition on the batch size m ≥ ⌈cA ς∗ (1 + Λ)/L⌉; and in the last step, we used the choice for k0 in (3.42).
+We now show that (A.13) holds at iteration N − 1 with probability at least 1 − 2(N − 1) exp{−Λ} via an
+appropriate selection of algorithmic parameters. This will allow us to complete the induction and specify the
+convergence rate in the subroutine assumption (4.3) required for AR. Throughout the following corollary, the
+definitions of Bk , Eek , and Ebk in (A.13) are taken with the numerical constant 2304. Let k0 := 16L
+µ . For fixed
+Λ > 0, set q0 = 1, and, for all k ≥ 1, define
+
+
+
+
+
+qs := max qk−1 , 72(e + 2) 1 + Λ + 3 log(k + k0 ) + 23 log(2305) + 23 log qk−1
+
+
+
+.
+
+(A.28)
+
+Furthermore,
+ let ak := 1 + Λ + log(k + k0 ). Choose a fixed constant Cq ≥ 1 sufficiently large so that Cq ≥
+72(e + 2) 29 + 32 log(2305Cq ) . Notice that Cq is well defined since the right-hand side grows logarithmically
+in Cq . We have the following sublinear convergence of SOE.
+
+42
+
+Yao Ji et al.
+
+Corollary 9 Suppose the assumptions in Lemma 12, and further suppose that
+m≥
+
+l
+
+(1+Λ)ς∗
+max
+L
+
+m
+
+2304, 32 qN .
+
+(A.29)
+
+Then, with probability at least 1 − 2N exp{−Λ}, it holds that
+(N + k0 )(N + k0 − 1)∥xN − x∗ ∥2 +
+
+PN −1
+
+k=0 (k + k0 )(k + k0 − 1)∥xk+1 − xk ∥
+
+2
+
+PN
+16
+
+∗
+∗
+k=1 (k + k0 − 1)⟨F (xk ) − F (x ), xk − x ⟩
+
++ 3µ
+
+≤ 2304qN
+
+ 2
+
+(1+Λ)N σ 2
+L ∥x0 −x∗ ∥2
++ µ2 m ∗
+µ2
+
+
+
+(A.30)
+
+.
+
+Furthermore, qN ≤ Cq [1 + Λ + log(N + k0 )].
+Proof. We show by induction that, for all N ≥ 2, EbN defined in (A.13) holds with probability at least 1 −
+2N exp{−Λ}. Recall that Eb1 holds with probability at least 1 − 2 exp{−Λ}. Fix N ≥ 2, and assume that EbN −1
+holds with probability at least 1 − 2(N − 1) exp{−Λ}. Since the choices of k0 , ηk , θk , and λk are the same as
+those in Corollary 5, conditions (3.24), (3.23), and (3.33) all hold. Moreover, for all k ≥ 1,
+
+Hence, we have
+16
+µ2 +
+
+16
+0 −1)
+θk (ηk λk )2 = 16(k+k
+µ2 (k+k0 ) ≤ µ2 .
+
+0)
+θk ηk = 4(k+k
+,
+µ
+
+0 −1
+λk = k+k
+k+k0 ,
+
+(A.31)
+
+ 32N
+PN −1 
+2
+2
+≤ µ2 .
+k=0 θk (ηk λk ) + θk+1 (ηk+1 λk+1 )
+
+(A.32)
+
+By Lemma 12, on EbN −1 , we have
+
+
+
+
+
+ℓN (Λ) ≤ 72(e + 2) 1 + Λ + 3 log(N + k0 ) + 32 log 2305 + 23 log qN −1 ≤ qN .
+
+(A.33)
+
+Furthermore, by (A.31), for all 0 ≤ k ≤ N − 2,
+k ηk
+θk+1 (ηk+1 λk+1 )2 + θk+2 (ηk+2 λk+2 )2 ≤ θ2L
+.
+
+Therefore, (A.29) and (A.33) imply
+3(1+Λ)ℓN (Λ)ς∗
+m
+
+
+
+N ς∗
+θk+1 (ηk+1 λk+1 )2 + θk+2 (ηk+2 λk+2 )2 ≤ 3(1+Λ)q
+θk ηk
+2Lm
+
+
+
+(A.29)
+
+≤
+
+θ k ηk .
+
+Hence, (A.14) holds, and the conditions of Theorem 7 apply, and thus (A.15) holds.
+We proceed with bounding the initial optimality gap term in Theorem 7, using (A.29), (A.33) and qN −1 ≤
+qN , and we have
+8
+
+n
+
+2
+
+2304qN −1 L
+θ0
+2 +
+16µ2
+
+h
+
+N (Λ)Lς∗
++ (1+Λ)ℓm
+θ1 (η1 λ1 )2 + µ162
+
+io
+
+N
+N
++ 256q
+≤ 1024 + 2304q
+2
+2304
+
+
+
+ L2
+
+µ2 ≤
+
+2304qN L2
+.
+µ2
+
+Moreover, by (A.32), we can bound the noise related part as follows
+
+n
+
+8 ℓN (Λ)
+
+h
+
+16
+µ2 +
+
+PN −1
+k=0
+
+θk (ηk λk )2 + θk+1 (ηk+1 λk+1 )2
+
+i
+
+−1 (N −1)
++ 2304qN16µ
+2
+
+o
+
+≤ 256 + 2304
+2
+
+ qN N
+µ2
+
+NN
+≤ 2304q
+.
+µ2
+
+Noting that θN = (N + k0 )(N + k0 − 1) and θk−1 ηk−1 = 4(k+kµ0 −1) , multiplying (A.15) by 8 and substituting
+the preceding bounds yields (A.30). In particular, (A.30) implies θN ∥xN − x∗ ∥2 ≤ BN , and hence EeN holds.
+Therefore, by Theorem 7, we have
+
+
+c
+P EbN −1 ∩ EeN
+≤ 2 exp{−Λ}.
+Since EbN = EbN −1 ∩ EeN , by the union bound,
+
+
+
+c
+P EbN
+
+
+
+
+
+
+
+c
+b
+ec
+= P EbN
+−1 ∪ EN −1 ∩ EN
+
+
+
+
+
+
+
+
+
+c
+b
+ec
+≤ P EbN
+−1 + P EN −1 ∩ EN
+
+
+
+≤ 2N exp{−Λ}.
+
+This completes the induction, and hence (A.30) holds with probability at least 1 − 2N exp{−Λ}.
+Finally, we show by induction that qs ≤ Cq ak for all k ≥ 0. When k = 0, q0 = 1 ≤ Cq a0 . Suppose
+qk−1 ≤ Cq ak−1 for some k ≥ 1. Since ak−1 ≤ ak , we have qk−1 ≤ Cq ak . Moreover, by the definition of qs in
+(A.28),
+log qk−1 ≤ log Cq + log ak−1 ≤ log Cq + log ak .
+Using 1 + Λ + 3 log(k + k0 ) = ak + 2 log(k + k0 ), log(k + k0 ) ≤ ak , log ak ≤ ak , and ak ≥ 1, we obtain
+
+
+
+
+
+72(e + 2) 1 + Λ + 3 log(k + k0 ) + 32 log(2305) + 32 log qk−1 ≤ 72(e + 2)
+
+9
+
+3
+2 + 2 log(2305Cq )
+
+
+
+ak ≤ Cq ak .
+
+Therefore, by (A.28), both terms in the maximum defining qs are bounded by Cq ak , and hence qs ≤ Cq ak .
+This completes the induction. Consequently, we have qN ≤ Cq [1 + Λ + log(N + k0 )] .
+In addition, Corollary 9 also allows the SOE algorithm to meet the residual guarantee of (4.4) as follows.
+
+Computation of Strong Solutions to Stochastic Variational Inequalities
+
+43
+
+Corollary 10 Suppose the conditions of Corollary 9 hold. Let Λ ≥ 0 and N ≥ 2. It holds that
+n
+o
+√ √
+√ 
+∗
+P resF (xN ) ≤ 34 qN L∥x0 − x∗ ∥ + N √1+Λσ
+≥ 1 − 2N exp{−Λ},
+m
+
+(A.34)
+
+where qN is defined in (A.28).
+Proof. Since the selection of θk , ηk and λk are identical to those in Corollary 5 with similar conditions on m,
+showing that (A.34) holds with probability at least 1 − 2N exp{−Λ} is similar to the proof of Corollary 6.
+It is immediate to see that when applied to the regularized operator Fs for the AR framework, the results
+of Corollary 9 and Corollary 10 imply that SOE satisfies the required rates in Assumption 4. The proof is
+similar to that of Proposition 3, so we omit it for brevity.
+Proposition 8 Suppose that the conditions of Corollary 9 are satisfied when the generic parameters L and µ
+therein are specialized to L+rs and µ+rs , respectively. Then SOE exhibits the following performance guarantee
+after k iterations: for all 2 ≤ k ≤ Ns , it holds that
+2
+(1+Λ)σs,∗
+(L+rs )2
+∗ 2
+(µ+rs )2 k2 ∥xs−1 − xs ∥ + kms (µ+rs )2
+n
+i
+√ √
+√ h
+k 1+Λσs,∗
+√
+P resFs (xs,k ) ≤ 34 qs (L + rs )∥xs−1 − x∗s ∥ +
+ms
+
+n
+
+P ∥xs,k − x∗s ∥2 ≤ 2304qs
+
+i
+
+h
+
+Fs,0
+
+o
+
+≥ 1 − 2k exp{−Λ},
+
+Fs,0
+
+o
+
+≥ 1 − 2k exp{−Λ},
+
+2 :=
+where σs,∗
+9 ςs rs ∥x∗s − x̄s ∥ ∥x∗s − x∗ ∥ + σ∗2 . Moreover, qs satisfies qs ≤ Cq [1 + Λ + log(Ns + k0 )] , where
+
+
+Cq is a fixed constant satisfying Cq ≥ 72(e + 2) 29 + 32 log(2305Cq ) .
+
+
+
+
+
+Observe that in the deterministic case, we have σk2 = 0 and ∆k = 0 for all k ≥ 0, and hence Vk = Ṽk = ṽ0 =
+0. In the deterministic case, ∆k = 0 almost surely for every k ≥ 0. Therefore, all stochastic-error terms vanish,
+and we apply Lemma 4 directly without invoking Proposition 6 or Proposition 7. The resulting deterministic
+telescoping argument yields the same rates with a fixed constant qk independent of k and N .
+Appendix B
+
+Supporting Lemma
+
+Lemma 13 Let p ∈ (0, 1) and 0 < ε < LD0 where D0 ≥ dist(x0 , X ∗ ). It holds that
+0
+q̄ ≤ c̃A (1 + log4 LD
+pε ).
+
+(B.1)
+
+Proof. Observe that
+
+
+
+0
+S0 = log4 16(16cA + 4) LD
+pε
+
+
+
+(4.8)
+
+0
+≤
+= log4 (16(16cA + 4)) + log4 LD
+pε
+
+c̃A
+LD0
+16 (1 + log4 pε ).
+
+
+
+
+
+(B.2)
+
+It follows by the definition of S̄,
+S̄ ≤ 4 + log4
+(i)
+
+
+
+16(16cA +4)LD0
+S0 log4 (4S0 )
+pε
+
+
+
+
+
+0
++ 21 log c̃A 1 + log4 LD
+pε
+
+(B.3)
+
+ (ii)
+
+
+0
+≤ c̃2A 1 + log4 LD
+pε
+
+
+
+0
+≤ 4S0 + 12 log4 c̃A (1 + log4 LD
+pε )
+
+where in (i) follows by S0 ≥ 4, and in (ii) we use (B.2) the fact that log(x) ≤ x/4 for x ≥ 4. By substituting
+the bound for S̄ and the definition for Nbase into the definition of q̄,
+
+
+
+√
+16(16cA +4)LD0 log S̄
+1
+0
+q̄ ≤ 6 + 2 log4 ( c̃2A (1 + log4 LD
+2c
++
+4
+log
+1
++
+))
++
+2
+log
+(
+)
++
+4
+log
+4
+.
+(B.4)
+A
+4
+4
+4
+pε
+p
+ε
+0
+To bound the first two terms on the RHS of (B.4), since c̃A ≥ 64, (1 + log LD
+pε ) ≥ 1, and log4 (x) ≤ x/8 for
+x ≥ 16,
+
+c̃A
+c̃A
+c̃A
+LD0
+LD0
+LD0
+0
+6 + 2 log4 ( c̃2A (1 + log4 LD
+pε )) ≤ 10 (1 + log4 pε ) + 8 (1 + log4 pε ) ≤ 4 (1 + log4 pε ).
+√
+For the next two terms, since ε ≤ LD0 and 4 log4 (4 2cA ) = 2 log4 (16(2cA )) ≤ c̃8A ,
+√
+c̃A
+c̃A
+LD0
+0
+2 log4 p1 + 4 log4 (4 2cA ) ≤ 2 log4 LD
+pε + 8 ≤ 8 (1 + log4 pε ).
+
+(B.5)
+
+(B.6)
+
+For the final term, by the fact that log4 (1 + x) ≤ 1 + log4 (x) for all x ≥ 1
+
+
+
+0 log4 S̄
+4 log4 1 + 16(16cA +4)LD
+ε
+
+
+
+≤ 4 + 4 log4 (16(16cA + 4)) + 4 log4
+(iii)
+
+
+
+LD0
+pε
+
+
+
++ log4 (log4 S̄)
+
+c̃A
+c̃A
+LD0
+A
+0
+≤ c̃16
+(1 + log4 LD
+pε ) + 4 + 16 (1 + log pε )
+
+(B.7)
+
+0
+≤ c̃2A (1 + log4 LD
+pε ).
+
+S̄
+where in (iii), we have used that log4 log4 S̄ ≤ 16
+along with (B.3). Substituting (B.5), (B.6), and (B.7) into
+(B.4) admits the result.
+
+

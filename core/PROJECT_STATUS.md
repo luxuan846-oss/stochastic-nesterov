@@ -7,15 +7,16 @@
 - 阶段：推导与写作并行；与 Boţ 合作。
 - **主线**：Stochastic Fast RFB，求解 $0\in F+A$（2026-12-03 定，取代 12-02 的「复合情形不进第一版」）。论证顺序为先必要性、后充分性（2026-12-05 定，稿件已按此重排）：§3 Noise entry and necessity，§4 Convergence analysis。Fast OGDA 旧稿在 `main.tex` 中以 `\iffalse` 归档，正文不再作对照，§3.2 的结果只作留档。核心问题、Q1/Q2、机制与论文结构见 `定位.md`「研究故事线（2026-12-05 定）」与「投稿与表述」；结构交接见 `handoff/paper-structure.md`。
 - **记号引入位置（2026-12-06 定）**：§2.2 两种 estimator 之后定义 deterministic 初值、natural filtration、batch sampling noise 与 conditional moment bounds；§3 不设统一记号段，§3.1 使用指定引导句后直接进入含 bilinear 实例设定的 Proposition；§4 开头定义 $\zeta_{k+1}$、$\varepsilon_k$、$v_k$，明确 $\varepsilon_0=\delta_0(w_0)$ 并统一误差递推。
-- **Fast KM 线**：退出论文正文（2026-12-01 定）；结果留档，见 §3 与 `memory/notes/`。
-- 近期节点：2026-11-30 当周与 Boţ 会面，回答 arXiv:2604.22581 与 arXiv:2611.13846 和已有结果的关系（口径见 §4.1）。
+- **当前优先（2026-12-07 起）**：Boţ 要求先从 Fast KM 入手，并说明 Cortild–Cartis–Peypouquet（arXiv:2604.22581）与 Tamizholi–Chandak–Singh（TCS，arXiv:2611.13846）和已有结果的关系。KM 线因此回到工作稿 `paper/discussion/main_20261209.tex`；Fast RFB 主稿 `paper/main.tex` 暂缓，取代 12-01 的「Fast KM 退出正文」。
+- 近期节点：2026-12-11 与 Boţ 会面，讲稿 `paper/discussion/bot-talk-plan-20261209.tex`（口径见 §4.1）。
 - 稿件由老大本人修改；agent 只做文献调研与核对（2026-12-01 定）。论文结构与表述口径见 `定位.md`「投稿与表述」。
 
 ## 2. 稿件与材料位置
 
 | 对象 | 路径 | 状态 |
 |---|---|---|
-| 合并稿（唯一稿件） | `paper/main.tex` | 2026-12-06 按「先必要性、后充分性」重排（`定位.md`「论文结构（2026-12-05 定）」），`main.pdf` **40 页，编译成功、无未定义引用；作者地址有一处 Underfull hbox**；行文母本仍是 BCH26（arXiv:2612.00366）、Zotero 最新版 Lee–Kim（`U9S6DMZC`）与 Fast RFB JSC 版（`YLIN9W8S`）。§1 `sec:introduction`（`subsec:motivating`、`subsec:background` Related work、`subsec:summary` Main contributions，含 `alg:sfrfb` 与 Table 1；12-05 晚已由 Antigravity 重写：related work 四段（deterministic accelerated splitting、error accumulation、oracle lower bounds、increasing-batch and VR）后接 `questionbox` core question 与 Q1/Q2，Nesterov、`attouch2026ravine`、`trandinh2025vapeg` 的速率句已标蓝；待核：`alacaoglu2026anytime`、`foster2019complexity` 等引用的原文定理，Yoon–Loizou 与 Devolder 尚未引用）；§2 `sec:problem-alg-class`（`ass:op`、`ass:bv`、`ass:mss`、`rem:noise-conditions`、问题类与算法类定义）；§3 `sec:necessity` Noise entry and necessity：3.1 `prop:sfrfb-equiv`、`rem:sfrfb-regimes`、`lem:sfrfb-reformulation`、`lem:sfrfb-energy`；3.2 Fixed-batch barrier `lem:app-injection`、`prop:sfrfb-floor`（本算法不收敛）；3.3 Oracle lower bounds `thm:lb-ms`、`thm:lb-as` 与两个推论（任意算法达不到加速速率）；§4 `sec:analysis-sfrfb`：4.1 `prop:sfrfb-pathwise`（两条线共用的 two-λ 与 Opial 论证）；4.2 `lem:sfrfb-sbp`、`prop:sfrfb-bv-lyap`、`thm:sfrfb-bv`（$q>3$）；4.3 `lem:sfrfb-storm`、`prop:sfrfb-lyap`、`rem:sfrfb-no-mss`、`thm:sfrfb-storm`（$q>1$）、`prop:lb-sfrfb`、`rem:sfrfb-readout`、`rem:sharpness`；§5 `sec:applications`（`cor:app-comp`、`thm:app-saddle`、`thm:pd`）；App A Missing proofs（`lem:sfrfb-energy` 证明、`prop:app-init`、下界证明 `lem:reduction`/`lem:vantrees`/`lem:small-ball`）；App B Auxiliary results。旧 Fast KM 与 Fast OGDA 稿保留于 `\iffalse` 块。数值实验与结论节未写 |
+| 合并稿（唯一稿件） | `paper/main.tex` | 2026-12-06 按「先必要性、后充分性」重排（`定位.md`「论文结构（2026-12-05 定）」），`main.pdf` **40 页，编译成功、无未定义引用；作者地址有一处 Underfull hbox**；行文母本仍是 BCH26（arXiv:2612.00366）、Zotero 最新版 Lee–Kim（`U9S6DMZC`）与 Fast RFB JSC 版（`YLIN9W8S`）。§1 `sec:introduction`（`subsec:motivating`、`subsec:background` Related work、`subsec:summary` Main contributions，含 `alg:sfrfb` 与 Table 1；12-05 晚已由 Antigravity 重写：related work 四段（deterministic accelerated splitting、error accumulation、oracle lower bounds、increasing-batch and VR）后接 `questionbox` core question 与 Q1/Q2，Nesterov、`attouch2026ravine`、`trandinh2025vapeg` 的速率句已标蓝；待核：`alacaoglu2026anytime`、`foster2019complexity` 等引用的原文定理，Yoon–Loizou 与 Devolder 尚未引用）；§2 `sec:problem-alg-class`（`ass:op`、`ass:bv`、`ass:mss`、`rem:noise-conditions`、问题类与算法类定义）；§3 `sec:necessity` Noise entry and necessity：3.1 `prop:sfrfb-equiv`、`rem:sfrfb-regimes`、`lem:sfrfb-reformulation`、`lem:sfrfb-energy`；3.2 Fixed-batch barrier `lem:app-injection`、`prop:sfrfb-floor`（本算法不收敛）；3.3 Oracle lower bounds `thm:lb-ms`、`thm:lb-as` 与两个推论（任意算法达不到加速速率）；§4 `sec:analysis-sfrfb`（12-06 晚 results-first 重排，Claude 执行、已在容器编译验证）：4.1 Main convergence results（`subsec:sfrfb-main`）`thm:sfrfb-bv`（$q>3$，Thm 4.1）、bv 读出段、`rem:bv-open`、`thm:sfrfb-storm`（$q>1$，Thm 4.2）、`prop:lb-sfrfb`（**现编号 Prop 4.1**，图 (b) 静态标注已同步）、`rem:sfrfb-readout`、`rem:sharpness`（会议版 `\iffalse` 隐藏）；4.2 Equivalent formulation and energy estimates：`prop:sfrfb-equiv`、`rem:sfrfb-regimes`（会议版隐藏）、`lem:sfrfb-reformulation`、`lem:sfrfb-energy`；4.3 Analysis of Mini-batch Fast RFB：`lem:sfrfb-sbp`、`prop:sfrfb-bv-lyap`、Thm 4.1 的证明（具名 proof）、`lem:app-injection`（会议版隐藏）；4.4 Analysis of Recursive Fast RFB：`lem:sfrfb-storm`、`prop:sfrfb-lyap`、`rem:sfrfb-no-mss`、Thm 4.2 的证明；`prop:sfrfb-pathwise` 连证明移至 App A（`lem:sfrfb-energy` 证明之后），4.2 末尾指针句以 `% MEETING-RESTORE` 存放；§5 `sec:applications`（`cor:app-comp`、`thm:app-saddle`、`thm:pd`）；App A Missing proofs（`lem:sfrfb-energy` 证明、`prop:app-init`、下界证明 `lem:reduction`/`lem:vantrees`/`lem:small-ball`）；App B Auxiliary results。旧 Fast KM 与 Fast OGDA 稿保留于 `\iffalse` 块。数值实验与结论节未写 |
+| KM 会议稿（12-07 起的工作稿） | `paper/discussion/main_20261209.tex`；讲稿 `paper/discussion/bot-talk-plan-20261209.tex`；两者已推到 Overleaf 的 `discussion/` | §1 SKM 设定与噪声谱系 (R)/(BC)/(BV)/(I)/(VS)/(MSS) 及 Figure 1；§2 SKM：Theorem 1（$b_k\equiv1$ 期望速率，$p=2/3$ 得 $\mathbb{E}[r_K^2]=\widetilde O(K^{-1/3})$）、Theorem 2（a.s.，条件 $\sum_k(k+1)^{2-3p}/b_k\lt\infty$）；§3 Stochastic Fast KM 只留陈述（期望界需 $q\gt1$，a.s. $q\gt3$ 充分）；§4 prop:lb-as（Gaussian 实例，$q\gt2$ 必要，不补证明） |
 | Fast OGDA 推导与审查 | `memory/notes/overnight-20261029/`，从 `SUMMARY.md`「第二轮」读起 | A 主定理、B 下界、C 固定 batch、E 复合情形 |
 | Fast OGDA 写作参照与 TODO | `core/writing-sources.md` | — |
 | 核心写作范文清单 | `core/文献清单.md` | Boţ 三部曲 + Attouch 离散/随机范文 + 随机单调/下界参照 |
@@ -70,11 +71,12 @@ mkdir -p /tmp/biber-fresh && cd paper && TMPDIR=/tmp/biber-fresh latexmk -pdf -i
 
 ## 4. 当前待办
 
-### 4.1 Boţ 会面（2026-11-30 当周）
+### 4.1 Boţ 会面（2026-12-11）
 
 1. 说明 Cortild–Cartis–Peypouquet arXiv:2604.22581v3 与 Tamizholi–Chandak–Singh arXiv:2611.13846v1 和已有结果的关系。前者只核对了元数据；后者有阅读笔记 `memory/notes/tamizholi-2611.13846-reading-20261125.md`，标注为未核对。
 2. 调研交给其他 agent，口径见 `定位.md`「调研交接」。
-3. 回答口径（2026-12-01）：两篇都是不带 momentum 的 stochastic KM，沿噪声假设改进；本项目沿加速这条轴；交点是后续问题，即它们的弱噪声条件（不动点处方差有限、relative noise）能否用于 Fast OGDA。2611.13846 全文已由老大阅读，笔记未核对；2604.22581 Claude 未读全文。
+3. 讲稿结构（2026-12-10 定）：开头核心句「每个界里都有一项噪声项，它是方差按步长加权的和；期望速率要求它比速率权重增长慢，a.s. 速率要求它有限」；然后讲三个结论：SKM 单样本即得期望速率而 a.s. 需 batch 增长；Fast KM 期望已需 batch 增长，a.s. $q\gt3$ 充分、$q\gt2$ 必要。$(2,3]$ 缺口只留一句 remark，不向 Boţ 提问（12-11 删去讲稿中的提问段）。
+4. 会后待查：Assumption 3 前引用句（Cortild 用逐样本 NE，不是 VR 方法；(MSS) 原始出处未找到）；(SKM) 未定义 mini-batch；蓝色标记去留；第 1–250 行 9 月旧稿注释是否删除。
 
 ### 4.2 Stochastic Fast RFB 主线
 
@@ -92,7 +94,9 @@ mkdir -p /tmp/biber-fresh && cd paper && TMPDIR=/tmp/biber-fresh latexmk -pdf -i
 
 ### 4.3 Fast KM 线
 
-已退出正文，不再推进。留档结果见 §3；旧待办（SFKM N1 写入、BN plain batch 补全、co-coercivity 型噪声的文献核对）随之搁置。
+讲稿中 (I)/(VT) 已展开方差界的代入与距离项合并；后续步长平方可和与 Robbins--Siegmund 部分采用简短表述。
+
+2026-12-07 起恢复为当前优先，工作稿见 §2「KM 会议稿」。待办：SFKM 势函数 $\Psi_k$ 证明中两个常数未核（BN Lemma 3.2 的 $\gamma$、cocoercivity 展开系数）；SKM a.s. 证明第 3 步与 Lemma 2 合并句未写进稿件；我们的 $K^{-1/6}$ 慢于 TCS，原因是 Lemma 2 丢掉了 averaged 带来的耗散项，正文引用 TCS，不自证。(BC) 段（`paper/discussion/main_20261209.tex` §1.1 开头）：(BC) 在不动点文献中没有逐字出处，同型条件为 Bottou–Curtis–Nocedal Assumption 4.3(c) 与 Hsieh et al. NeurIPS 2022 Assumption 3(b)；草稿与润色提示在 `memory/notes/bc-paragraph-polish-20261211/`，待 Neon xhigh 润色（需在 `~/.gemini/.env` 设 `GEMINI_API_KEY`）后写入，并在 `refs.bib` 补 `hsieh2022noregret`；现有定理只用 (BV)，正文不称 (BC) 为分析框架。
 
 ## 5. 待验证
 

@@ -1,0 +1,8154 @@
+Distributed Fast Fixed-Point Algorithms for Composite
+Monotone Inclusions over Networks
+
+arXiv:2609.14953v1 [math.OC] 14 Sep 2026
+
+Nghia Nguyen-Trung⋆ , Ion Necoara† , and Quoc Tran-Dinh⋆‡
+⋆
+Department of Statistics and Operations Research
+The University of North Carolina at Chapel Hill
+318 Hanes Hall, UNC-Chapel Hill, NC 27599-3260. (‡ Corresponding author ).
+†
+Automatic Control and Systems Engineering Department,
+National University of Science and Technology Politehnica Bucharest,
+060042, Bucharest, Romania.
+Email: nghiant@unc.edu, ion.necoara@upb.ro, quoctd@email.unc.edu.
+
+Abstract
+This paper aims to develop new and efficient distributed algorithms for solving a class of
+Pn
+monotone inclusions, 0 ∈ i=1 (Gi x+Ti x), over a connected network of n agents, where the
+single-valued operator Gi and the possibly multivalued operator Ti remain private to agent
+i. Existing distributed algorithms for this problem class are primarily non-accelerated,
+and their exact convergence rates in the original primal space are largely unexplored. To
+bridge this gap, we propose two Decentralized Fast Fixed-Point-based algorithms, ND-DFFP
+and NI-DFFP, which integrate Nesterov-type acceleration with primal-dual techniques
+under two prominent settings: (i) Lipschitz continuity of Gi and maximal monotonicity
+of Gi + Ti ; and (ii) co-coercivity of Gi and maximal monotonicity of Ti . While ND-DFFP
+utilizes a homogeneous network-dependent stepsize, NI-DFFP reformulates the problem
+into a three-operator inclusion to decouple the network topology, enabling heterogeneous
+network-independent stepsizes. Under appropriate assumptions, we establish an O(1/k)
+convergence rate for the consensus error and an O(1/k) rate for both the restricted gap
+function and the squared forward-backward splitting residual, with the latter two metrics
+evaluated at the network-average iterate or its projection onto the effective domain. Finally,
+numerical experiments on distributed bilinear matrix games and a virtual power plant
+problem demonstrate the competitive performance and computational efficiency of our
+methods over recent decentralized baselines in the literature.
+Keywords: Fast fixed-point method; distributed algorithm; network-independent stepsize;
+maximal monotonicity; co-coercivity; monotone inclusion.
+
+1
+
+Introduction
+
+The composite monotone inclusion provides a powerful and unifying mathematical framework
+for modeling a vast range of complex problems in computational mathematics and related
+disciplines. By formulating such a problem as a root-finding problem of the sum of multivalued
+operators, one can capture challenging structural properties such as nonsmoothness, constraints,
+1
+
+and asymmetry commonly appearing in optimization, minimax optimization, variational
+inequalities, complementarity problems, game theory, and fixed-point problems within a single
+theoretical paradigm, see, e.g., [3, 8, 14, 39, 44, 45, 47]. This remarkable versatility has led to
+the widespread adoption of this template across diverse foundational and applied fields such
+as operations research, economics, uncertainty quantification, and transportation, see, e.g.,
+[4, 14, 15, 18, 20]. For instance, in modern machine learning, the composite inclusion template
+naturally captures robust training formulations, adversarial training, regularized empirical risk
+minimization, and the training dynamics of generative adversarial networks (GANs), see, e.g.,
+[1, 4, 17, 22, 27, 43]. In game theory and economics, it serves as the mathematical backbone for
+identifying Nash equilibria in multi-agent environments, see, e.g., [3, 7, 14, 48]. Furthermore,
+in physical sciences and engineering, composite inclusions are often utilized in signal and image
+recovery, optimal control, and wireless communication, see, e.g., [13, 25, 37, 38, 58].
+Despite the theoretical elegance of these formulations, traditional centralized approaches
+for solving composite inclusions are increasingly inadequate for modern applications. The rapid
+growth in dataset sizes often renders it computationally intractable or physically impossible
+to store all data on a single centralized server or device. Furthermore, in domains such as
+healthcare, finance, or telecommunications, strict privacy regulations and communication
+bottlenecks severely restrict the sharing of raw, local data to a central coordinator or to
+other entities in the network. To address these critical challenges, there has been a growing
+shift toward decentralized architectures. In a decentralized network, a collection of agents
+must efficiently coordinate and collaboratively solve a global mathematical problem by relying
+exclusively on local computations and peer-to-peer communication with their immediate
+neighbors, entirely eliminating the need for a central coordinator.
+(a) Problem statement. In this paper, we study a distributed composite inclusion
+over a networked system consisting of n agents that communicate and cooperate to solve
+a common problem. The communication network is modelled as an undirected connected
+graph G = (V, E), where V = [n] := {1, · · · , n} represents the set of computing agents and E
+represents the available communication links. The global objective, which is more general
+than optimization, of this multi-agent system is to collaboratively find a consensus root of the
+aggregated sum of network-wide operators in the following form:
+Find x⋆ ∈ Rp such that: 0 ∈ Gx⋆ + T x⋆ ≡
+
+n
+X
+
+
+Gi x⋆ + Ti x⋆ .
+
+(DCI)
+
+i=1
+
+Here, we denote by Φ := G + T , and for each agent i ∈ V, Gi : Rp → Rp is a single-valued
+operator and Ti : Rp ⇒ Rp is a possibly multivalued operator. Because the operators Gi and Ti
+represent private local data or structural constraints that must be kept private to agent i, the
+agents must reach a consensus solution without sharing their underlying mathematical operators.
+Throughout this paper, we assume that the solution set zer(Φ) := {x⋆ ∈ Rp : 0 ∈ Φx⋆ } of
+(DCI) is nonempty.
+The distributed composite inclusion formulation is sufficiently general and encapsulates
+several fundamental problem classes as special cases. Here, we mention some concrete examples.
+(i) Distributed nonlinear equations. When Ti = 0, (DCI) reduces to the following
+2
+
+distributed [non]linear equation:
+Find x⋆ ∈ Rp such that:
+
+n
+X
+
+(DNE)
+
+Gi x⋆ = 0.
+
+i=1
+
+In particular, if Fi := I − λGi for some λ > 0 and i ∈ [n], then (DNE) is equivalent to the
+following distributed fixed-point problem:
+n
+
+1X
+Find x ∈ R such that: x =
+Fi x⋆ .
+n
+⋆
+
+p
+
+(DFP)
+
+⋆
+
+i=1
+
+These formulations naturally arise in networked multi-agent systems and federated machine
+learning, see, e.g., [10, 21, 28, 36].
+(ii) Distributed convex optimization problems. This mathematical formulation is perhaps
+the most attractive problem class in the multi-agent community, which considers a network of
+agents cooperatively minimizing a common additive convex objective function:
+n
+n
+X
+o
+Find x ∈ arg minp f (x) :=
+fi (x) + gi (x) .
+
+(DOP)
+
+⋆
+
+x∈R
+
+i=1
+
+Here, fi : Rp → R ∪ {+∞} is a local convex objective function with L-Lipschitz gradient of
+agent i and gi : Rp → R∪{+∞} is a nonsmooth component (e.g., the regularizer or constraints)
+of agent i, which must be kept private from all other agents (see, e.g., [9, 19, 33, 41, 50]). If fi
+is differentiable and gi is a proper, closed, and convex function, i ∈ [n], then under appropriate
+qualification conditions, the common goal is to approximate a solution of (DOP) satisfying
+P
+its optimality condition: 0 ∈ ni=1 (Gi x⋆ + Ti x⋆ ), where Gi := ∇fi , the gradient of fi , and
+Ti := ∂gi , the subdifferential of gi , respectively. This is a special case of (DCI).
+(iii) Distributed variational inequalities. If Ti = ∂gi , the subdifferential of a proper,
+closed, and convex function gi , then (DCI) reduces to a distributed mixed variational inequality
+problem (MVIP):
+Find x⋆ ∈ Rp such that:
+
+n
+DX
+
+n
+E X
+Gi x⋆ , x − x⋆ +
+(gi (x) − gi (x⋆ )) ≥ 0, ∀x ∈ Rp . (DMVIP)
+
+i=1
+
+i=1
+
+In particular, if Ti = NXi , the normal cone of the convex set Xi (i.e., gi := δXi , the indicator
+function of Xi ), then, under appropriate constraint qualification conditions, (DMVIP) recovers
+the following distributed variational inequality problem (see, e.g., [5, 6]):
+Find x⋆ ∈ X such that:
+
+n
+DX
+
+E
+Gi x⋆ , x − x⋆ ≥ 0,
+
+i=1
+
+for all x ∈ X :=
+
+n
+\
+
+Xi .
+
+(DVIP)
+
+i=1
+
+These distributed variational inequality templates cover a broad spectrum of fundamental
+problems, from constrained convex minimization and saddle-point problems to complex
+multi-agent network games, including the computation of generalized Nash equilibria across
+distributed systems.
+3
+
+(iv) Distributed convex-concave minimax problem. This problem considers a network
+of n agents working cooperatively to solve a convex-concave minimax problem of the form:
+minp max
+p
+
+u∈R 1 v∈R 2
+
+n
+n
+o
+X
+Φ(u, v) :=
+{fi (u) + Li (u, v) − gi (v)} ,
+
+(1)
+
+i=1
+
+where fi : Rp1 → R ∪ {+∞} and gi : Rp2 → R ∪ {+∞} are proper, closed, and convex
+functions, and Li : Rp1 × Rp2 → R is a convex-concave saddle function, often assumed
+differentiable. All three functions are known only to node i (see, e.g., [29, 49, 52, 56, 57]).
+If we define x := [u, v] ∈ Rp with p := p1 + p2 , Gi x := [∇u Li (u, v), −∇v Li (u, v)], and
+Ti x := [∂u fi (u), ∂v gi (v)], then the optimality condition of (1) can be written exactly as a
+special case of (DCI).
+(b) Related work. Most existing results in the literature are devoted to distributed
+[un]constrained optimization problems. These methods typically allow each agent i to maintain
+a local copy of the common decision variable, with the goal of driving all local copies to an
+optimal consensus state. A fundamental approach is the distributed [sub]gradient descent
+(DGD) scheme [9, 19, 33], which intertwines local gradient steps with a consensus mixing step
+over the network. However, it is well-known that when a constant stepsize is utilized, the
+iterates generated by DGD only converge to a neighborhood of the exact solution, achieving a
+sublinear O 1/k convergence rate on the optimality gap, see, e.g., [50]. While exact convergence can be recovered by employing diminishing stepsizes, this approach inevitably degrades
+the practical convergence speed.
+To achieve exact convergence with fixed stepsizes, a major development is EXTRA and its
+variants [50, 51]. These methods modify the standard DGD scheme by utilizing two different
+weight matrices and performing updates based on the difference between two consecutive
+historical gradients, which effectively cancels out the steady-state error. Another dominant
+direction for achieving exact convergence is the gradient tracking (GT) method [23, 24, 32, 41].
+Motivated by the discrete-time dynamic average consensus problem [59], GT algorithms
+augment the local state with a tracking variable designed to dynamically estimate the global
+average gradient. By carefully injecting the difference of consecutive local gradients as a
+correction term, GT ensures that the sum of the tracking estimators perfectly matches the sum
+of the true gradients at every iteration. Because the tracking direction eventually converges to
+the true average gradient, these methods successfully achieve exact linear convergence rates
+for strongly convex objective functions.
+While decentralized optimization is extensively studied, extending these techniques to
+distributed minimax optimization and composite inclusions introduces significant structural
+challenges. Unlike standard optimization, monotone operators, particularly those arising in
+minimax games and saddle-point problems, often exhibit asymmetric Jacobians, making direct
+adaptation of optimization methods inapplicable. Early works in this domain primarily focused
+on distributed projection and subgradient methods for solving saddle-point problems over
+networks [30, 31]. More recently, driven by the massive demand for several modern machine
+learning applications such as adversarial training, GANs, or robust multi-agent reinforcement
+learning, decentralized minimax optimization has garnered significant attention. For instance,
+[29] has successfully adapted advanced operator splitting techniques, combining an EXTRA4
+
+type consensus scheme with the forward-reflected-backward splitting method to obtain the
+following algorithm for monotone inclusions:
+
+
+vk = 2Gxk − Gxk−1 ,
+
+
+(ND-DFRB)
+uk+1 = uk + W xk − 21 (I + W )xk−1 − τ (vk − vk−1 ),
+
+
+ xk+1 = J (uk+1 ),
+τT
+
+
+
+min (W )
+where W is the mixing matrix (see Definition 2.1), τ ∈ 0, 1+λ
+in which λmin (W )
+4 maxi Li
+denotes the minimum eigenvalue of W , and G and T are defined as in (2).
+This method relaxes the co-coercivity requirement on the Gi operators to monotonicity
+and Li -Lipschitz continuity. However, a limitation of this method is its reliance on a fixed,
+homogeneous stepsize across all agents, which is tightly coupled with the network topology
+through λmin (W ). This coupling not only forces all agents to adopt a uniform, conservative
+stepsize restricted by the worst local operator, but it also requires global knowledge of the
+graph’s spectral properties prior to execution.
+To overcome these severe coordination bottlenecks, a notable theoretical breakthrough was
+recently achieved by developing a decentralized forward-backward-type algorithm that permits
+heterogeneous local stepsizes [52]. In this framework, agents can independently select their
+1
+fixed stepsizes αi < 8L
+with upper bounds that have absolutely no dependence on the global
+i
+communication graph. The update scheme of this method can be written as
+
+
+vk = 2Gyk − Gyk−1 ,
+
+
+
+
+k − xk−1 − Λ(vk − vk−1 )),
+ zk+1 = zk − xk + W(2x
+f
+(NI-DFB)
+k+1 = J
+k+1 ),
+
+x
+(z
+
+ΛT
+
+
+
+ k+1
+y
+= xk + zk+1 − zk ,
+f := (I − β Λ(I − W )) ⊗ I for some parameter β
+where Λ := diag (α1 , · · · , αn ) ,Λ := Λ ⊗ I, W
+2
+1/2 ∥−1 .
+such that 0 < β < ∥Λ1/2 I−W
+Λ
+2
+However, despite the significant progress in eliminating network dependencies, the literature
+on accelerated exact methods for distributed composite inclusions remains surprisingly limited.
+Most existing exact decentralized algorithms for monotone inclusions, including (ND-DFRB)
+and (NI-DFB), are fundamentally built upon non-accelerated operator-splitting techniques.
+As a result, their best-known worst-case
+convergence rate for the squared residual norm is
+
+typically no better than O 1/k , where k denotes the number of iterations.
+By contrast,
+
+2
+accelerated methods have the potential to improve this rate to O 1/k , thereby substantially
+reducing the number of communication rounds required to achieve a desired accuracy.
+Beyond computational efficiency, the current theoretical analysis remains incomplete.
+Existing convergence results are largely restricted to asymptotic guarantees or convergence
+rates established in reformulated primal-dual spaces. Explicit non-asymptotic convergence
+guarantees for the original primal iterates are still largely unavailable. These observations
+naturally motivate the following two research questions:
+
+5
+
+1. How can we design distributed accelerated algorithms for efficiently solving
+the distributed monotone composite inclusion problem (DCI)?
+2. Can we establish explicit non-asymptotic convergence rates in the original
+primal space, rather than only in an equivalent primal-dual formulation?
+This paper addresses both questions by developing two new decentralized accelerated fixed-point
+methods based on the primal-dual frameworks of [29] and [52]. We establish the convergence of
+the generated iterate sequences and derive explicit non-asymptotic convergence rates directly
+in the original primal space.
+(c) Our contributions. Our contributions in this paper can be summarized as follows:
+(i) First, we develop two centralized Fast Fixed-Point (FFP) algorithms for solving (DCI),
+without yet exploiting its distributed structure. These algorithms are new and serve as the
+base methods for deriving the distributed algorithms presented later. The first algorithm
+addresses (DCI) under the Lipschitz continuity of G and the maximal monotonicity of
+G + T . The second algorithm considers a different setting in which G is co-coercive and
+T is co-hypomonotone. These two settings overlap, but neither is a special case of the
+other. For both algorithms, we rigorously establish an O 1/k 2 convergence rate for
+the squared norm of the operator residual. Furthermore, using a primal-dual approach,
+we extend this framework to the three-operator inclusion (CI3), which provides the
+theoretical foundation for developing our decentralized algorithms in the sequel.
+(ii) Second, we reformulate (DCI) as a standard composite inclusion (CI) in a primal-dual
+space. By applying the proposed FFP framework to this reformulation, we derive a
+novel decentralized algorithm, denoted as ND-DFFP, to solve (DCI). We then establish
+convergence of the original primal iterates and derive explicit non-asymptotic
+rates for
+
+consensus
+error
+and
+aggregated
+operator
+residuals,
+including
+o
+1/k
+rates
+in
+norm
+and
+
+
+2
+o 1/k rates for their squared counterparts. We can also prove an o 1/k rate for the
+restricted dual gap function and for the squared forward-backward splitting residual.
+(iii) Third, we employ an alternative reformulation that transforms (DCI) into a threeoperator inclusion (CI3). This critical transformation successfully decouples the local
+problem operators from the network communication information. By applying the
+three-operator variant of FFP to this decoupled structure, we obtain NI-DFFP, a fundamentally new decentralized algorithm. In this scheme, each agent can independently
+utilize a heterogeneous stepsize that is completely free from any dependence on the
+network topology. Finally, we demonstrate
+ that this network-independent algorithm
+2
+simultaneously achieves an exact O 1/k convergence rate in the original primal space.
+Let us further elaborate on our contributions and highlight the key aspects that distinguish
+our work from the existing literature.
+First, the centralized algorithms developed in (i) differ from existing methods, including
+those in our recent works [53, 54]. For instance, the second and last steps of (7) differ from
+the method in [54, Section 5.1], particularly through the stepsize ηγk − βk and the use of
+ŵk+1 instead of ŵk in the last step. These modifications fundamentally change the underlying
+convergence analysis. Similarly, the main step in the second line of (30) differs from the
+scheme in [53], where G is evaluated at the intermediate state x̂k instead of the primal iterate
+6
+
+xk . This seemingly small modification again requires a substantially different analysis.
+Second, to the best of our knowledge, our distributed methods are the first accelerated
+algorithms for solving (DCI), achieving faster convergence rates than existing non-accelerated
+methods such as [29, 52]. We emphasize that developing accelerated methods in this setting is
+nontrivial, since much of the existing analysis for accelerated methods in convex optimization
+does not directly extend to monotone inclusions due to the absence of objective functions.
+Third, unlike [29, 52], we establish not only convergence guarantees for the reformulated
+problem, but also convergence rates and complexity guarantees for the original problem (DCI).
+Finally, since our methods address the general problem (DCI), they can be specialized to
+obtain suitable variants for monotone variational inequalities and convex-concave saddle-point
+problems. In particular, some of these specializations can lead to new distributed primal-dual
+variants for solving convex-concave minimax problems as well as convex optimization.
+(d) Paper organization. The remainder of this paper is organized as follows. Section 2
+presents some necessary mathematical background used in this paper. Section 3 develops
+two new centralized algorithms for (DCI), which serve as the base methods for developing
+distributed algorithms in the sequel. Section 4 develops our first class of distributed algorithms
+with network-dependent stepsizes. Section 5 derives a novel class of distributed FFP algorithms
+with network-independent stepsizes. In Section 6, we implement our proposed algorithms
+to evaluate their efficacy and compare them with some state-of-the-art benchmarks. All the
+technical proofs of the results in the main text are given in the appendix.
+
+2
+
+Mathematical Background and Preliminaries
+
+In this section, we briefly recall necessary notions and concepts which will be used in the
+sequel. Then, we recall the restricted gap function and its properties for our model (DCI).
+
+2.1
+
+Notation and mathematical tools
+
+(a) Notations and basic concepts. Let Rp be a finite-dimensional Euclidean space equipped
+with an inner product ⟨·, ·⟩ and a norm ∥ · ∥. Let u be a vector in Rp , and u[i] ∈ Rp be the
+local vector of agent i ∈ [n] := {1, · · · , n} of a distributed system. For u[i] ∈ Rp (the local
+copy of u at node i), and given the operators Gi and Ti in (DCI), i = 1, · · · , n, let us define
+an element and operators in the product space Rn×p as
+ ⊤
+u[1]
+ .. 
+⊤
+u = (u[1] , · · · , u[n] ) =  .  ∈ Rn×p ,
+u⊤
+[n]
+
+Gu = G1 u[1] , · · · , Gn u[n]
+and
+Tu = T1 u[1] × · · · × Tn u[n] .
+
+(2)
+
+Here, T1 u[1] × · · · × Tn u[n] represents the Cartesian product mapping. We define
+D := {u ∈ Rn×p : u[1] = · · · = u[n] },
+
+(3)
+
+the linear subspace in the product space Rn×p , often called the consensus space as all rows of
+a matrix in this space are identical.
+7
+
+For a single-valued or multivalued mapping T : Rp ⇒ Rp , we denote by dom(T ) :=
+{x ∈ Rp : T x ̸= ∅} the domain of T and by gra(T ) := {(x, u) ∈ Rp × Rp : u ∈ T x} the
+graph of T . The inverse mapping T −1 of T is defined as T −1 u := {x ∈ Rp : u ∈ T x}. The
+resolvent of T is defined by JT u := {x ∈ Rp : u ∈ x + T x} = (I + T )−1 u. We say that T is
+closed if gra(T ) is closed. For a nonempty, closed, and convex set X in Rp , we denote by
+NX the normal cone of X . We use ri(X ) and int(X ) to denote the relative interior and the
+interior of X , respectively. For a proper, closed, and convex function f : Rp → R ∪ {+∞},
+dom(f ) := {x ∈ Rp : f (x) < +∞} denotes the domain of f , ∂f denotes the subdifferential of
+f , and ∇f stands for the [sub]gradient of f . We also use R+ and R++ to denote the set of
+nonnegative and positive
+ real numbers, respectively. Given two functions g, h : [t, +∞) → R,
+we write g(t) = O h(t) if there exist constants M > 0 and t0 ≥ t > 0 such that g(t) ≤ M h(t)
+for all t ≥ t0 . We write g(t) = o(h(t)) if limt→+∞ g(t)/h(t) = 0.
+For a linear mapping X : Rp → Rp , Null(X) := {u ∈ Rp : Xu = 0} denotes its null
+space and ∥X∥ denotes its spectral norm. The notation X ⪰ 0 (resp., X ≻ 0) means X is
+positive semidefinite (resp., positive definite). For two linear mappings X and Y , we say
+that X ⪰ Y (resp., X ≻ Y ) if X − Y ⪰ 0 (resp., X − Y ≻ 0). For a symmetric matrix X
+in Rp×p , λmax (X) and λmin (X) denote its largest and smallest eigenvalues, respectively. For
+a symmetric positive definite matrix P ∈ Rp×p , we define the corresponding weighted inner
+product ⟨x, y⟩P := ⟨P x, y⟩ and weighted norm ∥x∥P := ⟨P x, x⟩1/2 for any x, y ∈ Rp .
+(b) Monotone and Lipschitz continuous operators. A mapping T : Rp ⇒ Rp is called ρ-comonotone if there exists ρ ∈ R such that ⟨u − v, x − y⟩ ≥ ρ∥u − v∥2 for all (x, u), (y, v) ∈ gra(T ).
+When T is single-valued, the last inequality becomes ⟨T x − T y, x − y⟩ ≥ ρ∥T x − T y∥2 for
+all x, y ∈ dom(T ). If ρ > 0, then T is called ρ-co-coercive. If ρ = 0, then T is said to be
+monotone. If ρ < 0, then T is called |ρ|-co-hypomonotone. A mapping T is called maximally
+ρ-[co-]monotone if its graph is not contained in the graph of any other ρ-[co-]monotone operator.
+Clearly, T is µ-monotone iff T −1 is µ-co-monotone.
+A single-valued operator G : Rp → Rp is L-Lipschitz continuous if ∥Gx − Gy∥ ≤ L∥x − y∥
+for all x, y ∈ Rp . By the triangle inequality, we can prove that if each Gi : Rp → Rp is
+P
+P
+Li -Lipschitz continuous, then ni=1 Gi is L-Lipschitz continuous with L = ni=1 Li . Similarly,
+P
+P
+if each Gi : Rp → Rp is L1i -co-coercive, then ni=1 Gi is L1 -co-coercive with L = ni=1 Li .
+(c) Mixing matrices. The agents in a given network communicate to exchange information,
+where the communication is characterized by a mixing matrix, defined as follows.
+Definition 2.1. Given an undirected connected graph G = (V, E), where V = {1, 2, · · · , n} is
+the set of vertices and E is the set of edges. A matrix W = (Wij ) ∈ Rn×n is called a mixing
+matrix if it satisfies the following four conditions:
+(1) Wij = 0 for every i ̸= j with (i, j) ∈
+/ E.
+(2) W is symmetric. 
+(3) Null (In − W) ⊗ Ip = D, where In is the n × n identity matrix.
+(4) In ⪰ W ≻ −In .
+Example 2.1. We recall here some standard constructions of mixing matrices satisfying
+Definition 2.1. These matrices have been widely used in the literature, including [9, 19, 30, 31,
+33, 50, 51].
+8
+
+(i) Symmetric doubly stochastic matrix: Let W = W⊤ be a nonnegative doubly stochastic
+matrix compatible with G, i.e., Wij = 0 whenever i ̸= j and (i, j) ∈
+/ E. If its support
+graph is connected and Wii > 0 for all i ∈ [n], then W satisfies Definition 2.1.
+(ii) Laplacian-based matrix: W = I − Lγ , where L is the Laplacian matrix of the graph G
+and γ > 21 λmax (L) is a scaling parameter. Let Vi := {j ∈ V : (i, j) ∈ E} be the neighbor
+set of node i and di = |Vi | denote the degree of node i. When λmax (L) is unavailable,
+γ = maxi∈V {di } + ϵ for some small ϵ > 0 (e.g., ϵ = 1) can be used.
+(iii) Metropolis constant edge weight matrix:
+
+1
+if (i, j) ∈ E and i ̸= j
+
+
+i ,dj }
+ ϵ+max{d
+P
+1
+Wij = 1 − k∈Ni ϵ+max{d
+if i = j,
+i ,dk }
+
+
+
+0
+otherwise,
+for some small ϵ > 0 (e.g., ϵ = 1), where Vi and di are defined in (ii).
+
+2.2
+
+Restricted gap function and its properties
+
+To characterize the properties of the restricted gap function defined below, we impose the
+following assumption on (DCI).
+Assumption 2.1 (Restricted gap regularity). For (DCI), there exists an interior solution
+T
+u† of (DCI), i.e., u† ∈ zer(Φ) ∩ ni=1 int(dom(Ti )).
+Assumption 2.2 (Boundary regularity). For (DCI), the following conditions hold:
+T
+T
+(i) ni=1 dom(Ti ) is bounded and ni=1 ri (dom(Ti )) ̸= ∅.
+(ii) There exist nonempty closed convex sets Ci ⊆ Rp and a mapping Si : Ci ⇒ Rp with
+dom(Si ) = Ci , i = 1, · · · , n, such that Ti = Si + NCi . Moreover, Si satisfies
+n
+n
+o
+\
+MS := max sup ∥si ∥ : u ∈
+Ci , si ∈ Si u < +∞.
+i=1,··· ,n
+
+(4)
+
+i=1
+
+Assumption 2.1 is a standard interiority condition and is automatically satisfied whenever
+all Ti have full domain as long as the solution set zer(Φ) is nonempty. The first condition in
+Assumption 2.2 accommodates constrained problems over compact convex sets (e.g., variational
+inequalities, matrix games, etc.), whose solutions may lie on the boundary of the common
+domain, including lower-dimensional compact feasible set such as simplices. In this situation,
+Assumption 2.2(ii) serves as a boundary regularity to handle the unboundedness of the setvalued operators Ti on the boundary of its domain. It is automatically satisfied for variational
+inequalities and matrix games with Si = 0, and more generally, for constrained composite
+optimization problems with Ti = ∂gi + NCi , whenever Ci ⊆ dom(∂gi ) and ∂gi is uniformly
+bounded on the common domain. Note that we only require these assumptions when we
+characterize the convergence of our method through the restricted gap function.
+T
+Motivated by [35], for a given nonempty subset B ⊆ ni=1 dom(Ti ), let us define the
+restricted dual (or Minty) gap function GapB (·) for (DCI) as follows:
+n
+nX
+GapB (x) := sup
+⟨Gi u + ξi , x − u⟩,
+u∈B
+
+i=1
+
+9
+
+o
+subject to ξi ∈ Ti u, i ∈ [n] .
+
+(5)
+
+The following lemma states the characterizations of GapB , whose proof is given in Appendix A.2.
+Lemma 2.1. For (DCI), suppose that Φi := Gi + Ti is maximally monotone. Furthermore,
+suppose that the set B is chosen as follows:
+• Under Assumption 2.1, let B be a nonempty compact convex set satisfying u† ∈ int(B)
+T
+and B ⊂ ni=1 int(dom(Ti )).
+T
+• Under Assumption 2.2(i), let B := ni=1 dom(Ti ).
+Then, GapB (·) defined by (5) has the following properties:
+(i) GapB is well-defined on dom(Φ). Moreover, GapB (u) ≥ 0 for all u ∈ dom(Φ);
+(ii) If u⋆ ∈ zer(Φ), then GapB (u⋆ ) = 0.
+(iii) If u⋆ ∈ B and GapB (u⋆ ) = 0, then u⋆ ∈ zer(Φ).
+For a given tolerance ϵ > 0, from Lemma 2.1, since GapB (x) ≥ 0 for all x ∈ dom(Φ), we
+can state that if x̃∗ ∈ B and GapB (x̃∗ ) ≤ ϵ, then x̃∗ is an ϵ-solution of (DCI). Due to the
+construction of B, it is clear that GapB is a restricted merit function under Assumption 2.1
+and a global merit function under Assumption 2.2(i), thus it can be used to characterize
+convergence and convergence rates of algorithms.
+
+3
+
+New Centralized Fast Fixed-Point-Based Methods
+
+To develop distributed algorithms for solving (DCI), we first derive two new centralized fast
+fixed-point methods to solve a composite monotone inclusion, when we do not take into account
+its distributed structure. Our algorithm relies on Nesterov’s acceleration techniques [34].
+For this purpose, we first state the composite monotone inclusion as follows:
+Find x⋆ ∈ Rp such that: 0 ∈ Φx⋆ ,
+
+where Φx := Gx + T x.
+
+(CI)
+
+Here, G : Rp → Rp is single-valued and T : Rp ⇒ Rp is [possibly] multivalued. Let zer(Φ) :=
+{x⋆ ∈ Rp : 0 ∈ Φx⋆ } be the solution set of (CI). Throughout this section, we assume that
+zer(Φ) ̸= ∅ (i.e., (CI) has a solution).
+
+3.1
+
+The derivation of the algorithm
+
+(a) Proposed algorithm. We propose the following algorithm to solve (CI). Our algorithm
+mimics Nesterov’s acceleration technique [34] and Popov’s past-extragradient method [40]. It
+is presented as follows: Starting from an initial point x0 ∈ dom(T ), we set y −1 = z 0 = x0 , and
+at each iteration k ≥ 0, given ξ k ∈ T xk , we update
+
+
+xk + trk z k
+x̂k = tkt−r
+
+k
+
+
+
+ yk
+= x̂k − (ηγk − βk )(Gy k−1 + ξ k )
+(FFP)
+k+1 = x̂k − η(Gy k + ξ k+1 ) + β (Gy k−1 + ξ k )
+
+x
+
+k
+
+
+
+ k+1
+z
+= z k − νrk (Gy k + ξ k+1 ),
+where r > 0, η > 0, tk > 0, γk > 0, βk > 0, and νk > 0 are given parameters, determined later.
+• The first and last lines of (FFP) implement a Nesterov-type acceleration mechanism as
+often seen in convex optimization, see,
+ e.g., [34]. One major difference is that νk = O 1
+in the last line instead of νk = O tk as in convex optimization.
+10
+
+• The second and third lines represent Popov’s past-extragradient update [40], a variant
+of the well-known extragradient method.
+For convenience of our analysis, given ξ k ∈ T xk , we define the following quantities
+wk := Gxk + ξ k ,
+
+and ek := Gy k−1 − Gxk = ŵk − wk .
+
+ŵk := Gy k−1 + ξ k ,
+
+Then, (FFP) can be rewritten equivalently as
+
+
+x̂k = tkt−r
+xk + trk z k
+
+k
+
+
+
+ yk
+= x̂k − (ηγk − βk )ŵk
+
+xk+1 = x̂k − η ŵk+1 + βk ŵk
+
+
+
+
+ k+1
+z
+= z k − νrk ŵk+1 .
+
+(6)
+
+(7)
+
+(b) Equivalent form. While (7) is convenient for our convergence analysis in the centralized
+setting, we will need to derive a simpler form that is equivalent to (7) to develop distributed
+algorithms. To this end, first, it follows from the first line of (7) that r(z k − x̂k ) = (tk − r)(x̂k −
+xk ). Then, from the second and the third lines of (7), we have xk+1 = y k − η ŵk+1 + ηγk ŵk .
+Using these expressions, we can derive from the second line of (7) that
+
+y k+1 = y k + θk y k − y k−1 − η̂k ŵk+1 + γ̂k ŵk − λ̂k ŵk−1 ,
+
+
+η(t
+−r)
+βk (tk+1 −r)
+−r
+νk
+tk −r
+where θk := ttkk+1
+, η̂k := tk+1
++
++ηγ
+−β
+,
+γ̂
+:=
++(ηγ
+−β
+)
+1
++
+k+1
+k+1 k
+k
+k
+tk+1
+tk+1
+tk+1 +
+k+1
+ηγk−1 (tk −r)
+η(tk −r)
+. Combining this relation, xk+1 = y k − η ŵk+1 + ηγk ŵk from the
+tk+1 , and λ̂k :=
+tk+1
+first and the second line of (7), and ŵk+1 = Gy k + ξ k+1 , we obtain the following scheme:
+
+
+
+xk+1 = y k − η ŵk+1 + ηγk ŵk , ξ k+1 ∈ T xk+1 ,
+
+
+ŵk+1 = Gy k + ξ k+1 ,
+
+
+
+ k+1
+y
+= y k + θk y k − y k−1 − η̂k ŵk+1 + γ̂k ŵk − λ̂k ŵk−1 .
+
+(FFP+ )
+
+This is an equivalent form of (7) and will be used to develop distributed algorithms. Here, we
+need to choose y −1 = x0 , ŵ−1 = ŵ0 = w0 = Gx0 +ξ 0 for ξ 0 ∈ T x0 , and y 0 := x0 −(ηγ0 −β0 )ŵ0 .
+
+3.2
+
+Maximally monotone and Lipschitz continuous setting
+
+In this subsection, we consider the composite inclusion (CI) under the following assumption.
+Assumption 3.1. The composite inclusion (CI) satisfies the following conditions:
+(i) (Maximal monotonicity ) G + T is maximally monotone.
+(ii) (Lipschitz continuity ) G is L-Lipschitz continuous.
+In Assumption 3.1(ii), the Lipschitz continuity of G is standard in optimization and operator
+theory. Regarding (i), since (7) is an abstract theoretical framework and does not involve the
+resolvent operator, its convergence can be established using the maximal monotonicity of the
+composite operator Φ := G + T rather than requiring a strict condition on the multivalued
+operator T . However, practical implementations may necessitate computing its resolvent.
+Under Assumption 3.1, the resolvent of T is still well-defined and has nice properties, although
+T may not be necessarily maximally monotone but maximally hypomonotone.
+11
+
+Lemma 3.1. Let λ ∈ (0, L1 ). Under Assumption 3.1, the resolvent JλT := (I + λT )−1 is
+1
+well-defined, single-valued, and 1−λL
+-Lipschitz continuous.
+Proof. Since G is L-Lipschitz continuous, using Cauchy-Schwarz inequality, we can prove that
+⟨(LI − G)u − (LI − G)u′ , u − u′ ⟩ = L∥u − u′ ∥2 − ⟨Gu − Gu′ , u − u′ ⟩
+≥ L∥u − u′ ∥2 − ∥Gu − Gu′ ∥∥u − u′ ∥
+≥ 0,
+
+∀u, u′ ∈ Rp .
+
+Hence, LI − G is monotone and continuous, and has full domain. Moreover, since Φ = G + T
+is maximally monotone, it also follows that T + LI = Φ + (LI − G) is maximally monotone.
+Then, since 0 < λ < L1 , it is easy to show that the operator I + λT = (1 − λL)I + λ(T + LI)
+is maximally (1 − λL)-strongly monotone. Therefore, the resolvent JλT = (I + λT )−1 is
+1
+single-valued on Rp and 1−λL
+-Lipschitz continuous.
+3.2.1 Convergence analysis
+(a) Technical lemmas. First, we define the Lyapunov function Pk and derive a descent
+property of this function in the following lemma, whose proof is given in Appendix B.1.
+Lemma 3.2. Suppose that Assumption 3.1 holds for (CI) and zer(Φ) ̸= ∅. For given r > 0,
+η > 0, and ν > 0, let the parameters in (FFP) be updated by
+tk+1 = tk + 1,
+
+βk := c1 η(ttkk −r) ,
+
+νk := ν(tktk−1) ,
+
+and
+
+(8)
+
+γk := 1,
+
+for some c1 > 0 and t0 > max{1, r, νη }. Let us define the following Lyapunov function:
+2
+
+dk
+k
+⋆ 2
+k 2
+Pk := a2k ∥wk ∥2 + r(tk − r)⟨wk , xk − z k ⟩ + r (r−1)
+2νk ∥z − x ∥ + 2 ∥e ∥ ,
+
+(9)
+
+then we have
+Pk − Pk+1 ≥
+
+âk+1 −ak+1
+∥wk+1 ∥2 + r(r − 1)⟨wk+1 , xk+1 − x⋆ ⟩ + b2k ∥ŵk+1 ∥2
+2
+dˆ
+−d
++ ϕ2k ∥ŵk+1 − wk ∥2 + k+1 2 k+1 ∥ek+1 ∥2 ,
+
+where x⋆ ∈ zer(Φ), M 2 := 2(1 + ω)L2 for some ω ≥ 0, and
+
+
+c1 (tk −r) 
+
+,
+a
+:=
+ηt
+(t
+−
+r)
+1
+−
+
+k
+k
+k
+tk
+
+
+
+
+
+âk+1 := tk [(1 − c1 )ηtk − νk ],
+
+
+
+
+
+k −1)
+ bk
+:= tk (rη − νk ) + (r−1)ν(t
+,
+tk
+
+ϕk := tk [η(tk − r) − M 2 η 2 (ηtk − νk )],
+
+
+
+
+ β2t
+
+
+
+
+dk := tk ck1 ηk + M 2 η 2 (ηtk − νk ) ,
+
+
+
+
+
+
+ˆ
+dk+1 := tk ω(ηtk − νk ) − (r − 1)ν(tk − 1) .
+
+12
+
+(10)
+
+(11)
+
+Next, we can further simplify Lemma 3.2 by choosing concrete values of ω and c1 to achieve
+a simpler bound for Pk − Pk+1 . To this end, for given r > 2 and δ ∈ (0, r − 2), let us define
+δ
+c1 := 2(r−1)
+
+and ω := (r − 1)(r − 2) + 1 = r2 − 3r + 3,
+
+and choose t0 such that
+t0 := max
+
+n
+
+ν
+η , rη − 2ν, 4rω
+
+o
+
+(12)
+
+.
+
+Then, we have the following lemma, whose proof is given in Appendix B.2.
+Lemma 3.3. Under the same settings as in Lemma 3.2, suppose that t0 satisfies (12) and
+other parameters are chosen such that
+r > 2,
+
+δ ∈ (0, r − 2),
+
+ω = r2 − 3r + 3,
+
+1
+, and 0 < ν < (r − 2 − δ)η. (13)
+0 < η ≤ 2√1+ωL
+
+Then, Pk defined in (9) satisfies
+Pk − Pk+1 ≥
+
+[(r−2−δ)η−ν]tk+1
+ηt
+k+1 ∥2
+∥wk+1 ∥2 + k+1
+2
+2 ∥ŵ
+ηt2
+ηt2
+k+1 ∥2 .
++ 8k ∥ŵk+1 − wk ∥2 + k+1
+8 ∥e
+
+(14)
+
+We highlight that while the parameter choice in Lemma 3.3 yields a clean lower bound
+for Pk − Pk+1 , it is not guaranteed to be optimal. In practice, exploring parameters slightly
+outside the conditions in (13) may be used if it improves empirical performance.
+Finally, we derive a lower bound for the Lyapunov function Pk as in the following lemma,
+whose proof is given in Appendix B.3.
+Lemma 3.4. Under the same settings as in Lemmas 3.2 and 3.3, Pk given in (9) satisfies
+2
+
+δη
+r
+Pk ≥ 2(r−1)
+(tk − r)2 ∥wk ∥2 + 2ν
+∥z k − x⋆ ∥2 + d2k ∥Gy k−1 − Gxk ∥2 .
+
+(15)
+
+(b) Convergence guarantees. Now, we state the convergence of (7) in the following theorem.
+Theorem 3.1. Suppose that Assumption 3.1 holds for (CI), zer(Φ) ̸= ∅, and t0 is given by
+(12). Let {(x̂k , xk , y k , z k )} be generated by (FFP) where the parameters are chosen as
+r > 2,
+
+ω := r2 − 3r + 3,
+
+δ ∈ (0, r − 2),
+tk := k + t0 ,
+
+k −r)
+βk := δη(t
+2(r−1)tk ,
+
+1
+0 < η ≤ 2√1+ωL
+,
+
+νk := ν(tktk−1) ,
+
+and
+
+0 < ν < (r − 2 − δ)η,
+γk := 1.
+
+(16)
+
+Then, the following statements hold.
+
+(i) (The O 1/k 2 convergence rates) There exists ξ k ∈ T xk such that
+∥Gxk + ξ k ∥2 ≤
+
+4(r − 1)
+r−1
+R20 and ∥Gy k−1 + ξ k ∥2 ≤
+R2 , (17)
+2
+δη(k + t0 − r)
+δη(k + t0 − r)2 0
+2
+
+(r−1)t0
+0 +rδ]
+where R20 := η(t0 −r)[(2(r−1)−δ)t
+∥w0 ∥2 + rν(t
+∥x0 − x⋆ ∥2 .
+2(r−1)
+0 −1)
+
+13
+
+
+(ii) (The o 1/k 2 convergence rates) There exist ξ k ∈ T xk for all k ≥ 0 such that
+limk→∞ k 2 ∥Gxk + ξ k ∥2 = 0
+
+limk→∞ k 2 ∥Gy k−1 + ξ k ∥2 = 0.
+
+and
+
+(18)
+
+(iii) (The convergence of iterates) All {xk }, {x̂k }, {y k }, and {z k } converge to x⋆ ∈
+zer(Φ).
+Proof. For readability, we divide the proof of this theorem into the following steps.
+Step 1. (The summability bounds). Summing up (14) from k := 0 to k := K and noting
+that Pk ≥ 0 for all k ≥ 0 (see (15)), taking the limit of the result as K → ∞, we can show
+that
+P∞
+2
+k 2
+≤ (r−2−δ)η−ν
+P0 ,
+k=1 (k + t0 )∥w ∥
+P∞
+k 2
+≤ η2 P0 ,
+k=1 (k + t0 )∥ŵ ∥
+(19)
+P∞
+8
+2 ∥ŵ k+1 − w k ∥2
+P
+,
+(k
++
+t
+)
+≤
+0
+0
+k=0
+η
+P∞
+2
+k−1
+k
+2
+− Gx ∥ ≤ η8 P0 .
+k=1 (k + t0 ) ∥Gy
+Since y −1 = z 0 = x0 , utilizing R0 from (17), we can prove that
+2
+
+0
+⋆ 2
+P0 = a20 ∥w0 ∥2 + r (r−1)
+2ν0 ∥x − x ∥
+h
+i
+2
+δ(t0 −r)
+0 ∥2 + r (r−1)t0 ∥x0 − x⋆ ∥2
+= ηt0 (t20 −r) 1 − 2(r−1)t
+∥w
+2ν(t
+0
+0 −1)
+2
+
+(r−1)t0
+0 +rδ]
+= η(t0 −r)[(2(r−1)−δ)t
+∥w0 ∥2 + r2ν(t
+∥x0 − x⋆ ∥2 =
+4(r−1)
+0 −1)
+
+R20
+2 .
+
+Substituting this bound into (19), we obtain
+P∞
+
+1
+≤ (r−2−δ)η−ν
+R20 < +∞,
+
+P∞
+
+< +∞,
+
+k
+k 2
+k=1 (k + t0 )∥Gx + ξ ∥
+
+k−1 + ξ k ∥2
+≤ η1 R20
+k=1 (k + t0 )∥Gy
+P∞
+2
+k−1 − Gxk ∥2 ≤ 4 R2
+k=1 (k + t0 ) ∥Gy
+η 0
+
+(20)
+
+< +∞,
+
+
+Step 2. (The O 1/k 2 convergence rates in (17)). Now, from (14) of Lemma 3.3, we can
+use induction to show that Pk ≤ P0 ≤
+
+R20
+2 for all k ≥ 0. Moreover, from (15), we have
+
+2
+
+δη
+δη
+r
+Pk ≥ 2(r−1)
+(tk − r)2 ∥wk ∥2 + 2ν
+∥z k − x⋆ ∥2 + d2k ∥Gy k−1 − Gxk ∥2 ≥ 2(r−1)
+(tk − r)2 ∥wk ∥2 .
+
+Combining these facts, we get
+2(r−1)
+r−1
+2
+∥Gxk + ξ k ∥2 = ∥wk ∥2 ≤ δη(k+t
+2 Pk ≤ δη(k+t −r)2 R0 ,
+0 −r)
+0
+
+which is the first bound of (17), where ξ k ∈ T xk .
+Next, from (11), using βk from (16) and ηtk − νk ≥ 0, we achieve
+h 2
+i
+β t
+δη
+δη
+dk = tk ck1 ηk + M 2 η 2 (ηtk − νk ) = 2(r−1)
+(tk − r)2 + M 2 η 2 tk (ηtk − νk ) ≥ 2(r−1)
+(tk − r)2 .
+
+14
+
+Then, utilizing (15) and Young’s inequality as 2∥wk ∥2 + 2∥ŵk − wk ∥2 ≥ ∥ŵk ∥2 , we can show
+that
+δη
+Pk ≥ 2(r−1)
+(tk − r)2 ∥wk ∥2 + d2k ∥Gy k−1 − Gxk ∥2
+δη
+δη
+(tk − r)2 ∥wk ∥2 + 4(r−1)
+(tk − r)2 ∥ŵk − wk ∥2
+≥ 4(r−1)
+δη
+≥ 8(r−1)
+(tk − r)2 ∥ŵk ∥2 .
+
+Combining this inequality and Pk ≤
+
+R20
+2 , we obtain
+
+8(r−1)
+4(r−1)
+2
+∥Gy k−1 + ξ k ∥2 = ∥ŵk ∥2 ≤ δη(k+t
+2 Pk = δη(k+t −r)2 R0 ,
+0 −r)
+0
+
+which is the second bound of (17), where ξ k ∈ T xk .
+Step 3. (Some intermediate results). Rearranging (14), noting that ek = ŵk − wk , and
+then applying Lemma A.1, we can prove that limk→∞ Pk exists, and
+P∞
+k 2
+< +∞,
+k=0 tk ∥w ∥
+P∞
+k 2
+< +∞,
+k=0 tk ∥ŵ ∥
+(21)
+P∞ 2 k+1
+− wk ∥2 < +∞,
+k=0 tk ∥ŵ
+P∞ 2 k
+k 2
+< +∞.
+k=0 tk ∥ŵ − w ∥
+By Young’s inequality, we have
+∥wk+1 − wk ∥2 ≤ 2∥wk+1 − ŵk+1 ∥2 + 2∥ŵk+1 − wk ∥2 ,
+∥ŵk+1 − ŵk ∥2 ≤ 2∥ŵk+1 − wk ∥2 + 2∥ŵk − wk ∥2 .
+Utilizing these relations, we can easily derive from (21) that
+P∞
+
+2
+k+1 − w k ∥2 < +∞
+k=0 tk ∥w
+
+and
+
+P∞
+
+2
+k+1 − ŵ k ∥2 < +∞.
+k=0 tk ∥ŵ
+
+(22)
+
+
+Step 4. (The o 1/k 2 convergence rates). Let us denote v k := r(z k − xk ). Then, from
+the first and the second lines of (7), we can derive that
+v k = tk (x̂k − xk ) = tk (y k − xk ) + tk (η − βk )ŵk .
+
+(23)
+
+Using this expression and xk+1 − y k = η(ŵk − ŵk+1 ) from the second and the third lines of
+(7), we can derive
+v k+1 − tkt−r
+v k = r(z k+1 − z k ) − r(xk+1 − y k ) + r(η − βk )ŵk
+k
+= −νk ŵk+1 − rη(ŵk − ŵk+1 ) + r(η − βk )ŵk
+= (rη − νk )ŵk+1 − rβk ŵk .
+
+
+
+
+This is equivalent to v k+1 = 1 − trk v k + trk · trk (rη − νk )ŵk+1 − rβk ŵk . Since trk ∈ (0, 1),
+η
+k −r)
+from the convexity of ∥ · ∥2 , Young’s inequality, νk = ν(tktk−1) ≤ ν, and βk = δη(t
+2(r−1)tk ≤ 2 , we
+
+15
+
+can show that
+
+
+∥v k+1 ∥2 ≤ 1 − trk ∥v k ∥2 + trk ∥(rη − νk )ŵk+1 − rβk ŵk ∥2
+2
+
+k)
+≤ ∥v k ∥2 − trk ∥v k ∥2 + 2tk (rη−ν
+∥ŵk+1 ∥2 + 2rβk2 tk ∥ŵk ∥2
+r
+2 2
+
+2
+
+2
+
+≤ ∥v k ∥2 − trk ∥v k ∥2 + 4(r η r+ν )tk ∥ŵk+1 ∥2 + rη4 tk ∥ŵk ∥2 .
+Applying Lemma A.1 to the last inequality and using the second bound in (20), we get
+lim ∥v k ∥2 = r2 lim ∥xk − z k ∥2 exists
+
+k→∞
+
+k→∞
+
+and
+
+∞
+P
+k=0
+
+r
+k
+k 2
+tk ∥x − z ∥ < ∞.
+
+(24)
+
+Utilizing Lemma A.2, these relations imply
+lim ∥xk − z k ∥2 = 0.
+
+(25)
+
+k→∞
+
+Next, using xk+1 − y k = −η(ŵk+1 − ŵk ) from (7) and the second bound in (22), we have
+P
+P∞ 2 k+1
+k+1 − ŵ k ∥2 < +∞.
+2
+(26)
+− y k ∥2 = η 2 ∞
+k=0 tk ∥ŵ
+k=0 tk ∥x
+Using again (23), by Young’s inequality and βk ≤ η2 , we can show that
+tk ∥y k − xk ∥2
+
+2
+
+2
+
+2r
+k
+k 2
+2
+k 2
+k
+k 2
+2
+k 2
+≤ 2r
+tk ∥z − x ∥ + 2tk (η − βk ) ∥ŵ ∥ ≤ tk ∥z − x ∥ + 2η tk ∥ŵ ∥ ,
+
+tk ∥xk+1 − xk ∥2 ≤ 2tk ∥xk+1 − y k ∥2 + 2tk ∥y k − xk ∥2 .
+Using the second summability bound in (21), (24), and (26), we can derive from the last
+inequalities that
+P∞
+P∞
+k
+k 2
+k+1 − xk ∥2 < +∞.
+(27)
+k=0 tk ∥y − x ∥ < +∞ and
+k=0 tk ∥x
+Now, since Pk ≤
+
+R20
+2 < +∞, from (15) of Lemma 3.4, we have
+
+2
+δη
+2 ∥w k ∥2 + r2 ∥z k − x⋆ ∥2 + dk ∥Gy k−1 − Gxk ∥2 ≤ P ≤ R0 < +∞,
+(t
+−
+r)
+k
+k
+2ν
+2
+2
+2(r−1)
+
+which implies that ∥z k − x⋆ ∥2 ≤ M :=
+we can show that
+− 2νrk ⟨ek+1 , z k+1 − x⋆ ⟩
+
+νR20
+. Using this bound, Young’s inequality, and νk ≤ ν,
+r2
+
+ν t2
+
+νk
+k+1 − x⋆ ∥2 ≤
+≤ kr k ∥ek+1 ∥2 + rt
+2 ∥z
+k
+
+νt2k
+k+1 ∥2 + M ν ,
+r ∥e
+rt2k
+
+νk
+− 2νrk ⟨wk+1 , z k+1 − xk+1 ⟩ ≤ νkrtk ∥wk+1 ∥2 + rt
+∥z k+1 − xk+1 ∥2 ≤ νtrk ∥wk+1 ∥2 + rtνk ∥z k+1 − xk+1 ∥2 .
+k
+
+Using the last line of (7), νk ≤ ν, and the last two relations, we have
+∥z k+1 − x⋆ ∥2 = ∥z k − x⋆ ∥2 + 2⟨z k+1 − z k , z k+1 − x⋆ ⟩ − ∥z k+1 − z k ∥2
+ν2
+
+= ∥z k − x⋆ ∥2 − 2νrk ⟨wk+1 + ek+1 , z k+1 − x⋆ ⟩ − rk2 ∥wk+1 + ek+1 ∥2
+≤ ∥z k − x⋆ ∥2 − 2νrk ⟨wk+1 , z k+1 − x⋆ ⟩ − 2νrk ⟨ek+1 , z k+1 − x⋆ ⟩
+= ∥z k − x⋆ ∥2 − 2νrk ⟨wk+1 , xk+1 − x⋆ ⟩ − 2νrk ⟨wk+1 , z k+1 − xk+1 ⟩
+− 2νrk ⟨ek+1 , z k+1 − x⋆ ⟩
+≤ ∥z k − x⋆ ∥2 +
+
+νtk
+2ν
+r + r
+
+
+
+∥wk+1 ∥2 + rtνk ∥z k+1 − xk+1 ∥2 +
+16
+
+νt2k
+k+1 ∥2 + M ν .
+r ∥e
+rt2k
+
+Since the last four terms on the right-hand side are summable due to (21) and (24), applying
+Lemma A.1, we conclude that limk→∞ ∥z k −x⋆ ∥2 exists. However, since limk→∞ ∥xk −z k ∥2 = 0
+due to (25), using the triangle inequality as |∥xk − x⋆ ∥ − ∥z k − x⋆ ∥| ≤ ∥xk − z k ∥, we conclude
+that limk→∞ ∥xk − x⋆ ∥2 also exists.
+From the first line of (17), we have {(tk − r)2 ∥wk ∥2 } is bounded, i.e., there exists M̄ > 0
+such that (tk − r)2 ∥wk ∥2 ≤ M̄ 2 for all k ≥ 0. Using this inequality and limk→∞ ∥xk − z k ∥2 = 0
+from (25), we can show that as k → ∞,
+(tk − r)2 [⟨wk , xk − z k ⟩]2 ≤ (tk − r)2 ∥wk ∥2 ∥xk − z k ∥2 ≤ M̄ 2 ∥xk − z k ∥2 → 0.
+This inequality implies that limk→∞ (tk − r)⟨wk , xk − z k ⟩ = 0. Moreover, from the last line of
+(21), we also have limk→∞ t2k ∥ek ∥2 = 0.
+Now, from (9), we have
+2
+
+dk
+k
+⋆ 2
+k 2
+Pk := a2k ∥wk ∥2 + r(tk − r)⟨wk , xk − z k ⟩ + r (r−1)
+2νk ∥z − x ∥ + 2 ∥e ∥ ,
+
+Since limk→∞ Pk and limk→∞ ∥z k − x⋆∥2 exist, and limk→∞ (tk − r)⟨wk , xk − z k ⟩ = 0 and
+limk→∞ dk ∥ek ∥2 = 0 due to dk = O t2k , we conclude that limk→∞ ak ∥wk ∥2 exists. By the
+t2
+
+1
+definition of ak , one can easily show that akk → η(1−c
+as k → ∞. Therefore, the existence of
+1)
+P
+k 2
+limk→∞ ak ∥wk ∥2 implies the existence of limk→∞ t2k ∥wk ∥2 . However, since ∞
+k=0 tk ∥w ∥ <
+2
+k
+2
++∞ by the first line of (21), by Lemma A.2, we can argue that limk→∞ tk ∥w ∥ = 0, which
+proves the first limit of (18).
+Using Young’s inequality as ∥ŵk ∥2 ≤ 2∥wk ∥2 + 2∥ŵk − wk ∥2 , the first limit of (18), and
+the last line of (21), we obtain the second limit of (18).
+
+Step 5. (The convergence of the iterates). We have proved in Step 4 that limk→∞ ∥xk −
+x⋆ ∥ exists for every x⋆ ∈ zer(Φ). Moreover, from the first line of (19), we also have
+limk→∞ ∥Gxk + ξ k ∥ = 0 for some ξ k ∈ T xk , which means that limk→∞ ∥wk ∥ = 0 for
+(xk , wk ) ∈ gra(Φ). Applying Opial’s lemma, we conclude that {xk } converges to a solution x⋆ ∈ zer(Φ). Next, since limk→∞ ∥xk − z k ∥ = 0 and limk→∞ ∥xk − y k ∥ = 0 due to (25)
+and (27), we conclude that {y k } and {z k } also converge to a solution x⋆ ∈ zer(Φ). Finally,
+from the first line of (FFP), we can also show that {x̂k } converges to x⋆ ∈ zer(Φ).
+3.2.2 Convergence of (FFP+ )
+Since (FFP+ ) is mathematically equivalent to (7), its convergence properties are immediately
+inherited from the latter, leading to the following corollary.
+Corollary 3.1. Suppose that Assumption 3.1 holds for (CI), zer(Φ) ̸= ∅, and t0 satisfies (12).
+Let {(xk , y k )} be generated by (FFP+ ) where the parameters are chosen as
+r > 2,
+
+δ ∈ (0, r − 2),
+
+0 < ν < (r − 2 − δ)η,
+η̂k :=
+
+ω := r2 − 3r + 3,
+
+−r
+θk := ttkk+1
+,
+
+tk := k + t0 ,
+
+[2(r−1)−δ]η(tk+1 −r)
+k −1)
++ ν(t
+tk tk+1 + η,
+2(r−1)tk+1
+
+1
+0 < η ≤ 2√1+ωL
+,
+
+and
+
+λ̂k := ηθk ,
+
+(28)
+
+k −r)
+γ̂k := [4(r−1)−δ]η(t
++ η.
+2(r−1)tk+1
+
+
+
+Then, all the O 1/k 2 and o 1/k 2 convergence rates in (17) and (18) still hold. Moreover,
+the sequences {xk } and {y k } converge to a solution x⋆ ∈ zer(Φ).
+17
+
+Proof. Utilizing the parameters in (16), we can compute that η̂k =
+
+[2(r−1)−δ]η(tk+1 −r)
+k −1)
++ ν(t
+tk tk+1 +
+2(r−1)tk+1
+
+k −r)
+η, and γ̂k = [4(r−1)−δ]η(t
++ η, which proves (28). Then, since (FFP+ ) is equivalent to
+2(r−1)tk+1
+(FFP), all the results of Theorem 3.1 still hold.
+
+3.3
+
+Co-coercive and maximally co-hypomonotone setting
+
+(a) Co-coercivity and co-hypomonotonicity assumptions. Next, we consider a special
+subclass of (CI) that satisfies the following assumptions.
+Assumption 3.2. For problem (CI), there exist L > 0 and ρ ≥ 0 with Lρ < 1 such that:
+(i) (Co-coercivity) G is L1 -co-coercive.
+(ii) (Maximal co-hypomonotonicity) T is maximally ρ-co-hypomonotone.
+The co-coercivity of G naturally arises in numerous practical applications, such as the
+minimization of smooth convex functions. A function f is convex and L-smooth iff ∇f is
+1
+L -co-coercive [34]. For a general operator, the co-coercivity condition is more restrictive than
+the Lipschitz continuity required in Assumption 3.1. However, as a compensation, it facilitates
+the use of simpler algorithms with fewer parameters. The maximal co-hypomonotonicity of T
+in Assumption 3.2(ii) is milder than the maximal monotonicity commonly used in the literature
+and covers a class of nonmonotone operators. A number of examples can be found in [53].
+(b) The derivation of the algorithm. To handle the co-hypomonotonicity of T , we do not
+directly apply the accelerated method to (CI), but rather to its forward-backward splitting
+(FBS) reformulation. More specifically, for a given η > 0, we define a FBS residual:
+Gη x := η1 (x − JηT (x − ηGx)) .
+
+(29)
+
+Then, it is well-known that x⋆ ∈ zer(G + T ) iff Gη x⋆ = 0. Moreover, the following lemma
+provides an important property of Gη , whose proof can be found in [53, Lemma 3].
+Lemma
+3.5. Suppose√ that Assumption 3.2 holds for (CI). Then, for any η such that
+√
+2(1− 1−Lρ)
+< η < 2(1+ L1−Lρ) , Gη defined by (29) is β̄-co-coercive with β̄ := η(4−Lη)−4ρ
+> 0.
+L
+4(1−Lρ)
+We derive an algorithm to solve (CI) under Assumption 3.2, which is in fact a special
+variant of (FFP). By setting γk = βk = 0, (FFP) (or its equivalent form (7)) reduces to
+
+xk + trk z k
+yk
+= tkt−r
+
+
+k
+
+(30)
+xk+1 = y k − η ŵk+1
+
+
+ k+1
+z
+= z k − νrk ŵk+1 ,
+where ŵk := Gy k−1 + ξ k for ξ k ∈ T xk .
+Since xk+1 appears on both sides of the second line of (30) in ŵk+1 , we can use the resolvent
+operator JηT of T and get xk+1 = JηT (y k − ηGy k ). Then, ŵk+1 can be written as
+ŵk+1 = η1 (y k − xk+1 ) = η1 (y k − JηT (y k − ηGy k )) = Gη y k ,
+
+18
+
+where Gη is the forward-backward splitting (FBS) residual defined by (29). In this case,
+the scheme (30) can be rewritten equivalently to
+
+xk + trk z k
+yk
+= tkt−r
+
+
+k
+
+(FFP2)
+xk+1 = y k − ηGη y k
+
+
+ k+1
+z
+= z k − νrk Gη y k .
+This scheme has a form similar to Nesterov’s accelerated gradient method in convex optimization, see, e.g., [34]. However, as discussed in (FFP), its parameter update for z k is different.
+Compared to (FFP), this scheme is much simpler and uses fewer parameters.
+3.3.1 Convergence analysis
+(a) Technical lemmas. For given r > 1, η > 0, and 0 < ν < (r − 1)η, let us choose a lower
+bound constant t0 such that
+o
+n
+r−1
+(31)
+t0 ≥ max r, (r−1)(2r−1)η
+,
+r+1 .
+(r−1)η−ν
+We also denote ak := tk (tk − r), and consider the following Lyapunov function:
+2
+
+k
+⋆ 2
+Lk := βak ∥Gη y k ∥2 + rtk ⟨Gη y k , y k − z k ⟩ + r (r−1)
+2νk ∥z − x ∥ ,
+
+(32)
+
+where β, r, and νk are given, specified below. Then, the following lemma states a descent
+property of Lk , whose proof is deferred to Appendix B.4.
+Lemma 3.6. Suppose that Assumption 3.2 holds for (CI), zer(Φ) ̸= ∅, and (31) holds. Let
+r > 1,
+
+tk+1 = tk + 1,
+
+0 < ν < (r − 1)η,
+
+2ρ < η < 2β̄,
+
+νk := ν(tktk−1) .
+
+and
+
+Then, Lk defined in (32) with β := η2 satisfies
+h
+i
+(2β̄−η)tk+1 (tk+1 −r)
+Lk − Lk+1 ≥ (r−1)η−ν
+t
++
+r(r
+−
+1)
+β̄
+∥Gη y k ∥2 +
+∥Gη y k+1 − Gη y k ∥2
+k
+2
+2
+2
+
+r (r−1)
++ 2νt
+∥z k+1 − x⋆ ∥2 .
+k (tk −1)
+
+(33)
+
+(34)
+
+The next lemma provides a lower bound of Lk , whose proof can be found in Appendix B.5.
+Lemma 3.7. Under the same settings as in Lemma 3.6, Lk in (32) satisfies
+2
+
+k +2ν]
+∥z k − x⋆ ∥2 ,
+Lk ≥ A4k ∥Gη y k ∥2 + r [((r−1)η−2ν)t
+2νη(tk −1)
+
+(35)
+
+where Ak := η(2ak − t2k ) + 4rβ̄tk ≥ ηt2k .
+(b) Convergence guarantees. Now, we state the convergence of (FFP2) in Theorem 3.2.
+Theorem 3.2. For (CI), suppose that Assumption 3.2 holds, β̄ is given in Lemma 3.5, and t0
+satisfies (31). Let {(xk , y k , z k )} be generated by (FFP2) using the following parameters
+r > 1,
+
+tk := k + t0 ,
+
+2ρ < η < 2β̄,
+
+0 < ν < (r − 1)η,
+
+Then, the following statements hold.
+19
+
+and
+
+νk := ν(tktk−1) .
+
+(36)
+
+
+(i) (The O 1/k 2 rates) There exist ξ k ∈ T xk for all k ≥ 0 such that:
+∥Gy k−1 + ξ k ∥2 ≤
+
+2R20
+η(k + t0 − 1)2
+
+∥Gxk + ξ k ∥2 ≤
+
+and
+
+2(1 + Lη)2 R20
+,
+η(k + t0 − 1)2
+
+(37)
+
+2
+
+(r−1)t0
+∥x0 − x⋆ ∥2 .
+where R20 := ηt0 (t0 − r)∥Gη y 0 ∥2 + rν(t
+0 −1)
+
+(ii) (The o 1/k 2 rates) There exist ξ k ∈ T xk for all k ≥ 0 such that:
+
+limk→∞ k 2 ∥Gy k−1 + ξ k ∥2 = 0
+
+limk→∞ k 2 ∥Gxk + ξ k ∥2 = 0.
+
+and
+
+(38)
+
+(iii) (The convergence of iterates) All {xk }, {y k }, and {z k } converge to x⋆ ∈ zer(Φ).
+
+Proof. (i) (The O 1/k 2 convergence rates). First, telescoping (34) from k := 0 to k := K,
+then taking the limit of the resulting inequality as K → ∞ and noticing that Lk ≥ 0, we get
+Lk
+P∞ h (r−1)η−ν
+k=0
+
+P∞
+
+k=0
+
+2
+
+≤ L0 ,
+i
+
+tk + r(r − 1)β̄ ∥Gη y k ∥2
+
+≤ L0 ,
+
+(39)
+
+(2β̄−η)tk+1 (tk+1 −r)
+∥Gη y k+1 − Gη y k ∥2 ≤ L0 .
+2
+
+Since x0 = z 0 = y 0 = y −1 , ν0 = ν(t0t0−1) , and R0 given in (37), we have
+2
+
+(r−1)t0
+∥x0 − x⋆ ∥2 =
+L0 = ηt0 (t20 −r) ∥Gη y 0 ∥2 + r2ν(t
+0 −1)
+
+R20
+2 .
+
+Substituting this expression into the last two lines of (39), we obtain
+P∞
+
+k=1 (k + t0 − 1)∥Gy
+
+k−1 + ξ k ∥2
+
+P∞
+
+k=1 (k + t0 )(k + t0 − r)∥Gη y
+
+R2
+
+0
+≤ (r−1)η−ν
+,
+
+2
+k − G y k−1 ∥2 ≤ R0 .
+η
+2β̄−η
+
+(40)
+
+Now, since ŵk+1 = Gy k + ξ k+1 , we have ξ k+1 = ŵk+1 − Gy k = Gη y k − Gy k ∈ T xk+1 . Moreover,
+since G is L1 -co-coercive, it is also L-Lipschitz continuous. Using the triangle inequality, the
+L-Lipschitz continuity of G, and the second line of (FFP2), we can show that
+∥Gxk+1 + ξ k+1 ∥ = ∥Gη y k + (Gxk+1 − Gy k )∥
+≤ ∥Gη y k ∥ + ∥Gxk+1 − Gy k ∥
+
+(41)
+
+≤ ∥Gη y k ∥ + L∥xk+1 − y k ∥
+= (1 + Lη)∥Gη y k ∥ = (1 + Lη)∥Gy k−1 + ξ k ∥.
+Putting this relation into the first line of (40), we get
+2
+
+2
+
+(1+Lη) R0
+k
+k 2
+k=1 (k + t0 )∥Gx + ξ ∥ ≤ (r−1)η−ν ,
+
+P∞
+
+Moreover, from (35), we also have
+Lk ≥ A4k ∥Gη y k ∥2 ≥
+
+ηt2k
+η(k+t0 )2
+k 2
+∥Gη y k ∥2 .
+4 ∥Gη y ∥ =
+4
+
+20
+
+Combining the last two expressions and the first line of (39), we obtain
+η(k + t0 )2 ∥Gη y k ∥2 ≤ 4Lk ≤ 4L0 = 2R20 ,
+which proves the first bound of (37). Utilizing this bound and (41), we obtain the second
+bound of (37).
+
+(ii) and (iii) (The o 1/k 2 rates and convergence of iterates). The proof of the claims in
+(ii) and (iii) is very similar to those in Theorem 3.1. Thus, we omit them here.
+3.3.2 Equivalent form of (FFP+ )
+Since βk = γk = 0, the scheme (FFP+ ) reduces to
+
+
+xk+1 = y k − η ŵk+1 , ξ k+1 ∈ T xk+1 ,
+
+
+ŵk+1 = Gy k + ξ k+1 ,
+
+
+ y k+1 = y k + θ y k − y k−1  − η̂ ŵk+1 + γ̂ ŵk ,
+k
+
+k
+
+(FFP2+ )
+
+k
+
+−r)
+
+−r
+k+1
+k −1)
+where θk = ttkk+1
+, η̂k =
++ ν(t
+tk+1
+tk tk+1 , and γ̂k = ηθk . The scheme is initialized at
+y −1 = y 0 := x0 and ŵ0 := 0. The convergence of this scheme can be stated in the following
+corollary.
+η(t
+
+Corollary 3.2. Suppose that Assumption 3.2 holds for (CI), zer(Φ) ̸= ∅, and t0 satisfies (31).
+Let {(xk , y k )} be generated by (FFP2+ ) where the parameters are chosen as
+r > 1,
+
+tk = k + t0 ,
+
+−r
+θk := ttkk+1
+,
+
+η̂k =
+
+2ρ < η < L2 ,
+
+η(tk+1 −r)
+k −1)
++ ν(t
+tk+1
+tk tk+1 ,
+
+0 < ν < (r − 1)η,
+and
+
+γ̂k = ηθk .
+
+
+
+Then, all the O 1/k 2 and o 1/k 2 convergence rates in (37) and (38) still hold. Moreover,
+{xk } and {y k } converge to x⋆ ∈ zer(Φ).
+Proof. Since (FFP2+ ) is equivalent to (30), this corollary follows directly from Theorem 3.2.
+
+3.4
+
+Fast fixed-point-based methods for three-operator inclusions
+
+The next step of our development is to apply our methods (FFP+ ) and (FFP2+ ) developed
+above to the following three-operator inclusion:
+Find u⋆ ∈ Rp such that: 0 ∈ Au⋆ + Bu⋆ + Cu⋆ ,
+
+(CI3)
+
+where A, C : Rp ⇒ Rp are two possibly set-valued mappings and B : Rp → Rp is a single-valued
+mapping. The key step here is to reformulate (CI3) into (CI) by expanding the space.
+
+21
+
+3.4.1 Composite inclusion reformulation and its preconditioned form
+To reformulate (CI3) into (CI), we adopt a primal-dual approach as in [29, 52]. Let v ⋆ ∈ Cu⋆
+be an auxiliary variable. Then, 0 ∈ C −1 v ⋆ − u⋆ . Consequently, (CI3) is equivalent to
+(
+0 ∈ Au⋆ + Bu⋆ + v ⋆ ,
+(42)
+0 ∈ C −1 v ⋆ − u⋆ .
+Let x := [u, v] ∈ R2p , and G : R2p → R2p and T : R2p ⇒ R2p respectively be defined by
+
+   
+
+  
+  
+
+B 0 u
+Bu
+A 0
+u
+0 I u
+Au + v
+Gx :=
+=
+and T x :=
++
+=
+. (43)
+0 0 v
+0
+0 C −1 v
+−I 0 v
+C −1 v − u
+Then, (42) becomes a composite inclusion 0 ∈ Gx⋆ + T x⋆ as in (CI).
+Next, for τ > 0 and σ > 0, we consider the following symmetric matrix in R2p×2p :
+1
+
+I −I
+τ
+P =
+.
+−I σ1 I
+
+(44)
+
+It is straightforward to verify that if τ σ < 1, then P is positive definite. Then, (CI3) is
+equivalent to the following preconditioned composite inclusion:
+Find x⋆ ∈ R2p such that: 0 ∈ P −1 Gx⋆ + P −1 T x⋆ .
+
+(45)
+
+Our goal is to apply our FFP algorithmic framework developed in Subsections 3.1 and 3.3 to
+(45). The first step is to verify that this transformation satisfies the underlying assumptions
+required by these algorithms. To this end, we establish some structural properties of the
+operators P −1 G and P −1 T in the following lemma, whose proof is similar to the proof of
+Lemmas 4.2 and 4.3 below with K = I, and thus we omit.
+Lemma 3.8. For (CI3), suppose that A : Rp ⇒ Rp and C : Rp ⇒ Rp are maximally monotone,
+and B : Rp → Rp is single-valued. Suppose further that τ > 0 and σ > 0 in matrix P from
+(44) satisfy τ σ < 1. Then, for T and G defined by (43), the following statements hold.
+(i) The mapping P −1 T : R2p ⇒ R2p is maximally monotone w.r.t. ⟨·, ·⟩P .
+(ii) If B is monotone and LB -Lipschitz continuous, then P −1 G is monotone w.r.t. ⟨·, ·⟩P
+τ LB
+and LG -Lipschitz continuous w.r.t. ∥ · ∥P , where LG := 1−τ
+σ.
+τ LB
+(iii) If B is L1B -co-coercive, then P −1 G is L1G -co-coercive w.r.t. ∥ · ∥P , where LG := 1−τ
+σ.
+
+Now, to characterize a solution of (CI3), we define the following FBS residual:
+
+Gσ−1 u := σ u − Jσ−1 C (u − σ −1 (ζ + Bu)) ,
+
+for a given ζ ∈ Au.
+
+(46)
+
+Then, by the definition of the resolvent Jσ−1 C , we can easily show that Gσ−1 u⋆ = 0 if and only
+if 0 ∈ ζ ⋆ + Bu⋆ + Cu⋆ , where ζ ⋆ ∈ Au⋆ . This means that u⋆ is a solution of (CI3).
+
+22
+
+3.4.2 Derivation of the algorithm
+Now, we apply our method (FFP) with η = 1 to derive new algorithms for solving (45). We
+first denote x̂k := [ûk , v̂ k ] and z k := [zuk , zvk ]. Then, we perform the following steps.
+• Step 1: Update
+ûk := tkt−r
+uk + trk zuk
+k
+
+and
+
+v̂ k := tkt−r
+v k + trk zvk .
+k
+
+k
+k
+−1
+k
+k
+k
+k−1 +
+• Step 2: For ŵk = P −1 Gy k−1 +
+ ξ withξ ∈ P T x , we define w̃ = Pŵ k= Gy k 
+τ I τ σI
+τ w̃u + τ σ w̃v
+1
+1
+k
+−1 w̃ k =
+P ξ k . Then, using P −1 = 1−τ
+σ τ σI σI , we have ŵ = P
+1−τ σ τ σ w̃ k + σ w̃ k .
+u
+v
+Then, we update
+k
+k
+k −βk
+yuk = ûk − γ1−τ
+σ (τ w̃u + τ σ w̃v ).
+
+• Step 3: From the third line of (FFP), we have xk+1 = x̂k − (P −1 Gy k + ξ k+1 ) + βk ŵk .
+Using the definitions of G, T , and P , we can derive from the last relation that
+
+uk+1 = Jτ A (ûk − τ v̂ k − τ Byuk + τ βk w̃uk )
+v k+1 = J −1 (v̂ k + σ(2uk+1 − ûk ) + σβ w̃k )
+k v
+σC
+Since C is maximally
+monotone, we have the inverse-resolvent identity JσC −1 (x) =
+
+x
+x − σJσ−1 C σ . Thus, the update of v k+1 can be expressed as
+
+ṽ k+1 = v̂ k + σ(2uk+1 − ûk ) + σβk w̃vk
+v k+1 = ṽ k+1 − σJ −1 ( 1 ṽ k+1 ).
+σ C σ
+• Step 4: From the third line of (7), we have ŵk+1 = x̂k − xk+1 + βk ŵk . Multiplying both
+sides of this equation by P and using w̃k = P ŵk , we get w̃k+1 = P (x̂k − xk+1 ) + βk w̃k ,
+which leads to the following updates
+( k+1
+w̃u = τ1 (ûk − uk+1 ) − (v̂ k − v k+1 ) + βk w̃uk
+w̃vk+1 = −(ûk − uk+1 ) + σ1 (v̂ k − v k+1 ) + βk w̃vk .
+• Step 5: Using this w̃k+1 , we have ŵk+1 = P −1 w̃k+1 =
+from the fourth line of (7), we update
+zuk+1 = zuk − νrk ŵuk+1
+
+and
+
+23
+
+1
+1−τ σ
+
+
+
+
+τ w̃uk+1 + τ σ w̃vk+1
+. Then,
+τ σ w̃uk+1 + σ w̃vk+1
+
+zvk+1 = zvk − νrk ŵvk+1 .
+
+Variant of (FFP). Putting the above steps together, we obtain the following method for
+solving the three-operator inclusion (CI3):
+
+ûk
+:= tkt−r
+uk + trk zuk ,
+
+
+k
+
+
+
+
+
+v̂ k
+:= tkt−r
+v k + trk zvk ,
+
+k
+
+
+
+
+k
+k
+k −βk
+
+yuk
+:= ûk − γ1−τ
+
+σ (τ w̃u + τ σ w̃v ),
+
+
+
+
+
+uk+1 := Jτ A (ûk − τ v̂ k − τ Byuk + τ βk w̃uk ),
+
+
+
+
+ ṽ k+1 := v̂ k + σ(2uk+1 − ûk ) + σβk w̃k ,
+v
+(FFP3)
+1 k+1
+k+1
+k+1
+
+),
+v
+:=
+ṽ
+−
+σJ
+−1 C ( ṽ
+
+σ
+σ
+
+
+
+
+k+1 := 1 (ûk − uk+1 ) − (v̂ k − v k+1 ) + β w̃ k ,
+
+w̃
+k u
+
+u
+τ
+
+
+
+1
+
+k+1
+k
+k+1
+k
+k+1
+
+w̃v
+:= −(û − u ) + σ (v̂ − v ) + βk w̃vk ,
+
+
+
+
+νk
+k+1 + τ σ w̃ k+1 ),
+
+
+zuk+1 := zuk − r(1−τ
+v
+
+σ) (τ w̃u
+
+
+
+ z k+1 := z k − νk (τ σ w̃k+1 + σ w̃k+1 ).
+v
+
+v
+
+v
+
+u
+
+r(1−τ σ)
+
+Variant of (FFP2). In particular, if γk = βk = 0, then our scheme (FFP3) reduces to
+
+uk + trk zuk ,
+ûk
+:= tkt−r
+
+
+k
+
+
+
+
+
+v̂ k
+:= tkt−r
+v k + trk zvk ,
+
+k
+
+
+
+
+
+uk+1 := Jτ A (ûk − τ v̂ k − τ B ûk ),
+
+
+
+
+
+ṽ k+1 := v̂ k + σ(2uk+1 − ûk ),
+
+
+
+v k+1 := ṽ k+1 − σJσ−1 C ( σ1 ṽ k+1 ),
+(FFP3+ )
+
+
+
+
+w̃uk+1 := τ1 (ûk − uk+1 ) − (v̂ k − v k+1 ),
+
+
+
+
+
+
+w̃vk+1 := −(ûk − uk+1 ) + σ1 (v̂ k − v k+1 ),
+
+
+
+
+νk
+k+1 + τ σ w̃ k+1 ),
+
+zuk+1 := zuk − r(1−τ
+
+v
+
+σ) (τ w̃u
+
+
+
+ z k+1 := z k − νk (τ σ w̃k+1 + σ w̃k+1 ).
+v
+u
+v
+v
+r(1−τ σ)
+Clearly, both schemes require one evaluation of B, one resolvent Jτ A and one resolvent Jσ−1 C .
+Therefore, their per-iteration complexity is essentially the same as that of the non-accelerated
+operator splitting methods for solving (CI3).
+3.4.3 Convergence analysis
+By viewing (FFP3) as a direct application of our master template (FFP) to the preconditioned
+problem (45), we can establish its convergence by invoking Theorem 3.1 and Theorem 3.2.
+Theorem 3.3 (Monotone and Lipschitz continuous setting). For Inclusion (CI3),
+suppose that A and C are maximally monotone and B is monotone and LB -Lipschitz continuous.
+Suppose further that zer(A + B + C) ̸= ∅ and t0 is given by (12). Let {(uk , ûk , yuk , zuk )} and
+{(v k , v̂ k , zvk )} be generated by (FFP3) where the parameters are chosen as
+r > 2,
+√
+
+δ ∈ (0, r − 2),
+
+2τ LB 1 + ω + τ σ ≤ 1,
+
+ω := r2 − 3r + 3,
+
+tk := k + t0 ,
+
+0 < ν < r − 2 − δ,
+
+δ(tk −r)
+βk := 2(r−1)t
+,
+k
+
+24
+
+νk := ν(tktk−1) ,
+
+γk := 1.
+
+(47)
+
+Then, the following statements hold.
+
+
+(i) (The O 1/k 2 and o 1/k 2 rates) For Gσ−1 defined by (46), ∥Gσ−1 uk ∥2 converges to
+zero at the rates of O 1/k 2 and o 1/k 2 .
+(ii) (The convergence of the iterates) The iterate sequences {uk }, {ûk }, {yuk }, and {zuk }
+all converge to u⋆ , and the iterate sequences {v k }, {v̂ k }, and {zvk } all converge to v ⋆ ,
+where u⋆ ∈ zer(A + B + C). Consequently, all these sequences are bounded.
+√
+1−τ σ
+1
+Proof. First, since 2τ LB 1 + ω + τ σ ≤ 1, we can show that 1 ≤ 2√1+ωτ
+= 2√1+ωL
+. Thus,
+LB
+G
+all the conditions in (47) are satisfied for η = 1 by (16). 
+
+
+
+Buk
+Auk + v k
+k
+k
+k
+k
+k
+Now, for x = [u , v ], by definition, we have Gx =
+and T x =
+.
+0
+C −1 v k − uk
+ k
+
+ζ + vk
+Take ζ k ∈ Auk and ϑk ∈ C −1 v k , then we have ξ k := k
+∈ T xk , and thus Gxk + ξ k =
+ϑ − uk
+ k
+
+ζ + Buk + v k
+, leading to
+ϑk − u k
+∥Gxk + ξ k ∥2 = ∥ζ k + Buk + v k ∥2 + ∥ϑk − uk ∥2 .
+
+(48)
+
+Since (FFP3) is equivalent to (FFP) (or (7)), applying (17) and (18), we have
+
+
+∥P −1 Gxk + P −1 ξ k ∥2P = O 1/k 2 and ∥P −1 Gxk + P −1 ξ k ∥2P = o 1/k 2 .
+Applying Lemma A.3, we can derive that
+
+
+∥Gxk + ξ k ∥2 = O 1/k 2 and ∥Gxk + ξ k ∥2 = o 1/k 2 .
+Combining these results and (48), we obtain
+
+∥ζ k + Buk + v k ∥2 = O 1/k 2
+and
+
+∥ϑk − uk ∥2 = O 1/k 2
+and
+
+
+∥ζ k + Buk + v k ∥2 = o 1/k 2 ,
+
+∥ϑk − uk ∥2 = o 1/k 2 .
+
+(49)
+
+Now, since ϑk ∈ C −1 v k , we have v k ∈ Cϑk , or equivalently, ϑk = Jσ−1 C (ϑk + σ −1 v k ). Let us
+recall the FBS residual from (46):
+
+Gσ−1 uk := σ uk − Jσ−1 C (uk − σ −1 (ζ k + Buk ))
+
+= σ(uk − ϑk ) + σ ϑk − Jσ−1 C (uk − σ −1 (ζ k + Buk )) .
+By the nonexpansiveness of Jσ−1 C and the triangle inequality, we can easily show that
+∥ϑk − Jσ−1 C (uk − σ −1 (ζ k + Buk ))∥ = ∥Jσ−1 C (ϑk + σ −1 v k ) − Jσ−1 C (uk − σ −1 (ζ k + Buk ))∥
+≤ ∥ϑk + σ −1 v k − uk + σ −1 (ζ k + Buk )∥
+≤ ∥uk − ϑk ∥ + σ −1 ∥ζ k + Buk + v k ∥.
+Using this bound and triangle inequality, we can derive that
+∥Gσ−1 uk ∥ ≤ 2σ∥uk − ϑk ∥ + ∥ζ k + Buk + v k ∥.
+25
+
+Combining this relation and (49), we get
+∥Gσ−1 uk ∥2 = O 1/k 2
+
+
+
+and
+
+
+∥Gσ−1 uk ∥2 = o 1/k 2 .
+
+Finally, let x⋆ = [u⋆ , v ⋆ ] be a solution of (45). By the definitions of G and T , we have
+0 ∈ Au⋆ + Bu⋆ + v ⋆
+
+and
+
+(50)
+
+0 ∈ C −1 v ⋆ − u⋆ .
+
+From the second inclusion of (50), we get v ⋆ ∈ Cu⋆ . Substituting this relation into the first
+inclusion of (50) yields 0 ∈ Au⋆ + Bu⋆ + Cu⋆ , which implies that u⋆ is a solution to (CI3).
+Thus, the convergence of the iterates generated by (FFP3) follows directly from part (iii) of
+Theorem 3.1.
+Theorem 3.4 (Co-coercive setting). For Inclusion (CI3), suppose that A and C are
+maximally monotone and B is L1B -co-coercive. Suppose further that zer(A + B + C) ̸= ∅ and
+t0 is given by (31). Let {(uk , ûk , zuk )} and {(v k , v̂ k , zvk )} be generated by (FFP3+ ) where the
+parameters are chosen as
+r > 1,
+
+0 < ν < r − 1,
+
+1
+2 τ LB + τ σ < 1,
+
+tk := k + t0 ,
+
+and
+
+νk := ν(tktk−1) .
+
+(51)
+
+Then, the following statements hold.
+
+
+(i) (The O 1/k 2 and o 1/k 2 rates) For Gσ−1 defined by (46), ∥Gσ−1 uk ∥2 converges to
+zero at the rates of O 1/k 2 and o 1/k 2 .
+(ii) (The convergence of the iterates) The iterate sequences {uk }, {ûk }, and {zuk } all
+converge to u⋆ and the iterate sequences {v k }, {v̂ k }, and {zvk } all converge to v ⋆ , where
+u⋆ ∈ zer(A + B + C). Consequently, all these sequences are bounded.
+σ)
+Proof. Since 12 τ LB + τ σ < 1, we have 1 < 2(1−τ
+= L2G . Thus, all the conditions in (51) are
+τ LB
+satisfied for η = 1 by (36). The remainder of this proof is very similar to that of Theorem 3.3.
+Thus, we omit it here.
+
+4
+
+Distributed FFP Algorithms with ND Stepsizes
+
+The goal of this section is to customize our methods (FFP+ ) and (FFP2+ ) to develop
+distributed FFP algorithms with network-dependent (ND) stepsize for solving (DCI). However,
+acceleration is obtained not by directly applying FFP algorithms to (DCI), but by first
+constructing an appropriate primal-dual/three-operator representation in which the network
+dependence can be separated from the local operator information.
+
+4.1
+
+The reformulation of (DCI)
+
+Our first step is to reformulate (DCI) into (CI). First, we recast (DCI) into the product space
+as
+0 ∈ Gu⋆ + Tu⋆ + K⊤ N{0} (Ku⋆ ),
+(52)
+where K ∈ Rn×n such that Null(K) = span {1}.
+26
+
+Next, let v⋆ ∈ N{0} (Ku⋆ ). Then, we have Ku⋆ = 0. Thus, (52) is equivalent to
+(
+0 ∈ Gu⋆ + Tu⋆ + K⊤ v⋆ ,
+0 = Ku⋆ .
+Now, for some τ > 0 and σ > 0, we define
+
+
+
+
+ 
+Tu + K⊤ v
+Gu
+u
+,
+, Tx :=
+, Gx :=
+x :=
+−Ku
+0
+v
+
+and P :=
+
+⊤
+τI K
+1
+K σI
+
+1
+
+
+.
+
+(53)
+
+(54)
+
+Then, the system (53) can be rewritten in the form of (45) (a special case of (CI)), i.e.:
+0 ∈ P−1 Gx⋆ + P−1 Tx⋆ .
+
+(55)
+⊤
+
+Finally, to measure the consensus violation of (DCI), we define the operator Π := I − 11n
+measuring the consensus violation, i.e.:
+ ⊤
+
+u[1] − ū⊤
+n
+1X
+
+
+..
+Πu = u − 1ū = 
+,
+where
+ū
+=
+u[i] .
+
+.
+n
+⊤
+⊤
+i=1
+u[n] − ū
+We can see that if Πu⋆ = 0, then u⋆[1] = · · · = u⋆[n] = ū⋆ , i.e., the consensus ū⋆ is achieved.
+The following lemma from [29] links consensus to a solution of (52).
+
+Lemma 4.1 ([29], Proposition 7). u⋆ = (u⋆[1] , · · · , u⋆[n] )⊤ is a solution of (52) if and only if
+u⋆[1] = · · · = u⋆[n] and u⋆ := u⋆[1] is a solution of (DCI).
+
+4.2
+
+Derivation of the algorithm
+
+Our derivation consists of the following steps.
+• Step 1: Applying directly (FFP+ ) with stepsize η = 1 to (55), we obtain
+
+
+xk+1 = yk − ŵk+1 + γk ŵk , ξ k+1 ∈ P−1 Txk+1 ,
+
+
+ŵk+1 = P−1 Gyk + ξ k+1 ,
+
+
+
+ k+1
+y
+= yk + θk yk − yk−1 − η̂k ŵk+1 + γ̂k ŵk − λ̂k ŵk−1 .
+
+(56)
+
+• Step 2: Let xk := [uk , vk ] and yk := [ûk , v̂k ]. Since ξ k+1 ∈ P−1 Txk+1 , we have
+Pξ k+1 ∈ Txk+1 . From the second line of (56), we have Pŵk+1 = Gyk + Pξ k+1 . From
+the first line of (56), we can derive that Pŵk+1 = Pyk − Pxk+1 + γk Pŵk . Combining
+these two relations and Pξ k+1 ∈ Txk+1 , we obtain
+Pyk − Gyk + γk Pŵk ∈ Pxk+1 + Txk+1 .
+Using the definition of G, T, and P, we can derive from the last inclusion that
+(1 k
+1 k
+1 k+1
+⊤ k
+k
+⊤ k
++ Tuk+1 + 2K⊤ vk+1 ,
+τ û + K v̂ − Gû + γk ( τ ŵu + K ŵv ) ∈ τ u
+Kûk + σ1 v̂k + γk (Kŵuk + σ1 ŵvk )
+
+= σ1 vk+1 .
+27
+
+(57)
+
+• Step 3: Denote sk := ûk + γk ŵuk . Then, we can derive from the second line of (57) that
+vk+1 = v̂k + γk ŵvk + σKsk .
+Substituting this into the first line of (57), then rearranging the result, we obtain
+ûk − τ K⊤ v̂k − τ Gûk + γk (ŵuk − τ K⊤ ŵvk ) − 2τ σK⊤ Ksk ∈ uk+1 + τ Tuk+1 ,
+which is equivalent to
+
+uk+1 = Jτ T ûk − τ K⊤ v̂k − τ Gûk + γk (ŵuk − τ K⊤ ŵvk ) − 2τ σK⊤ Ksk ,
+
+= Jτ T sk − τ K⊤ v̂k − τ Gûk − τ γk K⊤ ŵvk − 2τ σK⊤ Ksk .
+• Step 4: Putting the relations of sk , vk+1 , uk+1 , and (56) together, we obtain
+ k
+s
+:= ûk + γk ŵuk ,
+
+
+
+
+
+
+vk+1 := v̂k + γk ŵvk + σKsk ,
+
+
+
+
+
+
+uk+1 := Jτ T sk − τ K⊤ v̂k − τ Gûk − τ γk K⊤ ŵvk − 2τ σK⊤ Ksk ,
+
+
+
+ŵuk+1 := ûk − uk+1 + γk ŵuk ,
+
+
+
+
+ŵvk+1 := v̂k − vk+1 + γk ŵvk ,
+
+
+
+
+
+
+
+ûk+1 := ûk + θk ûk − ûk−1 − η̂k ŵuk+1 + γ̂k ŵuk − λ̂k ŵuk−1 ,
+
+
+
+
+ k+1
+v̂
+:= v̂k + θk v̂k − v̂k−1 − η̂k ŵvk+1 + γ̂k ŵvk − λ̂k ŵvk−1 .
+
+(58)
+
+Substituting vk+1 = v̂k + γk ŵvk + σKsk into the fifth line of (58), we get
+ŵvk+1 = −σKsk .
+Putting this expression into the third line of (58), we obtain
+
+uk+1 := Jτ T sk − τ K⊤ v̂k − τ Gûk + τ σγk K⊤ Ksk−1 − 2τ σK⊤ Ksk ,
+Using the transformation ṽk := K⊤ v̂k and eliminating vk and ŵvk from (58), we have
+
+
+sk
+:= ûk + γk ŵuk ,
+
+
+
+
+
+
+uk+1 := Jτ T sk − τ ṽk − τ Gûk + τ σγk K⊤ Ksk−1 − 2τ σK⊤ Ksk ,
+
+
+
+ŵuk+1 := ûk − uk+1 + γk ŵuk ,
+
+
+
+
+
+ûk+1 := ûk + θk ûk − ûk−1 − η̂k ŵuk+1 + γ̂k ŵuk − λ̂k ŵuk−1 ,
+
+
+
+
+ ṽk+1 := ṽk + θ ṽk − ṽk−1  + σK⊤ K(η̂ sk − γ̂ sk−1 + λ̂ sk−2 ).
+k
+k
+k
+k
+• Step 5: Observe that K⊤ K is only multiplied by s. Therefore, if we define dk := K⊤ Ksk ,
+
+28
+
+then the last scheme becomes
+
+
+sk
+:= ûk + γk ŵuk ,
+
+
+
+
+
+
+dk
+:= K⊤ Ksk ,
+
+
+
+
+
+ uk+1 := Jτ T sk − τ ṽk − τ Gûk + τ σγk dk−1 − 2τ σdk ,
+
+ŵuk+1 := ûk − uk+1 + γk ŵuk ,
+
+
+
+
+
+
+k+1 := ûk + θ ûk − ûk−1 − η̂ ŵk+1 + γ̂ ŵk − λ̂ ŵk−1 ,
+
+û
+
+k
+k u
+k u
+k u
+
+
+
+ ṽk+1 := ṽk + θ ṽk − ṽk−1  + σ(η̂ dk − γ̂ dk−1 + λ̂ dk−2 ).
+k
+k
+k
+k
+• Step 6: We choose the matrix K such that K⊤ K = I−W
+2 . In this case, the condition
+2
+στ ∥K∥ < 1 is equivalent to στ ∥I − W ∥ < 2.
+• Initialization: First, starting from u0 ∈ dom(T), take ξ 0 ∈ Tu0 arbitrarily, and set
+wu0 := Gu0 + ξ 0 . We need to guarantee that Pŵ0 ∈ Gx0 + Tx0 , where ŵ0 = [ŵu0 ; ŵv0 ]
+and x0 = [u0 , v0 ]. If we choose ŵu0 := τ wu0 , then this condition implies ŵv0 = v0 and
+v0 = −σK(u0 + τ wu0 ).
+Second, since y−1 = x0 , we have û−1 = u0 and v̂−1 = v0 . Next, since y0 = x0 − (γ0 −
+β0 )ŵ0 , we have û0 = u0 − (γ0 − β0 )τ wu0 and v̂0 = v0 − (γ0 − β0 )v0 = (1 + β0 − γ0 )v0 .
+Third, let us choose d−1 := 12 (I − W)(u0 + τ wu0 ). Then, since K⊤ K = I−W
+2 , we have
+ṽ−1 = K⊤ v̂−1 = K⊤ v0 = −σK⊤ K(u0 + τ wu0 ) = −σd−1 . Hence, ṽ0 = K⊤ v̂0 =
+(1 + β0 − γ0 )K⊤ v0 = −σ(1 + β0 − γ0 )d−1 .
+Finally, we set ŵ−1 = ŵ0 , leading to ŵu−1 = ŵu0 = τ wu0 and ŵv−1 = ŵv0 = v0 , and thus
+d−2 = d−1 .
+Summarizing the above derivations, we can write the entire scheme into Algorithm 1.
+Algorithm 1 is a distributed version of (56), where the communication with neighbors only
+appears at the update of dk in the second line of (ND-DFFP). From conditions (ii) and (iv) of
+1/2
+Definition 2.1, we can show that the matrices K = K⊤ = I−W
+are well-defined. Moreover,
+2
+we also have Null(K) = Null(I − W ), thus Null(K) = span{1}. Note that the stepsizes τ and
+σ still depend on the mixing matrix W of the network through the condition στ ∥I − W ∥ < 2.
+Therefore, we call this algorithm a network-dependent fast fixed-point-based algorithm.
+Finally, for implementation purposes, we can explicitly write (ND-DFFP) into the following
+form, where the updates can be executed at each agent i ∈ [n]:
+
+
+ski
+:= ûki + γk ŵik ,
+
+
+
+P
+
+
+dki
+:= 21 (ski − nj=1 Wij skj ),
+
+
+
+
+
+ uk+1 := Jτ T (sk − τ ṽ k − τ Gi ûk + τ σγk dk−1 − 2τ σdk ),
+i
+i
+i
+i
+i
+i
+i
+
+ŵik+1 := ûki − uk+1
++ γk ŵik ,
+
+i
+
+
+
+
+
+ûk+1
+:= ûki + θk (ûki − ûk−1
+) − η̂k ŵik+1 + γ̂k ŵik − λ̂k ŵik−1 ,
+
+i
+i
+
+
+
+ ṽ k+1 := ṽ k + θ (ṽ k − ṽ k−1 ) + σ(η̂ dk − γ̂ dk−1 + λ̂ dk−2 ).
+k i
+k i
+k i
+k i
+i
+i
+i
+Here, ŵuk = [ŵ1k , · · · , ŵnk ]. Clearly, only the update of dki requires communication with agent
+i’s neighbors.
+29
+
+Algorithm 1 (Network-Dependent Fast Fixed-Point-Based Algorithm for solving (DCI))
+1: Initialization: Choose u0 ∈ dom(T), ξ 0 ∈ Tu0 arbitrarily, and a mixing matrix W.
+2: Choose appropriate stepsizes τ > 0 and σ > 0 such that στ ∥I − W∥ < 2.
+
+δ(t −r)
+
+0
+0 := Gu0 + ξ 0 , û−1 = u0 , û0 = u0 − (1 − β )τ w0 , where β :=
+3: Set wu
+0
+0
+u
+2(r−1)t .
+
+−1 = ŵ0 := τ w0 and d−2 = d−1 := 1 (I − W)(u0 + τ w0 ).
+4: Set ŵu
+u
+u
+u
+2
+
+0
+
+5: Set ṽ−1 = −σd−1 , ṽ0 := −σβ0 d−1 .
+6: For k = 0 to kmax do
+
+Update γk , θk , η̂k , γ̂k , and λ̂k according to (59).
+Update the iterates as
+
+
+sk
+:= ûk + γk ŵuk ,
+
+
+
+
+
+
+dk
+:= 12 (sk − Wsk ),
+
+
+
+
+
+ uk+1 := Jτ T sk − τ ṽk − τ Gûk + τ σγk dk−1 − 2τ σdk ,
+
+7:
+8:
+
+
+ŵuk+1 := ûk − uk+1 + γk ŵuk ,
+
+
+
+
+
+
+k+1 := ûk + θ ûk − ûk−1 − η̂ ŵk+1 + γ̂ ŵk − λ̂ ŵk−1 ,
+
+û
+
+k
+k u
+k u
+k u
+
+
+
+ ṽk+1 := ṽk + θ ṽk − ṽk−1  + σ(η̂ dk − γ̂ dk−1 + λ̂ dk−2 ).
+k
+k
+k
+k
+
+(ND-DFFP)
+
+9: End For
+
+4.3
+
+Convergence analysis
+
+We consider two cases: (i) Gi is L-Lipschitz continuous and Gi + Ti is maximally monotone,
+and (ii) Gi is L1 -co-coercive and Ti is maximally monotone for all i ∈ [n].
+4.3.1 The monotone and Lipschitz continuous case
+We will develop a distributed FFP method to solve (DCI) under the following assumption.
+Assumption 4.1. The distributed composite inclusion (DCI) satisfies the following conditions:
+(i) (Local maximal monotonicity) Φi := Gi + Ti is maximally monotone for all i ∈ [n].
+(ii) (Local Lipschitz continuity) Gi is L-Lipschitz continuous for all i ∈ [n].
+The following lemma transforms Assumption 4.1 from G and T to P−1 G and P−1 T,
+respectively, whose proof can be found in Appendix C.1.
+Lemma 4.2. Suppose that Assumption 4.1 holds for (DCI) and τ σ∥I − W ∥ < 2. Then
+2τ L
+(i) P−1 G in (55) is L̃-Lipschitz continuous w.r.t. ∥ · ∥P , where L̃ := 2−τ σ∥I−W
+∥.
+(ii) P−1 G + P−1 T in (55) is maximally monotone w.r.t. ⟨·, ·⟩P .
+Now, we can state the convergence of (ND-DFFP) in the following theorem.
+Theorem 4.1 (Monotone and Lipschitz continuous setting). For (DCI), suppose that
+
+30
+
+Assumption 4.1 holds. Let {(uk , ṽk )} be generated by (ND-DFFP) using t0 given in (12) and
+r > 2,
+δ ∈ (0, r − 2),
+ω := r2 − 3r + 3,
+0 < ν < r − 2 − δ,
+√
+2τ L 1 + ω + 12 τ σ(1 − λmin (W )) ≤ 1,
+tk := k + t0 ,
+γk := 1,
+η̂k :=
+
+[2(r−1)−δ](tk+1 −r)
+k −1)
++ ν(t
+tk tk+1 + 1,
+2(r−1)tk+1
+
+(59)
+
+−r
+k −r)
+γ̂k := [4(r−1)−δ](t
+.
++ 1, and λ̂k = θk := ttkk+1
+2(r−1)tk+1
+
+Then, the following statements hold.
+(i) (Local iterates) The local iterates {uk[i] } and {ûk[i] } converge to the same u⋆ ∈ zer(Φ) of
+the original (DCI) problem for all nodes i ∈ [n].
+(ii) (Consensus errors) The consensus errors ∥Πuk ∥ and ∥Πûk ∥ converge to zero at the
+rate of o 1/k .
+P
+(iii) (Aggregated residual) The aggregated residual ∥ ni=1 Gi uk[i] + ξik ∥ converges to zero
+
+at the rate of o 1/k , where ξik ∈ T uk[i] .
+(iv) (Restricted gap) If, in addition, Assumption 2.1
+the restricted gap value
+ holds, then
+P
+k
+k
+GapB (ū ) converges to zero at the rate of o 1/k , where ū := n1 ni=1 uk[i] . Otherwise,
+
+if, in addition, Assumption 2.2 holds, then GapB (pk ) converges to zero at an o 1/k
+convergence rate, where pk := projB (ūk ).
+(v) (FBS residual) For a given λ ∈ (0, L1), if, in addition, Assumption 2.1 holds, then
+∥Gλ ūk ∥2 converges to zero at an o 1/k convergence rate. Otherwise,
+ if, in addition,
+Assumption 2.2 holds, then ∥Gλ pk ∥2 converges to zero at an o 1/k convergence rate,
+where pk := projB (ūk ).
+Pn
+k
+(i.e.,
+(DCI)
+reduces
+to
+(DNE)),
+then
+∥
+(vi) (Special case) If Ti = 0 for all i ∈ [n]
+i=1 Gi ū ∥
+
+converges to zero at the rate of o 1/k .
+For the norm-valued quantities
+in (ii),
+
+ (iii), and (vi), the corresponding squared norms
+2
+2
+converge at the rates O 1/k and o 1/k , respectively. Item (v) already concerns the squared
+FBS residual.
+Proof. First, we can show that
+(W )
+∥K∥2 = ∥K2 ∥ = 12 ∥I − W ∥ = 12 λmax (I − W ) = 1−λmin
+> 0,
+2
+
+where we have used I ⪰ W from Definition 2.1 in the last inequality. Using this relation, the
+√
+√
+condition 2 1 + ωτ L + 12 τ σ(1 − λmin (W )) ≤ 1 is equivalent to 2 1 + ωτ L + τ σ∥K∥2 ≤ 1,
+leading to τ σ∥K∥2 = 12 στ ∥I − W ∥ < 1, and thus Lemma 4.2 holds. Moreover, we can easily
+show that the conditions in Corollary 3.1 hold for η = 1. Therefore, all the results from
+Corollary 3.1 (or Theorem 3.1) can be applied to Algorithm 1.
+(i) The convergence of the local iterate sequences. By Theorem 3.1(iii), both sequences
+{xk } and {yk } converge to x⋆ = [u⋆ , v⋆ ], where u⋆ is a solution of (52). By Lemma 4.1,
+u⋆ = [u⋆ , · · · , u⋆ ]⊤ and u⋆ is a solution to (DCI). Since xk → x⋆ and yk → x⋆ as k → ∞, we
+obtain uk → u⋆ and ûk → u⋆ , thus uk[i] → u⋆ and ûk[i] → u⋆ for all i ∈ [n].
+
+w
+
+(ii) The convergence of consensus errors. For k ∈ Gxk + Txk , from Theorem 3.1, we
+have ∥P−1 k ∥P = O 1/k and ∥P−1 k ∥P = o 1/k . By definition, we get
+
+w
+
+w
+∥P−1 wk ∥2P = ⟨wk , P−1 wk ⟩ ≥ λmin (P−1 )∥wk ∥2 = λ 1 (P) ∥wk ∥2 ,
+max
+
+31
+
+w
+
+w
+
+w
+
+w
+
+
+k 2
+−1 k ∥2 . Thus, we conclude that ∥ k ∥ = O 1/k and ∥ k ∥ =
+leading
+P
+ to ∥ ∥ ≤ λmax (P)∥P
+o 1/k . However, since ∥ k ∥2 = ∥Guk + ξ k + K⊤ vk ∥2 + ∥Kuk ∥2 for ξ k ∈ Tuk , we also get
+
+w
+
+∥Guk + ξ k + K⊤ vk ∥ = O 1/k
+
+
+
+and
+
+∥Kuk ∥ = O 1/k
+
+
+
+and
+
+
+∥Guk + ξ k + K⊤ vk ∥ = o 1/k ,
+
+∥Kuk ∥ = o 1/k .
+
+ŵ
+
+(60)
+
+ŵ
+
+
+
+By a similar argument as above, we can show that ∥ k ∥ = O 1/k and ∥ k∥ = o 1/k .
+However, since ∥ uk ∥ ≤ ∥ k ∥, we also have ∥ uk ∥ = O 1/k and ∥ uk ∥ = o 1/k . Then, we
+can derive from the fourth line of (ND-DFFP) that
+
+ŵ
+
+ŵ
+
+ŵ
+
+ŵ
+
+∥Kûk ∥ = ∥Kuk+1 + K(ŵuk+1 − ŵuk )∥ ≤ ∥Kuk+1 ∥ + ∥K∥ ∥ŵuk+1 ∥ + ∥ŵuk ∥
+
+
+
+Combining this bound with the above results, we obtain
+∥Kûk ∥ = O 1/k
+
+
+
+and
+
+
+∥Kûk ∥ = o 1/k .
+
+P
+Now, we can write uk = (uk − 1ūk ) + 1ūk , where ūk := n1 ni=1 uk[i] . Take an arbitrary
+s = (s⊤ , · · · , s⊤ )⊤ ∈ Null(K), then we have
+* n
++
+n
+X
+X
+⟨uk − 1ūk , s⟩ =
+⟨uk[i] − ūk , s⟩ =
+(uk[i] − ūk ), s = ⟨0, s⟩ = 0.
+i=1
+
+i=1
+
+Thus, uk − 1ūk ∈ Null(K)⊥ . However, one can easily prove that for any s ∈ Null(K)⊥ , we
++
++
+have ∥Ks∥ ≥ σmin
+(K)∥s∥, where σmin
+(K) > 0 is the smallest positive singular value of K.
+k
+k
+Setting s := u − 1ū , we obtain
+∥Πuk ∥2 = ∥uk − 1ūk ∥2 ≤
+
+1
+1
+∥K(uk − 1ūk )∥2 = +
+∥Kuk ∥2 ,
++
+2
+σmin (K)
+σmin (K)2
+
+where the last equality holds because K1ūk = 0 due to 1ūk ∈ Null(K). Thus, we conclude
+that the consensus error also converges to zero at the rates
+∥Πuk ∥ = O 1/k
+
+
+
+Moreover, since ∥Πuk ∥2 = ∥uk − 1ūk ∥2 =
+∥uk[i] − ūk ∥ = O 1/k
+
+
+
+and
+
+and
+
+
+∥Πuk ∥ = o 1/k .
+
+Pn
+
+k
+k 2
+i=1 ∥u[i] − ū ∥ , we also have
+
+∥uk[i] − ūk ∥ = o 1/k
+
+
+
+for all i ∈ [n].
+
+The consensus of ûk can also be obtained similarly:
+∥Πûk ∥ = O 1/k
+
+
+
+and
+
+
+∥Πûk ∥ = o 1/k .
+
+(iii) The convergence of aggregated residuals. Let us denote by wu := Guk + ξ k + K⊤ vk
+for ξ k ∈ Tuk . Then, since 1⊤ K⊤ = (K1)⊤ = 0, we have
+1⊤ wu = 1⊤ (Guk + ξ k ) + 1⊤ K⊤ vk =
+32
+
+Pn
+
+k
+k
+i=1 (Gi u[i] + ξi ),
+
+for ξik ∈ Ti uk[i] . Thus, by the Cauchy-Schwarz inequality, we can show that
+∥
+
+Pn
+
+k
+k
+k 2
+⊤
+2
+2
+2
+2
+k
+⊤ k 2
+i=1 (Gi u[i] + ξi )∥ = ∥1 wu ∥ ≤ ∥1∥ ∥wu ∥ = n∥wu ∥ = n∥Gu + ξ + K v ∥ .
+
+Combining this relation and the first line of (60), we obtain
+
+
+P
+P
+∥ ni=1 (Gi uk[i] + ξik )∥ = O 1/k
+and
+∥ ni=1 (Gi uk[i] + ξik )∥ = o 1/k .
+(iv) The convergence of the restricted gap values. We consider two cases as follows.
+Case (i). Under Assumption 2.1, let us denote by GapB (ūk ) := supu∈B G(u, ūk ), where
+P
+G(u, ūk ) := ni=1 ⟨Gi u + ξi , ūk − u⟩. By inserting uk[i] , we obtain
+G(u, ūk ) =
+
+Pn
+
+k
+i=1 ⟨Gi u + ξi , u[i] − u⟩ +
+
+Pn
+
+k
+k
+i=1 ⟨Gi u + ξi , ū − u[i] ⟩.
+
+Since Gi + Ti is monotone, for ξik ∈ Ti uki , we have ⟨Gi u + ξi , uki − u⟩ ≤ ⟨Gi uki + ξik , uki − u⟩.
+Substituting this relation into the last inequality, we get
+P
+P
+G(u, ūk ) ≤ ni=1 ⟨Gi uki + ξik , uki − u⟩ + ni=1 ⟨Gi u + ξi , ūk − uki ⟩
+P
+P
+P
+= ni=1 ⟨Gi uki + ξik , uki − ūk ⟩ + ni=1 ⟨Gi uki + ξik , ūk − u⟩ + ni=1 ⟨Gi u + ξi , ūk − uki ⟩
+Pn
+Pn
+k
+k
+k
+k
+k
+k
+k
+=
+i=1 (Gi ui + ξi ), ū − u +
+i=1 (Gi ui + ξi ) − (Gi u + ξi ), ui − ū
+
+P
+P
+≤ ∥ ni=1 (Gi uki + ξik )∥∥ūk − u∥ + ni=1 ∥Gi uki + ξik ∥ + ∥Gi u + ξi ∥ ∥uki − ūk ∥.
+Taking supremum on both sides of this inequality over B, we obtain
+P
+GapB (ūk ) ≤ ∥ ni=1 (Gi uki + ξik )∥ supu∈B ∥ūk − u∥
+ k
+Pn
+k
+k
+k
++
+i=1 supu∈B ∥Gi ui + ξi ∥ + ∥Gi u + ξi ∥ ∥ui − ū ∥.
+P
+Since {uki } converges to u⋆ for all i ∈ [n], ūk = n1 ni=1 uki converges to u⋆ , and thus there exists
+M1 > 0 such that supu∈B ∥ūk −u∥ ≤ M1 . Next, we have Guk +ξ k = (Guk +ξ k +K⊤ vk )−K⊤ vk ,
+where the first term Guk + ξ k + K⊤ vk converges to zero as proved in part (b) and the second
+term K⊤ vk converges to K⊤ v⋆ , leading to the boundedness of Guk + ξ k . Thus, there exists
+M2 > 0 such that ∥Gi uki + ξik ∥ ≤ M2 for all i ∈ [n]. Finally, since B ⊂ int(dom(Ti )), by
+Lemma A.4, there exists M3 > 0 such that ∥Gi u + ξi ∥ ≤ M3 for all i = 1, · · · , n. Substituting
+these bounds into the last inequality, we get
+P
+P
+GapB (ūk ) ≤ M1 ∥ ni=1 (Gi uki + ξik )∥ + ni=1 (M2 + M3 )∥uki − ūk ∥.
+Combining this relation and the results in part (ii) and (iii), we conclude that
+
+
+GapB (ūk ) = O 1/k
+and
+GapB (ūk ) = o 1/k .
+T
+Case (ii). Under Assumption 2.2, we have dom(Ti ) = Ci , and thus B = ni=1 Ci is nonempty,
+Tn
+compact, and convex, and i=1 ri (Ci ) ̸= ∅. By [2, Corollary 3], the collection {C1 , · · · , Cn } is
+boundedly linear regular, i.e., for every bounded set Q ⊆ Rp , there exists κQ > 0 such that
+dist (u, B) ≤ κQ max dist (u, Ci ) ,
+i=1,··· ,n
+
+33
+
+u ∈ Q.
+
+Since ūk → u⋆ , {ūk }k≥0 is bounded. Taking Q := {ūk }k≥0 . Then, there exists κ > 0 such that
+
+
+dist ūk , B ≤ κ max dist ūk , Ci ,
+∀k ≥ 0.
+i=1,··· ,n
+
+
+Next, let pk := projB (ūk ), then we have ∥pk − ūk ∥ = dist ūk , B . Since uk[i] ∈ dom(Ti ) = Ci ,
+we obtain from the last inequality that
+
+∥pk − ūk ∥ ≤ κ max dist ūk , Ci ≤ κ max ∥ūk − uk[i] ∥ = κ∥Πuk ∥∞ ≤ κ∥Πuk ∥.
+i=1,··· ,n
+
+i=1,··· ,n
+
+Using this relation, triangle inequality, and Cauchy-Schwarz inequality, we can derive that
+
+Pn
+Pn
+k
+k
+k
+k
+k
+k
+i=1 ∥p − u[i] ∥ ≤
+i=1 ∥p − ū ∥ + ∥ū − u[i] ∥
+P
+= n∥pk − ūk ∥ + ni=1 ∥ūk − uk[i] ∥
+
+√ Pn
+k
+k 2 1/2
+≤ n∥pk − ūk ∥ + n
+i=1 ∥ū − u[i] ∥
+√
+≤ (nκ + n)∥Πuk ∥.
+Now, fix arbitrary u ∈ B and arbitrary ξi := si + ni ∈ Ti u, where si ∈ Si u and ni ∈ NCi u.
+Then, since pk ∈ B, we have ⟨ni , pk − u⟩ ≤ 0, leading to
+⟨Gi u + ξi , pk − u⟩ = ⟨Gi u + si , pk − u⟩ + ⟨ni , pk − u⟩
+≤ ⟨Gi u + si , pk − uk[i] ⟩ + ⟨Gi u + si , uk[i] − u⟩.
+
+(61)
+
+Since 0 ∈ NCi (u) for all u ∈ Ci , i = 1, · · · , n, we have gra(Gi + Si ) ⊆ gra(Φi ). Thus, the
+monotonicity of Φi immediately implies that Gi + Si is monotone. Moreover, since u ∈ B ⊆ Ci
+and nki ∈ NCi uk[i] , we have ⟨nki , uk[i] − u⟩ ≥ 0. Using this relation and the monotonicity of
+Gi + Si , we have
+⟨Gi uk[i] + ξik , uk[i] − u⟩ = ⟨Gi uk[i] + ski , uk[i] − u⟩ + ⟨nki , uk[i] − u⟩
+(62)
+
+≥ ⟨Gi uk[i] + ski , uk[i] − u⟩
+≥ ⟨Gi u + si , uk[i] − u⟩.
+From (60), since ∥Guk + ξ k + K⊤ vk ∥ → 0 and vk → v⋆ , we obtain
+
+∥Guk + ξ k ∥ = ∥Guk + ξ k + K⊤ vk − K⊤ vk ∥ ≤ ∥Guk + ξ k + K⊤ vk ∥ + ∥K∥∥vk ∥ < M1 < +∞.
+Since Gi uk[i] + ξik is the i-th block of Guk + ξ k , we also have
+∥Gi uk[i] + ξik ∥ ≤ ∥Guk + ξ k ∥ < M1 < +∞
+
+∀i = 1, · · · , n.
+
+Since B is compact, we have DB := supu,u′ ∈B ∥u − u′ ∥ < +∞. Then, since pk , u ∈ B, we have
+∥pk − u∥ ≤ DB .
+Using the continuity of Gi (due to its Lipschitz continuity), the boundedness of u ∈ B, and
+(4), there exists M2 > 0 such that ∥Gi u + si ∥ < M2 < +∞. Substituting (62) into (61) and
+then using the Cauchy-Schwarz inequality and the last relation, we can show that
+⟨Gi u + ξi , pk − u⟩ ≤ ∥Gi u + si ∥∥pk − uk[i] ∥ + ⟨Gi uk[i] + ξik , uk[i] − u⟩
+≤ M2 ∥pk − uk[i] ∥ + ⟨Gi uk[i] + ξik , uk[i] − u⟩.
+34
+
+Summing the last inequality from i = 1 to n, we get
+Pn
+Pn
+Pn
+k
+k
+k k
+k
+k
+i=1 ⟨Gi u + ξi , p − u⟩ ≤
+i=1 ⟨Gi u[i] + ξi , u[i] − u⟩ + M2
+i=1 ∥p − u[i] ∥
+P
+P
+= ni=1 ⟨Gi uk[i] + ξik , uk[i] − pk ⟩ + ⟨ ni=1 (Gi uk[i] + ξik ), pk − u⟩
+P
++ M2 ni=1 ∥pk − uk[i] ∥
+P
+P
+≤ ni=1 ∥Gi uk[i] + ξik ∥∥uk[i] − pk ∥ + ∥ ni=1 (Gi uk[i] + ξik )∥∥pk − u∥
+P
++ M2 ni=1 ∥pk − uk[i] ∥
+P
+P
+≤ (M1 + M2 ) ni=1 ∥uk[i] − pk ∥ + DB ∥ ni=1 (Gi uk[i] + ξik )∥
+P
+√
+≤ (M1 + M2 )(nκ + n)∥Πuk ∥ + DB ∥ ni=1 (Gi uk[i] + ξik )∥.
+Taking the supremum on both sides of the last inequality, we obtain
+GapB (pk ) ≤ (M1 + M2 )(nκ +
+
+√
+
+n)∥Πuk ∥ + DB ∥
+
+Pn
+
+k
+k
+i=1 (Gi u[i] + ξi )∥.
+
+Combining this relation and the results in part (ii) and (iii), we conclude that
+GapB (pk ) = O 1/k
+
+
+
+and
+
+
+GapB (pk ) = o 1/k .
+
+(v) The convergence of the FBS residual. Let Ḡu := n1
+
+Pn
+
+1 Pn
+i=1 Gi u and T̄ u := n
+i=1 Ti u.
+
+Consider the FBS residual Gλ u := λ1 (u − JλT̄ (u − λḠu)). Under Assumption 2.1, it is obvious
+that Ḡ is also L-Lipschitz continuous and Φ̄ := Ḡ + T̄ is maximally monotone. We consider
+two cases corresponding to Assumption 2.1 and Assumption 2.2.
+Case (i). Under Assumption 2.1, let q k := JλT̄ (ūk − λḠūk ). Since {ūk } converges to u⋆ and
+JλT̄ is continuous, we have limk→∞ q k = JλT̄ (u⋆ − λḠu⋆ ). However, since u⋆ is a solution of
+(DCI), we also have 0 ∈ Ḡu⋆ + T̄ u⋆ , meaning that u⋆ is also a solution of 0 ∈ Ḡu⋆ + T̄ u⋆ .
+This implies u⋆ = JλT̄ (u⋆ − λḠu⋆ ), and therefore, {q k } converges to u⋆ . In particular, both
+{q k } and {ūk − q k } are bounded, and thus there exists M1 > 0 such that ∥ūk − q k ∥ ≤ M1 and
+∥q k − u⋆ ∥ ≤ M1 for all k ≥ 0.
+P
+Next, by the definition of q k , we have λ1 (ūk − q k ) − Ḡūk ∈ T̄ q k = n1 ni=1 Ti q k . Thus,
+P
+there exist ζik ∈ Ti q k for all i = 1, · · · , n, such that n1 ni=1 ζik = λ1 (ūk − q k ) − Ḡūk . Let
+P
+w̆ik := Gi q k + ζik ∈ Φi q k . Then, we have ni=1 w̆ik = nλ (ūk − q k ) + n(Ḡq k − Ḡūk ). Since
+P
+{ūk − q k } is bounded and Ḡ is Lipschitz continuous, we also have { ni=1 w̆ik } is bounded, i.e.,
+P
+there exists M2 > 0 such that ∥ ni=1 w̆ik ∥ ≤ M2 for all k ≥ 0.
+We next show that each {w̆ik } is bounded for all i = 1, · · · , n. Recall the interior solution
+T
+u† from Assumption 2.1, there exists δ > 0 such that Bδ (u† ) ⊂ ni=1 int(dom(Φi )), where
+Bδ (u† ) = {u ∈ Rp : ∥u − u† ∥ ≤ δ}. By Lemma A.4, there exists M3 > 0 such that
+∥ŵi ∥ ≤ M3 ,
+
+ŵi ∈ Φi y,
+
+y ∈ Bδ (u† ),
+
+i = 1, · · · , n.
+
+w̆k
+
+For w̆ik ̸= 0, let eki := ∥w̆ik ∥ , define yik := u† + δeki ∈ Bδ (u† ), and choose ŵik ∈ Φi y k . By the
+i
+
+monotonicity of Φi , we have 0 ≤ ⟨w̆ik − ŵik , q k − yik ⟩ = ⟨w̆ik − ŵik , q k − u† − δeki ⟩. Expanding
+
+35
+
+this expression with a notice that ⟨w̆ik , eki ⟩ = ∥w̆ik ∥ and then rearranging the result, we obtain
+δ∥w̆ik ∥ ≤ ⟨w̆ik , q k − u† ⟩ − ⟨ŵik , q k − u† ⟩ + δ⟨ŵik , eki ⟩
+≤ ⟨w̆ik , q k − u† ⟩ + ∥ŵik ∥∥q k − u† ∥ + δ∥ŵik ∥∥eki ∥
+≤ ⟨w̆ik , q k − u† ⟩ + M3 ∥q k − u† ∥ + δM3 .
+Summing the last inequality from i = 1 to n, we get
+P
+P
+δ ni=1 ∥w̆ik ∥ ≤ ⟨ ni=1 w̆ik , q k − u† ⟩ + nM3 ∥q k − u† ∥ + nδM3
+P
+≤ ∥ ni=1 w̆ik ∥(∥q k − u⋆ ∥ + ∥u⋆ − u† ∥) + nM3 (∥q k − u⋆ ∥ + ∥u⋆ − u† ∥) + nδM3
+≤ (M2 + nM3 )(M1 + ∥u⋆ − u† ∥) + nδM3 .
+Combining the boundedness of {Gi uk[i] + ξik } established in part (iv) with the preceding bound
+P
+P
+P
+on ni=1 ∥w̆ik ∥ = ni=1 ∥Gi q k + ζik ∥, there exists M4 > 0 such that ni=1 ∥Gi uk[i] + ξik ∥ +
+
+∥Gi q k + ζik ∥ ≤ M4 for all k ≥ 0.
+Now, for ξik ∈ Ti uk[i] , by the monotonicity of Gi + Ti , we have
+0≤
+
+Pn
+
+=
+
+Pn
+
+k
+k
+k
+k
+k
+k
+i=1 ⟨(Gi u[i] + ξi ) − (Gi q + ζi ), u[i] − q ⟩
+k
+k
+k
+k
+k
+k
+k
+k
+i=1 ⟨(Gi ui + ξi ) − (Gi q + ζi ), (ui − ū ) + (ū − q )⟩.
+
+P
+Partially expanding this inner product and then using ni=1 ζik = nλ (ūk − q k ) − nḠūk , we get
+DP
+E
+n
+n
+k − q k ∥2 ≤
+k + ξ k ), ūk − q k + n⟨Ḡūk − Ḡq k , ūk − q k ⟩
+∥ū
+(G
+u
+i
+i
+i=1
+λ
+[i]
+E
+Pn D
+k
+k
+k
+k
+k
+k .
++
+i=1 (Gi u[i] + ξi ) − (Gi q + ζi ), ui − ū
+Pn
+k
+From the L-Lipschitz continuity of Gi , we have n⟨Ḡūk − Ḡq k , ūk − q k ⟩ =
+i=1 ⟨Gi ū −
+k
+k
+k
+k
+k
+2
+Gi q , ū − q ⟩ ≤ nL∥ū − q ∥ . Substituting this bound into the last inequality, we obtain
+P
+P
+n( λ1 − L)∥ūk − q k ∥2 ≤ ⟨ ni=1 (Gi uk[i] + ξik ), ūk − q k ⟩ + ni=1 ⟨(Gi uk[i] + ξik ) − (Gi q k + ζik ), uki − ūk ⟩
+
+P
+P
+≤ ∥ ni=1 (Gi uk[i] + ξik )∥∥ūk − q k ∥ + ni=1 ∥Gi uk[i] + ξik ∥ + ∥Gi q k + ζik ∥ ∥uki − ūk ∥
+P
+P
+≤ M1 ∥ ni=1 (Gi uk[i] + ξik )∥ + M4 ni=1 ∥uki − ūk ∥.
+Combining this inequality with the results of part (ii) and (iii), we conclude that
+∥ūk − q k ∥2 = O 1/k
+
+
+
+and
+
+
+∥ūk − q k ∥2 = o 1/k .
+
+Finally, since ∥Gλ ūk ∥2 = λ12 ∥ūk − JλT̄ (ūk − λḠūk )∥2 = λ12 ∥ūk − q k ∥2 , we also get
+∥Gλ ūk ∥2 = O 1/k
+
+
+
+and
+
+
+∥Gλ ūk ∥2 = o 1/k .
+
+Case (ii). Under Assumption 2.2, let q k := JλT̄ (pk − λḠpk ), where pk := projB (ūk ) as defined
+P
+in part (iv). Then, there exist ζik ∈ Ti q k such that n1 ni=1 ζik = λ1 (pk − q k ) − Ḡpk . Using the
+36
+
+definition of the restricted gap function, the last expression, Cauchy-Schwarz inequality, and
+the L-Lipschitz continuity of Ḡ, we have
+P
+GapB (pk ) ≥ ni=1 ⟨Gi q k + ζik , pk − q k ⟩
+= n⟨Ḡq k + λ1 (pk − q k ) − Ḡpk , pk − q k ⟩
+= nλ ∥pk − q k ∥2 − n⟨Ḡpk − Ḡq k , pk − q k ⟩
+≥ nλ ∥pk − q k ∥2 − n∥Ḡpk − Ḡq k ∥∥pk − q k ∥
+
+≥ n λ1 − L ∥pk − q k ∥2 .
+Combining this with the results in part (iv), we conclude that
+∥pk − q k ∥2 = O 1/k
+
+
+
+and
+
+
+∥pk − q k ∥2 = o 1/k .
+
+Finally, since ∥Gλ pk ∥2 = λ12 ∥pk − JλT̄ (pk − λḠpk )∥2 = λ12 ∥pk − q k ∥2 , we also get
+∥Gλ pk ∥2 = O 1/k
+
+
+
+and
+
+
+∥Gλ pk ∥2 = o 1/k .
+
+(vi) The convergence of operator residual ∥
+
+Pn
+
+k
+i=1 Gi ū ∥ when Ti = 0 for all i ∈ [n].
+
+Using the triangle inequality and the L-Lipschitz continuity of Gi , we have
+∥
+
+Pn
+
+k
+i=1 Gi ū ∥ =
+
+≤
+
+Pn
+
+k
+i=1 Gi ū −
+
+Pn
+
+k
+i=1 Gi u[i] +
+
+Pn
+
+≤L
+
+Pn
+
+k
+i=1 Gi u[i]
+
+k
+k
+i=1 ∥Gi ū − Gi u[i] ∥ +
+
+Pn
+
+Pn
+
+k
+i=1 Gi u[i]
+
+k
+k
+i=1 ∥ū − u[i] ∥ +
+
+k
+i=1 Gi u[i]
+
+Pn
+
+.
+
+From the results of parts (b) and (c), the last inequality implies that
+∥
+
+Pn
+
+k
+i=1 Gi ū ∥ = O 1/k
+
+
+
+and
+
+∥
+
+Pn
+
+k
+i=1 Gi ū ∥ = o 1/k ,
+
+
+
+which completes the proof.
+4.3.2 The co-coercive case
+Now, we design a distributed FFP method to solve (DCI) under the following assumption.
+Assumption 4.2. The distributed composite inclusion (DCI) satisfies the following conditions:
+(i) (Local co-coercivity) Gi is L1 -co-coercive, for all i ∈ [n].
+(ii) (Local maximal monotonicity) Ti is maximally monotone for all i ∈ [n].
+First, we establish the following lemma to transform (DCI) to (55). The proof of this
+lemma is given in Appendix C.2.
+Lemma 4.3. Let G and T in (DCI) satisfy Assumption 4.2 and τ σ∥I − W ∥ < 2. Then
+2τ L
+(i) The operator P−1 G in (55) is L̃1 -co-coercive w.r.t. ∥ · ∥P , where L̃ := 2−τ σ∥I−W
+∥.
+−1
+(ii) The operator P T in (55) is maximally monotone w.r.t. ⟨·, ·⟩P .
+37
+
+Next, utilizing the parameters from Corollary 3.2, the scheme (ND-DFFP) reduces to
+ k
+d
+:= 12 (ûk − W ûk ),
+
+
+
+
+
+
+
+uk+1 := Jτ T ûk − τ ṽk − τ Gûk − 2τ σdk ,
+
+
+(ND-DFFP2)
+ŵk+1 := ûk − uk+1 ,
+
+
+
+
+
+ûk+1 := ûk + θk ûk − ûk−1 − η̂k ŵk+1 + γ̂k ŵk ,
+
+
+
+
+ k+1
+ṽ
+:= ṽk + θk ṽk − ṽk−1 + σ(η̂k dk − γ̂k dk−1 ),
+where the iterates are initialized as û−1 = û0 = u0 , ṽ−1 = ṽ0 = 0, ŵ0 = 0, and d−1 = 0, and
+the parameters are updated according to (63). Then, the convergence of (ND-DFFP2) can be
+stated in the following theorem.
+Theorem 4.2 (Co-coercive setting). For (DCI), suppose that Assumption 4.2 holds. Let
+{(uk , ṽk )} be generated by (ND-DFFP2) using t0 given in (31) and
+r > 1,
+tk := k + t0 ,
+
+ν ∈ (0, r − 1),
+−r
+,
+θk := ttkk+1
+
+τ L + τ σ(1 − λmin (W )) < 2,
+−r
+
+ν(tk −1)
+η̂k = k+1
+tk+1 + tk tk+1 ,
+t
+
+and
+
+γ̂k = θk .
+
+(63)
+
+Then, the following statements hold.
+(i) (Local iterates) The local iterates {uk[i] } and {ûk[i] } converge to the same u⋆ ∈ zer(Φ) of
+the original (DCI) problem for all nodes i ∈ [n].
+(ii) (Consensus errors) The consensus errors ∥Πuk ∥ and ∥Πûk ∥ converge to zero at the
+rate of o 1/k .
+P
+(iii) (Aggregated residual) The aggregated residual ∥ ni=1 Gi uk[i] + ξik ∥ converges to zero
+
+at the rate of o 1/k , where ξik ∈ T uk[i] .
+(iv) (Restricted gap) If, in addition, Assumption 2.1
+ holds, then thePrestricted gap value
+GapB (ūk ) converges to zero at the rate of o 1/k , where ūk := n1 ni=1 uk[i] . Otherwise,
+if, in addition, Assumption 2.2 holds, then GapB (pk ) converges to zero at the rate of
+o 1/k , where pk := projB (ūk ).
+(v) (FBS residual) For a given λ ∈ (0, L1 ), if, in addition,
+Assumption 2.1 holds, then
+
+k
+2
+∥Gλ ū ∥ converges to zero at the rate of o 1/k . Otherwise, if, in addition,
+As
+k
+2
+sumption 2.2 holds, then ∥Gλ p ∥ converges to zero at the rate of o 1/k , where
+pk := projB (ūk ).
+Pn
+k
+(vi) (Special case) If Ti = 0 for all i ∈ [n]
+ (i.e., (DCI) reduces to (DNE)), then ∥ i=1 Gi ū ∥
+converges to zero at the rate of o 1/k .
+Proof. The proof of this theorem is similar to Theorem 4.1, but using Corollary 3.2 (or
+Theorem 3.2). Thus, we omit the details here.
+
+5
+
+Distributed FFP Algorithm with NI Heterogeneous Stepsizes
+
+Finally, we develop a new distributed fast fixed-point-based (FFP) algorithm where each agent
+uses its own stepsize depending solely on the local information and independent of the network.
+We name this algorithm a distributed FFP algorithm with network-independent stepsizes.
+38
+
+5.1
+
+Reformulation of (DCI)
+
+Our first step is to reformulate the decentralized composite inclusion (DCI) into a centralized
+three-operator inclusion. The following lemma from [52] provides such a reformulation.
+Lemma 5.1 ([52]). Let γ1 , · · · , γn > 0, Γ := diag (γ1 , · · · , γn ), and u = (u[1] , · · · , u[n] ) ∈
+Rn×p , where u[i] ∈ Rp is the local variable of agent i ∈ [n]. Define T : Rn×p ⇒ Rn×p and
+1/2
+G : Rn×p → Rn×p as in (2). Let K := I−W
+⪰ 0 and M := (κI − KΓ2 K)1/2 ≻ 0, where
+2
+κ > ∥ΓK2 Γ∥. Let A, C : Rn×p × Rn×p ⇒ Rn×p × Rn×p and B : Rn×p × Rn×p → Rn×p × Rn×p :
+
+A(a, ă) := ΓT (Γa), N{0} (ă) ,
+(64)
+
+B(a, ă) := (ΓG(Γa), 0) ,
+
+
+C(a, ă) := ΓKN{0} (KΓa + Mă), MN{0} (KΓa + Mă) .
+Then, the following statements hold.
+(i) The point (a, ă) ∈ Rn×p × Rn×p satisfies
+(65)
+
+if and only if a = Γ−1 (u, · · · , u) for some u ∈ Rp and u solves 0 ∈ i=1 Gi u + Ti u .
+(ii) Suppose Ti for all i ∈ [n] are maximally monotone, and Gi are monotone and Li -Lipschitz
+continuous for all i ∈ [n]. Then, A and C are maximally monotone, and B is monotone
+and LB -Lipschitz continuous with LB = maxi∈[n] {γi2 Li }.
+0 ∈ (A + B + C)(a, ă) ⊂ Rn×p × Rn×p
+
+Pn
+
+This lemma serves as a key template, which allows us to apply any suitable method to
+three-operator inclusions to developing new distributed fixed-point-based methods for solving
+the distributed composite monotone inclusion (DCI).
+
+5.2
+
+Derivation of the algorithm
+
+In what follows, we apply (FFP3) to the three-operator inclusion (65) to derive a new
+distributed algorithm for the distributed composite monotone inclusion (DCI).
+First, let us initialize the variable ă0 = 0. Next, we perform the following steps.
+ˆ
+• Step 1: Let u = (a, ă), û = (â, ˆ
+ă), v = (b, b̆), v̂ = (b̂, b̆), zu = (za , ză ), and zv = (zb , z )
+b̆
+
+in Rn×p × Rn×p . We update
+âk = tkt−r
+ak + trk zak ,
+k
+
+and
+
+ˆk = tk −r ăk + r z k ,
+ă
+tk
+tk ă
+
+b̂k = tkt−r
+bk + trk zbk ,
+k
+
+and
+
+ˆ
+b̆k = tkt−r
+b̆k + trk zb̆k .
+k
+
+• Step 2: Let us denote by yu = (ya , yă ), w̃u = (w̃a , w̃ă ), and w̃v = (w̃b , w̃b̆ ) in Rn×p ×
+Rn×p . We update
+k
+k
+k −βk
+yak = âk − γ1−τ
+σ (τ w̃a + τ σ w̃b )
+
+and
+
+ˆk − γk −βk (τ w̃k + τ σ w̃k ).
+yăk = ă
+ă
+1−τ σ
+b̆
+
+• Step 3: By the definition of A(a, ă) = (ΓT (Γa), N{0} (ă)), we have Jτ A = (Jτ ΓT Γ , 0).
+Thus, using B(a, ă) = (ΓG(Γa), 0), we update
+ak+1 = Jτ ΓT Γ (âk − τ b̂k − τ ΓG(Γyak ) + τ βk w̃ak )
+
+and
+
+ăk+1 = 0.
+
+By induction, we can prove that ăk = 0, ˆ
+ăk = 0 (and zăk = 0 in the later step). This
+proof is nontrivial and can be found in Appendix D.2.
+39
+
+˜
+• Step 4: Let ṽ = (b̃, b̆) and v = (b, b̆) in Rn×p × Rn×p . First, we update
+˜
+ˆ
+ˆk ) + σβk w̃k .
+b̃k+1 = b̂k + σ(2ak+1 − âk ) + σβk w̃bk and b̆k+1 = b̆k + σ(2ăk+1 − ă
+b̆
+k+1
+Next, to obtain the update
+ of v , we need an explicit formula for Jσ−1 C . Let E =
+
+
+b
+, we can write C(v) = E⊤ N{0} (Ev). By definition, r =
+KΓ M , then for v =
+b̆
+Jσ−1 C (t) if and only if t ∈ r + σ −1 C(r), or equivalently, t ∈ r + E⊤ N{0} (Er). Thus, we
+must have Er = 0, and there exists s ∈ N{0} (Er) such that t = r + E⊤ s. Multiplying
+this by E and using Er = 0 and EE⊤ = KΓ2 K + M2 = κI, we obtain Et = κs, or
+s = κ−1 Et. Therefore, we can show that
+
+Jσ−1 C (t) = r = t − E⊤ s = t − κ−1 E⊤ Et = (I − κ−1 E⊤ E)t.
+Using this expression, we obtain
+
+
+−1
+v k+1 = ṽ k+1 − σ σ1 ṽ k+1 − κσ E⊤ Eṽ k+1 = κ−1 E⊤ Eṽ k+1 ,
+
+(66)
+
+where we have the following expression from the fifth line of (FFP3):
+Eṽ k+1 = Ev̂ k + σE(2uk+1 − ûk ) + σβk Ew̃vk .
+Let us break this expression down. First, since uk+1 =
+
+(67)
+
+ k+1 
+ k
+a
+â
+k
+and û =
+, we have
+0
+0
+
+E(2uk+1 − ûk ) = KΓ(2ak+1 − âk ).
+
+(68)
+
+Next, from the fifth line of (FFP3), we get
+1 k−1
+1 k
+k
+− v k ) + 2uk − ûk−1 + βk−1 w̃vk−1 ,
+σ (ṽ − v ) = σ (v̂
+
+From the eighth line of (FFP3), we have w̃vk = −(ûk−1 − uk ) + σ1 (v̂ k−1 − v k ) + βk−1 w̃vk−1 .
+Taking the difference of the last two relations and rearranging the result, we obtain
+1 k
+k
+k
+k
+σ (ṽ − v ) = w̃v + u .
+
+Since v k = JσC −1 (ṽ k ), we have σ1 (ṽ k − v k ) ∈ C −1 (v k ), which implies that
+
+v k ∈ C σ1 (ṽ k − v k ) = E⊤ N{0} (E(w̃vk + uk )).
+Thus, we must have E(w̃vk + uk ) = 0, which implies that
+ 
+
+ ak
+k
+k
+Ew̃v = −Eu = − KΓ M
+= −KΓak .
+0
+
+(69)
+
+Substituting (68) and (69) into (67), we get
+Eṽ k+1 = Ev̂ k + σKΓ(2ak+1 − âk − βk ak ).
+40
+
+(70)
+
+Substituting this into (66), we get
+(71)
+
+v k+1 = κ−1 E⊤ Ev̂ k + κ−1 σE⊤ KΓ(2ak+1 − âk − βk ak ).
+Now, substituting κ−1 E⊤ Ev̂ k = v̂ k from Lemma D.1 into (71), we get
+v k+1 = v̂ k + κ−1 σE⊤ KΓ(2ak+1 − âk − βk ak ).
+This expression can be explicitly rewritten as
+bk+1 = b̂k + κ−1 σΓK2 Γ(2ak+1 − âk − βk ak ),
+b̆k+1 = b̂k + κ−1 σMKΓ(2ak+1 − âk − βk ak )
+e
+
+• Step 5: We update
+
+
+w̃ak+1 = τ1 (âk − ak+1 ) − (b̂k − bk+1 ) + βk w̃ak ,
+
+
+
+
+
+ˆk
+ˆk − ăk+1 ) − (b̆
+ w̃k+1 = 1 (ă
+− b̆k+1 ) + βk w̃ăk ,
+ă
+τ
+
+
+w̃bk+1 = −(âk − ak+1 ) + σ1 (b̂k − bk+1 ) + βk w̃bk ,
+
+
+
+
+
+ w̃k+1 = −(ă
+ˆk − ăk+1 ) + 1 (b̂k − b̆k+1 ) + βk w̃k .
+σ
+b̆
+b̆
+e
+• Step 6: We update
+νk
+νk
+k+1
+k+1 + τ σ w̃ k+1 ) and z k+1 = z k −
+zak+1 = zak − r(1−τ
++ τ σ w̃k+1 ),
+ă
+b
+ă
+σ) (τ w̃a
+r(1−τ σ) (τ w̃ă
+b̆
+
+νk
+νk
+k+1
+k+1 + σ w̃ k+1 ) and z k+1 = z k −
+zbk+1 = zbk − r(1−τ
++ σ w̃k+1 ).
+b
+σ) (τ σ w̃a
+r(1−τ σ) (τ σ w̃ă
+b̆
+b̆
+
+b̆
+
+Putting everything together, we obtain the detailed scheme (91) in Appendix D.2. Next, we also
+use appropriate linear variable transformations and the facts that Γ2 = Λ = diag (α1 , · · · , αn )
+1/2
+, to obtain a simplified scheme (NI-DFFP) in Appendix D.2.
+and K = I−W
+2
+In particular, if γk = βk = 0, then the scheme (NI-DFFP) reduces to
+ k
+x̂
+:= tkt−r
+xk + trk skx ,
+
+
+k
+
+
+
+
+v̂k := tkt−r
+vk + trk skv ,
+
+
+k
+
+
+
+
+xk+1 := Jτ ΛT (x̂k − τ v̂k − τ ΛGx̂k ),
+
+
+
+
+
+ vk+1 := v̂k + σ Λ(I − W)(2xk+1 − x̂k ),
+2κ
+(NI-DFFP2)
+1
+k+1
+k
+k+1 ) − (v̂k − vk+1 ),
+
+r
+:=
+(x̂
+−
+x
+
+x
+τ
+
+
+
+
+k+1 := −(x̂k − xk+1 ) + 1 (v̂k − vk+1 ),
+
+r
+
+v
+σ
+
+
+
+νk
+k+1
+k
+k+1
+
+
+sx
+:= sx − r(1−τ σ) (τ rx + τ σrk+1
+v ),
+
+
+
+
+ sk+1 := sk − νk (τ σrk+1 + σrk+1 ),
+v
+v
+x
+v
+r(1−τ σ)
+where the iterates are initialized as s0x = x0 and v0 = s0v = 0. This scheme is simpler and
+possesses fewer parameters than (NI-DFFP). However, as we will see in Subsection 5.3, it
+requires stronger assumptions to converge.
+41
+
+Algorithm 2 (Network-Independent Fast Fixed-Point-Based Algorithm for (DCI))
+0 := Gx0 + ξ 0 .
+1: Initialization: Choose x0 ∈ dom(T) and ξ 0 ∈ Tx0 arbitrarily. Set wx
+
+2: Choose parameters r > 0, τ > 0, and σ > 0 with τ σ < 1.
+
+3: Choose stepsizes α1 , · · · , αn ∈ R++ and set Λ = diag (α1 , · · · , αn ).
+4: Choose a mixing matrix W and parameter 2κ > ∥Λ1/2 (I − W)Λ1/2 ∥.
+σ
+5: Set s0x = x0 , v0 = s0v = 2κ
+Λ(I − W)(x0 − τ Λwx0 ), r0x = Λwx0 + v0 , and r0v = −τ Λwx0 − σ1 v0 .
+
+6: For k = 0 to kmax do
+7:
+8:
+
+Update tk , γk , βk , and νk according to (72).
+Update the iterates as
+ k
+xk + trk skx ,
+x̂
+:= tkt−r
+
+
+k
+
+
+
+
+vk + trk skv ,
+v̂k := tkt−r
+
+
+k
+
+
+
+k
+k
+
+k −βk
+
+tk
+:= x̂k − γ1−τ
+
+σ (τ rx + τ σrv ),
+
+
+
+
+xk+1 := Jτ ΛT (x̂k − τ v̂k − τ ΛGtk + τ βk rkx ),
+
+
+
+σ
+vk+1 := v̂k + 2κ
+Λ(I − W )(2xk+1 − x̂k − βk xk ),
+
+
+
+
+rk+1
+:= τ1 (x̂k − xk+1 ) − (v̂k − vk+1 ) + βk rkx ,
+
+x
+
+
+
+
+
+:= −(x̂k − xk+1 ) + σ1 (v̂k − vk+1 ) + βk rkv ,
+rk+1
+
+v
+
+
+
+νk
+k+1 + τ σrk+1 ),
+
+
+sk+1
+:= skx − r(1−τ
+x
+v
+
+σ) (τ rx
+
+
+
+ν
+ sk+1 := sk −
+k+1 + σrk+1 ).
+k
+v
+v
+v
+r(1−τ σ) (τ σrx
+
+(NI-DFFP)
+
+9: End For
+
+5.3
+
+Convergence analysis
+
+The convergence of (NI-DFFP) and (NI-DFFP2) can be stated as follows.
+Theorem 5.1 (Monotone and Lipschitz continuous case). For (DCI), suppose that Gi
+is monotone and Li -Lipschitz continuous, and Ti is maximally monotone for i ∈ [n]. Let {xk }
+be generated by (NI-DFFP) using t0 given in (12) and
+r > 2,
+
+δ ∈ (0, r − 2),
+
+ω := r2 − 3r + 3,
+
+σ
+0 < αi ≤ 2√1−τ
+,
+1+ωτ Li
+
+tk := k + t0 ,
+
+0 < ν < r − 2 − δ,
+
+2κ > ∥Λ1/2 (I − W)Λ1/2 ∥,
+
+δ(tk −r)
+,
+βk := 2(r−1)t
+k
+
+νk := ν(tktk−1) ,
+
+and
+
+(72)
+
+γk := 1,
+
+where Λ = diag (α1 , · · · , αn ). Then, the following statements hold.
+(i) (Local iterates) The local iterates {xk[i] } converge to the same u⋆ ∈ zer(Φ) of the original
+(DCI) problem for all nodes i ∈ [n].
+
+(ii) (Consensus error) The consensus error ∥Πxk ∥ converges to zero at the rate of o 1/k .
+P
+(iii) (Aggregated residual) The aggregated residual ∥ ni=1 Gi xk[i] + ξik ∥ converges to zero
+
+at the rate of o 1/k , where ξik ∈ T xk[i] .
+42
+
+(iv) (Restricted gap) If, in addition, Assumption 2.1
+ holds, then thePrestricted gap value
+GapB (x̄k ) converges to zero at the rate of o 1/k , where x̄k := n1 ni=1 xk[i] . Otherwise,
+if, in addition,
+Assumption 2.2 holds, then GapB (pk ) converges to zero at the rate of
+
+o 1/k , where pk := projB (x̄k ).
+P
+(v) (FBS residual) For a given λ ∈ (0, L̄1 ) with L̄ = n1 ni=1 Li , if, inaddition, Assumption 2.1 holds, then ∥Gλ x̄k ∥2 converges to zero at the rate of o 1/k . Otherwise, if, in
+
+addition, Assumption 2.2 holds, then ∥Gλ pk ∥2 converges to zero at the rate of o 1/k ,
+where pk := projB (x̄k ).
+Pn
+k
+(vi) (Special case) If Ti = 0 for all i ∈ [n]
+ (i.e., (DCI) reduces to (DNE)), then ∥ i=1 Gi x̄ ∥
+converges to zero at the rate of o 1/k .
+Proof. For the sake of clarity, we divide this proof into the following steps.
+1/2 ⪰ 0,
+(i) The convergence of iterate sequences. Denote Γ = Λ1/2 ≻ 0, K = ( I−W
+2 )
+2
+1/2
+and M = (κI − KΓ K)
+≻ 0. From Lemma A.6, M is well-defined. Besides, for the
+operators A, B, and C defined in (64), by Lemma 5.1, we know that A and C are maximally
+monotone, and B is monotone and L-Lipschitz continuous with LB = maxi {αi Li }. Moreover,
+(a⋆ , ă⋆ ) ∈ Hn × Hn satisfies
+
+0 ∈ (A + B + C)(a⋆ , ă⋆ ) ⊂ Hn × Hn
+
+P
+if and only if a⋆ = Γ−1 (u⋆ , · · · , u⋆ ) for some u⋆ ∈ Rp and u⋆ solves 0 ∈ ni=1 Gi u⋆ + Ti u⋆ .
+√
+σ
+Note that since the stepsizes αi ≤ 2√1−τ
+for all i ∈ [n], we have 2 1 + ωτ LB + τ σ ≤ 1.
+1+ωτ L
+i
+
+Thus, applying Theorem 3.3, we conclude that {ak }, {yak }, {zak }, and {âk } converge to
+a⋆ = Γ−1 (u⋆ , · · · , u⋆ ). Since xk = Γak , x̂k = Γâk , tk = Γyak , and skz = Γzak , we also get that
+P
+{xk }, {tk }, {skz }, and {x̂k } converge to u⋆ = (u⋆ , · · · , u⋆ ), where u⋆ ∈ zer( ni=1 (Gi + Ti )).
+(ii) The convergence of consensus error. From (49) of Theorem 3.3, we know that
+∥ϑk − uk ∥ = O 1/k
+
+
+
+and
+
+
+∥ϑk − uk ∥ = o 1/k ,
+
+(73)
+
+where ϑk ∈ C −1 v k , which is equivalent
+to v k ∈ Cϑk . By the definition of C, we have
+
+Cϑk = E⊤ N{0} (Eϑk ), where E = KΓ, M . Thus, for the existence of v k , we must have
+p
+√
+Eϑk = 0. Since EE⊤ = κI, we have ∥E∥ = λmax (EE⊤ ) = κ. Then, we can derive that
+∥Euk ∥ = ∥E(ϑk − uk )∥ ≤ ∥E∥∥ϑk − uk ∥ =
+
+√
+
+κ∥ϑk − uk ∥.
+
+(74)
+
+ k
+
+
+a
+Recall that E = KΓ, M , uk =
+, and xk = Γak , we can compute that Euk = KΓak =
+0
+Kxk . Combining this fact, (73), and (74), we get
+∥Kxk ∥ = O 1/k
+
+
+
+and
+
+
+∥Kxk ∥ = o 1/k ,
+
+(75)
+
+Using these results, similarly to part (b) of Theorem 4.1, we can also prove that the consensus
+error also converges to zero as follows:
+∥Πxk ∥ = O 1/k
+
+
+
+and
+43
+
+
+∥Πxk ∥ = o 1/k .
+
+Moreover, since ∥Πxk ∥2 = ∥xk − 1x̄k ∥2 =
+∥xki − x̄k ∥ = O 1/k
+
+
+
+and
+
+Pn
+
+k
+k 2
+i=1 ∥x[i] − x̄ ∥ , we also have
+
+∥xki − x̄k ∥ = o 1/k
+
+
+
+for all i ∈ [n].
+
+(iii) The convergence of aggregated residuals. From (49) of Theorem 3.3, we have
+
+
+∥ζ k + Buk + v k ∥ = O 1/k
+and ∥ζ k + Buk + v k ∥ = o 1/k .
+ 
+
+ k
+ k
+b
+ΓG(Γak )
+ΓGxk
+Γξ
+k
+k
+k
+k
+k
+=
+,ζ =
+for ξ ∈ T (Γa ) = T x , and v = k ,
+0
+0
+0
+b̆
+we obtain from the last relation that
+
+
+∥Γξ k + ΓGxk + bk ∥ = O 1/k
+and ∥Γξ k + ΓGxk + bk ∥ = o 1/k .
+Using Buk =
+
+
+
+Moreover, since ∥ξ k +Gxk +Γ−1 bk ∥ = ∥Γ−1 (Γξ k +ΓGxk +bk )∥ ≤ ∥Γ−1 ∥∥Γξ k +ΓGxk +bk ∥ =
+√
+(mini αi )−1 ∥Γξ k + ΓGxk + bk ∥, we deduce from the last relation that
+
+
+∥ξ k + Gxk + Γ−1 bk ∥ = O 1/k
+and ∥ξ k + Gxk + Γ−1 bk ∥ = o 1/k .
+Now, since v k ∈ Cϑk = E⊤ N{0} (Eϑk ), there exists some sk ∈ N{0} (0) such that v k = E⊤ sk .
+
+
+ΓK
+⊤
+Using E =
+, we get bk = ΓKsk , thus Γ−1 bk = Ksk . Substituting this relation into
+M
+the last expression, we get
+
+
+∥ξ k + Gxk + Ksk ∥ = O 1/k
+and ∥ξ k + Gxk + Ksk ∥ = o 1/k .
+Utilizing these results, similar to part (c) of Theorem 4.1, we can also prove that the aggregated
+residual converges to zero as
+
+
+P
+P
+∥ ni=1 (Gi xk[i] + ξik )∥ = O 1/k
+and
+∥ ni=1 (Gi xk[i] + ξik )∥ = o 1/k .
+Finally, it is easy to prove that the average operator Ḡ is L̄-Lipschitz continuous with
+P
+L̄ = n1 ni=1 Li . Then, using the above convergence results together with Theorem 3.3(ii), all
+the ingredients required in the proofs of Theorem 4.1(iv)–(vi) are satisfied. Hence, parts
+(iv)–(vi) follow by similar arguments, and we omit the details.
+Theorem 5.2 (Co-coercive case). For (DCI), suppose that Gi is L1 -co-coercive and Ti is
+maximally monotone for all i ∈ [n]. Let {xk } be generated by (NI-DFFP2) using t0 given in
+(31) and the following parameters:
+r > 1,
+
+0 < ν < r − 1,
+
+2κ > ∥Λ1/2 (I − W )Λ1/2 ∥,
+
+σ)
+0 < αi < 2(1−τ
+τ Li ,
+
+tk := k + t0 ,
+
+and
+
+νk := ν(tktk−1) ,
+
+(76)
+
+where Λ := diag (α1 , · · · , αn ). Then, the following statements hold.
+(i) (Local iterates) The local iterates {xk[i] } converge to the same u⋆ ∈ zer(Φ) of the original
+(DCI) problem for all nodes i ∈ [n].
+
+(ii) (Consensus error) The consensus error ∥Πxk ∥ converges to zero at the rate of o 1/k .
+44
+
+P
+(iii) (Aggregated residual) The aggregated residual ∥ ni=1 Gi xk[i] + ξik ∥ converges to zero
+
+at the rate of o 1/k , where ξik ∈ T xk[i] .
+(iv) (Restricted gap) If, in addition,
+Assumption 2.1 holds, then GapB (x̄k ) converges
+
+P
+to zero at the rate of o 1/k , where x̄k := n1 ni=1 xk[i] . Otherwise, if, in addition,
+
+Assumption 2.2 holds, then GapB (pk ) converges to zero at the rate of o 1/k , where
+pk := projB (x̄k ).
+P
+(v) (FBS residual) For a given λ ∈ (0, L̄1 ) with L̄ = n1 ni=1 Li , if, inaddition, Assumption 2.1 holds, then ∥Gλ x̄k ∥2 converges to zero at the rate of o 1/k . Otherwise, if, in
+
+addition, Assumption 2.2 holds, then ∥Gλ pk ∥2 converges to zero at the rate of o 1/k ,
+where pk := projB (x̄k ).
+Pn
+k
+(vi) (Special case) If Ti = 0 for all i ∈ [n]
+ (i.e., (DCI) reduces to (DNE)), then ∥ i=1 Gi x̄ ∥
+converges to zero at the rate of o 1/k .
+σ)
+1
+Proof. Since 0 < αi < 2(1−τ
+τ Li , we can show that 2 τ LB + τ σ < 1. Therefore, all the conditions
+of (51) in Theorem 3.4 are satisfied. The remainder of this proof is very similar to that of
+Theorem 5.1, and hence is omitted.
+
+Remark 5.1. Although Algorithm 2 requires 2κ > ∥Λ1/2 (I − W)Λ1/2 ∥, in practice, we can
+choose a valid value κ = maxi∈[n] αi which does not requires spectral information of the
+σ)
+σ
+network. More importantly, the local stepsize bound 0 < αi ≤ 2√1−τ
+or 0 < αi < 2(1−τ
+τ Li
+1+ωτ Li
+depends only on Li , allowing each agent to exploit its own local information instead of using a
+common stepsize determined by the worst local operator and network topology.
+
+Theorems 5.1 and 5.2 show that our methods are optimal w.r.t. the restricted gap metric
+both for Lipschitz continuous and co-coercive operators, see [35], answering positively to the
+two questions posed in the introduction: design fully distributed algorithms having optimal
+rates in the original primal space.
+
+6
+
+Numerical Experiments
+
+We conduct extensive numerical experiments to evaluate the algorithms developed in the
+previous sections for the distributed composite monotone inclusion (DCI). The two examples
+are adapted from [52] and extended to cover additional settings. For completeness and
+readability, we restate the necessary details to make the presentation self-contained. All
+algorithms are implemented in Python and run on the Longleaf computing cluster using
+NVIDIA A100 (40GB) and L40 (80GB) GPUs.
+
+6.1
+
+Bilinear matrix games
+
+We consider a zero-sum matrix game between two teams of n players, where team one has the
+P
+payoff matrix M := ni=1 Mi ∈ Rp2 ×p1 and team two has the payoff matrix −M . Each player
+in team one is paired with a player from team two, where pair i is associated with the payoff
+matrices (Mi , −Mi ). A Nash equilibrium of this game can be characterized as a saddle point
+of the following bilinear minimax problem:
+n
+n
+o
+X
+min max L(u, v) :=
+⟨Mi u, v⟩ ,
+(77)
+u∈∆p1 v∈∆p2
+
+i=1
+
+45
+
+P
+where ∆p := {u = (u1 , · · · , up ) ∈ Rp+ : pj=1 uj = 1} denotes the unit simplex in Rp .
+For all i ∈ [n] := {1, · · · , n}, if we define
+
+
+
+
+ 
+0 Mi⊤
+N ∆p1 (u)
+u
+p
++p
+1
+2
+,
+∈R
+, Gi (x) :=
+x, and Ti (x) :=
+x :=
+N ∆p2 (v)
+v
+−Mi 0
+then (77) can be formulated as a special case of (DCI).
+(a) Data generation. We choose p1 = p2 = p = 100 and construct the matrices Mi ∈ Rp×p
+as Mi = si I − Ki , where si > ∥Ki ∥ and Ki has positive entries. Under this construction, the
+bilinear matrix game problem (77) is completely mixed [11] and therefore admits a unique
+Nash equilibrium [42]. We compute this equilibrium using the linprog solver from SciPy and
+use it to evaluate the relative optimality gap. Specifically, we generate Ki = iUi , where the
+entries of Ui ∈ Rp×p are independently sampled from U (0, 1), and set si := 1.1∥Ki ∥.
+(b) Network topologies. We consider three different communication networks: cycle, barbell,
+and 2D grid networks, with a total of n agents, where n ∈ {10, 20, 50, 100, 500}. For the mixing
+matrix W , we use a Laplacian-based constant edge-weight matrix with γ := 0.505λmax (L).
+(c) Algorithms and parameters. We implement two proposed algorithms: Algorithm 1
+(called ND-DFFP) and Algorithm 2 (called NI-DFFP), with the parameters chosen as follows:
+2
+• For ND-DFFP: r := 3.3, δ := 10−6 , ν := r−2−1.001δ, σ := 102 , τ := 4√1+ωL +σ(1−λ
+.
+max
+min (W ))
+• For NI-DFFP: r := 6.2, δ := 0.115, ν := r − 2 − 1.001δ, τ := 0.1, σ := 2.8, the
+σ)
+√
+heterogeneous stepsizes αi := 0.99(1−τ
+, and κ := 0.5(1 + 10−10 )∥Λ1/2 (I − W )Λ1/2 ∥.
+2 1+ωτ Li
+Here, recall that Λ := diag (α1 , · · · , αn ).
+For benchmarking, we also implement four algorithms in [52]: one is (ND-DFRB) and
+three different variants of (NI-DFB). We choose the parameters as proposed in [52]:
+0.9
+• NI-DFB with stepsizes αi := 8L
+and parameter β = βmax := 0.9(maxi {αi })−1 .
+i
+0.9
+• NI-DFB with stepsizes αi := 8L
+and parameter β = βnorm := 0.45∥Λ1/2 (I − W )Λ1/2 ∥−1 .
+i
+0.9
+• NI-DFB with stepsize αi := 8 max
+and parameter β = βmax := 0.9(maxi {αi })−1 .
+i {Li }
+min (W ))
+• ND-DFRB with stepsize α := 0.9(1+λ
+4 maxi {Li } .
+
+(d) Reported metrics. The performance of each algorithm is evaluated across four metrics:
+∥xk −1x̄k ∥
+k = (xk , · · · , xk )
+1. Relative consensus error (Cons. Err.): max{∥x
+0 −1x̄0 ∥,1.0} , where x
+[1]
+[n]
+P
+and x̄k := n1 ni=1 xk[i] .
+∥
+
+Pn
+
+G xk +ξ k ∥
+
+i i
+i
+2. Relative aggregated residual (Agg. Res.): max{∥ Pi=1
+.
+n
+G x0 +ξ 0 ∥,1.0}
+i=1
+
+i i
+
+i
+
+k
+
+∥Gτ (x̄ )∥
+3. Relative FBS residual evaluated at the average iterate (FBS Res.): max{∥G
+.
+0
+τ (x̄ )∥,1.0}
+k
+
+⋆
+
+−1x ∥
+.
+4. Relative optimality gap (Opt. Gap): ∥x∥1x
+⋆∥
+For each experiment, we run all algorithms on 50 problem instances and report the mean
+performance metrics against the number of iterations.
+
+(e) Numerical results. The numerical results of all the algorithms after 10,000 iterations are
+reported in Tables 1, 2, and 3. In addition, Figure 1 illustrates the performance of the six
+methods on the cycle network with 20 agents.
+As we can observe from our results, for a small-scale network with n = 10, the competitor
+NI-DFB, particularly with heterogeneous stepsizes, initially demonstrates highly competitive
+46
+
+Table 1: Numerical results for the cycle network after 104 iterations, averaged over 50 instances.
+n
+
+Metrics
+
+NI-DFFP
+
+ND-DFFP
+
+NI-DFB
+(β = βmax )
+
+NI-DFB
+(β = βnorm )
+
+NI-DFB
+(α1 = · · · = αn )
+
+ND-DFRB
+
+10
+
+Cons. Err.
+Agg. Res.
+FBS Res.
+Opt. Gap
+
+1.88 × 10−14
+3.37 × 10−12
+2.26 × 10−11
+1.95 × 10−12
+
+1.56 × 10−7
+9.91 × 10−7
+4.38 × 10−5
+1.53 × 10−6
+
+3.02 × 10−16
+2.78 × 10−12
+1.47 × 10−12
+3.53 × 10−14
+
+1.70 × 10−16
+3.56 × 10−12
+1.91 × 10−12
+4.53 × 10−14
+
+1.80 × 10−10
+2.98 × 10−8
+3.88 × 10−7
+9.21 × 10−9
+
+1.63 × 10−6
+9.03 × 10−1
+7.39 × 10−1
+5.21 × 10−1
+
+20
+
+Cons. Err.
+Agg. Res.
+FBS Res.
+Opt. Gap
+
+1.10 × 10−6
+3.91 × 10−8
+3.52 × 10−5
+8.56 × 10−6
+
+1.17 × 10−5
+1.41 × 10−6
+1.94 × 10−3
+8.64 × 10−5
+
+4.21 × 10−4
+2.44 × 10−5
+5.78 × 10−2
+3.22 × 10−3
+
+5.99 × 10−5
+6.00 × 10−6
+8.10 × 10−3
+4.80 × 10−4
+
+4.76 × 10−4
+7.21 × 10−4
+5.83 × 10−2
+3.54 × 10−3
+
+5.88 × 10−6
+9.16 × 10−1
+8.71 × 10−1
+5.26 × 10−1
+
+50
+
+Cons. Err.
+Agg. Res.
+FBS Res.
+Opt. Gap
+
+4.10 × 10−4
+6.85 × 10−7
+2.79 × 10−2
+3.10 × 10−3
+
+1.29 × 10−3
+1.38 × 10−5
+2.34 × 10−1
+9.51 × 10−3
+
+2.18 × 10−3
+2.18 × 10−5
+3.05 × 10−1
+1.60 × 10−2
+
+1.84 × 10−3
+1.95 × 10−5
+2.94 × 10−1
+1.36 × 10−2
+
+2.03 × 10−3
+9.04 × 10−4
+2.92 × 10−1
+1.49 × 10−2
+
+3.61 × 10−5
+9.22 × 10−1
+9.98 × 10−1
+5.29 × 10−1
+
+100
+
+Cons. Err.
+Agg. Res.
+FBS Res.
+Opt. Gap
+
+1.41 × 10−3
+5.69 × 10−7
+1.46 × 10−1
+1.04 × 10−2
+
+1.84 × 10−3
+8.84 × 10−6
+2.97 × 10−1
+1.34 × 10−2
+
+2.94 × 10−3
+1.92 × 10−5
+4.25 × 10−1
+2.13 × 10−2
+
+2.52 × 10−3
+1.62 × 10−5
+4.17 × 10−1
+1.84 × 10−2
+
+2.85 × 10−3
+8.35 × 10−4
+4.20 × 10−1
+2.07 × 10−2
+
+1.46 × 10−4
+9.22 × 10−1
+1.07
+5.30 × 10−1
+
+500
+
+Cons. Err.
+Agg. Res.
+FBS Res.
+Opt. Gap
+
+2.20 × 10−3
+4.09 × 10−7
+1.84 × 10−1
+1.58 × 10−2
+
+2.75 × 10−3
+6.00 × 10−6
+4.06 × 10−1
+1.98 × 10−2
+
+4.50 × 10−3
+1.59 × 10−5
+6.26 × 10−1
+3.23 × 10−2
+
+3.98 × 10−3
+1.22 × 10−5
+6.42 × 10−1
+2.86 × 10−2
+
+4.32 × 10−3
+2.53 × 10−4
+5.93 × 10−1
+3.09 × 10−2
+
+5.64 × 10−3
+8.63 × 10−1
+9.91 × 10−1
+5.07 × 10−1
+
+performance, achieving fast convergence toward an optimal solution and low residual values.
+Nevertheless, our proposed algorithms also perform well. In particular, NI-DFFP exhibits
+competitive performance compared with NI-DFB using β = βmax .
+As the network size increases to an intermediate regime with n ≥ 20 (or n ≥ 50 for 2D
+grid networks), a distinct shift in performance becomes evident. Our proposed algorithms
+consistently outperform the benchmark methods across the main evaluation metrics. Notably,
+this advantage is maintained even when compared with baseline methods that use networkindependent stepsizes. These results suggest that our parameter choices remain effective as the
+network grows and that the proposed algorithms are less sensitive to the structural bottlenecks
+and information-mixing delays arising in larger and more complex networks.
+In large-scale network scenarios, particularly at n = 500, the deteriorating algebraic
+connectivity of the cycle graph significantly affects the performance of all methods. The
+convergence rates degrade across all evaluated algorithms, reflecting the communication
+limitations and unfavorable spectral properties of large, sparsely connected cycle networks.
+Nevertheless, our algorithms exhibit greater robustness under these challenging conditions.
+Despite the overall slowdown in convergence, the proposed methods maintain a clear and
+consistent performance advantage over the competing methods throughout the iteration history.
+Furthermore, the empirical observations on cycle graphs remain largely consistent across
+two structurally different network topologies: 2D Grid and Barbell networks. The 2D Grid
+network exhibits a different algebraic connectivity decay rate from the cycle graph, yet our
+proposed NI-DFFP algorithm consistently achieves faster convergence and lower optimality gaps
+47
+
+Table 2: Numerical results for the 2D Grid network after 104 iterations, averaged over 50 instances.
+n
+
+Metrics
+
+NI-DFFP
+
+ND-DFFP
+
+NI-DFB
+(β = βmax )
+
+NI-DFB
+(β = βnorm )
+
+NI-DFB
+(α1 = · · · = αn )
+
+ND-DFRB
+
+10
+
+Cons. Err.
+Agg. Res.
+FBS Res.
+Opt. Gap
+
+1.02 × 10−14
+3.38 × 10−12
+2.26 × 10−11
+1.94 × 10−12
+
+1.81 × 10−7
+9.84 × 10−7
+4.07 × 10−5
+1.71 × 10−6
+
+5.14 × 10−13
+3.18 × 10−12
+4.40 × 10−11
+4.23 × 10−12
+
+1.31 × 10−16
+3.47 × 10−12
+1.95 × 10−12
+4.61 × 10−14
+
+4.09 × 10−10
+1.75 × 10−8
+2.24 × 10−7
+6.20 × 10−9
+
+1.43 × 10−6
+9.03 × 10−1
+7.39 × 10−1
+5.20 × 10−1
+
+20
+
+Cons. Err.
+Agg. Res.
+FBS Res.
+Opt. Gap
+
+5.78 × 10−10
+9.71 × 10−11
+1.04 × 10−8
+4.86 × 10−9
+
+1.79 × 10−6
+1.05 × 10−6
+2.87 × 10−4
+1.44 × 10−5
+
+1.03 × 10−5
+1.57 × 10−6
+8.06 × 10−4
+8.66 × 10−5
+
+3.99 × 10−13
+2.68 × 10−12
+3.19 × 10−11
+3.35 × 10−12
+
+1.92 × 10−5
+2.39 × 10−5
+1.11 × 10−3
+1.58 × 10−4
+
+2.13 × 10−6
+9.16 × 10−1
+8.71 × 10−1
+5.26 × 10−1
+
+50
+
+Cons. Err.
+Agg. Res.
+FBS Res.
+Opt. Gap
+
+7.49 × 10−6
+7.72 × 10−8
+2.16 × 10−4
+5.94 × 10−5
+
+7.81 × 10−5
+2.75 × 10−6
+1.31 × 10−2
+6.17 × 10−4
+
+1.03 × 10−3
+1.81 × 10−5
+1.50 × 10−1
+7.83 × 10−3
+
+4.72 × 10−4
+1.32 × 10−5
+7.46 × 10−2
+3.75 × 10−3
+
+1.00 × 10−3
+6.77 × 10−4
+1.37 × 10−1
+7.60 × 10−3
+
+4.13 × 10−6
+9.23 × 10−1
+9.97 × 10−1
+5.30 × 10−1
+
+100
+
+Cons. Err.
+Agg. Res.
+FBS Res.
+Opt. Gap
+
+3.24 × 10−5
+1.31 × 10−7
+3.28 × 10−3
+2.66 × 10−4
+
+6.12 × 10−4
+1.31 × 10−5
+2.15 × 10−1
+4.97 × 10−3
+
+1.51 × 10−3
+1.82 × 10−5
+3.69 × 10−1
+1.16 × 10−2
+
+8.21 × 10−4
+1.05 × 10−5
+3.15 × 10−1
+6.55 × 10−3
+
+1.57 × 10−3
+8.02 × 10−4
+3.77 × 10−1
+1.18 × 10−2
+
+1.37 × 10−5
+9.25 × 10−1
+1.06
+5.32 × 10−1
+
+500
+
+Cons. Err.
+Agg. Res.
+FBS Res.
+Opt. Gap
+
+7.93 × 10−4
+2.14 × 10−7
+1.83 × 10−1
+5.97 × 10−3
+
+1.56 × 10−3
+5.70 × 10−6
+4.09 × 10−1
+1.16 × 10−2
+
+3.94 × 10−3
+1.84 × 10−5
+6.58 × 10−1
+2.82 × 10−2
+
+2.01 × 10−3
+1.01 × 10−5
+6.11 × 10−1
+1.46 × 10−2
+
+3.83 × 10−3
+3.35 × 10−4
+6.52 × 10−1
+2.74 × 10−2
+
+5.46 × 10−5
+9.29 × 10−1
+1.02
+5.35 × 10−1
+
+for intermediate and large network sizes. More importantly, the Barbell graph presents a severe
+structural bottleneck due to the sparse bridge connecting two densely connected subgraphs,
+which substantially slows network-wide information diffusion. Despite this challenging topology,
+our algorithms remain competitive and robust. While the convergence of all evaluated methods
+deteriorates at the large scale, n = 500, due to this communication bottleneck, the proposed
+methods continue to maintain a clear performance advantage over the baselines throughout
+the iteration history. The consistency of these results across structurally diverse networks
+indicates that the accelerated technique is not specific to a particular topology. Instead, it
+demonstrates robust performance under a broad range of network-induced communication
+delays and spectral limitations.
+
+6.2
+
+Virtual power plants
+
+We consider a virtual power plant (VPP) consisting of n noncooperative players, each operating
+a power bank, which are connected via the local power grid (further details on VPPs can be
+found in [55]). In each time period t ∈ [p], players must decide how much electricity to buy
+(charging their power banks) and how much to sell (discharging their power banks) to satisfy
+their personal electricity usage while minimizing their total cost over the time horizon. We
+seek a vector that determines when and how much players charge and discharge their power
+banks such that players have no incentive to individually deviate from this schedule.
+(a) Mathematical model. We represent a charging schedule for the player population using
+−
+u = (u1 , · · · , un )⊤ ∈ R2p × · · · × R2p , where the charging (u+
+i ) and discharging (ui ) decisions
+48
+
+Table 3: Numerical results for the Barbell network after 104 iterations, averaged over 50 instances.
+n
+
+Metrics
+
+NI-DFFP
+
+ND-DFFP
+
+NI-DFB
+(β = βmax )
+
+NI-DFB
+(β = βnorm )
+
+NI-DFB
+(α1 = · · · = αn )
+
+ND-DFRB
+
+10
+
+Cons. Err.
+Agg. Res.
+FBS Res.
+Opt. Gap
+
+4.81 × 10−9
+5.68 × 10−10
+2.21 × 10−7
+4.17 × 10−8
+
+2.45 × 10−6
+1.12 × 10−6
+4.02 × 10−4
+2.11 × 10−5
+
+1.43 × 10−6
+2.54 × 10−7
+2.41 × 10−4
+1.24 × 10−5
+
+8.64 × 10−11
+3.22 × 10−11
+1.46 × 10−8
+7.49 × 10−10
+
+1.59 × 10−5
+7.39 × 10−5
+1.79 × 10−3
+1.29 × 10−4
+
+7.43 × 10−6
+9.03 × 10−1
+7.39 × 10−1
+5.20 × 10−1
+
+20
+
+Cons. Err.
+Agg. Res.
+FBS Res.
+Opt. Gap
+
+5.32 × 10−5
+3.01 × 10−7
+3.98 × 10−3
+4.57 × 10−4
+
+6.97 × 10−5
+4.83 × 10−6
+2.25 × 10−2
+5.95 × 10−4
+
+1.47 × 10−3
+1.90 × 10−5
+2.40 × 10−1
+1.24 × 10−2
+
+1.30 × 10−3
+2.05 × 10−5
+2.26 × 10−1
+1.12 × 10−2
+
+1.34 × 10−3
+1.33 × 10−3
+2.17 × 10−1
+1.11 × 10−2
+
+4.26 × 10−5
+9.15 × 10−1
+8.70 × 10−1
+5.25 × 10−1
+
+50
+
+Cons. Err.
+Agg. Res.
+FBS Res.
+Opt. Gap
+
+1.51 × 10−3
+5.86 × 10−7
+1.63 × 10−1
+1.19 × 10−2
+
+1.60 × 10−3
+8.20 × 10−6
+3.10 × 10−1
+1.23 × 10−2
+
+2.16 × 10−3
+1.78 × 10−5
+3.33 × 10−1
+1.67 × 10−2
+
+2.15 × 10−3
+1.70 × 10−5
+3.47 × 10−1
+1.67 × 10−2
+
+2.10 × 10−3
+9.80 × 10−4
+3.28 × 10−1
+1.63 × 10−2
+
+5.44 × 10−4
+9.14 × 10−1
+1.02
+5.25 × 10−1
+
+100
+
+Cons. Err.
+Agg. Res.
+FBS Res.
+Opt. Gap
+
+1.63 × 10−3
+5.73 × 10−7
+1.64 × 10−1
+1.31 × 10−2
+
+1.76 × 10−3
+3.10 × 10−6
+3.11 × 10−1
+1.45 × 10−2
+
+2.46 × 10−3
+2.02 × 10−5
+4.00 × 10−1
+2.15 × 10−2
+
+2.43 × 10−3
+1.93 × 10−5
+3.97 × 10−1
+2.11 × 10−2
+
+2.41 × 10−3
+8.11 × 10−4
+4.09 × 10−1
+2.09 × 10−2
+
+8.18 × 10−3
+8.59 × 10−1
+1.09
+5.04 × 10−1
+
+500
+
+Cons. Err.
+Agg. Res.
+FBS Res.
+Opt. Gap
+
+2.61 × 10−3
+3.75 × 10−7
+1.72 × 10−1
+2.80 × 10−2
+
+2.73 × 10−3
+2.29 × 10−6
+3.85 × 10−1
+2.94 × 10−2
+
+3.06 × 10−3
+1.26 × 10−5
+5.22 × 10−1
+3.05 × 10−2
+
+3.03 × 10−3
+1.20 × 10−5
+5.22 × 10−1
+3.04 × 10−2
+
+3.06 × 10−3
+4.06 × 10−4
+5.37 × 10−1
+3.03 × 10−2
+
+3.66 × 10−2
+5.24 × 10−1
+9.35 × 10−1
+4.16 × 10−1
+
+for player i are denoted as
+ +
+u
+ui = i− ∈ R2p ,
+ui
+
+ + 
+ui (1)
+ .. 
++
+ui =  .  ∈ Rp ,
+u+
+i (p)
+
+ − 
+ui (1)
+ .. 
+−
+ui =  .  ∈ Rp ,
+u−
+i (p)
+
+−
+where u+
+i (t) ∈ R (resp. ui (t)) denotes the amount of electricity drawn from the grid (resp.
+discharged to the grid) by player i ∈ [n] in time period t ∈ [p]. Under this notation, the VPP
+coordination problem can be formulated as an aggregative game, where the problem for player
+i is given by
+
+P
+
+min gi (ui ) + fi (ui , nj=1 uj ),
+
+
+ ui ∈R2p
+(78)
+s.t. ui ∈ Ωi ,
+
+
+P
+
+
+M nj=1 uj ≤ b,
+
+49
+
+Relative Consensus Error
+
+10 1
+
+Norm relative value
+
+Norm relative value
+
+10 2
+10 3
+10 4
+10 5
+
+10 2
+10 3
+10 4
+10 5
+10 6
+10 7
+
+10 6
+0
+
+2000
+
+4000
+
+Iterations
+
+6000
+
+8000
+
+10000
+
+0
+
+Relative Forward-Backward Residual
+
+2000
+
+4000
+
+Iterations
+
+6000
+
+8000
+
+10000
+
+8000
+
+10000
+
+Relative Optimality Gap
+
+100
+
+100
+
+10 1
+
+10 1
+
+Gap relative value
+
+Norm relative value
+
+Relative Inexact Operator Residual
+
+100
+
+10 2
+10 3
+10 4
+
+10 2
+10 3
+10 4
+10 5
+
+0
+
+2000
+
+NI-DFFP (Ours)
+
+4000
+
+Iterations
+
+6000
+
+ND-DFFP (Ours)
+
+8000
+
+10000
+
+NI-DFB ( = max)
+
+0
+
+2000
+
+NI-DFB ( = norm)
+
+4000
+
+Iterations
+
+NI-DFB ( 1 =
+
+6000
+
+= n)
+
+ND-DFRB
+
+Figure 1: Comparison of the 6 algorithms for solving (77) over a cycle C(20) network
+
+in which the elements of (78) are defined as
+E
+ D
+ P
+ 
+ Pn
+n
+⊤u ,
+u
++
+m
+,
+u
+=
+u
+,
+gi (ui ) = u⊤
+Q
+u
++
+p
+f
+u
+,
+I
+−I
+I
+−I
+i
+i i
+i
+i
+i
+i i
+j=1 j
+j=1 j
+
+ +
+
+i
+h
+ū
++
+1
+Ωi = ui ∈ R2p | 0 ≤ ui ≤ i− , lilow ≤ ei R − e− R ui ≤ liup ,
+i
+ūi
+
+
+
+
+I −I
+K −m
+M=
+∈ R2p×2p , b =
+∈ R2p ,
+−I I
+m
+
+(79)
+
+where R = (rij ) ∈ Rp×p is a lower triangular matrix with rij = 1 for i ≥ j and 0 otherwise.
+p
+The details of this formulation (particularly Qi ∈ R2p×2p , pi ∈ R2p
++ , m = (m(t)) ∈ R ,
++
+−
+−
+p
+p
+low = (llow (t)) ∈ Rp , lup = (lup (t)) ∈ Rp ,
+ū+
++
++
+i
+i = (ūi (t)) ∈ R , ūi = (ūi (t)) ∈ R , li
+i
+i
++ −
+ei , ei ∈ (0, 1), and K = (K(t)) ∈ Rp ) can be found in [52].
+According to [52, Proposition 5.1], u = (u1 , · · · , un ) ∈ R2p × · · · × R2p is a generalized Nash
+equilibrium of (78) if and only if there exists a dual variable v = (v1 , · · · , vn ) ∈ R2p × · · · × R2p
+such that (u, v) satisfies
+# "
+#
+P
+  "
+∂(gi + δΩi )(ui )
+∇ui fi (ui , nj=1 uj ) + M ⊤ vi
+0
+P
+∈
++
+, ∀i ∈ [n].
+(80)
+NR2p (vi )
+0
+b − M nj=1 uj
++
+Thus, let H = R2p × R2p and define the operators Gi : Hn → Hn and Ti : Hn ⇒ Hn as
+P
+ 
+
+
+
+
+Gi1 (z1 , nj=1 zj )
+z1
+Ti1 (z1 )
+ 
+u
+ 
+
+
+ . 
+..
+zi = i ∈ H, z =  ...  ∈ Hn , Gi (z) = 
+ , Ti (z) =  ..  ,
+.
+vi
+P
+zn
+Gin (zn , nj=1 zj )
+Tin (zn )
+50
+
+where the operators Gij : H2 → H2 and Tij : H ⇒ H are defined by
+Gii (zi ,
+
+
+
+∇ui fi (ui , s) + ∇s fi (ui , s) + M ⊤ vi
+,
+j=1 zj ) =
+b − Ms
+"
+#
+∂(gi + δΩi )(ui )
+Tii (zi ) =
+,
+NR2p (vi )
+
+Pn
+
+Gij (zi ,
+
+Pn
+
+j=1 zj ) = 0
+
+∀j ̸= i,
+
+Tij (zi ) = 0 ∀j ̸= i,
+
++
+
+where s =
+
+Pn
+
+j=1 uj in Gii (zi ,
+
+Pn
+
+j=1 zj ). Then, (80) is exactly a special case of (DCI).
+
+(b) Data generation. The matrix Qi = diag (q1 , · · · , q2p ) has its diagonal entries drawn from
+−
+U (0.1, 4), while the elements of pi are sampled from U (0.2, 2). The entries of c+
+i and ci are
+−
+generated from U (0, 2) and U (−2, 0), respectively. For ū+
+i and ūi , each entry is independently
+set to 0 with probability 0.2, and otherwise sampled from U (1, 5) with probability 0.8. The
+low and lup are sampled
+efficiencies e±
+i are drawn from U (0.5, 1), whereas the elements of li
+i
+from U (0, 1) and U (1, 3), respectively. The non-VPP demand m(t) follows [26], and the grid
+capacity is set to K(t) = 0.55 + maxt m(t).
+(c) Network topologies. We continue utilizing three types of communication networks:
+cycle, barbell, and 2D grid network, with a total of n agents, n ∈ {20, 40, 60, 80, 100}, and the
+Laplacian-based mixing matrix with γ = 0.505λmax (L).
+(d) Algorithms and parameters. We implement two proposed algorithms: ND-DFFP and
+NI-DFFP, with the parameters chosen as follows:
+2
+• For ND-DFFP: r = 3.0, δ = 10−5 , ν = r − 2 − 1.001δ, σ = 10, τ = 4√1+ωL +σ(1−λ
+.
+(W ))
+max
+
+min
+
+1
+• For NI-DFFP: r = 2.8, δ = 0.115, ν = r − 2 − 1.001δ, τ = 0.3, σ = 30
+, heterogeneous
+0.99(1−τ σ)
+−10
+1/2
+1/2
+stepsizes αi = 2√1+ωτ L , and κ = (1 + 10 )∥Λ ((I − W )/2)Λ ∥.
+i
+Here, recall that Λ = diag (α1 , · · · , αn ). For benchmarking, we also implement (ND-DFRB)
+and one variant of (NI-DFB), with the parameters chosen as proposed in [52]:
+0.9
+• NI-DFB with heterogeneous stepsizes αi = 8L
+and parameter β = 0.9∥Λ1/2 ((I −
+i
+W )/2)Λ1/2 ∥−1 .
+min (W ))
+• ND-DFRB with stepsize α = 0.9(1+λ
+4 maxi {Li } .
+
+(e) Numerical results. The performance of each algorithm is evaluated using the relative
+k −1z ⋆ ∥
+⋆
+optimality gap: ∥z∥1z
+⋆ ∥ , where z is computed using a centralized QP solver from CvxOpt.
+Each test was repeated five times, and we report the mean performance across the five runs.
+The numerical results after 5,000 iterations are reported in Tables 4, 5, and 6. Figure 2
+illustrates the performance of the four methods operating on a grid network of 100 agents.
+Table 4: Numerical results of relative optimality gap and execution time for the Cycle graph.
+NI-DFFP (Ours)
+
+ND-DFFP (Ours)
+
+NI-DFB
+
+ND-DFRB
+
+n
+
+Gap
+
+Time (s)
+
+Gap
+
+Time (s)
+
+Gap
+
+Time (s)
+
+Gap
+
+Time (s)
+
+20
+40
+60
+80
+100
+
+3.77±0.36 × 10−1
+8.71±0.53 × 10−1
+8.76±0.43 × 10−1
+8.69±0.45 × 10−1
+8.90±0.44 × 10−1
+
+253.54±1.28
+480.36±1.49
+591.07±3.10
+923.29±6.61
+945.32±2.37
+
+2.47±0.25 × 10−1
+7.69±0.60 × 10−1
+9.46±0.50 × 10−1
+1.00±0.05 × 100
+1.10±0.05 × 100
+
+236.58±1.06
+443.87±1.51
+548.45±2.52
+861.26±3.27
+897.07±2.12
+
+2.37±0.29 × 10−1
+7.53±0.63 × 10−1
+9.52±0.51 × 10−1
+1.03±0.05 × 100
+1.06±0.05 × 100
+
+255.07±1.65
+496.42±1.52
+637.19±1.28
+1021.05±3.59
+1066.86±2.69
+
+3.52±0.18 × 100
+2.76±0.14 × 100
+2.31±0.10 × 100
+2.06±0.09 × 100
+1.89±0.08 × 100
+
+199.13±1.14
+450.52±1.05
+617.79±1.81
+1016.47±3.29
+1070.50±4.12
+
+51
+
+Table 5: Numerical results of relative optimality gap and execution time for the Grid graph.
+
+n
+20
+40
+60
+80
+100
+
+NI-DFFP (Ours)
+
+ND-DFFP (Ours)
+
+Gap
+
+Gap
+
+× 10−1
+
+3.70±0.36
+8.57±0.53 × 10−1
+8.59±0.42 × 10−1
+8.60±0.45 × 10−1
+8.72±0.43 × 10−1
+
+Time (s)
+211.55±1.36
+398.43±1.21
+581.67±2.66
+765.07±3.65
+938.39±2.52
+
+× 10−1
+
+2.46±0.25
+7.67±0.60 × 10−1
+9.41±0.50 × 10−1
+1.00±0.05 × 100
+1.01±0.05 × 100
+
+NI-DFB
+
+Time (s)
+197.56±0.31
+370.36±0.93
+540.19±2.31
+717.98±3.12
+892.67±5.69
+
+Gap
+
+ND-DFRB
+Time (s)
+
+× 10−1
+
+2.37±0.29
+7.54±0.64 × 10−1
+9.54±0.51 × 10−1
+1.02±0.05 × 100
+1.04±0.05 × 100
+
+213.04±0.57
+406.25±1.87
+609.34±2.44
+820.48±2.67
+1037.44±3.30
+
+Gap
+× 100
+
+3.52±0.18
+2.76±0.14 × 100
+2.30±0.10 × 100
+2.05±0.09 × 100
+1.86±0.07 × 100
+
+Time (s)
+161.17±0.86
+330.98±1.37
+536.68±0.65
+766.01±3.36
+997.49±3.82
+
+Table 6: Numerical results of relative optimality gap and execution time for the Barbell graph.
+
+n
+20
+40
+60
+80
+100
+
+NI-DFFP (Ours)
+
+ND-DFFP (Ours)
+
+Gap
+
+Gap
+
+× 10−1
+
+3.93±0.35
+9.15±0.54 × 10−1
+9.84±0.48 × 10−1
+1.05±0.05 × 100
+1.21±0.06 × 100
+
+Time (s)
+212.14±1.09
+485.86±2.54
+595.80±5.03
+774.57±2.50
+951.15±4.08
+
+× 10−1
+
+2.49±0.25
+7.78±0.61 × 10−1
+1.10±0.05 × 100
+1.20±0.06 × 100
+1.37±0.06 × 100
+
+NI-DFB
+
+Time (s)
+197.77±0.53
+446.34±1.29
+548.54±3.20
+719.63±3.39
+893.60±3.20
+
+Gap
+× 10−1
+
+2.36±0.29
+7.68±0.63 × 10−1
+1.03±0.05 × 100
+1.13±0.06 × 100
+1.06±0.05 × 100
+
+ND-DFRB
+Time (s)
+214.29±0.81
+495.41±0.81
+611.72±0.69
+801.80±0.56
+994.48±2.32
+
+Gap
+× 100
+
+3.52±0.18
+2.76±0.15 × 100
+2.29±0.10 × 100
+2.05±0.09 × 100
+1.89±0.08 × 100
+
+Time (s)
+178.48±0.40
+461.46±1.00
+588.22±1.09
+791.51±1.92
+1001.43±4.69
+
+The numerical experiments for the VPP coordination problem reinforce the scalability and
+stability trends previously observed in the distributed matrix game example. On the one hand,
+NI-DFFP exhibits increasingly competitive performance as the network size grows, particularly
+for sparse network topologies. While all algorithms perform comparably in small networks
+(n = 20), the performance gap widens significantly as the dimension scales up. For n ≥ 40,
+the baseline methods (ND-DFRB and NI-DFB) experience severe deceleration, whereas NI-DFFP
+maintains a rapid, consistent descent. ND-DFRB struggles to converge competitively across all
+tested scales in these topologies.
+On the other hand, the barbell graph introduces a severe communication bottleneck between
+two dense cliques. The benchmark NI-DFB outperforms NI-DFFP for n = 100 in this particular
+configuration. However, this descent comes at the cost of severe numerical instability; as
+the network scales to n ≥ 60, NI-DFB’s convergence trajectory becomes highly erratic and
+oscillatory. In contrast, NI-DFFP continues to outperform NI-DFB at intermediate network
+sizes and delivers a more stable convergence path despite the extreme network bottleneck.
+Acknowledgements. This work is partially supported by the National Science Foundation
+(NSF), grant no. RTG-DMS-2134107 and the Office of Naval Research (ONR), grant No.
+N00014-23-1-2588 (2023-2026).
+Conflicts of interest/competing interests. The authors declare that they have no conflicts
+of interest or competing interests related to this work.
+Data availability. This paper uses only synthetic data. The procedure for generating
+synthetic data is clearly described in the paper.
+
+A
+
+Appendix: Technical Lemmas and Preliminary Results
+
+This appendix recalls necessary technical lemmas and provides a proof of Lemma 2.1.
+
+52
+
+2 × 100
+
+Relative optimality gap
+
+Relative optimality gap
+
+2 × 100
+
+NI-DFFP (Ours)
+ND-DFFP (Ours)
+NI-DFB
+ND-DFRB
+
+100
+
+0
+
+1000
+
+2000
+
+3000
+
+Iterations
+
+4000
+
+NI-DFFP (Ours)
+ND-DFFP (Ours)
+NI-DFB
+ND-DFRB
+
+100
+
+5000
+
+0
+
+200
+
+400
+
+600
+
+Execution Time (seconds)
+
+800
+
+1000
+
+Figure 2: Comparison of the 4 algorithms for solving (78) over a grid network of 100 agents
+
+A.1
+
+Technical lemmas
+
+First, we recall necessary technical lemmas used in the convergence analysis of this paper.
+Lemma A.1 ([3], Lemma 5.31). Let {uk }, {vk }, {γk }, and {εk } be nonnegative sequences
+P
+P∞
+such that ∞
+k=0 γk < +∞ and
+k=0 εk < +∞. In addition, for all k ≥ 0, we assume that
+uk+1 ≤ (1 + γk )uk − vk + εk .
+Then, we conclude that limk→∞ uk exists and
+
+P∞
+
+k=0 vk < +∞.
+
+Lemma A.2 ([53], Lemma 29). Let {ξk } be a nonnegative sequence and s ∈ R such that
+P
+s
+s+1 ξ = 0.
+limk→∞ k s+1 ξk exists and ∞
+k
+k=0 k ξk < +∞. Then, we have limk→∞ k
+Lemma A.3 (see [16], Sect. 8.1). Let P ∈ Rp×p be a symmetric positive definite matrix. Then
+λmin (P )∥P −1 z∥2P ≤ ∥z∥22 ≤ λmax (P )∥P −1 z∥2P ,
+
+for any z ∈ Rp ,
+
+(81)
+
+where λmin (P ) and λmax (P ) are the smallest and largest eigenvalues of P , respectively.
+Lemma A.4 ([3], Corollary 21.19). Let T : Rp ⇒ Rp be monotone and X be a compact subset
+in int(dom(T )). Then, T (X ) is bounded.
+Lemma A.5 ([46], Corollary 12.44). Let T = T1 + T2 for Ti : Rp ⇒ Rp maximally monotone
+for i = 1, 2. If ri (dom(T1 )) ∩ ri (dom(T2 )) ̸= ∅, then T is maximally monotone.
+Lemma A.6 (see [52]). Let S, T : Rp → Rp be self-adjoint operators and κ ∈ R++ be given.
+If ∥T S 2 T ∥ < κ, then κI − ST 2 S ≻ 0.
+Lemma A.7 (see [16]). Let L ∈ Rm×n be a matrix with 0 < rank(L) ≤ min{m, n}. Then, for
+any s ∈ Null(L)⊥ , we have
++
+∥Ls∥ ≥ σmin
+(L)∥s∥,
++
+where σmin
+(L) is the smallest positive singular value of L.
+
+53
+
+A.2
+
+Proof of Lemma 2.1 — Properties of the gap function
+
+(i) First, due to the construction of B, the supremum in the definition of GapB is taken over
+a nonempty set. Second, let v ∈ dom(Φ) and ξiv ∈ Ti v arbitrarily, i = 1, · · · , n. Then, for any
+u ∈ B and ξi ∈ Ti u, using the monotonicity of Φi and Cauchy-Schwarz inequality, we have
+Pn
+Pn
+Pn
+v
+v
+i=1 ⟨Gi u + ξi , v − u⟩ ≤ ⟨ i=1 (Gi v + ξi ), v − u⟩ ≤ ∥
+i=1 (Gi v + ξi )∥∥v − u∥.
+Taking supremum over u ∈ B and ξi ∈ Ti u both sides of the last inequality and then
+P
+GapB (v) ≤ ∥ ni=1 (Gi v + ξiv )∥ supu∈B ∥v − u∥ < +∞,
+where the last inequality holds due to the boundedness of B. Therefore, GapB is well-defined.
+Next, under Assumption 2.1 and Assumption 2.2(i), we observe that zer(Φ) ∩ B ̸= ∅.
+Take u† ∈ zer(Φ) ∩ B arbitrarily. Then, there exist ξi† ∈ Ti u† , i = 1, · · · , n, such that
+Pn
+†
+†
+i=1 (Gi u + ξi ) = 0. Hence, for all v ∈ dom(Φ), we can easily show from (5) that
+P
+P
+GapB (v) ≥ ni=1 ⟨Gi u† + ξi† , v − u† ⟩ = ⟨ ni=1 (Gi u† + ξi† ), v − u† ⟩ = 0.
+P
+(ii) Suppose that u⋆ ∈ zer(Φ), then there exist ξi⋆ ∈ Ti u⋆ such that ni=1 (Gi u⋆ + ξi⋆ ) = 0.
+Let u ∈ B and ξi ∈ Ti u arbitrarily, i = 1, · · · , n. By the monotonicity of Gi + Ti , we can show
+that
+Pn
+Pn
+Pn
+⋆
+⋆
+⋆ ⋆
+⋆
+⋆
+⋆
+i=1 ⟨Gi u + ξi , u − u⟩ ≤
+i=1 ⟨Gi u + ξi , u − u⟩ = ⟨ i=1 (Gi u + ξi ), u − u⟩ = 0.
+Taking supremum of both sides over all u ∈ B and ξi ∈ Ti u, we obtain GapB (u⋆ ) ≤ 0. However,
+since GapB (u⋆ ) ≥ 0 from part (i), we must have GapB (u⋆ ) = 0.
+(iii) Suppose that u⋆ ∈ B and GapB (u⋆ ) = 0. By the definition of the restricted gap function,
+P
+for every u ∈ B and ξi ∈ Ti u, we have ni=1 ⟨Gi u + ξi , u⋆ − u⟩ ≤ 0, which is equivalent to the
+following Minty’s variational inequality:
+Pn
+⋆
+(82)
+∀u ∈ B, ξi ∈ Ti u.
+i=1 ⟨Gi u + ξi , u − u ⟩ ≥ 0
+Next, since dom(Φi ) = dom(Ti ), under either Assumption 2.1 or Assumption 2.2(i), we
+T
+always have ni=1 ri (dom(Φi )) ̸= ∅. Since Φi is maximally monotone for all i = 1, · · · , n,
+P
+applying Lemma A.5, we can show that Φ := ni=1 Φi is also maximally monotone. Moreover,
+Tn
+dom(Φ) = i=1 dom(Ti ). Now, we consider two cases as follows.
+Case 1. Interior-solution case. Let NB be the normal cone of B, then since B is closed
+and convex set, NB is maximally monotone. From the construction of B under Assumption 2.1,
+we have
+
+
+T
+T
+∅ ̸= ri (B) ⊆ B ⊂ ni=1 int(dom(Ti )) = int ni=1 dom(Ti ) = int dom(Φ) ⊆ ri (dom(Φ)) ,
+Thus, applying Lemma A.5, the operator Ψ := Φ + NB is maximally monotone.
+Now, let u ∈ B, ξi ∈ Ti u, and wu ∈ NB (u) arbitrarily. Using the definition of normal cone
+and u⋆ ∈ B, we have ⟨wu , u − u⋆ ⟩ ≥ 0. Adding this inequality to (82) yields
+P
+⟨ ni=1 (Gi u + ξi ) + wu − 0, u − u⋆ ⟩ ≥ 0.
+54
+
+Since this holds for every u ∈ B, ξi ∈ Ti u, and wu ∈ NB (u), by the maximality of Φ + NB , we
+can conclude that the point (u⋆ , 0) ∈ gra(Φ + NB ), or equivalently, 0 ∈ Φu⋆ + NB (u⋆ ). Thus,
+P
+there exists ξi⋆ ∈ Ti u⋆ such that − ni=1 (Gi u⋆ + ξi⋆ ) ∈ NB (u⋆ ), leading to
+Pn
+⋆
+⋆
+⋆
+(83)
+i=1 ⟨Gi u + ξi , u − u ⟩ ≥ 0 for all u ∈ B.
+Particularly, considering u† ∈ B, the last inequality yields
+Pn
+⋆
+⋆ ⋆
+†
+i=1 ⟨Gi u + ξi , u − u ⟩ ≤ 0.
+However, since
+
+†
+†
+†
+†
+i=1 (Gi u + ξi ) = 0 for ξi ∈ Ti u , the monotonicity of Φ gives
+
+Pn
+
+Pn
+
+⋆
+⋆ ⋆
+†
+i=1 ⟨Gi u + ξi , u − u ⟩ ≥ 0.
+
+Therefore, we must have
+
+Pn
+
+(84)
+
+⋆
+⋆ ⋆
+†
+i=1 ⟨Gi u + ξi , u − u ⟩ = 0.
+
+Pn
+
+⋆ + ξ ⋆ ) = 0. Since u† ∈ int(B), there exists ε > 0
+Finally, we will show that
+i
+i=1 (Gi u P
+sufficiently small such that uε := u† − ε ni=1 (Gi u⋆ + ξi⋆ ) ∈ B. Using uε ∈ B in (83), we obtain
+
+0 ≤
+=
+
+Pn
+
+Pn
+⋆
+⋆ †
+⋆
+⋆
+⋆
+i=1 ⟨Gi u + ξi , u − ε
+i=1 (Gi u + ξi ) − u ⟩
+Pn
+P
+n
+⋆
+⋆ †
+⋆
+⋆
+⋆ 2
+i=1 ⟨Gi u + ξi , u − u ⟩ − ε∥
+i=1 (Gi u + ξi )∥
+
+(84)
+
+P
+= −ε∥ ni=1 (Gi u⋆ + ξi⋆ )∥2 ≤ 0.
+P
+P
+Therefore, we have ∥ ni=1 (Gi u⋆ + ξi⋆ )∥2 = 0, or equivalently, ni=1 (Gi u⋆ + ξi⋆ ) = 0. Since
+P
+ξi⋆ ∈ Ti u⋆ , the last equality implies that 0 ∈ ni=1 (Gi u⋆ + Ti u⋆ ), and thus u⋆ ∈ zer(Φ).
+Case 2. Bounded common-domain case. From the construction of B under Assumption 2.2(i), we have
+T
+B = ni=1 dom(Ti ) = dom(Φ).
+Therefore, the inequality (82) holds on the entire domain dom(Φ), leading to
+P
+⟨ ni=1 (Gi u + ξi ) − 0, u − u⋆ ⟩ ≥ 0
+∀u ∈ dom(Φ), ξi ∈ Ti u.
+Since Φ is maximally monotone, the last inequality implies that (u⋆ , 0) ∈ gra(Φ). Thus, we
+have 0 ∈ Φ(u⋆ ), or equivalently, u⋆ ∈ zer(Φ).
+□
+
+B
+
+Appendix: Proof of Technical Lemmas in Section 3
+
+This appendix presents the full proof of technical lemmas in Section 3.
+
+B.1
+
+Proof of Lemma 3.2 — Descent lemma for the Lyapunov function
+
+From the first and the third lines of (7), we have tk xk+1 = (tk − r)xk + rz k − ηtk ŵk+1 + βk tk ŵk .
+Using this expression and the fourth line of (7), we can show that
+
+
+t (t − r)(xk+1 − xk ) = r(tk − r)(z k − xk ) − ηtk (tk − r)ŵk+1 + βk tk (tk − r)ŵk ,
+
+ k k
+(85)
+tk (tk − r)(xk+1 − xk ) = rtk (z k − xk+1 ) − ηt2k ŵk+1 + βk t2k ŵk
+
+
+
+= rt (z k+1 − xk+1 ) − (ηt − ν )t ŵk+1 + β t2 ŵk .
+k
+
+k
+
+55
+
+k
+
+k
+
+k k
+
+From Assumption 3.1, we have
+tk (tk − r)⟨wk+1 , xk+1 − xk ⟩ − tk (tk − r)⟨wk , xk+1 − xk ⟩ ≥ 0.
+Substituting (85) into the last inequality, and then using ŵk = wk + ek , we can show that
+T̂[1] := r(tk − r)⟨wk , xk − z k ⟩ − rtk ⟨wk+1 , xk+1 − z k+1 ⟩
+≥ (ηtk − νk )tk ⟨wk+1 , ŵk+1 ⟩ − βk t2k ⟨wk+1 , ŵk ⟩ − ηtk (tk − r)⟨wk , ŵk+1 ⟩
++ βk tk (tk − r)⟨wk , ŵk ⟩
+= (ηtk − νk )tk ⟨wk+1 , ŵk+1 ⟩ − βk t2k ⟨wk+1 , wk ⟩ − ηtk (tk − r)⟨wk , ŵk+1 ⟩
++ βk tk (tk − r)∥wk ∥2 − βk tk ⟨tk wk+1 − (tk − r)wk , ek ⟩.
+Using Young’s inequality, for any c1 > 0, we have
+−⟨tk wk+1 − (tk − r)wk , ek ⟩ ≥ − 2βc1kηtk ∥tk wk+1 − (tk − r)wk ∥2 − β2ck1tηk ∥ek ∥2
+1 ηtk
+= − c2β
+∥wk+1 ∥2 + c1 η(tβkk −r) ⟨wk+1 , wk ⟩
+k
+2
+
+βk tk
+k −r)
+k 2
+k 2
+− c1 η(t
+2βk tk ∥w ∥ − 2c1 η ∥e ∥ .
+
+Substituting this relation into T̂[1] , we obtain
+T̂[1] := r(tk − r)⟨wk , xk − z k ⟩ − rtk ⟨wk+1 , xk+1 − z k+1 ⟩
+≥ (ηtk − νk )tk ⟨wk+1 , ŵk+1 ⟩ − ηtk (tk − r)⟨wk , ŵk+1 ⟩ − tk (tk2−r)
+β 2 t2
+
+h
+
+c1 η(tk −r)
+− 2βk
+tk
+
+i
+
+∥wk ∥2
+
+c ηt2
+
+− 2ck1 ηk ∥ek ∥2 − 1 2 k ∥wk+1 ∥2 + tk [c1 η(tk − r) − βk tk ]⟨wk+1 , wk ⟩.
+Let us choose βk := c1 η(ttkk −r) . Then, by t0 > r from (8), we have βk > 0. Moreover, we
+have c1 η(tk − r) − βk tk = 0. Partially
+substituting this βk and the identity ⟨wk , ŵk+1 ⟩ =
+
+1
+k 2
+k+1 ∥2 − ∥ŵ k+1 − w k ∥2 into T̂ , we can further evaluate it as
+[1]
+2 ∥w ∥ + ∥ŵ
+T̂[1] := r(tk − r)⟨wk , xk − z k ⟩ − rtk ⟨wk+1 , xk+1 − z k+1 ⟩
+β 2 t2
+
+≥ (ηtk − νk )tk ⟨wk+1 , ŵk+1 ⟩ − ηtk (t2k −r) ∥ŵk+1 ∥2 + ηtk (t2k −r) ∥ŵk+1 − wk ∥2 − 2ck1 ηk ∥ek ∥2
+i
+h
+c ηt2
+− ηtk (t2k −r) 1 − c1 (ttkk−r) ∥wk ∥2 − 1 2 k ∥wk+1 ∥2 .
+From the second and the third lines of (7), we have
+xk+1 − y k := η(ŵk − ŵk+1 ) = η[(wk − ŵk+1 ) + ek ].
+Using the L-Lipschitz continuity of G, the last expression, Young’s inequality, and the identity
+−2⟨wk − ŵk+1 , wk ⟩ = ∥ŵk+1 ∥2 − ∥wk ∥2 − ∥wk − ŵk+1 ∥2 , for any ω > 0, we can show that
+∥wk+1 − ŵk+1 ∥2 = (1 + ω)∥Gxk+1 − Gy k ∥2 − ω∥Gxk+1 − Gy k ∥2
+≤ (1 + ω)L2 ∥xk+1 − y k ∥2 − ω∥ek+1 ∥2
+= (1 + ω)L2 η 2 ∥(wk − ŵk+1 ) + ek ∥2 − ω∥ek+1 ∥2
+≤ 2(1 + ω)L2 η 2 ∥wk − ŵk+1 ∥2 + 2(1 + ω)L2 η 2 ∥ek ∥2 − ω∥ek+1 ∥2 .
+56
+
+Expanding the left-hand side of this inequality and then rearranging the result, we get
+0 ≥ ∥wk+1 ∥2 + ∥ŵk+1 ∥2 − 2⟨wk+1 , ŵk+1 ⟩ − M 2 η 2 ∥wk − ŵk+1 ∥2 − M 2 η 2 ∥ek ∥2 + ω∥ek+1 ∥2 ,
+where M 2 := 2(1 + ω)L2 .
+k )tk
+Suppose that 0 < νk ≤ ηtk . Multiplying the last inequality by (ηtk −ν
+≥ 0 then adding
+2
+the result to T̂[1] , we obtain
+T̂[1] := r(tk − r)⟨wk , xk − z k ⟩ − rtk ⟨wk+1 , xk+1 − z k+1 ⟩
+≥ t2k (rη − νk )∥ŵk+1 ∥2 + t2k [η(tk − r) − M 2 η 2 (ηtk − νk )]∥ŵk+1 − wk ∥2
+i
+h
+− ηtk (t2k −r) 1 − c1 (ttkk−r) ∥wk ∥2 + t2k [(1 − c1 )ηtk − νk ]∥wk+1 ∥2
+h 2
+i
+β t
+k )tk
+∥ek+1 ∥2 .
+− t2k ck1 ηk + M 2 η 2 (ηtk − νk ) ∥ek ∥2 + ω(ηtk −ν
+2
+Using tk+1 = tk + 1, we obtain from the last inequality that
+T[1] := r(tk − r)⟨wk , xk − z k ⟩ − r(tk+1 − r)⟨wk+1 , xk+1 − z k+1 ⟩
+= T̂[1] + r(r − 1)⟨wk+1 , xk+1 − z k+1 ⟩
+k)
+≥ r(r − 1)⟨wk+1 , xk+1 − z k+1 ⟩ + tk (rη−ν
+∥ŵk+1 ∥2
+2
+
++ t2k [η(tk − r) − M 2 η 2 (ηtk − νk )]∥ŵk+1 − wk ∥2
+i
+h
+− ηtk (t2k −r) 1 − c1 (ttkk−r) ∥wk ∥2 + t2k [(1 − c1 )ηtk − νk ]∥wk+1 ∥2
+h 2
+i
+β t
+k )tk
+− t2k ck1 ηk + M 2 η 2 (ηtk − νk ) ∥ek ∥2 + ω(ηtk −ν
+∥ek+1 ∥2 .
+2
+Next, utilizing r(z k+1 − z k ) = −νk ŵk+1 from the last line of (7) and Young’s inequality, for
+any ck > 0, we can derive that
+2
+
+2
+
+r (r−1)
+k
+⋆ 2
+k+1 − x⋆ ∥2
+T̂[2] := r (r−1)
+2νk ∥z − x ∥ −
+2νk ∥z
+2
+
+2
+
+k+1 − z k ∥2
+= − r (r−1)
+⟨z k+1 − z k , z k+1 − x⋆ ⟩ + r (r−1)
+νk
+2νk ∥z
+k
+= r(r − 1)⟨ŵk+1 , z k+1 − x⋆ ⟩ + (r−1)ν
+∥ŵk+1 ∥2
+2
+
+= r(r − 1)⟨wk+1 + ek+1 , z k+1 − x⋆ ⟩ + νk (r−1)
+∥ŵk+1 ∥2
+2
+2
+
+k
+k+1 ∥2 .
+≥ r(r − 1)⟨wk+1 , z k+1 − x⋆ ⟩ − r (r−1)c
+∥z k+1 − x⋆ ∥2 + νk (r−1)
+∥ŵk+1 ∥2 − r−1
+2
+2
+2ck ∥e
+
+Let us choose νk := ν(tktk−1) for some ν > 0. Then, by t0 > 1 from (8), we get νk > 0. In
+addition, we have νk ≤ ν ≤ ηt0 ≤ ηtk due to the choice of t0 as in (8). Since tk+1 = tk + 1, we
+can easily prove that
+
+
+tk+1
+tk
+1
+1
+1
+1
+−
+=
+−
+2νk
+2νk+1
+2ν tk −1
+tk+1 −1 = 2νtk (tk −1) .
+1
+1
+Let us choose ck := ν1k − νk+1
+= νtk (t1k −1) > 0. Then, we have c2k − 2ν1k = − 2νk+1
+. Using this
+
+relation, we obtain from T̂[2] that
+2
+
+2
+
+r (r−1)
+k
+⋆ 2
+k+1 − x⋆ ∥2
+T[2] := r (r−1)
+2νk ∥z − x ∥ − 2νk+1 ∥z
+k −1)
+≥ r(r − 1)⟨wk+1 , z k+1 − x⋆ ⟩ + (r−1)ν(t
+∥ŵk+1 ∥2 − (r−1)νt2k (tk −1) ∥ek+1 ∥2 .
+2tk
+
+57
+
+Adding T[2] to T[1] , we have
+2
+
+k
+⋆ 2
+k+1 , xk+1 − z k+1 ⟩
+T[3] := r(tk − r)⟨wk , xk − z k ⟩ + r (r−1)
+2νk ∥z − x ∥ − r(tk+1 − r)⟨w
+2
+
+∥z k+1 − x⋆ ∥2
+− r2ν(r−1)
+k+1
+≥ r(r − 1)⟨wk+1 , xk+1 − x⋆ ⟩ +
+
+h
+
+tk (rη−νk )
+k −1)
++ (r−1)ν(t
+2
+2tk
+
+i
+
+∥ŵk+1 ∥2
+
++ t2k [η(tk − r) − M 2 η 2 (ηtk − νk )]∥ŵk+1 − wk ∥2
+i
+h
+− ηtk (t2k −r) 1 − c1 (ttkk−r) ∥wk ∥2 + t2k [(1 − c1 )ηtk − νk ]∥wk+1 ∥2
+h 2
+i
+
+
+β t
+− t2k ck1 ηk + M 2 η 2 (ηtk − νk ) ∥ek ∥2 + t2k ω(ηtk − νk ) − (r − 1)ν(tk − 1) ∥ek+1 ∥2 .
+Let us introduce the following coefficients:
+
+i
+h
+c1 (tk −r)
+
+,
+1
+−
+a
+:=
+ηt
+(t
+−
+r)
+
+k
+k k
+tk
+
+
+
+k −1)
+bk := tk (rη − νk ) + (r−1)ν(t
+,
+tk
+
+
+h 2
+i
+
+
+ dk := tk βk tk + M 2 η 2 (ηtk − νk ) ,
+c1 η
+
+âk+1 := tk [(1 − c1 )ηtk − νk ],
+:= tk [η(tk − r) − M 2 η 2 (ηtk − νk )],
+
+
+dˆk+1 := tk ω(ηtk − νk ) − (r − 1)ν(tk − 1) ,
+ϕk
+
+and potential function
+2
+
+dk
+k
+⋆ 2
+k 2
+Pk := a2k ∥wk ∥2 + r(tk − r)⟨wk , xk − z k ⟩ + r (r−1)
+2νk ∥z − x ∥ + 2 ∥e ∥ .
+
+Then, the last inequality implies exactly (10).
+
+B.2
+
+□
+
+Proof of Lemma 3.3 — Simplified descent lemma
+
+First, using the coefficients from Lemma 3.2, we can compute that
+
+âk+1 − ak+1 = [(r − 2(r − 1)c1 − 2)η − ν]tk+1 + [1 + (r2 − 1)c1 ]η + 2ν,
+
+
+
+
+
+k −1)
+
+,
+bk
+= (rη − ν)tk+1 − (rη − 2ν) + (r−1)ν(t
+
+t
+
+k
+
+ϕk
+= (1 − M 2 η 2 )ηt2k + (M 2 ην − r)ηtk − M 2 η 2 ν,
+
+
+
+
+
+dˆk+1 − dk+1 = [ω − c1 − (r−1)ν
+− M 2 η 2 ]ηt2k+1 + [2(ω − r + 1) − M 2 η 2 ]ν
+
+η
+
+
+
+ 
+
+− 2(ω − rc1 )η + ω − 3(r − 1) − M 2 η 2 ν tk+1 + (ω − r2 c1 )η.
+To achieve our goal, we need to guarantee the following conditions:
+(r − 2(r − 1)c1 − 2) η > ν,
+
+rη > ν,
+
+1 − 2(1 + ω)L2 η 2 > 0,
+
+ω − c1 − (r−1)ν
+− 2(1 + ω)L2 η 2 > 0.
+η
+
+(86)
+
+δ
+Let us choose c1 := 2(r−1)
+for some small δ > 0. Then, the first condition of (86) becomes
+ν < (r − 2 − δ)η, provided that r > 2 and δ < r − 2. The second condition of (86) can be
+guaranteed by the first condition. If we choose η > 0 such that 2(1 + ω)L2 η 2 ≤ 12 , then
+δ
+the third condition of (86) holds. Finally, utilizing c1 := 2(r−1)
+, the upper bound of ν, and
+1
+2
+2
+2(1 + ω)L η ≤ 2 , we can see that the fourth condition of (86) holds if
+δ
+ω ≥ 2(r−1)
++ (r − 1)(r − 2 − δ) + 12 .
+
+58
+
+Since δ < r − 2 < r − 1, the last condition holds if ω ≥ (r − 1)(r − 2) + 1 − δ(r − 1). Moreover,
+it is easy to show that the choice ω := (r − 1)(r − 2) + 1 satisfies this condition.
+Under these choice of parameters, we can bound the coefficients in (10) as follows:
+
+
+âk+1 − ak+1 ≥ [(r − 2 − δ)η − ν]tk+1 + [2+(r+1)δ]η
++ 2ν ≥ [(r − 2 − δ)η − ν]tk+1 ,
+
+2
+
+
+
+1
+○
+
+
+k −1)
+ bk
+≥ ηtk+1 ,
+≥ (2 + δ)ηtk+1 − (rη − 2ν) + (r−1)ν(t
+tk
+2
+○
+ηt2
+ηt2
+
+
+ϕk
+≥ 2k − (r − M 2 ην)ηtk − M 2 η 2 ν ≥ 4k ,
+
+
+
+
+
+3
+○ ηt2
+ηt2
+ˆ
+dk+1 − dk+1 ≥ k+1 − rωηtk+1 ≥ k+1 ,
+
+2
+
+4
+
+○ holds due to tk+1 ≥ t0 ≥ rη − 2ν, 2
+○ holds due to tk ≥ t0 ≥ 4r, and 3
+○ holds due to
+where 1
+tk+1 ≥ t0 ≥ 4rω as in (12). Therefore, the expression (10) can be simplified to
+
+Pk − Pk+1 ≥
+
+[(r−2−δ)η−ν]tk+1
+ηt
+k+1 ∥2
+∥wk+1 ∥2 + r(r − 1)⟨wk+1 , xk+1 − x⋆ ⟩ + k+1
+2
+2 ∥ŵ
+ηt2
+ηt2
+k+1 ∥2 .
++ 8k ∥ŵk+1 − wk ∥2 + k+1
+8 ∥e
+
+Substituting ⟨wk+1 , xk+1 − x⋆ ⟩ ≥ 0 from Assumption 3.1 into the last relation, we get (14).
+Finally, we note that the choice of t0 from (12) satisfies the condition in Lemma 3.2.
+□
+
+B.3
+
+Proof of Lemma 3.4 — Lower bound of Lyapunov function
+
+Exploiting ⟨wk , xk − x⋆ ⟩ ≥ 0 from Assumption 3.1, we can show from (9) that
+2
+
+(r−1)tk
+Pk = a2k ∥wk ∥2 − r(tk − r)⟨wk , z k − x⋆ ⟩ + r2ν(t
+∥z k − x⋆ ∥2
+k −1)
+
++ d2k ∥ek ∥2 + r(tk − r)⟨wk , xk − x⋆ ⟩
+h
+i
+2
+k −r)
+k ∥2 + r2 (r−1)tk − 1 ∥z k − x⋆ ∥2 + dk ∥ek ∥2
+= ak −c2 (t
+∥w
+2
+2 ν(tk −1)
+c2
+2
+
+(87)
+
++ r(tk − r)⟨wk , xk − x⋆ ⟩ + 2c12 ∥c2 (tk − r)wk − r(z k − x⋆ )∥2 .
+h
+i
+2
+k −r)
+k ∥2 + r2 (r−1)tk − 1 ∥z k − x⋆ ∥2 + dk ∥ek ∥2 .
+≥ ak −c2 (t
+∥w
+2
+2 ν(tk −1)
+c2
+2
+ν
+Let us choose c2 := r−2
+. Then, from the condition ν < [r − 2 − 2(r − 1)c1 ]η, we can show that
+ν
+δ
+1
+c2 = r−2
+< [1 − 2(r−1)c
+r−2 ]η. Using this relation and c1 = 2(r−1) , we can bound
+δη
+ak − c2 (tk − r)2 = [(1 − c1 )η − c2 ](tk − r)2 + rη(tk − r) ≥ 2(r−1)
+(tk − r)2 ,
+
+and
+
+(r−1)tk
+(r−1)tk
+1
+r−2
+r−1
+r−2
+1
+ν(tk −1) − c2 = ν(tk −1) − ν ≥ ν − ν = ν .
+
+Substituting these bounds into (87) and noting that ek = Gy k−1 − Gxk , we get (15).
+
+B.4
+
+□
+
+Proof of Lemma 3.6 — Descent lemma for the co-coercive case
+
+From the first two lines of (FFP2), we have tk+1 y k+1 = (tk+1 − r)y k + rz k+1 − η(tk+1 − r)Gη y k .
+Using this expression and the third line of (FFP2), we can show that
+
+
+t (t
+− r)(y k+1 − y k ) = rtk+1 (z k+1 − y k+1 ) − ηtk+1 (tk+1 − r)Gη y k ,
+
+ k+1 k+1
+(88)
+tk+1 (tk+1 − r)(y k+1 − y k ) = r(tk+1 − r)(z k+1 − y k ) − η(tk+1 − r)2 Gη y k
+
+
+
+= r(t
+− r)(z k − y k ) − [η(t
+− r) + ν ](t
+− r)G y k .
+k+1
+
+k+1
+
+59
+
+k
+
+k+1
+
+η
+
+From the β̄-co-coercivity of Gη , for any β ∈ (0, β̄), we have
+T̃[1] := tk+1 (tk+1 − r)⟨Gη y k+1 , y k+1 − y k ⟩ − tk+1 (tk+1 − r)⟨Gη y k , y k+1 − y k ⟩
+≥ (β̄ − β)tk+1 (tk+1 − r)∥Gη y k+1 − Gη y k ∥2 + βtk+1 (tk+1 − r)∥Gη y k+1 − Gη y k ∥2 .
+Substituting (88) into the last inequality, then rearranging the result, we obtain
+T̃[1] := r(tk+1 − r)⟨Gη y k , y k − z k ⟩ − rtk+1 ⟨Gη y k+1 , y k+1 − z k+1 ⟩
+≥ ηtk+1 (tk+1 − r)⟨Gη y k+1 , Gη y k ⟩ − [η(tk+1 − r) + νk ](tk+1 − r)∥Gη y k ∥2
++ (β̄ − β)tk+1 (tk+1 − r)∥Gη y k+1 − Gη y k ∥2 + βtk+1 (tk+1 − r)∥Gη y k+1 − Gη y k ∥2 .
+Using this inequality and tk+1 = tk + 1, we can show that
+T̆[1] := rtk ⟨Gη y k , y k − z k ⟩ − rtk+1 ⟨Gη y k+1 , y k+1 − z k+1 ⟩
+≥ ηtk+1 (tk+1 − r)⟨Gη y k+1 , Gη y k ⟩ − [η(tk+1 − r) + νk ](tk+1 − r)∥Gη y k ∥2
++ (β̄ − β)tk+1 (tk+1 − r)∥Gη y k+1 − Gη y k ∥2 + βtk+1 (tk+1 − r)∥Gη y k+1 − Gη y k ∥2
++ r(tk − tk+1 + r)⟨Gη y k , y k − z k ⟩
+= βtk+1 (tk+1 − r)∥Gη y k+1 ∥2 − [(η − β)tk+1 + νk − rη](tk+1 − r)∥Gη y k ∥2
++ (η − 2β)tk+1 (tk+1 − r)⟨Gη y k+1 , Gη y k ⟩ + (β̄ − β)tk+1 (tk+1 − r)∥Gη y k+1 − Gη y k ∥2
++ r(r − 1)⟨Gη y k , y k − z k ⟩.
+Next, utilizing z k+1 − z k = − νrk Gη y k from the third line of (FFP2), we have
+2
+
+2
+
+r (r−1)
+k
+⋆ 2
+k+1 − x⋆ ∥2
+T̆[2] := r (r−1)
+2νk ∥z − x ∥ − 2νk+1 ∥z
+
+
+
+2
+2
+1
+1
+k − x⋆ ∥2 − ∥z k+1 − x⋆ ∥2 + r (r−1)
+k+1 − x⋆ ∥2
+= r (r−1)
+∥z
+−
+2νk
+2
+νk
+νk+1 ∥z
+
+
+2
+2
+2
+1
+1
+k+1 − z k , z k − x⋆ ⟩ − r (r−1) ∥z k+1 − z k ∥2 + r (r−1)
+k+1 − x⋆ ∥2
+= − r (r−1)
+⟨z
+−
+νk
+2νk
+2
+νk
+νk+1 ∥z
+
+
+2
+1
+1
+k
+k ∥2 + r (r−1)
+k+1 − x⋆ ∥2 .
+= r(r − 1)⟨Gη y k , z k − x⋆ ⟩ − (r−1)ν
+−
+∥G
+y
+η
+2
+2
+νk
+νk+1 ∥z
+
+Adding T̆[1] and T̆[2] , we obtain
+2
+
+k
+⋆ 2
+k+1 , y k+1 − z k+1 ⟩
+T̆[3] := rtk ⟨Gη y k , y k − z k ⟩ + r (r−1)
+2νk ∥z − x ∥ − rtk+1 ⟨Gη y
+2
+
+− r2ν(r−1)
+∥z k+1 − x⋆ ∥2
+k+1
+o
+n
+k
+≥ βtk+1 (tk+1 − r)∥Gη y k+1 ∥2 − [(η − β)tk+1 + νk − rη](tk+1 − r) + (r−1)ν
+∥Gη y k ∥2
+2
++ (η − 2β)tk+1 (tk+1 − r)⟨Gη y k+1 , Gη y k ⟩ + (β̄ − β)tk+1 (tk+1 − r)∥Gη y k+1 − Gη y k ∥2
+
+
+2
+1
+1
+k+1 − x⋆ ∥2 + r(r − 1)⟨G y k , y k − x⋆ ⟩.
++ r (r−1)
+−
+η
+2
+νk
+νk+1 ∥z
+
+60
+
+Since β := η2 , we have η − 2β = 0, and the last inequality becomes
+2
+
+k
+⋆ 2
+k+1 , y k+1 − z k+1 ⟩
+T̆[3] := rtk ⟨Gη y k , y k − z k ⟩ + r (r−1)
+2νk ∥z − x ∥ − rtk+1 ⟨Gη y
+2
+
+− r2ν(r−1)
+∥z k+1 − x⋆ ∥2
+k+1
+≥
+
+o
+k
+∥Gη y k ∥2
+(tk+1 − r) + (r−1)ν
+2
+
+
+2
+(2β̄−η)tk+1 (tk+1 −r)
+1
+1
+k+1 − x⋆ ∥2
+k+1 − G y k ∥2 + r (r−1)
++
+−
+∥G
+y
+η
+η
+2
+2
+νk
+νk+1 ∥z
+ηtk+1 (tk+1 −r)
+∥Gη y k+1 ∥2 −
+2
+
+nh
+
+η(tk+1 −2r)
++ νk
+2
+
+i
+
++ r(r − 1)⟨Gη y k , y k − x⋆ ⟩.
+1
+Let us choose νk := ν(tktk−1) . Then, we get ν1k − νk+1
+= νtk (t1k −1) . Moreover, we can further
+
+lower bound T̆[3] as follows:
+2
+
+k
+⋆ 2
+k+1 , y k+1 − z k+1 ⟩
+T̆[3] := rtk ⟨Gη y k , y k − z k ⟩ + r (r−1)
+2νk ∥z − x ∥ − rtk+1 ⟨Gη y
+2
+
+∥z k+1 − x⋆ ∥2
+− r2ν(r−1)
+k+1
+ηt
+(t
+−r)
+≥ k+1 2k+1 ∥Gη y k+1 ∥2 −
+
++
+
+
+
+r−1
+
+ν(t −
+)(t −1)
+η(tk+1 −2r)(tk+1 −r)
++ k 2tk k
+2
+
+
+
+∥Gη y k ∥2
+
+(2β̄−η)tk+1 (tk+1 −r)
+r2 (r−1)
+∥Gη y k+1 − Gη y k ∥2 + 2νt
+∥z k+1 − x⋆ ∥2 + r(r − 1)⟨Gη y k , y k − x⋆ ⟩.
+2
+k (tk −1)
+
+Using the definition of Lk from (32), the last inequality leads to
+h
+i
+ν(tk − r−1
+)(tk −1)
+η[tk (tk −r)−(tk+1 −2r)(tk+1 −r)]
+2
+−
+Lk − Lk+1 ≥
+∥Gη y k ∥2
+2
+tk
++ r(r − 1)⟨Gη y k , y k − x⋆ ⟩ +
+
+(2β̄−η)tk+1 (tk+1 −r)
+∥Gη y k+1 − Gη y k ∥2
+2
+
+(89)
+
+2
+
+r (r−1)
++ 2νt
+∥z k+1 − x⋆ ∥2 .
+k (tk −1)
+
+To guarantee 2β̄ − η > 0, we require η < 2β̄ = η(4−Lη)−4ρ
+which is equivalent to 2ρ < η < L2
+2(1−Lρ) , 
+
+√
+√
+as stated in (33). Since (2ρ, L2 ) ⊂ 2(1− L1−Lρ) , 2(1+ L1−Lρ) , η also satisfies the condition of
+Lemma 3.5, which guarantee the β̄-co-coercivity of Gη . Moreover, we have
+r−1
+
+âk :=
+
+ν(t −
+)(t −1)
+η[tk (tk −r)−(tk+1 −2r)(tk+1 −r)]
+− k 2tk k
+2
+
+
+
+ν
+r−1
+= [(r − 1)η − ν]tk − (r−1)(2r−1)η
++
+r
++
+1
+−
+2
+2
+tk
+≥ (r−1)η−ν
+tk ,
+2
+due to 0 ≤ ν < (r − 1)η and tk ≥ t0 ≥ max
+
+n
+
+(r−1)(2r−1)η r−1
+(r−1)η−ν , r+1
+
+o
+. Using this bound and the
+
+relation ⟨Gη y k , y k − x⋆ ⟩ ≥ β̄∥Gη y k ∥2 from the β̄-co-coercivity of Gη , we obtain from (89) the
+desired estimate (34).
+□
+
+61
+
+B.5
+
+Proof of Lemma 3.7 — Lower bound of Lyapunov function
+
+By νk := ν(tktk−1) and the β̄-co-coercivity of Gη , we can show from (32) that
+2
+
+(r−1)tk
+Lk := ηa2k ∥Gη y k ∥2 + rtk ⟨Gη y k , y k − z k ⟩ + r2ν(t
+∥z k − x⋆ ∥2
+k −1)
+
+=
+
+2
+η(2ak −t2k )
+k −2ν(tk −1)]
+∥Gη y k ∥2 + rtk ⟨Gη y k , y k − x⋆ ⟩ + r [(r−1)ηt
+∥z k − x⋆ ∥2
+4
+2νη(tk −1)
+
+1
+∥2r(z k − x⋆ ) − ηtk Gη y k ∥2
++ 4η
+
+≥
+
+2
+η(2ak −t2k )+4rβ̄tk
+k +2ν]
+∥z k − x⋆ ∥2 .
+∥Gη y k ∥2 + r [((r−1)η−2ν)t
+4
+2νη(tk −1)
+
+Let Ak := η(2ak − t2k ) + 4rβ̄tk . Then, Ak = ηtk (tk − 2r) + 4rβ̄tk = ηt2k + 2r(2β̄ − η)tk ≥ ηt2k
+due to 2β̄ − η > 0. Using this bound, we obtain (35) from the last inequality.
+□
+
+C
+
+Proof of Technical Lemmas in Section 4
+
+This appendix provides the full proofs of technical results in Section 4.
+
+C.1
+
+Proof of Lemma 4.2 — The monotone and Lipschitz continuous case
+
+The proof of this lemma follows from standard arguments in primal-dual methods. However,
+due to the different structures of the operators involved, we provide a complete proof here.
+(i) By the L-Lipschitz continuity of all Gi , for any u = (u[1] , · · · , u[n] ) and û = (û[1] , · · · , û[n] )
+in Rnp , we have
+∥Gu − Gû∥2 =
+
+Pn
+
+2
+2
+i=1 ∥Gi u[i] − Gi û[i] ∥ ≤ L
+
+Pn
+
+2
+2
+2
+i=1 ∥u[i] − û[i] ∥ = L ∥u − û∥ .
+
+Thus, G is also L-Lipschitz continuous.
+Next, for any x := [u⊤ , v⊤ ]⊤ and x̂ := [û⊤ , v̂⊤ ]⊤ , from the definition of G in (54), we have
+∥Gx − Gx̂∥2 = ∥Gu − Gû∥2 ≤ L2 ∥u − û∥2 .
+Since ∥u − û∥2 ≤ ∥u − û∥2 + ∥v − v̂∥2 = ∥x − x̂∥2 , we obtain from the last inequality that
+∥Gx1 − Gx2 ∥2 ≤ L2 ∥x1 − x2 ∥2 .
+This shows that G is also L-Lipschitz continuous.
+Now, on the one hand, exploiting the structure of G and applying the standard formula
+for the inverse of a 2 × 2 block matrix to P−1 , we can show that
+∥P−1 Gx − P−1 Gx̂∥2P = ⟨P−1 Gx − P−1 Gx̂, P−1 Gx − P−1 Gx̂⟩P
+= ⟨Gx − Gx̂, P−1 (Gx − Gx̂)⟩
+= τ ⟨Gu − Gû, (I − τ σK⊤ K)−1 (Gu − Gû)⟩
+τ
+2
+≤ 1−τ σ∥K∥
+2 ∥Gu − Gû∥
+2
+
+L
+2
+≤ 1−ττσ∥K∥
+2 ∥u − û∥ .
+
+62
+
+On the other hand, using P, Young’s inequality, and the Cauchy-Schwarz inequality, we have
+∥x − x̂∥2P = ⟨P(x − x̂), x − x̂⟩
+= τ1 ∥u − û∥2 + 2⟨K(u − û), v − v̂⟩ + σ1 ∥v − v̂∥2
+≥ τ1 ∥u − û∥2 − σ∥K(u − û)∥2 − σ1 ∥v − v̂∥2 + σ1 ∥v − v̂∥2
+≥ τ1 ∥u − û∥2 − σ∥K∥2 ∥u − û∥2
+2
+
+= 1−τ σ∥K∥
+∥u − û∥2 .
+τ
+Substituting this relation into the last inequality, we obtain
+2
+
+2
+
+L
+2
+∥P−1 Gx − P−1 Gx̂∥2P ≤ (1−ττσ∥K∥
+2 )2 ∥x − x̂∥P .
+
+This expression shows that P−1 G is L̃-Lipschitz continuous w.r.t. the weighted norm ∥ · ∥P ,
+L
+2
+where L̃ := 1−τ τσ∥K∥
+2 > 0, provided that τ σ∥K∥ < 1.
+(ii) Since each Φi := Gi + Ti is maximally monotone, for wi ∈ Φi (u[i] ), ŵi ∈ Φi (û[i] ), we have
+⟨wi − ŵi , u[i] − û[i] ⟩ ≥ 0,
+
+∀i ∈ [n].
+
+Now, let w = (w1 , · · · , wn ) ∈ Gu + Tu, ŵ = (ŵ1 , · · · , ŵn ) ∈ Gû + Tû. Then, we have
+P
+⟨w − ŵ, u − û⟩ = ni=1 ⟨wi − ŵi , u[i] − û[i] ⟩ ≥ 0.
+Thus, G + T is monotone in Rn×p . Moreover, since each Φi is maximally monotone, we have
+range(I + Φi ) = Rp for all i. Consequently, we can easily show that range(I + G + T) = Rn×p .
+Therefore, Minty’s theorem gives that G + T is maximally monotone.
+Next, in the primal-dual space R2n×p , for x := [u⊤ , v⊤ ]⊤ ∈ R2n×p , we have
+
+
+
+
+Gu
+Tu + K⊤ v
+G(x) =
+,
+T(x) =
+.
+0
+−Ku
+
+w
+
+ŵ
+
+Let x := [u⊤ , v⊤ ]⊤ , x̂ := [û⊤ , v̂⊤ ]⊤ , and take
+∈ G(x) + T(x),
+∈ G(x̂) + T(x̂). If we
+denote ∆ := − , ∆u := u − û, ∆v := v − v̂, and ∆w := w − ŵ, then we can compute
+
+
+∆w + K⊤ ∆v
+∆ = − =
+.
+−K∆u
+
+w w ŵ
+
+w w ŵ
+
+Using the maximal monotonicity of G + T in Rn×p , we have
+
+w − ŵ, x − x̂⟩ = ⟨∆w + K⊤∆v, ∆u⟩ + ⟨−K∆u, ∆v⟩ = ⟨∆wu, ∆u⟩ ≥ 0.
+
+⟨
+
+Hence, G + T is monotone. The maximality of G + T can be obtained by using the maximality
+of G + T. Thus, we conclude that G + T is maximally monotone in R2n×p .
+Finally, the last inequality also implies that
+⟨P−1
+
+w − P−1ŵ, x − x̂⟩P = ⟨P(P−1w − P−1ŵ), x − x̂⟩ = ⟨w − ŵ, x − x̂⟩ ≥ 0.
+
+Moreover, since P −1 is symmetric and positive definite, using [12, Lemma 3.7(i)] and the last
+inequality, we conclude that P−1 (G + T) is maximally monotone with respect to ⟨·, ·⟩P .
+□
+63
+
+C.2
+
+Proof of Lemma 4.3 — The co-coercive case
+
+(i) Since each Gi is L1 -co-coercive, G is also L1 -co-coercive. Thus, we can evaluate that
+⟨P−1 Gx1 − P−1 Gx2 , x1 − x2 ⟩P = ⟨P(P−1 Gx1 − P−1 Gx2 ), x1 − x2 ⟩
+= ⟨Gx1 − Gx2 , x1 − x2 ⟩
+= ⟨Gu1 − Gu2 , u1 − u2 ⟩
+≥ L1 ∥Gu1 − Gu2 ∥2 .
+Next, from Lemma 4.2, we have proved that
+τ
+2
+∥P−1 Gx1 − P−1 Gx2 ∥2P ≤ 1−τ σ∥K∥
+2 ∥Gu1 − Gu2 ∥ .
+
+Combining these relations, we obtain
+2
+
+σ∥K∥
+⟨P−1 Gx1 − P−1 Gx2 , x1 − x2 ⟩P ≥ 1−τ Lτ
+∥P−1 Gx1 − P−1 Gx2 ∥2P ,
+L
+proving the L̃1 -co-coercivity of P−1 G with L̃ := 1−τ τσ∥K∥
+2.
+
+(ii) This can be proved similarly as in Lemma 4.2(ii), and thus we omit.
+
+D
+
+□
+
+Supporting Results for Section 5
+
+This section presents the missing proofs of technical results used in Section 5.
+
+D.1
+
+Supporting results for the derivation of (NI-DFFP)
+
+Lemma D.1. Let {(v̂ k , z k )} be generated by (NI-DFFP). Then, we have v̂ k , zvk ∈ Im(E⊤ )
+and κ−1 E⊤ Ev̂ k = v̂ k for all k ≥ 0.
+νk
+k+1 + σ w̃ k+1 .
+Proof. In (FFP3), let us denote zvk+1 = zvk − r(1−τ
+v
+σ) Qk+1 , where Qk+1 := τ σ w̃u
+From the seventh and eighth lines of (FFP3), we can derive that
+
+Qk+1 = (1 − τ σ)(v̂ k − v k+1 ) + βk (τ σ w̃uk + σ w̃vk ) = (1 − τ σ)(v̂ k − v k+1 ) + βk Qk .
+We will prove that v̂ k , zvk , Qk ∈ Im(E⊤ ) for all k ≥ 0 by induction.
+• The base step: From the initialization of (FFP), wehave zv0 = v 0 , and thus, v̂ 0 =
+
+Γh0 
+t0 −r 0
+r 0
+σ ⊤
+0
+0
+0
+, then v 0 ∈ Im(E⊤ ), and
+t0 v + t0 zv = v . Let us choose v = κ E E u − τ
+0
+ 0
+Γh
+0
+0
+⊤
+0
+0
+thus v̂ = zv ∈ Im(E ). Next, let c := u − τ
+− σ1 v 0 . Then, we can compute that
+0
+
+ 0 
+
+ 0 
+
+ 0 
+Γh
+Γh
+Γh
+1
+1
+0
+0
+0
+0
+⊤
+0
+Ec = E u − τ
+− σ Ev = E u − τ
+− κ EE E u − τ
+= 0.
+0
+0
+0
+ 0
+Γh
+0
+0
+0
+Therefore, v ∈ Cc , hence we can choose w̃u =
++ v 0 and w̃v0 = c0 − u0 =
+0
+ 0
+Γh
+−τ
+− σ1 v 0 . Thus, we can compute that
+0
+ 0 
+
+  0
+
+Γh
+Γh
+Q0 = τ σ w̃u0 + σ w̃v0 = τ σ
++ v 0 + σ −τ
+− σ1 v 0 = −(1 − τ σ)v 0 .
+0
+0
+64
+
+Since v 0 ∈ Im(E⊤ ), the last expression implies that Q0 ∈ Im(E⊤ ). 
+• The induction step: Since v k+1 = κ−1 E⊤ Eṽ k+1 = E⊤ κ−1 Eṽ k+1 , we have v k+1 ∈
+Im(E⊤ ). From the inductive hypothesis, we already have v̂ k , zvk , Qk ∈ Im(E⊤ ). Thus, we
+conclude that Qk+1 = (1 − τ σ)(v̂ k − v k+1 ) + βk Qk ∈ Im(E⊤ ). Using this fact, we also
+νk
+⊤
+k+1 = tk+1 −r v k+1 + r z k+1 ∈ Im(E⊤ ).
+get zvk+1 = zvk − r(1−τ
+tk+1
+tk+1 v
+σ) Qk+1 ∈ Im(E ), and v̂
+
+Finally, since v̂ k ∈ Im(E⊤ ), there exists ξ k such that v̂ k = E⊤ ξ k . Then, using the fact that
+EE⊤ = κI, we have κ−1 E⊤ Ev̂ k = κ−1 E⊤ EE⊤ ξ k = κ−1 E⊤ (κI)ξ k = E⊤ ξ k = v̂ k .
+ˆk = 0, and z k = 0, for all k ≥ 0.
+Lemma D.2. In the scheme (91), we always have ăk = 0, ă
+ă
+νk
+k+1 +
+Proof. Denote by zuk+1 = zuk − r(1−τ
+σ) Rk+1 from the scheme (FFP3), where Rk+1 := τ w̃u
+
+τ σ w̃vk+1 . From the seventh and eighth lines of (FFP3), we can show that
+Rk+1 = (1 − τ σ)(ûk − uk+1 ) + βk (τ w̃uk + τ σ w̃vk ) = (1 − τ σ)(ûk − uk+1 ) + βk Rk .
+
+(90)
+
+Let uk = (ak , ăk ) and other notations be as in Subsection 5.2. Let Rk+1 be the second
+e
+ˆ k = 0,
+(fictitious) block of Rk corresponding to ăk . We will prove by induction that ăk = 0, ă
+zăk = 0, and Rk = 0 for all k ≥ 0. Indeed, we proceed as follows.
+e
+• The base step: Since we initialize ă0 = 0 and ză0 = 0, we have ˆ
+ă0 = t0t−r
+ă0 + tr0 ză0 = 0.
+0
+Moreover, from the base step of Lemma D.1, we can compute that
+ 0 
+
+  0
+
+ 0
+Γh
+Γh
+Γh
+1 0
+0
+0
+0
+R0 = τ w̃u + τ σ w̃v = τ
++ v + τ σ −τ
+− σ v = τ (1 − τ σ)
+.
+0
+0
+0
+Thus, the second block R0 = 0.
+e
+ˆk = 0, z k = 0, and Rk = 0.
+• The induction step: Assume that for k ≥ 0, we have ăk = 0, ă
+ă
+e
+From Step 3 of Subsection 5.2, we already know that ăk+1 = 0. Next, we can compute
+ˆ k − ăk+1 ) + βk Rk = 0. Moreover, we
+the fictitious block of (90) as Rk+1 = (1 − τ σ)(ă
+e
+ν
+k+1
+k
+ˆk+1 = tk+1 −r ăk+1 + er z k+1 = 0.
+also get ză = zăa − r(1−τ
+tk+1
+tk+1 ă
+σ) Rk+1 = 0 and ă
+e
+By induction, we complete the proof.
+
+65
+
+D.2
+
+The initial form of (NI-DFFP) and its simplification
+
+After gathering all the derivation steps in Subsection 5.2, we first come up with the following
+detailed scheme, which requires a further simplification:
+
+
+ak + trk zak ,
+âk
+= tkt−r
+
+k
+
+
+
+
+
+b̂k
+= tkt−r
+bk + trk zbk ,
+
+k
+
+
+
+
+ˆ
+
+
+b̆k
+= tkt−r
+b̆k + trk zb̆k ,
+
+k
+
+
+
+
+k
+k
+k −βk
+
+yak
+= âk − γ1−τ
+
+σ (τ w̃a + τ σ w̃b ),
+
+
+
+
+ˆk − γk −βk (τ w̃k + τ σ w̃k ),
+
+yăk
+= ă
+
+ă
+1−τ σ
+
+b̆
+
+
+
+k+1
+k
+k
+
+a
+= Jτ ΓT Γ (â − τ b̂ − τ ΓG(Γyak ) + τ βk w̃ak ),
+
+
+
+
+
+
+b̃k+1 = b̂k + σ(2ak+1 − âk ) + σβk w̃bk ,
+
+
+
+
+
+˜
+ˆ
+
+ˆk ) + σβk w̃k ,
+
+b̆k+1 = b̆k + σ(2ăk+1 − ă
+
+
+b̆
+
+k+1
+k
+−1
+2
+k+1
+k
+(91)
+b
+= b̂ + κ σΓK Γ(2a
+− â − βk ak ),
+
+
+
+
+b̆k+1 = b̂k + κ−1 σMKΓ(2ak+1 − âk − βk ak ),
+
+
+
+e
+
+
+
+w̃ak+1 = τ1 (âk − ak+1 ) − (b̂k − bk+1 ) + βk w̃ak ,
+
+
+
+
+
+ˆk
+
+ˆk − ăk+1 ) − (b̆
+
+w̃ăk+1 = τ1 (ă
+− b̆k+1 ) + βk w̃ăk ,
+
+
+
+
+
+
+w̃bk+1 = −(âk − ak+1 ) + σ1 (b̂k − bk+1 ) + βk w̃bk ,
+
+
+
+
+
+
+ˆk − ăk+1 ) + 1 (b̂k − b̆k+1 ) + βk w̃k ,
+
+w̃k+1 = −(ă
+
+σ
+b̆
+
+b̆
+e
+
+
+
+ν
+k+1
+k+1
+k
+k+1
+k
+
+za
+= za − r(1−τ σ) (τ w̃a + τ σ w̃b ),
+
+
+
+
+
+νk
+k+1 + σ w̃ k+1 ),
+
+zbk+1 = zbk − r(1−τ
+
+b
+
+σ) (τ σ w̃a
+
+
+
+ z k+1 = z k − νk (τ σ w̃k+1 + σ w̃k+1 ).
+ă
+r(1−τ σ)
+b̆
+b̆
+
+b̆
+
+ˆk = 0, and z k = 0 for all k ≥ 0 by Lemma D.2.
+where ăk = 0, ă
+ă
+Now, we simplify this scheme further as follows. Since our main primal variable is a, we
+can remove all the unnecessary variables and obtain the following scheme:
+ k
+ak + trk zak ,
+â
+= tkt−r
+
+k
+
+
+
+
+
+b̂k
+= tkt−r
+bk + trk zbk ,
+
+
+k
+
+
+
+k
+k
+k −βk
+
+yak
+= âk − γ1−τ
+
+σ (τ w̃a + τ σ w̃b ),
+
+
+
+
+
+ak+1 = Jτ ΓT Γ (âk − τ b̂k − τ ΓG(Γyak ) + τ βk w̃ak ),
+
+
+
+bk+1 = b̂k + κ−1 σΓK2 Γ(2ak+1 − âk − βk ak ),
+
+
+
+
+w̃ak+1 = τ1 (âk − ak+1 ) − (b̂k − bk+1 ) + βk w̃ak ,
+
+
+
+
+
+
+w̃bk+1 = −(âk − ak+1 ) + σ1 (b̂k − bk+1 ) + βk w̃bk ,
+
+
+
+
+
+νk
+k+1 + τ σ w̃ k+1 ),
+
+zak+1 = zak − r(1−τ
+
+b
+σ) (τ w̃a
+
+
+
+ k+1
+νk
+k+1 + σ w̃ k+1 ).
+zb
+= zbk − r(1−τ
+b
+σ) (τ σ w̃a
+66
+
+Next, let us define the following transformations:
+xk := Γak ,
+
+x̂k := Γâk ,
+
+skx := Γzak ,
+
+vk := Γbk ,
+
+skv := Γzbk ,
+
+v̂k := Γb̂k ,
+
+rkx := Γw̃ak ,
+
+tk := Γyak ,
+
+and rkv := Γw̃bk .
+
+Utilizing these transformation and ΓJτ ΓT Γ (·) = Jτ Γ2 T (Γ(·)), the last scheme reduces to
+ k
+xk + trk skx ,
+x̂
+= tkt−r
+
+
+k
+
+
+
+
+vk + trk skv ,
+v̂k = tkt−r
+
+
+k
+
+
+
+k
+k
+
+k −βk
+
+tk
+= x̂k − γ1−τ
+
+σ (τ rx + τ σrv ),
+
+
+
+
+xk+1 = Jτ Γ2 T (x̂k − τ v̂k − τ Γ2 Gtk + τ βk rkx ),
+
+
+
+vk+1 = v̂k + κ−1 σΓ2 K2 (2xk+1 − x̂k − βk xk ),
+
+
+
+
+rk+1
+= τ1 (x̂k − xk+1 ) − (v̂k − vk+1 ) + βk rkx ,
+
+x
+
+
+
+
+
+rk+1
+= −(x̂k − xk+1 ) + σ1 (v̂k − vk+1 ) + βk rkv ,
+
+v
+
+
+
+νk
+k+1 + τ σrk+1 ),
+
+
+= skx − r(1−τ
+sk+1
+v
+x
+
+σ) (τ rx
+
+
+
+ sk+1 = sk − νk (τ σrk+1 + σrk+1 ).
+v
+v
+v
+x
+r(1−τ σ)
+Finally, by the facts that Γ2 = Λ = diag (α1 , · · · , αn ) and K = I−W
+2
+ k
+tk −r k
+x̂
+= tk x + trk skx ,
+
+
+
+
+
+
+v̂k = tkt−r
+vk + trk skv ,
+
+
+k
+
+
+
+k
+k
+
+k −βk
+
+tk
+= x̂k − γ1−τ
+
+σ (τ rx + τ σrv ),
+
+
+
+
+xk+1 = Jτ ΛT (x̂k − τ v̂k − τ ΛGtk + τ βk rkx ),
+
+
+
+σ
+vk+1 = v̂k + 2κ
+Λ(I − W )(2xk+1 − x̂k − βk xk ),
+
+
+
+
+rk+1
+= τ1 (x̂k − xk+1 ) − (v̂k − vk+1 ) + βk rkx ,
+
+x
+
+
+
+
+
+rk+1
+= −(x̂k − xk+1 ) + σ1 (v̂k − vk+1 ) + βk rkv ,
+
+v
+
+
+
+νk
+k+1 + τ σrk+1 ),
+
+
+sk+1
+= skx − r(1−τ
+x
+v
+
+σ) (τ rx
+
+
+
+ sk+1 = sk − νk (τ σrk+1 + σrk+1 ).
+v
+
+v
+
+r(1−τ σ)
+
+x
+
+1/2
+
+, we get
+
+(NI-DFFP)
+
+v
+
+This scheme is exactly the one implemented in Algorithm 2.
+0
+Initialization. The scheme (NI-DFFP) is initializedas follows.
+ First, wechoose
+ x ∈ dom(T)
+−1
+0
+0
+Γ x
+Γwx
+and ξ 0 ∈ Tx0 , and set wx0 = Gx0 + ξ 0 . Let u0 =
+and g 0 =
+∈ (A + B)u0 .
+0
+0
+0
+0
+0
+0
+From Step 2 of Subsection 3.4.2, we need to guarantee
+ that
+ w̃ = P ŵ ∈ Gx + T x , where
+0
+0
+0
+g +v
+τg
+w̃0 = 0
+with c0 ∈ C −1 v 0 . If we choose ŵ0 =
+, then the last condition implies
+0
+c −u
+−v 0
+c0 − u0 = −τ g 0 − σ1 v 0 , or equivalently, u0 − τ g 0 = c0 + σ1 v 0 . Since C = E⊤ N{0} E, EE⊤ = κI,
+and (ker E)⊥ = Im(E⊤ ), the last condition is satisfied by the orthogonal decomposition:
+
+1 0
+1 ⊤
+0
+0
+c0 = I − κ1 E⊤ E (u0 − τ g 0 ).
+σ v = κ E E(u − τ g ),
+
+67
+
+ −1 0
+
+
+
+Γ (x − τ Λwx0 )
+. Since E = KΓ M , we
+0
+0
+0
+0
+0
+get E(u − τ g ) = K(x − τ Λwx ), and thus the first block of v 0 = (b0 , b̆0 ) is b0 = σκ ΓK2 (x0 −
+τ Λwx0 ). Using the transformation in Appendix D.2, we get v0 = Γb0 = σκ ΛK2 (x0 − τ Λwx0 ).
+σ
+0
+0
+0
+0
+0
+Since K2 = I−W
+2 , we get v = 2κ Λ(I − W)(x − τ Λwx ). Since we choose z = x in (FFP),
+we eventually get s0x = x0 and s0v = v0 .
+Next, since the a-block of w̃0 is w̃a0 = Γwx0 + b0 , we have r0x = Γw̃a0 = Λwx0 + v0 .
+Finally, since the b-block of w̃0 is w̃b0 = −τ Γwx0 − σ1 b0 , we have r0v = Γw̃b0 = −τ Λwx0 − σ1 v0 .
+Hence, v 0 = σκ E⊤ E(u0 − τ g 0 ), where u0 − τ g 0 =
+
+References
+[1] M. Arjovsky, S. Chintala, and L. Bottou. Wasserstein generative adversarial networks. In
+International Conference on Machine Learning, pages 214–223, 2017.
+[2] H. H. Bauschke, J. M. Borwein, and W. Li. Strong conical hull intersection property,
+bounded linear regularity, Jameson’s property (G), and error bounds in convex optimization. Math. Program., 86(1):135–160, 1999.
+[3] H. H. Bauschke and P. Combettes. Convex analysis and monotone operators theory in
+Hilbert spaces. Springer-Verlag, 2nd edition, 2017.
+[4] A. Ben-Tal, L. El Ghaoui, and A. Nemirovski. Robust optimization. Princeton University
+Press, 2009.
+[5] A. Beznosikov, P. Dvurechensky, A. Koloskova, V. Samokhin, S. U. Stich, and A. Gasnikov.
+Decentralized local stochastic extra-gradient for variational inequalities. In Proceedings of
+the 36th International Conference on Neural Information Processing Systems (NeurIPS),
+volume 35, pages 35445–35458, 2022.
+[6] A. Beznosikov, M. Takáč, and A. Gasnikov. Similarity, compression and local steps: Three
+pillars of efficient communications for distributed variational inequalities. In Proceedings of
+the 37th International Conference on Neural Information Processing Systems (NeurIPS),
+volume 36, pages 76798–76847, 2023.
+[7] L. M. Briceno-Arias and P. L. Combettes. Monotone operator methods for nash equilibria
+in non-potential games. In Comput. Anal. Math., pages 143–159. Springer, 2013.
+[8] R. S. Burachik and A. Iusem. Set-Valued Mappings and Enlargements of Monotone
+Operators. New York: Springer, 2008.
+[9] A. I-A. Chen. Fast distributed first-order methods. Master’s thesis, Massachusetts
+Institute of Technology, Cambridge, MA, 2012.
+[10] S. Chraibi, A. Khaled, D. Kovalev, P. Richtárik, A. Salim, and M. Takáč. Distributed
+fixed point methods with compressed iterates. arXiv preprint arXiv:1912.09925, 2019.
+[11] J. E. Cohen. Perturbation theory of completely mixed matrix games. Linear Algebra
+Appl., 79:153–162, 1986.
+[12] P. L. Combettes and B. C. Vu. Variable metric forward–backward splitting with applications to monotone inclusions in duality. Optimization, 63(9):1289–1318, 2014.
+
+68
+
+[13] L. Condat, G. Malinovsky, and P. Richtárik. Distributed proximal splitting algorithms
+with rates and acceleration. Frontiers in Signal Processing, 1, 2022.
+[14] F. Facchinei and J.-S. Pang. Finite-dimensional variational inequalities and complementarity problems, volume 1-2. Springer-Verlag, 2003.
+[15] F. Giannessi and A. Maugeri. Variational inequalities and network equilibrium problems.
+Springer, 1995.
+[16] G.H. Golub and C.F. van Loan. Matrix Computations. Johns Hopkins University Press,
+Baltimore, 3rd edition, 1996.
+[17] I. Goodfellow, J. Pouget-Abadie, M. Mirza, B. Xu, D. Warde-Farley, S. Ozair, A. Courville,
+and Y. Bengio. Generative adversarial nets. In Advances in neural information processing
+systems, pages 2672–2680, 2014.
+[18] P. T. Harker and J.-S. Pang. Finite-dimensional variational inequality and nonlinear
+complementarity problems: a survey of theory, algorithms and applications. Mathematical
+programming, 48(1):161–220, 1990.
+[19] D. Jakovetić, J. Xavier, and J. M. F. Moura. Fast distributed gradient methods.
+http://arxiv.org/abs/1112.2972, pages 1–32, 2011.
+[20] I.V. Konnov. Combined relaxation methods for variational inequalities. Springer-Verlag,
+2001.
+[21] D. Kovalev, S. Horváth, and P. Richtárik. Optimal and practical algorithms for smooth and
+strongly convex decentralized optimization. Advances in Neural Information Processing
+Systems (NeurIPS), 33:18346–18357, 2020.
+[22] D. Levy, Y. Carmon, J. C. Duchi, and A. Sidford. Large-scale methods for distributionally
+robust optimization. Advances in Neural Information Processing Systems, 33:8847–8860,
+2020.
+[23] P. Di Lorenzo and G. Scutari. Distributed nonconvex optimization over networks. In 2015
+IEEE 6th International Workshop on Computational Advances in Multi-Sensor Adaptive
+Processing (CAMSAP), pages 229–232. IEEE, Dec 2015.
+[24] P. Di Lorenzo and G. Scutari. NEXT: In-network nonconvex optimization. IEEE
+Transactions on Signal and Information Processing over Networks, 2(2):120–136, Jun
+2016.
+[25] Z.-Q. Luo and J.-S. Pang. Analysis of iterative waterfilling algorithm for multiuser power
+control in digital subscriber lines. EURASIP Journal on Advances in Signal Processing,
+2006:024012, 2006.
+[26] Z. Ma, D. Callaway, and I. Hiskens. Decentralized charging control for large populations
+of plug-in electric vehicles. In 49th IEEE Conference on Decision and Control (CDC),
+pages 206–212. IEEE, 2010.
+[27] A. Madry, A. Makelov, L. Schmidt, D. Tsipras, and A. Vladu. Towards deep learning models resistant to adversarial attacks. In International Conference on Learning
+Representations, 2018.
+
+69
+
+[28] G. Malinovsky, D. Kovalev, E. Gasanov, L. Condat, and P. Richtárik. From local SGD to
+local fixed-point methods for federated learning. In Proceedings of the 37th International
+Conference on Machine Learning (ICML), volume 119 of Proceedings of Machine Learning
+Research, pages 6692–6701, 2020.
+[29] Y. Malitsky and M. K. Tam. A first-order algorithm for decentralised min-max problems.
+Numerische Mathematik, 2026.
+[30] D. Mateos-Núñez and J. Cortés. Distributed subgradient methods for saddle-point
+problems. In 2015 54th IEEE Conference on Decision and Control (CDC), pages 5462–
+5467, Osaka, Japan, Dec 2015.
+[31] D. Mateos-Núñez and J. Cortés. Distributed saddle-point subgradient algorithms with
+laplacian averaging. IEEE Trans. Autom. Control, 62(6):2720–2735, Jun 2017.
+[32] A. Nedić, A. Olshevsky, and W. Shi. Achieving geometric convergence for distributed
+optimization over time-varying graphs. SIAM J. Optim., 27(4):2597–2633, 2017.
+[33] A. Nedíc and A. Ozdaglar. Distributed subgradient methods for multi-agent optimization.
+IEEE Trans. Automatic Control, 54:48–61, 2009.
+[34] Y. Nesterov. Introductory lectures on convex optimization: A basic course, volume 87 of
+Applied Optimization. Kluwer Academic Publishers, 2004.
+[35] Y. Nesterov. Dual extrapolation and its applications to solving variational inequalities
+and related problems. Math. Program., 109(2–3):319–344, 2007.
+[36] N. Nguyen-Trung and Q. Tran-Dinh. A class of accelerated fixed-point-based methods
+with delayed inexact oracles and its applications. arXiv preprint arXiv:2512.13547, 2025.
+[37] B. O’Donoghue, G. Stathopoulos, and S. Boyd. A splitting method for optimal control.
+IEEE Transactions on Control Systems Technology, 2012 (to appear).
+[38] J.-C. Pesquet, A. Repetti, M. Terris, and Y. Wiaux. Learning maximally monotone
+operators for image recovery. SIAM J. Imaging Sci., 14(3):1206–1237, 2021.
+[39] R. R. Phelps. Convex functions, monotone operators and differentiability, volume 1364.
+Springer, 2009.
+[40] L. D. Popov. A modification of the Arrow-Hurwicz method for search of saddle points.
+Math. notes of the Academy of Sciences of the USSR, 28(5):845–848, 1980.
+[41] G. Qu and N. Li. Harnessing smoothness to accelerate distributed optimization. IEEE
+Trans. Control Netw. Syst., 5(3):1245–1260, 2018.
+[42] T. E. S. Raghavan. Completely mixed games and m-matrices. Linear Algebra and its
+Applications, 21(1):35–45, 1978.
+[43] H. Rahimian and S. Mehrotra. Distributionally robust optimization: A review. arXiv
+preprint arXiv:1908.05659, 2019.
+[44] R. Rockafellar and R. Wets. Variational Analysis, volume 317. Springer, 2004.
+[45] R.T. Rockafellar. Monotone operators and the proximal point algorithm. SIAM J. Control
+Optim., 14:877–898, 1976.
+[46] R.T. Rockafellar and R. J-B. Wets. Variational Analysis. Springer-Verlag, 1997.
+70
+
+[47] E. K. Ryu and S. Boyd. Primer on monotone operator methods. Appl. Comput. Math,
+15(1):3–43, 2016.
+[48] G. Scutari, F. Facchinei, J.-S. Pang, and D. P. Palomar. Real and complex monotone
+communication games. IEEE Trans. Inf. Theory, 60(7):4197–4231, Jul 2014.
+[49] P. Sharma, R. Panda, G. Joshi, and P. Varshney. Federated minimax optimization:
+Improved convergence analyses and algorithms. In International Conference on Machine
+Learning, pages 19683–19730. PMLR, 2022.
+[50] W. Shi, Q. Ling, G. Wu, and W. Yin. EXTRA: An exact first-order algorithm for
+decentralized consensus optimization. SIAM J. Optim., 25(2):944–966, 2015.
+[51] W. Shi, Q. Ling, G. Wu, and W. Yin. A proximal gradient algorithm for decentralized
+composite optimization. IEEE Trans. Signal Process., 63(22):6013–6023, Nov 2015.
+[52] M. K. Tam, T. Liam, and L. Zhang. A decentralised forward-backward-type algorithm
+with network-independent heterogenous agent step sizes. 2025.
+[53] Q. Tran-Dinh. VFOSA: Variance-Reduced Fast Operator Splitting Methods for Stochastic
+Generalized Equations. Journal of Machine Learning Research (JMLR), 16:1–68, 2025.
+[54] Q. Tran-Dinh and N. Nguyen-Trung. Accelerated extragradient-type methods: Generalization and unified convergence analysis. arXiv preprint arXiv:2501.04585, 2025.
+[55] Xuanyuan Wang, Zhen Liu, Hao Zhang, Yunhao Zhao, Jianlei Shi, and Huajie Ding.
+A review on virtual power plant concept, application and challenges. In 2019 IEEE
+Innovative Smart Grid Technologies - Asia (ISGT Asia), pages 4328–4333, 2019.
+[56] W. Xian, F. Huang, Y. Zhang, and H. Huang. A faster decentralized algorithm for
+nonconvex minimax problems. In M. Ranzato, A. Beygelzimer, Y. Dauphin, P. S. Liang,
+and J. Wortman Vaughan, editors, Advances in Neural Information Processing Systems,
+volume 34, pages 25828–25839, 2021.
+[57] S. Yang, J. Wang, and Q. Liu. Cooperative–competitive multiagent systems for distributed
+minimax optimization subject to bounded constraints. IEEE Trans. Autom. Control,
+64(4):1358–1372, 2019.
+[58] W. Yu, G. Ginis, and J. M. Cioffi. Distributed multiuser power control for digital
+subscriber lines. IEEE J. Sel. Areas Commun., 20(5):1105–1115, June 2002.
+[59] M. Zhu and S. Martínez. Discrete-time dynamic average consensus. Automatica, 46(2):322–
+329, 2010.
+
+71
+
+

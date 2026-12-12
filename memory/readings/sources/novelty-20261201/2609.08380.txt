@@ -1,0 +1,2863 @@
+How to Make the Gradient Mapping Small for Constrained
+Stochastic Min-Max Problems and Beyond
+
+arXiv:2609.08380v1 [math.OC] 8 Sep 2026
+
+Ahmet Alacaoglu∗
+
+Abstract
+We study the stochastic first-order oracle complexity for constrained or regularized convex-concave
+min-max optimization and stochastic monotone variational inequalities. We focus on the case when
+suboptimality is measured in terms of the gradient mapping, also known as, forward-backward or natural
+residual, an optimality notion that generalizes the gradient norm for unconstrained problems. In this
+setting, under standard unbiased oracle access with now-standard variance assumptions, the best-known
+e −4 ), compared to the nearcomplexity for making the norm of the gradient mapping less than ε is O(ε
+−2
+e
+optimal O(ε ) that is established in the unconstrained case. We bridge this gap to improve the gradient
+e −2 ). We then extend to
+mapping complexity for constrained convex-concave min-max problems to O(ε
+prove the same complexity for problems without the bounded variance, by using the Blum-Gladyshev
+assumption.
+
+1
+
+Introduction
+
+We study algorithms to solve the standard template of constrained convex-concave min-max optimization,
+min max f (u, v),
+u∈U v∈V
+
+(1.1)
+
+where f (·, v) is convex, f (u, ·) is concave, the gradients ∇u f (u, v), ∇v f (u, v) are Lipschitz continuous, and
+U ⊆ Rn , V ⊆ Rm are closed convex sets admitting efficient projection operators.
+Two canonical examples of this template come from cases where the coupling between u and v is bilinear,
+such as matrix games
+min max ⟨Au, v⟩,
+(1.2)
+u∈∆n v∈∆m
+
+Pn
+where ∆n denotes the probability simplex, that is, ∆n = {u ∈ Rn+ :
+i=1 ui = 1}.
+The second common example is linearly constrained optimization
+min f (u) : Au ≤ b,
+
+u∈Rn
+
+for a proper, convex and closed function f : Rn → (−∞, ∞]. Solving this problem efficiently is generally done
+by utilizing convex duality to convert to a min-max problem given as
+min max f (u) + ⟨Au − b, v⟩.
+
+u∈Rn v≥0
+
+(1.3)
+
+Strictly speaking, this problem does not fit the template (1.1) due to potential nonsmoothness in f . However,
+our focus on (1.1) in this section is purely for a simple presentation. In the sequel, we develop our results for
+the more general problem of variational inequalities to cover this example, see (VI) for a precise problem
+statement.
+We will focus on a setting where we do not have access to gradients ∇u f (u, v) and ∇v f (u, v), but to
+their unbiased estimators such that
+E[∇u fξ (u, v)] = ∇u f (u, v),
+∗ Department of Mathematics, University of British Columbia, ahmet.alacaoglu@ubc.ca
+
+1
+
+where ξ is sampled from an unknown distribution P , where we can have f (u, v) = Eξ∼P [fξ (u, v)]. At every
+iteration of our algorithm, we will assume that we receive i.i.d. samples ξ ∼ P .
+More concretely, for (1.2) or (1.3), these stochastic oracles may correspond to randomly sampling rows or
+columns from the matrix A, whereas the full-gradients require accessing the matrix A at every iteration. A
+concrete example is given at the end of Section 1.1.
+Two optimality notions.
+the primal-dual gap
+
+Arguably, the most widely used optimality notion for min-max problems is
+Gap(ū, v̄) =
+
+max f (ū, v) − f (u, v̄).
+
+u∈U,v∈V
+
+This is well-suited to problems such as matrix games in (1.2), however, when the sets U, V are unbounded,
+such as the case of linearly constrained optimization in (1.3), this notion runs into problems. In particular,
+this quantity may be infinite at test points ū, v̄ that are not optimal.
+This well-known drawback gave rise to the restricted primal-dual gap function [Nes09] that takes the
+maximum over a compact set that needs to satisfy certain requirements. That is, this set needs to contain a
+solution and the iterates of the algorithm, see [Nes09, Lemma 4]. This approach can be compatible in the
+deterministic case when the boundedness of the iterates can be shown for standard methods.
+For stochastic algorithms, boundedness of the iterates does not generally hold, causing difficulty in
+identifying a compact set to define the restricted gap function á la [Nes09]. Moreover, the restricted gap is
+generally taken over sets that generally depend on the solution, making it difficult to compute in general.
+Despite its incompatibility with unbounded domains and stochastic problems, this notion is widely used
+because the standard convergence analyses for algorithms, such as extragradient [Kor76] or forward-backwardforward (FBF) methods [Tse00], give a rate result on the gap as a byproduct. As a result, optimal methods
+for reducing the gap is well-established for both deterministic and stochastic problems [Nem04, NJLS09].
+Perhaps even a more natural way of measuring suboptimality for unbounded problems is the gradient
+mapping norm [Nes13, Section 2], which generalizes the gradient norm for unconstrained problems
+∥Gη,f (x, y)∥2 =
+
+
+1
+∥x − projU (x − η∇x f (x, y))∥2 + ∥y − projV (y + η∇y f (x, y))∥2 ,
+η2
+
+(1.4)
+
+where projC denotes the Euclidean projection on C. While this notion is widely used for nonconvex problems,
+optimal complexity results for making this quantity small, even for convex minimization problems is relatively
+recent, see [Nes12] for deterministic and [AZ18] for stochastic optimization.
+Clearly, this reduces to the gradient norm when (U, V ) = (Rn , Rm ) since
+
+
+∇x f (x, y)
+Gη,f (x, y) =
+.
+−∇y f (x, y)
+Optimal methods for reducing the gradient – or gradient mapping – norm for deterministic convex-concave
+min-max problems is established relatively recently as well, see [Dia20, Kim21, YR21, KG22]. An optimal
+method for unconstrained and stochastic min-max problems is proposed in [CL24] who showed the complexity
+e
+O(ε−2 ) for making the gradient norm less than ε with matching lower bounds.
+Yet, the best-known complexity for constrained min-max problems, which are of interest in terms of many
+applications – such as matrix games (1.2), linearly constrained optimization (1.3), and distributionally robust
+e −4 ) – with the exception of [TDNT26] that improved this
+optimization [ND16, Eq. (1)] – remained at O(ε
+−10/3
+e
+to O(ε
+) under stronger assumptions on the stochastic oracle, see Table 1. The goal of this work is to
+improve this complexity to one that is optimal in terms of ε dependence. This discussion is summarized in
+Table 2 where we highlighted the main setting we focus on.
+Generalized problems.
+For a simpler notation and a slight generalization, we will consider the problem
+of variational inequalities where the goal is to
+find x⋆ such that ⟨F (x⋆ ), x − x⋆ ⟩ ≥ r(x⋆ ) − r(x) for any x ∈ Rd ,
+
+2
+
+(VI)
+
+with a proper, convex and closed r : Rd → (−∞, ∞] and a monotone operator 1 F : Rd → Rd . Mapping (1.1)
+to this problem is done by setting
+ 
+
+
+u
+∇u f (u, v)
+x=
+, F (x) =
+, r(x) = δU (u) + δV (v),
+(1.5)
+v
+−∇v f (u, v)
+where δC (x) denotes the indicator function, that is 0 when x ∈ C and ∞ otherwise.
+We will often use the equivalent form written as a monotone inclusion problem where the goal is to
+find x⋆ such that 0 ∈ H(x⋆ ) := (F + ∂r)(x⋆ ).
+
+(MI)
+
+We focus on this specific monotone inclusion for presentation purposes, but by changing Algorithm 1 to a
+method based on FBF [Tse00] or forward-reflected-backward method [MT20], our analysis can be extended
+to solve general monotone inclusion where ∂r is replaced by a maximally monotone operator. We skip this
+extension for keeping our notation simpler.
+By overloading the terminology for simplicity, we shall now write the gradient mapping as
+Gη,H (x) =
+
+
+1
+x − proxηr (x − ηF (x)) ,
+η
+
+which is equivalent to (1.4) with the setting (1.5). We emphasize that F does not need to be the gradient of
+a function, and we merely use this notation to keep the link with min-max optimization (1.1) transparent.
+This notion is also referred to as forward-backward residual or natural residual (in the specific case when r is
+an indicator function), see [FP03, Section 10.3].
+Our goal in the sequel is to find an approximate solution to (MI) by making the residual small. This result
+directly covers making the gradient mapping small for convex-concave and constrained min-max problems by
+the mapping (1.5).
+Complexity.
+Given the problem (VI) introduced above, we measure complexity in terms of the number
+of calls to the unbiased stochastic oracles Fξ such that
+E[Fξ (x)] = F (x)
+and to the proximal operator of r —which reduces to the number of calls to stochastic gradients and
+projections on U, V in the case of min-max problems (1.1)— to get a certain optimality notion less than ε.
+There exists now a large body of works that analyze methods such as stochastic extragradient with
+optimal complexity for reducing the gap. That is, it is well-known how to get
+E[Gap(x̄, ȳ)] ≤ ε, with complexity O(ε−2 ).
+We refer to [NJLS09, JNT11, KLL22, Zha22, LL26] for representative examples.
+Moreover, when r ≡ 0, that is, we have a root finding problem, [CL24] established the oracle complexity
+e −2 ) for making E∥F (x)∥ ≤ ε,
+O(ε
+which is optimal. The authors assumed that the unbiased oracle has bounded variance upper bounded by
+σ 2 and designed an algorithm that sets its parameters by using σ 2 and ∥x0 − x⋆ ∥2 , the initial distance of
+their initial point to a solution. For unconstrained problems, with stronger assumptions such as sharpness,
+[CSGD22] also obtained a similar complexity, yet for unconstrained and merely monotone problems, the
+complexity in this work deteriorated to e
+O(ε−3 ).
+For constrained problems, the best-known complexity for the gradient mapping under our assumptions is
+O(ε−4 ) for making E∥Gη,H (x)∥ ≤ ε,
+which is suboptimal. This complexity remained as the best-known on a large body of literature for constrained
+or regularized min-max problems [IJOT17, BMSV21, AMW25, LK21, PFL+ 23, Böh23, DDJ21, TDNT25].
+1 Introduced in Section 1.1.
+
+3
+
+Constraints
+
+Need for setting
+alg. parameters
+
+Stoc. oracle
+complexity
+
+Variance assumption
+
+[CL24]
+
+×
+
+σ 2 , ∥x0 − x⋆ ∥2 , LF , G
+
+e −2 )
+O(ε
+
+Bounded
+
+[TDNT26]
+
+✓
+
+LF
+
+e
+O(ε−10/3 )
+
+Bounded variance
+Multi-point oracle
+mean-squared Lipschitz
+
+[IJOT17]
+and other works
+
+✓
+
+LF , B
+
+e −4 )
+O(ε
+
+Blum-Gladyshev
+
+This work
+
+✓
+
+LF , B
+
+e −2 )
+O(ε
+
+Blum-Gladyshev
+
+Table 1: Complexity results for stochastic convex-concave optimization under Assumption 1 and variance
+assumption specified in the last column. For the first row, the complexity is for E∥F (x)∥ ≤ ε. For the last
+three rows, the complexity is for E∥Gη,H (x)∥ ≤ ε. See the notation in (1.5) and (MI).
+Constrained
+
+Unconstrained
+
+−2
+
+Gap
+
+O(ε )
+[JNT11]
+
+O(ε−2 )
+[JNT11]
+
+Gradient mapping
+
+O(ε−4 )
+[KLL22]
+
+e
+O(ε−2 )
+[CL24]
+
+Table 2: Best-known complexity results for stochastic convex-concave optimization under Assumption 1 and bounded
+variance. For the first row, the complexity is for making the (restricted) gap less than ε. For the second row, it is for
+making the gradient mapping (which reduces to gradient norm for unconstrained problem) less than ε.
+
+Even though some of these works relied on some relaxations of convex-concavity, none of the analyses in those
+works gave rise to a better complexity for convex-concave problems. The aim of this work is to improve this
+complexity for problems satisfying the Blum-Gladyshev variance and without requiring parameters depending
+on initial distance to solution or variance upper bounds.
+A recent work by [TDNT26] obtained a complexity of e
+O(ε−10/3 ) for constrained problems by using
+variance reduction. Different from our work, they required a multi-point oracle that requires querying the
+stochastic oracle at the same seed for different points, the mean-square Lipschitzness assumption (which is
+stronger than mere Lipschitzness of F ) and bounded variance.
+
+1.1
+
+Notation and Preliminaries
+
+Given the history of random vectors ξ0 , ξ0.5 , . . . , ξk , we denote the expectation conditioned on the generated
+σ-algebra as Ek [·] = E[· | σ(ξ0 , ξ0.5 , . . . , ξk )]. For a vector x, the notation xi refers to its i-th coordinate.
+In this paper, we always consider a regularizer r : Rd → (−∞, ∞] that is convex, proper and closed. Its
+subdifferential set is denoted as ∂r. We define the proximal operator of r as
+1
+proxr (x) = arg min r(y) + ∥x − y∥2 ,
+y
+2
+
+(1.6)
+
+from which we can derive the prox-inequality, by using the optimality condition of (1.6),
+y = proxr (x) ⇐⇒ ⟨y − x, u − y⟩ ≥ r(y) − r(u) ∀u ∈ Rd .
+(
+0, if x ∈ C,
+When r(x) = δC (x) =
+this reduces to the projection operator
+∞, if x ̸∈ C,
+1
+projC (x) = arg min ∥x − y∥2 .
+y∈C 2
+4
+
+(1.7)
+
+We say that an operator F : Rd → Rd is µ-strongly monotone, when
+⟨F (x) − F (y), x − y⟩ ≥ µ∥x − y∥2 ,
+and monotone when this inequality holds with µ = 0.
+The operator F is LF -Lipschitz when
+∥F (x) − F (y)∥ ≤ LF ∥x − y∥.
+
+∇u f (u,v)
+Recalling our mapping F = −∇
+for a convex-concave f , this corresponds to Lipschitzness of the
+v f (u,v)
+gradients of ∇u f (u, v), ∇v f (u, v).
+Assumption 1. For problem (MI), let F be monotone and LF -Lipschitz. Assume that r is proper,
+convex, closed. There exists x⋆ such that 0 ∈ (F + ∂r)(x⋆ ). We have access to an unbiased estimator of
+F such that E[Fξ (x)] = F (x).
+In view of the mapping (1.5), Assumption 1 is satisfied when f (u, v) is convex-concave (implies that F is
+monotone), the gradients ∇u f (u, v) and ∇v f (u, v) are Lipschitz continuous (implies that F is Lipschitz)
+and U, V are convex closed sets (implies the requirements on r).
+We now present the Blum-Gladyshev (BG) assumption from [Gla65, Blu54] that is studied for minimization
+and min-max problems recently.
+Assumption 2 (Blum-Gladyshev variance). Let the unbiased estimator of F satisfy
+E∥Fξ (x) − F (x)∥2 ≤ B 2 ∥x − z̊∥2 + G2 ,
+b F = LF + B.
+where z̊ is a fixed initial point. In view of Assumption 1, denote L
+The reason for selecting z̊ as the center in the assumption is for convenience. One can change it to any
+other fixed center point, by absorbing the difference in the constant G and slightly changing B.
+We also define the initial distance to a solution as (see (MI))
+D⋆ = ∥z̊ − x⋆ ∥.
+
+(1.8)
+
+Let us first remark that this is a generalization of the commonly used bounded variance assumption that
+is used in [AZ18, CL24]. If B = 0 in Assumption 2, this would correspond to assuming a bounded variance.
+In the sequel, we require the knowledge of B, but not G for setting algorithmic parameters. As we explain
+now, B is often connected to the Lipschitz constant and hence its knowledge should not be too restrictive in
+many cases.
+Let us observe that a sufficient condition for the BG assumption is when we have F (x) = E[Fξ∼P (x)] and
+Fξ (x) is mean-square Lipschitz, that is,
+E∥Fξ (x) − Fξ (y)∥2 ≤ L2exp ∥x − y∥2 ,
+and E∥Fξ (x⋆ ) − F (x⋆ )∥2 ≤ σ⋆2 . This is sufficient because of the chain of inequalities
+E∥Fξ (x) − F (x)∥2 ≤ 2E∥Fξ (x) − F (x) − Fξ (x⋆ ) + F (x⋆ )∥2 + 2E∥Fξ (x⋆ ) − F (x⋆ )∥2
+≤ 2E∥Fξ (x) − Fξ (x⋆ )∥2 + 2E∥Fξ (x⋆ ) − F (x⋆ )∥2
+≤ 2L2exp ∥x − x⋆ ∥2 + 2σ⋆2
+≤ 4L2exp ∥x − z̊∥2 + 4L2exp ∥z̊ − x⋆ ∥2 + 2σ⋆2 ,
+| {z }
+|
+{z
+}
+B2
+
+G2
+
+where the first and last steps are by Young’s inequality, the second step is using E[Fξ (x) − Fξ (x⋆ )] =
+F (x) − F (x⋆ ) – along with the inequality E∥X − EX∥2 ≤ E∥X∥2 for random vectors X. This proves that,
+for example, [MKS+ 20, Assumptions 2, 4] implies Assumption 2.
+5
+
+Algorithm 1 Anchored stochastic extragradient – ASEG(A + ∂r, x0 , β, α, K)
+Initial iterate x0 , global initial point z̊, anchoring parameter β, step size α > 0, unbiased evaluations of A
+denoted as Aξ
+Denote xi ≡ xs,n
+for i = 0, . . . , K
+i
+for k = 0, 1, 2, . . . , K − 1 do
+x̄k = βz̊ + (1 − β)xk
+xk+1/2 = proxαr (x̄k − αAξk (xk ))
+xk+1 = proxαr (x̄k − αAξk+1/2 (xk+1/2 ))
+end for
+PK−1
+1
+Output: yns := x̂s,n
+K = K
+k=0 xk+1/2 .
+b A , BA , T )
+Algorithm 2 SEGSC (A + ∂r, y0 , µA , L
+Initial iterate y0 , oracle budget T , first period N = ⌊ 8Lb T/µ ⌋, second period M = ⌊log2 16Lb T /µ ⌋
+A
+A
+A
+A
+Denote yi := yis for i = 0, 1, . . . , N + M
+for n = 1, 2, . . . , N + M do
+if n ≤ N then
+b
+2
+yn = ASEG(A + ∂r, yn−1 , 3α2 BA
+, α ≡ 2Lb1 , 2µLAA )
+A
+else
+bA
+2n−N +1 L
+1
+2
+)
+yn = ASEG(A + ∂r, yn−1 , 3α2 BA
+, α ≡ 2n−N
+bA ,
+µA
+L
+end if
+end for
+s
+Output: zs = yN
++M
+A more concrete example is the bilinearly coupled min-max problem where a common oracle is by sampling
+row-column pairs from matrix A ∈ Rm×n :
+
+
+mAj: vj
+Fξ (x) =
+,
+−nA:i ui
+where ξ = (i, j) are selected uniformly at random, A:i is i-th column of A and Aj: is j-th row of A.
+
+ 2
+mAj: vj
+A⊤ v
+Then, the variance Ei,j −nA
+− −Au
+will not be bounded in general, unless u, v live on compact
+:i ui
+sets – an unrealistic assumption in general, preventing applying the results of the form
+ [CL24] even for
+unconstrained problems. Yet, the variance will scale quadratically in the norm of x = uv , satisfying the BG
+assumption. This example can be generalized to solve problems with other affine operators and stochastic
+oracles.
+Byproducts of our analysis also include optimal complexity guarantees for the gradient mapping norm
+for strongly convex-strongly concave problems. We also design algorithms not requiring difficult-to-compute
+constants such as the initial distance to solution, that is, ∥z̊ − x⋆ ∥2 , required in [CL24], or a global variance
+upper bound, required in the work [CL24].
+
+2
+
+Algorithm & Statement of Main Results
+
+The main algorithmic construction will be based on a key idea from [AZ18] who had focused on the
+same goal for composite convex optimization: recursive regularization. Indeed, [CL24] had also considered
+extension of [AZ18] to the min-max case. However, their extension came with three main drawbacks that we
+will address: (1) their analysis was limited to the unconstrained problem, (2) their analysis introduced a
+requirement for knowing the global variance upper bound and initial distance to optimum ∥z̊ − x⋆ ∥2 , (3)
+they inherited the drawback from [AZ18] and required a globally bounded variance. We will go around these
+limitations by using the BG variance assumption and anchoring, proposed for a similar purpose in [NO24] for
+proving a complexity result for the primal-dual gap.
+6
+
+Algorithm 3 Recursive regularization(F µ + ∂r,z̊, µ, LF , B, T )
+j
+k
+b s−1 = LF + B + (2s − 1)µ
+b F = LF + B, oracle budget T ≥ 48 LbF log2 LbF , L
+Initial iterate z0 = z̊, L
+µ
+µ
+F 0 = F µ , µ0 = µ
+for s = 1, 2, . . . , S = ⌊log2 LµF ⌋ do
+b
+
+b s−1 , B, T /S)
+zs = SEGSC (H s−1 := F s−1 + ∂r, zs−1 , (2s − 1)µ, L
+µs = 2µs−1
+F s (z) = F s−1 (z) + µs (z − zs )
+end for
+
+Recursive regularization – Algorithm 3. In our setting, this corresponds to solving strongly monotone
+inclusion problems with an increasing amount of added strong monotonicity. In particular, this algorithm
+will give us an approximate solution for the problem
+
+where
+
+find z⋆0 such that 0 ∈ H µ (z⋆0 ) := F µ (z⋆0 ) + ∂r(z⋆0 ),
+
+(2.1)
+
+(
+F (z) if F is µ-strongly monotone,
+F (z) := F (z) =
+F (z) + µ(z − z̊) for some µ > 0 if F is monotone.
+
+(2.2)
+
+0
+
+µ
+
+This setting ensures that F µ is µ-strongly monotone for some µ > 0, even if F is only monotone.
+Then, each step s ≥ 1 of Algorithm 3 solves approximately the subproblem:
+find z⋆s−1 such that 0 ∈ (F s−1 + ∂r)(z⋆s−1 ),
+where F s−1 (z) = F s−2 (z) + µs−1 (z − zs−1 ) = F µ (z) +
+
+s−1
+X
+
+µi (z − zi ), if s ≥ 2,
+
+(2.3)
+
+i=1
+
+and for s = 1, we have that F 0 is as defined in (2.2) and z⋆0 is defined in (2.1).
+That is, at iteration s, we form an auxiliary problem which is centered at current iterate zs−1 and then
+use a strongly monotone subsolver in Algorithm 2 to solve this problem. The amount of strong monotonicity
+added is increasing exponentially fast, that is µs = 2s µ where µ is the initial strong monotonicity of F 0 = F µ
+defined in (2.2).
+Our main aim is to solve a monotone problem, but similar to [AZ18], the approach for the best complexity
+requires designing the strongly monotone solver with the gradient mapping guarantee (see Algorithm 3
+and Theorem 2.1). After this, we will invoke this result on a perturbed problem where the initial strong
+monotonicity level will depend on the desired accuracy, see (2.2), case 2.
+Strongly convex subsolver – Algorithm 2. The first layer was described in the previous section where
+we solve a sequence of strongly monotone subproblems. To solve these problems, we use a restarting-based
+second layer (Algorithm 2) similar to [AZ18]. This method restarts Algorithm 1 with two different step size
+and inner iteration limit pairs.
+Main workhorse: Anchored stochastic extragradient – Algorithm 1. Anchoring is mainly used to
+handle the BG variance assumption (Assumption 2). Indeed, if the variance is bounded, then B = 0 and the
+algorithm reduces to regular stochastic extragradient method. However, the anchoring allows us to handle
+nonzero B, to cover problems without bounded variance.
+We now continue with the summary of two main results that will be developed in the sequel.
+
+2.1
+
+Complexity for Strongly Monotone Problems
+
+We now state the main complexity results for solving strongly monotone problems, which correspond to
+strongly convex-strongly concave instances of (1.1). We state this result under bounded variance, since we
+
+7
+
+don’t prove it under Blum-Gladyshev variance due to space constraints. The following result is proven in
+Section 4.1. A similar result under BG variance assumption can be proven by using the tools in Section 5.
+We omit this extension for brevity.
+Corollary 2.1. For problem (MI), let Assumption 1 hold and suppose that Assumption 2 holds with B = 0.
+Additionally assume that F is µF -strongly monotone. Let S = ⌊log2 (LF /µF )⌋ ≥ 1, T ≥ 48SLF /µF and
+η = 3L1F . Then, we have that
+E∥Gη,H (zS )∥ ≤ ε,
+(2.4)
+where the number of stochastic first-order oracles T is upper bounded by
+
+
+
+
+
+
+LF
+µF D⋆
+G2 log3 (LF /µF )
+LF
+.
+log
+log
++e +
+O
+µF
+µF
+ε
+ε2
+where O only suppresses the absolute constants.
+Even for unconstrained problems, our result extends [CL24, Theorem 4.1] since our algorithmic parameters
+do not depend on ∥z0 − x⋆ ∥ or a global variance upper bound σ 2 , which were required for running the
+algorithm in [CL24, Theorem 4.1]. The parameters in our algorithm only depend on the oracle budget T , LF
+and µF .
+
+2.2
+
+Complexity for Monotone Problems
+
+By using the result for the strongly monotone case with a perturbed version of the monotone problem, we
+can obtain the claimed complexity guarantee for solving the original monotone problem. For this we need to
+connect the solutions in terms of the gradient mapping norm and use the previous result. In particular, we
+will solve
+find z⋆0 such that 0 ∈ H µ (z⋆0 ) := F (z⋆0 ) + ∂r(z⋆0 ) + µ(z⋆0 − z̊),
+(2.5)
+ 
+e √1 . Since µ is small depending on the oracle budget T , the perturbed problem is sufficiently
+where µ = O
+T
+close to the original problem to yield the claimed complexity result on the gradient mapping. The proof of
+the following result is the focus of Section 5.
+Corollary 2.2. For problem (MI), let Assumptions 1 and 2 hold. We apply Algorithm 3 to solve (2.1) with
+3/2
+
+µ = 32√LTF log2
+b
+
+√
+
+T
+48
+
+, T ≥ 14175, η = 3Lb1 . Then, we have that
+F
+
+E∥Gη,H (zS )∥ = O
+
+!
+√
+√
+b F D⋆ (ln T )3/2
+(ln T )5/2 (BD⋆ + G)
+L
+√
+√
++
+.
+T
+T
+
+(2.6)
+
+Consequently, to obtain
+E∥Gη,H (zS )∥ ≤ ε,
+
+(2.7)
+
+the number of required stochastic first-order oracles T is upper bounded by
+
+
+
+(L2 + B 2 )D⋆2 + G2 5 D⋆ (LF + B) + G
+O 1+ F
+ln
++
+1
+,
+ε2
+ε
+where we only suppress the absolute constants.
+A similar discussion as the previous subsection apply here to compare our result with the corresponding
+result of [CL24]. In particular, we not only improve over this result to handle constrained or regularized
+problems, but also require a weaker variance assumption, and use algorithmic parameters only depending on
+LF , T, B. An additional point of discussion is the parameter µ, which is independent of ∥z̊ − x⋆ ∥2 , whereas
+this quantity was used to set µ in the work of [CL24]. To transfer our guarantees to a guarantee on the
+stronger tangent residual (see its definition, e.g., in [COZ22]), one can apply a postprocessing step similar to
+[CAD24, Appendix C.3].
+
+8
+
+3
+
+Analysis for Subsolvers
+
+3.1
+
+Layer 1: Anchored Stochastic Extragradient
+
+We now analyze Alg. 1 which is the main workhorse of the construction. It is an extragradient-based method
+for solving a strongly monotone inclusion problem. The addition on top of the standard extragradient is the
+Halpern-type anchoring step [Hal67].
+Even though we are not aware of this algorithm being proposed or analyzed before; in spirit, it can be
+considered as a stochastic version of regular anchored extragradient (see [YR21] and [KG22, Algorithm 3]) or
+a single-sample version of [LK21], or non-variance reduced version of [AMW25, Section 4.3]. Our choice for
+building on extragradient is purely for presentation purposes, as similar bounds can be proven for anchored
+versions of other algorithms.
+All these works above focused on the non-strongly monotone case. However, our subproblems are strongly
+monotone, so we analyze for this case. We will call this method and its complexity result for a series of
+subproblems, so we introduce the problem:
+find x⋆A such that 0 ∈ (A + ∂r)(x⋆A ),
+
+(3.1)
+
+when A is strongly monotone. At each step s of Algorithm 3, we will change A depending on F s−1 , see (2.3).
+For convenience, let us introduce the assumptions to be used in this and next subsection.
+Assumption 3. For problem (3.1), let A be monotone, LA -Lipschitz and µA -strongly monotone. Assume
+that r is proper, convex, closed. There exists x⋆A such that 0 ∈ (A + ∂r)(x⋆A ).
+We have access to an unbiased estimator of A such that E[Aξ (x)] = A(x) and
+2
+E∥Aξ (x) − A(x)∥2 ≤ BA
+∥x − z̊∥2 + G2A ,
+
+where z̊ is a globally fixed iterate.
+To see the connection between the parameters BA , GA of the variance assumption in this section and the
+variance assumption made for the global problem (Assumption 2), see Fact 6.5.
+The following lemma, when β = 0 is completely classical, see [JNT11] for an early reference. We provide a
+generalization here with the anchoring step. We build on [NO24, AMW25] who analyzed similar algorithms
+in different contexts, without strong monotonicity. The main idea is to use the anchoring with weight β to
+absorb the contribution coming from the iterate-dependent BA term in the BG assumption (Assumption 3),
+which allows relaxing the bounded variance assumption.
+Lemma 3.1. For problem (3.1), let Assumption 3 hold. When we run Algorithm 1 for K iterations, with
+2
+parameters α ≤ 2(LA1+BA ) , β = 3α2 BA
+, we obtain
+⋆ 2
+E∥x̂s,n
+K − xA ∥ ≤
+
+1
+3α
+⋆ 2
+∥xs,n
+0 − xA ∥ +
+2αµA K
+µA
+
+
+
+7G2A
+2
+BA
+∥z̊ − x⋆A ∥2 +
+
+
+
+18
+
+.
+
+2
+Remark 3.2. In this bound, the additional term BA
+∥z̊ − x⋆A ∥2 coming from the relaxed variance requirement
+⋆
+seems not problematic since xA is fixed. However, we will later invoke this result with a dynamic set of
+problems where the solution x⋆A will be changing at each step. As a result, we cannot treat this term as a
+constant. We will have to craft a specialized analysis to handle this additional term since we do not have a
+global upper bound for the solutions of inner problems. This will be handled in Section 5.
+
+Proof of Theorem 3.1. For a lighter notation, we suppress the superscript s, n from the iterates, as in the
+algorithm.
+By the update rules of the iterates xk+1/2 , xk+1 in Algorithm 1, and (1.7), we have
+⟨xk+1/2 − x̄k + αAξk (xk ), xk+1 − xk+1/2 ⟩ ≥ α(r(xk+1/2 ) − r(xk+1 )),
+⟨xk+1 − x̄k + αAξk+1/2 (xk+1/2 ), x⋆A − xk+1 ⟩ ≥ α(r(xk+1 ) − r(x⋆A )).
+
+9
+
+We sum up these inequalities and rearrange to obtain
+α(r(xk+1/2 ) − r(x⋆A ) + ⟨Aξk+1/2 (xk+1/2 ), xk+1/2 − x⋆A ⟩)
+≤ ⟨xk+1/2 − x̄k , xk+1 − xk+1/2 ⟩ + ⟨xk+1 − x̄k , x⋆A − xk+1 ⟩
+
+(3.2)
+
++ α⟨Aξk (xk ) − Aξk+1/2 (xk+1/2 ), xk+1 − xk+1/2 ⟩.
+We estimate the first two terms on the right-hand side. Applying ∥a + b∥2 = ∥a∥2 + ∥b∥2 + 2⟨a, b⟩ gives
+2⟨xk+1/2 − x̄k , xk+1 − xk+1/2 ⟩ = ∥xk+1 − x̄k ∥2 − ∥xk+1/2 − x̄k ∥2 − ∥xk+1 − xk+1/2 ∥2 ,
+2⟨xk+1 − x̄k , x⋆A − xk+1 ⟩ = ∥x⋆A − x̄k ∥2 − ∥xk+1 − x̄k ∥2 − ∥x⋆A − xk+1 ∥2 .
+Plugging in these identities to (3.2), after multiplying both sides by 2, and taking expectation give
+2αE[r(xk+1/2 ) − r(x⋆A ) + ⟨Aξk+1/2 (xk+1/2 ), xk+1/2 − x⋆A ⟩]
+
+
+≤ E ∥x⋆A − x̄k ∥2 − ∥x⋆A − xk+1 ∥2 − ∥xk+1 − xk+1/2 ∥2 − ∥xk+1/2 − x̄k ∥2
+
+(3.3)
+
++ 2αE⟨Aξk (xk ) − Aξk+1/2 (xk+1/2 ), xk+1 − xk+1/2 ⟩.
+We now estimate the inner product on the right-hand side by
+2αE⟨Aξk (xk ) − Aξk+1/2 (xk+1/2 ), xk+1 − xk+1/2 ⟩
+
+
+≤ E α2 ∥Aξk (xk ) − Aξk+1/2 (xk+1/2 )∥2 + ∥xk+1 − xk+1/2 ∥2
+
+
+4
+≤ α2 E ∥Aξk (xk ) − A(xk )∥2 + ∥A(xk+1/2 ) − Aξk+1/2 (xk+1/2 )∥2 + 4L2A ∥xk+1/2 − xk ∥2
+3
++ E∥xk+1 − xk+1/2 ∥2 .
+
+(3.4)
+
+Here, the first step is by Young’s inequality and the second step used LA -Lipschitzness of A after applying
+the estimation
+
+
+E ∥Aξk (xk ) − Aξk+1/2 (xk+1/2 )∥2
+
+
+= E ∥Aξk (xk ) − A(xk+1/2 )∥2 + ∥A(xk+1/2 ) − Aξk+1/2 (xk+1/2 )∥2
+
+
+4
+2
+2
+2
+≤ E ∥Aξk (xk ) − A(xk )∥ + 4∥A(xk ) − A(xk+1/2 )∥ + ∥A(xk+1/2 ) − Aξk+1/2 (xk+1/2 )∥ ,
+3
+where the first line is by tower property, since Ek [A(xk+1/2 ) − Aξk+1/2 (xk+1/2 )] = 0 and Aξk (xk ) − A(xk+1/2 )
+is measurable under the conditioning of Ek .
+For the inner product on the left-hand side of (3.3), we use strong monotonicity of A to derive
+E⟨Aξk+1/2 (xk+1/2 ), xk+1/2 − x⋆A ⟩ = E⟨A(xk+1/2 ), xk+1/2 − x⋆A ⟩
+≥ E[⟨A(x⋆A ), xk+1/2 − x⋆A ⟩ + µA ∥x⋆A − xk+1/2 ∥2 ]
+≥ E[r(x⋆A ) − r(xk+1/2 ) + µA ∥x⋆A − xk+1/2 ∥2 ],
+
+(3.5)
+
+where the first identity used the tower property, Ek [Aξk+1/2 (xk+1/2 )] = A(xk+1/2 ), and that xk+1/2 − x⋆A is
+measurable under the conditioning of Ek . The third step used convexity of r as well as −A(x⋆A ) ∈ ∂r(x⋆A ) by
+the definition of the solution x⋆A in (3.1). Using (3.4) and (3.5) in (3.3) gives
+
+
+2αµA E∥x⋆A − xk+1/2 ∥2 ≤ E ∥x⋆A − x̄k ∥2 − ∥x⋆A − xk+1 ∥2 − ∥x̄k − xk+1/2 ∥2
+
+
+4
+2
+2
+2
++ α E ∥A(xk ) − Aξk (xk )∥ + ∥A(xk+1/2 ) − Aξk+1/2 (xk+1/2 )∥
+3
++ 4α2 L2A E∥xk − xk+1/2 ∥2 .
+
+(3.6)
+
+On the one hand, by the definition of x̄k in Algorithm 1, we have
+∥x⋆A − x̄k ∥2 − ∥x̄k − xk+1/2 ∥2 = β(∥x⋆A − z̊∥2 − ∥z̊ − xk+1/2 ∥2 ) + (1 − β)(∥x⋆A − xk ∥2 − ∥xk − xk+1/2 ∥2 )
+10
+
+and, by Young’s inequality,
+β
+−β∥x⋆A − xk ∥2 ≤ − ∥z̊ − xk ∥2 + β∥z̊ − x⋆A ∥2 .
+2
+On the other hand, to handle the terms in the second line of (3.6), we have by Assumption 3 that
+
+
+4
+2
+2
+2
+α E ∥A(xk ) − Aξk (xk )∥ + ∥A(xk+1/2 ) − Aξk+1/2 (xk+1/2 )∥
+3
+
+
+4
+7
+2 2
+2
+2
+≤ α BA E ∥xk − z̊∥ + ∥xk+1/2 − z̊∥ + α2 G2A .
+3
+3
+Combining the last three estimates in (3.6) gives
+
+ 7
+2αµA E∥x⋆A − xk+1/2 ∥2 ≤ E ∥x⋆A − xk ∥2 − ∥x⋆A − xk+1 ∥2 + 2β∥z̊ − x⋆A ∥2 + α2 G2A
+3
+
+ 2 2
+β
+4α BA
+2
+2 2
+−
+E∥z̊ − xk ∥ + (α BA − β)E∥z̊ − xk+1/2 ∥2
++
+3
+2
+
++ 4α2 L2A − (1 − β) E∥xk − xk+1/2 ∥2 .
+
+(3.7)
+
+By the requirements on α and β, we have that the last three terms on the right-hand side are nonpositive.
+Dividing both sides by 2αµA , summing for k = 0, . . . , K − 1, dividing by K and using the definition of
+x̂s,n
+■
+K from Algorithm 1 gives the result.
+
+3.2
+
+Layer 2: Restarting for Better Complexity
+
+The following result analyzes the restart-based instantiations of the inner solver and the argument is the
+same as [AZ18] (see also [HK14]), invoked with slightly different parameters and constants.
+b A /µA
+Lemma 3.3. For problem (3.1), let Assumption 3 hold. When we run Algorithm 2 with budget T ≥ 32L
+for the number of oracles and initial point y0 , we have
+s
+⋆ 2
+E∥yN
++M − xA ∥ ≤
+
+  bT
+2
+∥z̊ − x⋆A ∥2 + 75G2A
+192BA
+1 8LA /µA
+∥y0s − x⋆A ∥2 +
+,
+2
+T µ2A
+
+b A = LA + BA . The total number of oracle calls is upper bounded by T .
+where L
+Proof. For a lighter notation, we omit the superscript s as in the algorithm and also suppress the subscript
+b A , BA , GA throughout the proof. Let us use the notations
+for µA , L
+2
+
+b 2 = B 2 ∥z̊ − x⋆A ∥2 + 7G ,
+G
+18
+
+b = L + B.
+and L
+
+3
+We invoke Theorem 3.1 with α = 21Lb and K = 2µL . Since αµK = 1 and 3α
+, we have for each
+µ = 2b
+Lµ
+n = 1, . . . , N (where the initial point to Algorithm 1 is yn−1 ):
+b
+
+E∥yn − x⋆A ∥2 ≤
+≤
+
+1
+3 b2
+E∥yn−1 − x⋆A ∥2 +
+G
+b
+2
+2Lµ
+X 1
+b 2 n−1
+1
+3G
+⋆ 2
+∥y
+−
+x
+∥
++
+.
+0
+A
+n
+2
+2b
+Lµ i=0 2i
+
+At n = N , this gives us
+E∥yN − x⋆A ∥2 ≤
+
+b2
+1
+3G
+∥y0 − x⋆A ∥2 +
+(1 − 2−N ),
+N
+b
+2
+Lµ
+
+where the last term is by summing the geometric series.
+11
+
+(3.8)
+
+We continue to analyze the iterations of Algorithm 2 when n = N + 1 to N + M . By the setting of α and
+3
+K in this case, we have αµK = 2 and 3α
+. We invoke Theorem 3.1 at n = N + M and then unroll
+µ = 2n−N b
+Lµ
+until n = N + 1 to obtain
+E∥yN +M − x⋆A ∥2 ≤
+
+b2
+1
+3G
+E∥yN +M −1 − x⋆A ∥2 +
+b
+4
+2M Lµ
+
+≤
+
+−1
+X
+b2 M
+3G
+1
+1
+⋆ 2
+E∥y
+−
+x
+∥
++
+N
+A
+M
+b
+4M
+2
+2 Lµ i=0 i
+
+≤
+
+b2
+3G
+1
+⋆ 2
+E∥y
+−
+x
+∥
++
+(1 − 2−M ),
+N
+A
+b
+4M
+2M −1 Lµ
+
+where the last line is by summing the geometric series. On the last inequality, we plug in the bound of
+E∥yN − x⋆A ∥2 from (3.8) to deduce
+E∥yN +M − x⋆A ∥2 ≤
+
+1
+2N +2M
+
+∥y0 − x⋆A ∥2 +
+
+b2
+6G
+.
+b
+2M Lµ
+
+T
+Since N ≥ 8 b
+− 1, 2M ≥ 32 Tb
+, and M ≥ 1, we have
+L/µ
+L/µ
+
+E∥yN +M − x⋆A ∥2 ≤
+
+  bT
+b2
+1 8L/µ
+192G
+.
+∥y0 − x⋆A ∥2 +
+2
+T µ2
+
+Moreover, the total number of calls to Aξ is less than
+2×
+
+M
+X
+b
+b
+b
+L
+T
+8L
+2L
+×N +
+2 × 2m+1 × ≤ + 2M ×
+≤ T,
+µ
+µ
+2
+µ
+m=1
+
+T
+since N ≤ 8 b
+and 2M ≤ 16 Tb
+.
+L/µ
+L/µ
+
+4
+
+■
+
+Complexity Analysis with Bounded Variance
+
+We now analyze Algorithm 3. This method calls Algorithm 2 repeatedly for S times where each step
+approximates the problem in (2.3).
+For analyzing this scheme, we will invoke Theorem 3.3, with x⋆A ← z⋆s−1 and y0 ← zs−1 . Since the last
+term on the right-hand side of the result of Theorem 3.3 has a term depending on B 2 ∥z̊ − z⋆s−1 ∥2 , we need
+a dedicated analysis to control this term since such a term did not exist in prior analyses that required
+a uniformly bounded variance [CL24, AZ18]. For simplicity, we will first analyze the case B = 0 which
+corresponds to bounded variance and then we will show how to handle the B ̸= 0 case in the next section.
+The two results below will be used for both monotone and strongly monotone cases. As a result, they
+only use that F µ is µ-strongly monotone which is true in both cases, due to the definition (2.2).
+Lemma 4.1. For problem (MI), let Assumption 1 hold and suppose that Assumption 2 holds with B = 0. We
+apply Algorithm 3 to solve (2.1) with budget T ≥ 48κS for number of oracles where κ = LµF , S = ⌊log2 κ⌋ ≥ 1
+and initial point z̊. We have for all s = 1, . . . , S that
+µ2s E∥zs − z⋆s−1 ∥2 ≤
+
+Ts
+  24κS
+1
+400SG2
+µ2 ∥z̊ − z⋆0 ∥2 +
+,
+2
+T
+
+and the points z⋆s are as defined in (2.3).
+Proof. At iteration s ≥ 1, we will invoke Theorem 3.3 with
+y0s ← zs−1 ,
+
+x⋆A ← z⋆s−1 ,
+12
+
+A ← F s−1 ,
+
+T ← T /S,
+
+(4.1)
+
+where F 0 = F µ as defined in (2.2).
+With these settings, we can verify that the requirements of Assumption 3 hold. Then, the structural
+constants in the setting of Theorem 3.3 become
+µA ← (2s − 1)µ,
+
+b A ≡ LA ← LF + (2s − 1)µ,
+L
+
+bA
+3κ
+LF + (2s − 1)µ
+L
+=
+≤
+,
+µA
+(2s − 1)µ
+2
+
+BA ← 0,
+
+GA ← G, (4.2)
+
+where κ = LµF ≥ 2, see Theorem 6.5 and µ is the strong monotonicity constant of F µ . The last two conclusions
+also follow from Theorem 6.5.
+As a result, from Theorem 3.3, we have for s ≥ 1:
+T
+  12Sκ
+75SG2
+1
+⋆
+2
+E∥zs−1 − z⋆s−1 ∥2 +
+,
+(4.3)
+E∥zs − zs−1 ∥ ≤
+2
+T µ2s−1
+since µs−1 ≤ µA .
+Particularly, for s = 1, we have (recalling µ0 = µ)
+µ21 E∥z1 − z⋆0 ∥2 ≤
+
+T
+  24Sκ
+1
+300SG2
+µ2 ∥z̊ − z⋆0 ∥2 +
+,
+2
+T
+
+(4.4)
+
+ T
+ T
+where we used 4 21 12κS ≤ 12 24κS due to T ≥ 48κS.
+Using Theorem 6.1 and µ2s = 4µ2s−1 , this implies that for s ≥ 2:
+T
+  12Sκ
+1
+300SG2
+4µ2s−1 E∥zs−1 − z⋆s−2 ∥2 +
+2
+T
+T
+  24Sκ
+1
+300SG2
+≤
+,
+µ2s−1 E∥zs−1 − z⋆s−2 ∥2 +
+2
+T
+
+µ2s E∥zs − z⋆s−1 ∥2 ≤
+
+T
+T
+where the last step used T ≥ 48Sκ to get 12Sκ
+. By unrolling this inequality and summing the
+− 2 ≥ 24Sκ
+geometric series for the last term, we get for s ≥ 2:
+
+  (s−1)T
+s−2   iT
+1 24Sκ 2
+300SG2 X 1 24κS
+⋆ 2
+µ1 E∥z1 − z0 ∥ +
+2
+T
+2
+i=0
+sT
+iT
+
+  24Sκ
+
+s−1
+300SG2 X 1 24κS
+1
+2
+⋆ 2
+µ ∥z̊ − z0 ∥ +
+,
+≤
+2
+T
+2
+i=0
+
+µ2s E∥zs − z⋆s−1 ∥2 ≤
+
+where the second inequality used (4.4). Calculating the sum of geometric series and using T ≥ 48κS gives
+the result.
+■
+By using Theorem 6.4, we can now convert this result to a guarantee on the gradient mapping norm for
+the operator H µ given in (2.1). In view of its definition, this will directly give us the required guarantee for
+the strongly monotone setting. In the monotone setting, we will select µ accordingly to get a guarantee for
+the original problem in (MI).
+Lemma 4.2. For problem (MI), let Assumption 1 hold and suppose that Assumption 2 jholds with
+k B = 0.
+
+We apply Algorithm 3 to solve (2.1) with η = 3L1F , oracle budget T ≥ 48SLF /µ where S = log2 LµF
+the number of oracles and initial point z̊. Then, we have that
+!
+  48SLT /µ
+F
+1
+S 3/2 G
+⋆
+E∥Gη,H µ (zS )∥ = O
+µ∥z̊ − z0 ∥ + √
+,
+2
+T
+
+≥ 1 for
+
+where O only suppresses the absolute constants.
+b ← G to obtain the
+Proof. In view of the result of Theorem 4.1, we invoke Theorem 6.4 with C ← 400 and G
+claim.
+■
+13
+
+4.1
+
+Strongly Monotone Case
+
+In the strongly monotone case, we will use the first case in the definition of F µ in (2.2). This reduces H µ to
+the original problem and we have the following theorem as the direct corollary of Theorem 4.2.
+Theorem 4.3. For problem (MI), let Assumption 1 hold and suppose that Assumption 2 holds with B = 0.
+Additionally assume that F is µF strongly monotone for µF > 0. We apply Algorithm 3 to solve (2.1) with
+η = 3L1F , S = ⌊log2 (LF /µF )⌋ ≥ 1 and T ≥ 48SLF /µF , and initial point z̊. Then, we have that
+!
+  48SLT /µ
+F
+F
+S 3/2 G
+1
+µF D⋆ + √
+E∥Gη,H (zS )∥ = O
+,
+2
+T
+where O only suppresses the absolute constants.
+Proof. Since F is strongly monotone, in view of (2.2), we have F µ = F , µ = µF , and z⋆0 = x⋆ . Then, we
+invoke Theorem 4.2 with these settings and use the definition of D⋆ from (1.8) to derive the bound.
+■
+The next corollary then immediately follows by finding the value of T to make the right-hand side of
+Theorem 4.3 less than ε.
+Corollary 4.4. Under the same setup as Theorem 4.3, we have
+E∥Gη,H (zS )∥ ≤ ε,
+
+(4.5)
+
+where the number of stochastic first-order oracles T is upper bounded by
+
+
+
+
+
+
+LF
+LF
+µF D⋆
+G2 log3 (LF /µF )
+O
++e +
+log
+.
+log
+µF
+µF
+ε
+ε2
+Our algorithmic parameters do not depend on ∥z0 − x⋆ ∥ or a global variance upper bound σ 2 , which were
+required for running the algorithm in [CL24, Theorem 4.1]. The parameters in our algorithm only depend on
+the oracle budget T , LF and µF , similar to the case of [AZ18] in the minimization case and the bound for
+the gradient mapping in Theorem 4.3 follows. Converting this to a complexity bound gives Corollary 4.4.
+
+4.2
+
+Monotone Case
+
+In view of the definitions in (2.1) and (2.2), we are in the second case of (2.2). Let us recall that Theorem 4.2
+gives a bound for solving the perturbed problem, controlled by µ. By controlling µ and the distance between
+gradient mapping at perturbed problem and the original problem, we will derive a guarantee for the gradient
+mapping for solving the original problem in (MI).
+Theorem 4.5 (Monotone F ). For problem (MI), let Assumption 1 hold and suppose that Assumption 2 holds
+with B = 0. We apply Algorithm 3 to solve (2.1) with any LF /2 ≥ µ > 0, η = 3L1F , S = ⌊log2 (LF /µ)⌋ ≥ 1
+and T ≥ 48SLF /µ, and initial point z̊. Then, we have that
+!
+  48SLT /µ
+F
+1
+S 3/2 G
+⋆
+⋆
+E∥Gη,H (zS )∥ = O µ∥x − z̊∥ +
+µ∥z̊ − x ∥ + √
+.
+2
+T
+Proof. Applying Theorem 6.3 yields the inequality
+∥Gη,H (zS )∥ ≤ 2.5
+
+S
+X
+
+µj ∥zj − z⋆j−1 ∥ + 9LF ∥zS − z⋆S−1 ∥ + µ∥z̊ − x⋆ ∥.
+
+(4.6)
+
+j=1
+
+Since Theorem 4.1 holds in this case, on (4.6), we use (6.11) to bound the first term and (6.12) the second
+term on the right-hand side and use (6.8) to obtain the claimed bound.
+■
+
+14
+
+Corollary 4.6. Under the same setup of Theorem 4.5, let T ≥ 2200 and µ = 96LFTlog2 T . We apply
+Algorithm 3 to solve (2.1) with η = 3L1F , S = ⌊log2 (LF /µ)⌋, and initial point z̊. Then, we have that
+
+E∥Gη,H (zS )∥ = O
+
+LF D⋆ log2 T
+G(log2 T )3/2
+√
++
+T
+T
+
+
+.
+
+(4.7)
+
+Consequently, to obtain
+E∥Gη,H (zS )∥ ≤ ε,
+
+(4.8)
+
+the required number of stochastic first-order oracles T is upper bounded by
+
+
+
+
+
+LF D⋆
+G2 3 G
+LF D⋆
+ln
++ 1 + 2 ln
++1
+,
+O 1+
+ε
+ε
+ε
+ε
+where we only suppress the absolute constants.
+Proof. In this case, we start from the result of Theorem 6.3, after plugging in from (6.11) and (6.12) to derive
+√
+T
+T
+  48κS
+   48κ
+
+1
+50S 3/2 G
+1
+20 SG
+E∥Gη,H (zS )∥ ≤ µD⋆ + 5
++ 18
+µD⋆ + √
+µD⋆ + √
+,
+2
+2
+T
+T
+
+(4.9)
+
+where we also used Theorem 6.1 which gives ∥z̊ − z⋆0 ∥ ≤ ∥z̊ − x⋆ ∥ = D⋆ . Plugging in the definition of µ gives
+(4.7). From this bound, it should be clear that this choice of µ will give a complexity result scaling as ε−2 up
+to logarithmic terms. We now flesh out the explicit dependencies.
+First, we verify that the requirement on T in Theorem
+4.5 kis satisfied. That is, we show that T ≥ 48κS.
+j
+LF
+T
+By the definitions of κ = LµF = 96 log
+≤
+T
+and
+S
+=
+log
+≤ log2 LµF ≤ log2 T , we have
+2 µ
+T
+2
+
+48κS =
+
+T
+S ≤ T.
+2 log2 T
+
+Moreover, by the definition of κ, we also have that κ ≥ 2 since T ≥ 2200.
+Because of this requirement, for making the first, second and fourth terms in (4.9) less than ε, we need
+µD⋆ ≤ ε/9. This is true when
+96LF D⋆ log2 T
+ε
+≤ ,
+T
+9
+
+which is true for T = Θ LFεD⋆ ln LFεD⋆ + 1 because of Theorem 6.7(ii) with a = 96LF D⋆ , b = 1, c = 1.
+ε′ = ε/9.
+We finally calculate the order of T to make the third and fifth terms on the right-hand side of (4.9) less
+than ε. Since the third term dominates the fifth up to absolute constants, we calculate T to make
+50S 3/2 G
+√
+≤ ε,
+T
+j
+k
+where S = log2 LµF ≤ log2 LµF ≤ log2 T . As a result, a sufficient condition is
+2500G2 (log2 T )3
+≤ ε2 ,
+T
+ 2
+
+3 G
+which is true for T = Θ G
+because of Theorem 6.7(ii) with a = 2500G2 , b = 1, c = 3. ε′ = ε2 .
+ε2 ln
+ε +1
+Combining the two bounds for T gives the assertion.
+■
+
+15
+
+5
+
+Complexity Analysis without Bounded Variance
+
+For brevity, we will only analyze the monotone case, the strongly monotone case can be analyzed similarly by
+replacing the µ value by the strong monotonicity of the operator.
+We now derive the result corresponding to Theorem 4.1 when the bounded variance assumption is lifted.
+Even for unconstrained problems, our result extends [CL24, Theorem 4.1] in that we do not require a globally
+upper bounded variance, but only Assumption 2.
+Lemma 5.1. For problem (MI), let Assumption 1 and Assumption√2 hold. We apply Algorithm 3 to solve
+b
+3/2
+(2.1) with budget T ≥ 14175 for number of oracles, µ = 32√LTF log2 48T and initial point z̊. We have for all
+s = 1, . . . , S that
+µ2s E∥zs − z⋆s−1 ∥2 ≤
+
+Ts
+  24κS
+b2
+1
+2048S 3 G
+µ2 ∥z̊ − z⋆0 ∥2 +
+,
+2
+T
+
+b 2 = B 2 ∥z̊ − z⋆ ∥2 + G2 , κ = LF = LF +B and S = ⌊log2 κ⌋.
+where G
+0
+µ
+µ
+b
+
+Proof. At iteration s ≥ 1, we will invoke Theorem 3.3 with
+y0 ← zs−1 ,
+
+x⋆A ← z⋆s−1 ,
+
+A ← F s−1 ,
+
+T ← T /S,
+
+(5.1)
+
+With these settings, we can verify that the requirements of Assumption 3 hold. Then, we will get the
+structural constants in the setting of Theorem 3.3 becoming
+µA ← (2s − 1)µ,
+
+LA ← Ls−1 = LF + (2s − 1)µ,
+
+BA ← B,
+
+GA ← G,
+
+(5.2)
+
+s
+
+−1)µ+B
+LA +BA
+A
+where we use Theorem 6.5. This also tells us that L
+≤ LF +(2
+≤ 1 + LFµ+B ≤ 3κ
+µA =
+µA
+(2s −1)µ
+2 where
+b
+
+κ = LFµ+B ≥ 2 by Lemma 6.7(iii).
+As a result, from Theorem 3.3, we have for s ≥ 1:
+E∥zs − z⋆s−1 ∥2 ≤
+
+T
+  12Sκ
+192SE(B 2 ∥z̊ − z⋆s−1 ∥2 + G2 )
+1
+,
+E∥zs−1 − z⋆s−1 ∥2 +
+2
+T µ2s−1
+
+(5.3)
+
+since µs−1 ≤ µA . Here, we also majorized the constant in the last term for simplicity.
+We next need to show that the term involving E∥z̊ − z⋆s−1 ∥2 is not too large to deteriorate the bound. In
+particular, we use triangle inequality and Theorem 6.1 to get
+∥z̊ − z⋆s−1 ∥ ≤ ∥z̊ − z⋆0 ∥ +
+
+s−1
+X
+
+∥z⋆j − z⋆j−1 ∥ ≤ ∥z̊ − z⋆0 ∥ +
+
+j=1
+
+s−1
+X
+
+∥zj − z⋆j−1 ∥.
+
+j=1
+
+After taking the square of this estimate, we consequently have
+∥z̊ − z⋆s−1 ∥2 ≤ S∥z̊ − z⋆0 ∥2 + S
+
+s−1
+X
+
+∥zj − z⋆j−1 ∥2 ,
+
+(5.4)
+
+j=1
+
+since s ≤ S.
+Using this bound and Theorem 6.1 on (5.3) yields for s ≥ 2,
+E∥zs − z⋆s−1 ∥2 ≤
+
+Ps−1
+T
+  12Sκ
+192S 2 B 2 (∥z̊ − z⋆0 ∥2 + j=1 E∥zj − z⋆j−1 ∥2 ) 192SG2
+1
+⋆
+2
++
+.
+E∥zs−1 − zs−2 ∥ +
+2
+T µ2s−1
+T µ2s−1
+(5.5)
+
+Due to Theorem 6.7(iii), the choice of T and µ implies that
+T ≥ 48κS,
+
+µ2 ≥
+16
+
+b2
+1024S 3 L
+F
+.
+T
+
+As a result, we notice for the coefficients in (5.5) that
+T
+  12Sκ
+1
+1
+≤ ,
+2
+4
+
+256S 2 B 2
+1
+192S 2 B 2
+≤
+≤
+,
+2
+2
+T µs−1
+Tµ
+4S
+
+G2
+G2
+192SG2
+≤
+≤
+,
+T µ2s−1
+4(LF + B)2 S 2
+4(LF + B)2
+
+(5.6)
+
+where we also used µs−1 ≥ µ and S ≥ 1.
+We will next use induction. With these estimates, the inequality (5.5) becomes for s ≥ 2
+1
+E∥zs − z⋆s−1 ∥2 ≤ E∥zs−1 − z⋆s−2 ∥2 +
+
+∥z̊ − z⋆0 ∥2 +
+
+4
+
+Ps−1
+
+⋆
+2
+j=1 E∥zj − zj−1 ∥
+
+4S
+
++
+
+G2
+.
+4(LF + B)2
+
+(5.7)
+
+For s = 1, from (5.3), with z0 = z̊ and z⋆s−1 = z⋆0 , we have
+E∥z1 − z⋆0 ∥2 ≤
+
+T
+  12Sκ
+1
+192S(B 2 ∥z̊ − z⋆0 ∥2 + G2 )
+∥z̊ − z⋆0 ∥2 +
+.
+2
+T µ20
+
+Applying (5.4) and (5.6) gives
+E∥z1 − z⋆0 ∥2 ≤
+
+1
+∥z̊ − z⋆0 ∥2
+G2
+∥z̊ − z⋆0 ∥2 +
++
+.
+4
+4S
+4(LF + B)2
+2
+
+We will prove E∥zj − z⋆j−1 ∥2 ≤ ∥z̊ − z⋆0 ∥2 + (LFG+B)2 for j ≥ 1. By the last display equation, the claim holds
+at j = 1. Assume that it holds for j ≤ s − 1 with s ≥ 2. Then, (5.7) gives
+
+
+G2
+G2
+1
+⋆
+2
+⋆ 2
+E∥zs − zs−1 ∥ ≤
+∥z̊ − z0 ∥ +
++
+2
+(LF + B)2
+4(LF + B)2
+2
+G
+≤ ∥z̊ − z⋆0 ∥2 +
+.
+(5.8)
+(LF + B)2
+This completes the induction to derive the global upper bound on E∥zs − z⋆s−1 ∥2 .
+Then, using (5.4) and taking expectation, we have
+E∥z̊ − z⋆s−1 ∥2 ≤ S∥z̊ − z⋆0 ∥2 + S
+
+s−1 
+X
+∥z̊ − z⋆0 ∥2 +
+j=1
+
+≤ 2S 2 ∥z̊ − z⋆0 ∥2 +
+
+G2
+(LF + B)2
+
+
+
+S 2 G2
+.
+(LF + B)2
+
+We now plug this bound to (5.3) which gives us the bound
+2 2
+T
+  12Sκ
+G
+2
+192S(B 2 (2S 2 ∥z̊ − z⋆0 ∥2 + (LSF +B)
+2) + G )
+1
+⋆
+2
+E∥zs−1 − zs−1 ∥ +
+2
+T µ2s−1
+T
+  12Sκ
+1
+384S 3 (B 2 ∥z̊ − z⋆0 ∥2 + G2 )
+≤
+E∥zs−1 − z⋆s−1 ∥2 +
+2
+T µ2s−1
+
+E∥zs − z⋆s−1 ∥2 ≤
+
+(5.9)
+(5.10)
+
+We follow the exact same steps that followed (4.3) (where the difference is having 384S 3 instead of 75S and
+B 2 ∥z̊ − z⋆0 ∥2 + G2 instead of G2 on the last term) to get the assertion.
+■
+Let us remark that the induction argument in this proof to bound E∥z̊ − z⋆s−1 ∥2 can be strengthened
+with a more involved analysis to improve the order of the S term in the final bound. However we chose the
+current argument for simplicity, since this order only affects the order of the logarithmic terms in the final
+bound in the sequel.
+The next result corresponds to Theorem 4.2 and Theorem 4.5 without the bounded variance assumption.
+
+17
+
+Theorem 5.2. For problem (MI), let Assumptions 1 and 2 hold. We apply Algorithm 3 to solve (2.1) with
+√ !
+bF
+32L
+T
+1
+3/2
+b F /µ)⌋, T ≥ 14175,
+µ = √ log2
+, η=
+, S = ⌊log2 (L
+b
+48
+T
+3LF
+and initial point z̊. Then, we have that
+!
+  bT
+S 5/2 (BD⋆ + G)
+1 48SLF /µ
+√
+.
+µD⋆ +
+E∥Gη,H (zS )∥ = O µD⋆ +
+2
+T
+e
+Remark 5.3. By the value of µ = O
+
+
+
+
+
+√1
+T
+−2
+
+b F /µ as shown in Lemma 6.7, one can estimate
+and T ≥ 48S L
+
+that the complexity will be of the order ε up to logarithmic terms. We follow by a corollary for the order
+of the terms and then we give the precise constants.
+Proof. The result of Theorem 5.1 shows that the hypothesis of Theorem 6.4 is satisfied with
+C = 2048S 2
+
+b 2 = B 2 ∥z̊ − z⋆0 ∥2 + G2 .
+and G
+
+(5.11)
+
+We also know that applying Theorem 6.3 yields the inequality
+∥Gη,H (zS )∥ ≤ 2.5
+
+S
+X
+
+b F ∥zS − z⋆S−1 ∥ + µ∥z̊ − x⋆ ∥.
+µj ∥zj − z⋆j−1 ∥ + 9L
+
+(5.12)
+
+j=1
+
+Using (6.11) and (6.12) and Theorem 6.1 for ∥z̊ − z⋆0 ∥ ≤ ∥z̊ − x⋆ ∥ = D⋆ to estimate the right-hand side of
+(5.12) gives the claimed bound.
+■
+√ 
+b
+3/2
+T
+Corollary 5.4. Under the same setup of Theorem 5.2, with µ = 32√LTF log2
+48 , T ≥ 14175, we have that
+E∥Gη,H (zS )∥ = O
+
+!
+√
+√
+b F D⋆ (ln T )3/2
+L
+(ln T )5/2 (BD⋆ + G)
+√
+√
++
+.
+T
+T
+
+(5.13)
+
+Consequently, to obtain
+E∥Gη,H (zS )∥ ≤ ε,
+
+(5.14)
+
+the number of required stochastic first-order oracles T is upper bounded by
+
+
+
+(L2F + B 2 )D⋆2 + G2 5 D⋆ (LF + B) + G
+O 1+
+ln
++1
+,
+ε2
+ε
+where we only suppress the absolute constants.
+Proof. We next write down the precise bound for the gradient mapping norm, unpacking the bound in
+Theorem 5.2.
+!
+T
+T
+  48κS
+  48κ
+b
+b
+1
+114S 5/2 G
+1
+46S 3/2 G
+√
+E∥Gη,H (zS )∥ ≤ µD⋆ + 5
+µD⋆ +
++ 18
+µD⋆ + √
+,
+(5.15)
+2
+2
+T
+T
+b is as defined in (5.11), that is, G
+b 2 = B 2 ∥z̊ − z⋆ ∥2 + G2 . Plugging in the definition of µ gives (5.13).
+where G
+0
+We first estimate the first term on the right-hand side. In particular, we have
+b F D⋆
+32L
+µD⋆ = √
+T
+
+18
+
+√ !3/2
+T
+log2
+.
+48
+
+b F D⋆ , b = 1 , and c = 3 , we have that µD⋆ ≤ ε whenever
+Then, by using Theorem 6.7(i) with a = 32L
+48
+2
+!!
+b F D⋆
+b2 D2 3 L
+L
+F ⋆
+ln
++1
+T =Θ
+.
+(5.16)
+ε2
+ε
+As long as we have µD⋆ ≤ ε, we also have for the second-term on the right-hand side of (5.15)
+T
+  48κS
+1
+µ∥z̊ − z⋆0 ∥ ≤ 2.5ε,
+5
+2
+
+because T ≥ 48κS, see Lemma 6.7(iii).
+Similarly, the fourth term on the right-hand side of (5.15) is upper bounded by these terms up to absolute
+constants, as a result, it will be also of the order ε scaled by an absolute constant.
+As shown in Lemma 6.7(iii), we have
+S
+
+5/2
+
+√ !5/2
+T
+.
+log2
+48
+
+≤
+
+Then, we estimate the third term on the right-hand side of (5.15) as
+b
+114S 5/2 G
+√
+≤ ε, when T = Θ
+T
+
+
+
+B 2 D⋆2 + G2 5
+ln
+ε2
+
+
+
+BD⋆ + G
++1
+ε
+
+
+,
+
+(5.17)
+
+b b = 1 , and c = 5/2. We also used
+where the calculation of T uses Theorem 6.7(i) with a = 114G,
+48
+b 2 ≤ B 2 D⋆2 + G2 and G
+b ≤ BD⋆ + G, due to Lemma 6.1. The last term on the right-hand side of (5.15) is
+G
+dominated up to constants by the third term so the given T is sufficient (up to constants) to make the last
+term on the right-hand side of (5.15) less than ε.
+Let us recall that T ≥ 48κS was proved in Lemma 6.7(iii). Combining the estimates for T in (5.16) and
+(5.17) gives the assertion.
+■
+
+6
+
+Auxiliary Lemmas
+
+In this section, we will prove auxiliary results that were used in the main proofs. The first result connects the
+solutions of subproblems for different regularization levels.
+Given F 0 = F µ , let us recall that at iteration s ≥ 1, we estimate z⋆s−1 such that 0 ∈ (F s−1 + ∂r)(z⋆s−1 )
+where
+F s−1 (z) = F µ (z) +
+
+s−1
+X
+
+µi (z − zi ), for s = 1, 2, . . . , S
+
+(6.1)
+
+i=1
+
+with z⋆0 is as defined in (2.1).
+Lemma 6.1. For s = 1, . . . , S, if we are given that F 0 = F µ (see (2.2)), z⋆s = (F s + ∂r)−1 (0) and
+z⋆s−1 = (F s−1 + ∂r)−1 (0), where
+F s (z) = F s−1 (z) + µs (z − zs ),
+(6.2)
+it follows that
+∥zs − z⋆s ∥ ≤ ∥zs − z⋆s−1 ∥ and ∥z⋆s − z⋆s−1 ∥ ≤ ∥zs − z⋆s−1 ∥.
+Moreover, we have that ∥z̊ − z⋆0 ∥ ≤ ∥z̊ − x⋆ ∥.
+Proof. By definition of the solutions, we have that
+0 ∈ (F s + ∂r)(z⋆s ) and 0 ∈ (F s−1 + ∂r)(z⋆s−1 ) where F s (z⋆s−1 ) = F s−1 (z⋆s−1 ) + µs (z⋆s−1 − zs ),
+because of (6.2). Consequently, we have that µs (z⋆s−1 − zs ) ∈ (F s + ∂r)(z⋆s−1 ).
+19
+
+Let us now use that (F s + ∂r) is µs -strongly monotone to write
+µs ⟨zs − z⋆s−1 , z⋆s − z⋆s−1 ⟩ ≥ µs ∥z⋆s − z⋆s−1 ∥2
+
+1
+∥zs − z⋆s−1 ∥2 + ∥z⋆s − z⋆s−1 ∥2 − ∥zs − z⋆s ∥2 ≥ ∥z⋆s − z⋆s−1 ∥2 .
+⇐⇒
+2
+Rearranging the final inequality gives both results.
+In view of (2.2), if F is µ-strongly monotone, the last claim holds with equality. Otherwise, we use
+µ-strong monotonicity of F µ + ∂r as in the first part of the proof, along with
+0 ∈ (F µ + ∂r)(z⋆0 ),
+
+0 ∈ (F + ∂r)(x⋆ ),
+
+F µ (x⋆ ) = F (x⋆ ) + µ(x⋆ − z̊).
+
+This establishes the last inequality in the statement.
+
+■
+
+This lemma generalizes [CL24, Lemma A.1] which was specialized to unconstrained min-max problems.
+The extension is to handle the multi-valued mapping ∂r in the definition of subproblems. For this, we keep
+all the terms on the right-hand side to depend on the quality of approximate subproblem solutions.
+b F = LF + B. Then,
+Lemma 6.2. Under Assumptions 1, 2 and the setup of (2.1)–(2.3), set η = 3Lb1 where L
+F
+we have
+S
+X
+b F ∥zS − z⋆S−1 ∥,
+∥Gη,H µ (zS )∥ ≤ 2
+µj ∥zj − z⋆j−1 ∥ + 9L
+(6.3)
+j=1
+s
+
+where µs = 2 µ and zs , z⋆s are as given in (6.1) (see also (2.3) and (2.1)).
+Proof. We first recall the definition of the residual for operators H µ = F µ +∂r and H s = F s +∂r, respectively:
+
+
+Gη,H µ (z) = η −1 z − proxηr (z − ηF µ (z))
+and Gη,H S−1 (z) = η −1 z − proxηr (z − ηF S−1 (z)) .
+By these definitions, we have
+∥Gη,H µ (zS ) − Gη,H S−1 (zS )∥ = η −1 ∥ proxηr (zS − ηF µ (zS )) − proxηr (zS − ηF S−1 (zS ))∥
+≤ ∥F µ (zS ) − F S−1 (zS )∥
+≤
+
+S−1
+X
+
+µi ∥zS − zi ∥,
+
+(6.4)
+
+i=1
+
+where the first inequality used nonexpansiveness of the proximal operator, see for example [Bec17, Theorem
+6.42]. The last inequality is by (6.1) and triangle inequality.
+Now we estimate the term on the right-hand side by using triangle inequality and Lemma 6.1
+∥zS − zi ∥ ≤ ∥zS − z⋆S−1 ∥ +
+
+S−2
+X
+
+∥z⋆j+1 − z⋆j ∥ + ∥z⋆i − zi ∥ ≤
+
+j=i
+
+S
+X
+
+∥zj − z⋆j−1 ∥.
+
+j=i
+
+Substituting this and changing the order of summations give
+S−1
+X
+
+µi ∥zS − zi ∥ ≤
+
+i=1
+
+S−1
+X
+i=1
+
+=
+
+µi
+
+S
+X
+
+∥zj − z⋆j−1 ∥
+
+j=i
+
+j
+S−1
+XX
+
+µi ∥zj − z⋆j−1 ∥ +
+
+j=1 i=1
+
+By using the setting µi = 2i µ, we have
+get
+S−1
+X
+i=1
+
+Pj
+
+i=1 µi =
+
+S−1
+X
+
+µi ∥zS − z⋆S−1 ∥.
+
+i=1
+
+Pj
+
+i
+j+1
+µ = µj+1 = 2µj and
+i=1 2 µ ≤ 2
+
+µi ∥zS − zi ∥ ≤ 2
+
+S
+X
+j=1
+
+20
+
+µj ∥zj − z⋆j−1 ∥.
+
+PS−1
+
+i=1 µi ≤ µS , we
+
+Using this in (6.4) gives
+∥Gη,H µ (zS )∥ ≤ ∥Gη,H S−1 (zS )∥ + 2
+
+S−1
+X
+
+µj+1 ∥zj+1 − z⋆j ∥,
+
+(6.5)
+
+j=0
+
+where we used the triangle inequality on the left-hand side of (6.4).
+Next, we estimate ∥Gη,H S−1 (zS )∥. First, by the definition of z⋆S−1 (see (6.1)), we have
+Gη,H S−1 (z⋆S−1 ) = 0 ⇐⇒ z⋆S−1 = proxηr (z⋆S−1 − ηF S−1 (z⋆S−1 ))
+⇐⇒ z⋆S−1 + η∂r(z⋆S−1 ) ∋ z⋆S−1 − ηF S−1 (z⋆S−1 )
+⇐⇒ 0 ∈ (∂r + F S−1 )(z⋆S−1 ).
+Using this, we estimate as
+∥Gη,H S−1 (zS )∥ = ∥Gη,H S−1 (zS ) − Gη,H S−1 (z⋆S−1 )∥
+
+≤ η −1 ∥zS − z⋆S−1 ∥ + ∥ proxηr (zS − ηF S−1 (zS )) − proxηr (z⋆S−1 − ηF S−1 (z⋆S−1 ))∥
+
+≤ η −1 2∥zS − z⋆S−1 ∥ + η∥F S−1 (zS ) − F S−1 (z⋆S−1 )∥
+
+≤ η −1 2∥zS − z⋆S−1 ∥ + ηLS−1 ∥zS − z⋆S−1 ∥ ,
+where the first step is by triangle inequality, the second by triangle inequality and nonexpansiveness of the
+b F , we insert this into (6.5)
+proximal operator, the third by the LS−1 -Lipschitzness of F S−1 . Since LS−1 ≤ 2L
+to obtain the bound.
+■
+This lemma is extending [CL24, Lemma 3.1] to using gradient mapping instead of the gradient and the
+existence of the regularizer r in the subproblems. In contrast to [AZ18, Lemma 5.1], we cannot rely on
+inequalities specific to minimization such as the descent lemma.
+Lemma 6.3. Let F be monotone and F µ , (z⋆s ), (zs ) defined as (2.2), (2.3), and Algorithm 3, respectively.
+b F = LF + B. Then, we have
+Set η = 3Lb1 where L
+F
+
+∥Gη,H (zS )∥ ≤ 2.5
+
+S
+X
+
+b F ∥zS − z⋆S−1 ∥ + µ∥z̊ − x⋆ ∥.
+µj ∥zj − z⋆j−1 ∥ + 9L
+
+(6.6)
+
+j=1
+
+Proof. Since F is only monotone, we are in the second case of (2.2). First, we characterize the difference
+between the residual for solving the original problem (MI) and the perturbed problem (2.1).
+By the definition of the residual, we have
+
+
+Gη,H (z) = η −1 z − proxηr (z − ηF (z))
+and Gη,H µ (z) = η −1 z − proxηr (z − ηF µ (z)) .
+With this, nonexpansiveness of the proximal operator and the triangle inequality, we obtain
+∥Gη,H (zS ) − Gη,H µ (zS )∥ ≤ ∥F (zS ) − F µ (zS )∥ ≤ µ∥zS − z̊∥ ≤ µ(∥zS − z⋆0 ∥ + ∥z⋆0 − z̊∥),
+
+(6.7)
+
+where z⋆0 is the solution of the perturbed problem as in (2.1) and the second inequality uses the definition in
+the second case of (2.2). For the second term on the right-hand side of (6.7), we can use Theorem 6.1 to get
+∥z̊ − z⋆0 ∥ ≤ ∥z̊ − x⋆ ∥.
+
+(6.8)
+
+For the first term on the right-hand side of (6.7), we estimate similar to the proof of the Theorem 6.2:
+∥zS − z⋆0 ∥ ≤ ∥zS − z⋆S−1 ∥ +
+
+S−1
+X
+
+∥z⋆j − z⋆j−1 ∥ ≤ ∥zS − z⋆S−1 ∥ +
+
+j=1
+
+S−1
+X
+j=1
+
+where the second step used Theorem 6.1.
+21
+
+∥zj − z⋆j−1 ∥ =
+
+S
+X
+j=1
+
+∥zj − z⋆j−1 ∥,
+
+On (6.7), we substitute the last two estimates to the right-hand side and use triangle inequality on the
+left-hand side to deduce
+∥Gη,H (zS )∥ ≤ ∥Gη,H µ (zS )∥ + µ
+
+S
+X
+
+∥zj − z⋆j−1 ∥ + µ∥z̊ − x⋆ ∥
+
+j=1
+
+≤ 2.5
+
+S
+X
+
+b F ∥zS − z⋆S−1 ∥ + µ∥z̊ − x⋆ ∥,
+µj ∥zj − z⋆j−1 ∥ + 9L
+
+(6.9)
+
+j=1
+
+where the last step is because of µj = 2j µ ⇒ µ ≤ µj /2 and Theorem 6.2.
+
+■
+
+Lemma 6.4. For problem (MI), let Assumptions 1 and 2 hold. Wejapply Algorithm
+3 to solve (2.1) with
+k
+b F /µ for the number of oracles where S = log2 LbF ≥ 1 and initial point z̊. Set
+budget T ≥ 48Sκ = 48S L
+µ
+1
+b
+where LF = LF + B. If we have an estimate of the form
+η=
+bF
+3L
+
+µ2s E∥zs − z⋆s−1 ∥2 ≤
+
+Ts
+  24κS
+b2
+1
+CS G
+µ2 ∥z̊ − z⋆0 ∥2 +
+,
+2
+T
+
+b then it follows that
+for some C, G,
+√
+T
+T !
+  48κS
+  48κ
+b
+√ 
+1
+1
+CG
+⋆
+E∥Gη,H µ (zS )∥ ≤ 4
++ 18
+µ∥z̊ − z0 ∥ + √
+2S 3/2 + 18 S .
+2
+2
+T
+Proof. Let us recall that the hypothesis of the lemma implies for all s = 1, . . . , S that
+√
+Ts
+  48κS
+b
+1
+CS G
+µs E∥zs − z⋆s−1 ∥ ≤
+,
+µ∥z̊ − z⋆0 ∥ + √
+2
+T
+
+(6.10)
+
+by Jensen’s inequality and concavity of the square root. Summing up both sides of the inequality gives
+√ 3/2
+√ 3/2
+Ts
+T
+  48κS
+S   48κS
+S
+X
+X
+b
+b
+1
+1
+CS G
+CS G
+⋆
+⋆
+⋆
+√
+√
+µs E∥zs − zs−1 ∥ ≤ µ∥z̊ − z0 ∥
+≤2
+, (6.11)
++
+µ∥z̊ − z0 ∥ +
+2
+2
+T
+T
+s=1
+s=1
+T j/(48κS)
+Ps
+where the last estimate is summing the geometric series: since T ≥ 48κS, we have j=1 12
+≤
+T
+
+
+S
+P
+T
+/(48κS)
+s
+α(1−α
+)
+α
+2 12 48κS . This is because j=1 αj = 1−α ≤ 1−α
+where α = 21
+≤ 1/2.
+In view of the second term on the right-hand side of the result of Theorem 6.2, we have
+!
+√
+T
+  48κ
+b
+1
+SC G
+⋆
+⋆
+⋆
+b
+9LF E∥zS − zS−1 ∥ ≤ 18µS E∥zS − zS−1 ∥ ≤ 18
+µ∥z̊ − z0 ∥ + √
+,
+(6.12)
+2
+T
+where the first inequality is because of 2S+1 ≥ LµF , which is by the definition of S and µS = 2S µ. The second
+inequality is substituting (6.10) with s = S.
+Using (6.11) and (6.12) to estimate the right-hand side of Theorem 6.2 gives the claimed bound.
+■
+b
+
+Fact 6.5. Let F satisfy Assumption 2 with constants B, G. Then, F s defined in (2.3), satisfies the BG
+assumption with the same constants. Moreover, F s−1 is (LF + (2s − 1)µ)-Lipschitz, ((2s − 1)µ)-strongly
+monotone.
+Ps
+Ps
+Proof. Since F s (z) = F µ (z) + i=1 µi (z − zi ) and Fξs (z) = Fξµ (z) + i=1 µi (z − zi ), we have that
+E∥Fξs (z) − F s (z)∥2 = E∥Fξ (z) − F (z)∥2 ≤ B 2 ∥z − z̊∥2 + G2 .
+This gives the first assertion.
+Ps−1
+For the second, by definition, we have F s−1 (z) = F µ (z) + i=1 µi (z − zi ) which is LF + (2s − 1)µ-Lipschitz
+Ps−1
+Ps−1
+since i=1 µi = i=1 2i µ = (2s − 2)µ. The strong monotonicity constant is calculated in the same way. ■
+22
+
+For getting precise constants for the complexity results and the parameters (see for example Section 4.2),
+we often solve inequalities of the form ex ≥ Cx. For simplicity, we use the following simple sufficient condition
+to satisfy these inequalities without resorting to the Lambert W function to find exact roots.
+Lemma 6.6. [SSBD14, Lemma A.2] For some C > 1, if x ≥ 4 ln 2+2 ln C, then we have x ≥ ln x+ln C ⇐⇒
+ex ≥ Cx.
+We now continue to derive numerical sufficient conditions for our complexity results.
+
+√ c
+i. Let a, b, c, ε be positive real numbers and T ≥ b12 . Then, the inequality √aT log2 b T ≤ ε
+2c
+
+
+1/c
+2 2c
++
+1
+.
+holds if T ≥ ε2a(lnc2)2c 4 ln 2 + 2 ln c(ab)
+1/c
+ε
+ln 2
+
+Lemma 6.7.
+
+c
+
+ii. Let a, b, c, ε′ be positive real numbers and T ≥ 1b . Then, the inequality Ta (log2 bT ) ≤ ε′ holds if
+c
+
+
+c(ab)1/c
+acc
++
+1
+.
+T ≥ ε′ (ln
+4
+ln
+2
++
+2
+ln
+c
+1/c
+′
+2)
+(ε )
+ln 2
+b
+
+where κ = LµF
+b
+
+Proof.
+
+√
+
+b2
+1024S 3 L
+T
+2
+F
+,
+48 , then the following inequalities hold: T ≥ 48κS, µ ≥
+T
+√
+bF
+L
+T
+and S = ⌊log2 µ ⌋. Moreover, we have S ≤ log2 48 , κ ≥ 2, and S ≥ 1.
+3/2
+
+iii. If T ≥ 14175 and µ = 32√LTF log2
+
+1. By the required conditions on a, b, c, T , we have that the required inequality is equivalent to
+√
+log2 b T ≤
+
+Let us define x such that
+
+√ !1/c
+ε T
+.
+a
+
+(6.13)
+
+√ !1/c
+1
+ε T
+cx
+cxa1/c
+.
+=
+⇐⇒ T 2c = 1/c
+a
+ln 2
+ε ln 2
+
+(6.14)
+
+We also note that
+
+√
+1
+1
+c
+log2 b T =
+ln(b c T 2c ).
+ln 2
+Plugging in the last two estimates into (6.13) gives
+ln(b1/c T 1/(2c) ) ≤ x ⇐⇒ b1/c T 1/(2c) ≤ ex ⇐⇒
+
+c(ab)1/c
+x ≤ ex ⇐
+ε1/c ln 2
+
+
+
+
+c(ab)1/c
++
+1
+x ≤ ex ,
+ε1/c ln 2
+
+since x ≥ 0.
+From Theorem 6.6, we know that this is satisfied as long as
+
+
+c(ab)1/c
+x ≥ 4 ln 2 + 2 ln
++
+1
+,
+ε1/c ln 2
+which is translated to a lower bound on T given in the assertion by using the last identity in (6.14)
+2. We use the proof of the first assertion by replacing T ← T 2 and ε ← ε′ .
+√
+
+3. We first show that S ≥ 1 for which it is enough to show κ ≥ 2. Let x = log2 48T ⇐⇒
+√
+
+and hence κ =
+
+T
+
+3/2
+
+32 log2
+
+√
+
+√
+
+T
+48
+
+√
+
+T = 48 × 2x
+
+= 32xT3/2 . The inequality κ ≥ 2 is equivalent to
+2x ≥
+
+(22/3 )x
+4 3/2
+x
+⇐⇒
+≥
+3
+x
+
+ 2/3
+4
+.
+3
+
+Denoting β = 22/3 > 1, we have by a standard calculation that minx>0 β x /x = e ln β > 1.25 > 1.22 >
+
+4 2/3
+.
+3
+23
+
+b 2 . By a straightforward calculation, we have
+We then prove the assertion µ2 T ≥ 1024S 3 L
+F
+√
+b 2 log3
+µ T = 1024L
+F
+2
+2
+
+√
+3/2
+
+⇐⇒ log2
+
+$
+%3
+√
+√
+bF
+T
+T
+T
+L
+3 b2
+2
+b
+√
+≥ 1024S LF = 1024L
+⇐ log2
+≥ log2
+F log2
+3/2 T
+48
+µ
+48
+32 log
+2
+
+48
+
+T
+3
+≥ ⇐ T ≥ 14175.
+48
+2
+√
+
+Recalling x = log2 48T , we have just established that x ≥ S. Then, since κ =
+
+√
+
+T
+
+√
+3/2
+T
+32 log2
+48
+
+√
+
+= 32xT3/2 , we
+
+have
+√
+√
+3 T
+3 T
+48κS ≤ 48κx ≤ √ ≤
+≤ T,
+2
+2 x
+since x ≥ 1 and
+
+√
+
+T ≥ 3/2.
+■
+
+7
+
+Conclusions
+
+Our goal in this work was to obtain a complexity result for the gradient mapping that is optimal up to
+logarithmic terms for solving constrained convex-concave min-max problems or stochastic VIs.
+Our construction relied on the idea of recursive regularization of [AZ18] to get the best complexity,
+resulting in a three-loop construction. A clear direction for future research is to obtain the same complexity
+with a simpler approach, ideally with a single-loop algorithm. We believe that one may be able to go for a
+two-loop construction by combining [KLL22] and [AZ18], although it is not clear to us if this construction
+would still be able to handle the BG assumption. Obtaining the same complexity with a single-loop algorithm
+is open to our knowledge, even for minimization problems.
+The second direction is analyzing the monotone case directly, rather than using perturbation by a small
+parameter µ. This is necessary even for minimization problems to obtain the best gradient-norm guarantee to
+our knowledge, so we believe it is a question with a wider scope than min-max problems. Third, we believe
+that extension of our results to general monotone inclusions is possible by changing the inner solver. Finally,
+by using similar ideas to [CL24], we suspect it would be possible to allow some form of nonmonotonicity, to
+solve problems with cohypomonotone operators and constraints.
+
+References
+[AMW25] Ahmet Alacaoglu, Yura Malitsky, and Stephen J Wright. Towards weaker variance assumptions
+for stochastic optimization. arXiv:2504.09951, 2025.
+[AZ18] Zeyuan Allen-Zhu. How to make the gradients small stochastically: Even faster convex and
+nonconvex sgd. Advances in Neural Information Processing Systems, 31, 2018.
+[Bec17] Amir Beck. First-order methods in optimization. SIAM, 2017.
+[Blu54] Julius R Blum. Approximation methods which converge with probability one. The Annals of
+Mathematical Statistics, pages 382–386, 1954.
+[BMSV21] Radu Ioan Boţ, Panayotis Mertikopoulos, Mathias Staudigl, and Phan Tu Vuong. Minibatch
+forward-backward-forward methods for solving stochastic variational inequalities. Stochastic
+Systems, 11(2):112–139, 2021.
+[Böh23] Axel Böhm. Solving nonconvex-nonconcave min-max problems exhibiting weak minty solutions.
+Transactions on Machine Learning Research, 2023.
+
+24
+
+[CAD24] Xufeng Cai, Ahmet Alacaoglu, and Jelena Diakonikolas. Variance reduced halpern iteration for
+finite-sum monotone inclusions. In International Conference on Learning Representations, volume
+2024, pages 42693–42725, 2024.
+[CL24] Lesi Chen and Luo Luo. Near-optimal algorithms for making the gradient small in stochastic
+minimax optimization. Journal of Machine Learning Research, 25(387):1–44, 2024.
+[COZ22] Yang Cai, Argyris Oikonomou, and Weiqiang Zheng. Tight last-iterate convergence of the
+extragradient and the optimistic gradient descent-ascent algorithm for constrained monotone
+variational inequalities. arXiv preprint arXiv:2204.09228, 2022.
+[CSGD22] Xufeng Cai, Chaobing Song, Cristóbal Guzmán, and Jelena Diakonikolas. Stochastic halpern iteration with variance reduction for stochastic monotone inclusions. Advances in Neural Information
+Processing Systems, 35:24766–24779, 2022.
+[DDJ21] Jelena Diakonikolas, Constantinos Daskalakis, and Michael I Jordan. Efficient methods for
+structured nonconvex-nonconcave min-max optimization. In International Conference on Artificial
+Intelligence and Statistics, pages 2746–2754. PMLR, 2021.
+[Dia20] Jelena Diakonikolas. Halpern iteration for near-optimal and parameter-free monotone inclusion and
+strong solutions to variational inequalities. In Conference on Learning Theory, pages 1428–1451.
+PMLR, 2020.
+[FP03] Francisco Facchinei and Jong-Shi Pang. Finite-dimensional variational inequalities and complementarity problems. Springer, 2003.
+[Gla65] EG Gladyshev. On stochastic approximation. Theory of Probability & Its Applications, 10(2):275–
+278, 1965.
+[Hal67] Benjamin Halpern. Fixed points of nonexpanding maps. Bulletin of the American Mathematical
+Society, 73(6):957–961, 1967.
+[HK14] Elad Hazan and Satyen Kale. Beyond the regret minimization barrier: optimal algorithms for
+stochastic strongly-convex optimization. Journal of Machine Learning Research, 15(1):2489–2512,
+2014.
+[IJOT17] Alfredo N Iusem, Alejandro Jofré, Roberto Imbuzeiro Oliveira, and Philip Thompson. Extragradient method with variance reduction for stochastic variational inequalities. SIAM Journal on
+Optimization, 27(2):686–724, 2017.
+[JNT11] Anatoli Juditsky, Arkadi Nemirovski, and Claire Tauvel. Solving variational inequalities with
+stochastic mirror-prox algorithm. Stochastic Systems, 1(1):17–58, 2011.
+[KG22] Dmitry Kovalev and Alexander Gasnikov. The first optimal algorithm for smooth and stronglyconvex-strongly-concave minimax optimization. Advances in Neural Information Processing
+Systems, 35:14691–14703, 2022.
+[Kim21] Donghwan Kim. Accelerated proximal point method for maximally monotone operators. Mathematical Programming, 190(1):57–87, 2021.
+[KLL22] Georgios Kotsalis, Guanghui Lan, and Tianjiao Li. Simple and optimal methods for stochastic
+variational inequalities, i: operator extrapolation. SIAM Journal on Optimization, 32(3):2041–2073,
+2022.
+[Kor76] Galina M Korpelevich. The extragradient method for finding saddle points and other problems.
+Matecon, 12:747–756, 1976.
+[LK21] Sucheol Lee and Donghwan Kim. Fast extra gradient methods for smooth structured nonconvexnonconcave minimax problems. Advances in Neural Information Processing Systems, 34:22588–
+22600, 2021.
+25
+
+[LL26] Guanghui Lan and Yan Li. A novel catalyst scheme for stochastic minimax optimization. Mathematical Programming, pages 1–49, 2026.
+[MKS+ 20] Konstantin Mishchenko, Dmitry Kovalev, Egor Shulgin, Peter Richtárik, and Yura Malitsky.
+Revisiting stochastic extragradient. In International Conference on Artificial Intelligence and
+Statistics, pages 4573–4582. PMLR, 2020.
+[MT20] Yura Malitsky and Matthew K Tam. A forward-backward splitting method for monotone inclusions
+without cocoercivity. SIAM Journal on Optimization, 30(2):1451–1472, 2020.
+[ND16] Hongseok Namkoong and John C Duchi. Stochastic gradient methods for distributionally robust
+optimization with f-divergences. Advances in Neural Information Processing Systems, 29, 2016.
+[Nem04] Arkadi Nemirovski. Prox-method with rate of convergence o (1/t) for variational inequalities
+with lipschitz continuous monotone operators and smooth convex-concave saddle point problems.
+SIAM Journal on Optimization, 15(1):229–251, 2004.
+[Nes09] Yurii Nesterov. Primal-dual subgradient methods for convex problems. Mathematical Programming,
+120(1):221–259, 2009.
+[Nes12] Yurii Nesterov. How to make the gradients small. Optima. Mathematical Optimization Society
+Newsletter, (88):10–11, 2012.
+[Nes13] Yurii Nesterov. Gradient methods for minimizing composite functions. Mathematical Programming,
+140(1):125–161, 2013.
+[NJLS09] Arkadi Nemirovski, Anatoli Juditsky, Guanghui Lan, and Alexander Shapiro. Robust stochastic
+approximation approach to stochastic programming. SIAM Journal on Optimization, 19(4):1574–
+1609, 2009.
+[NO24] Gergely Neu and Nneka Okolo. Dealing with unbounded gradients in stochastic saddle-point
+optimization. In International Conference on Machine Learning, pages 37508–37530, 2024.
+[PFL+ 23] Thomas Pethick, Olivier Fercoq, Puya Latafat, Panagiotis Patrinos, and Volkan Cevher. Solving
+stochastic weak minty variational inequalities without increasing batch size. In International
+Conference on Learning Representations, 2023.
+[SSBD14] Shai Shalev-Shwartz and Shai Ben-David. Understanding machine learning: From theory to
+algorithms. Cambridge university press, 2014.
+[TDNT25] Quoc Tran-Dinh and Nghia Nguyen-Trung. Vfog: Variance-reduced fast optimistic gradient
+methods for a class of nonmonotone generalized equations. arXiv:2508.16791, 2025.
+[TDNT26] Quoc Tran-Dinh and Nghia Nguyen-Trung. Unbiased and biased variance-reduced forwardreflected-backward splitting methods for stochastic composite inclusions. arXiv preprint
+arXiv:2603.15576, 2026.
+[Tse00] Paul Tseng. A modified forward-backward splitting method for maximal monotone mappings.
+SIAM Journal on Control and Optimization, 38(2):431–446, 2000.
+[YR21] TaeHo Yoon and Ernest K Ryu. Accelerated algorithms for smooth convex-concave minimax
+problems with O(1/k 2 ) rate on squared gradient norm. In International Conference on Machine
+Learning, pages 12098–12109. PMLR, 2021.
+[Zha22] Renbo Zhao. Accelerated stochastic algorithms for convex-concave saddle-point problems. Mathematics of Operations Research, 47(2):1443–1473, 2022.
+
+26
+
+

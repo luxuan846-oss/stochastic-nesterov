@@ -1,0 +1,4507 @@
+Submitted to Mathematics of Operations Research
+manuscript (Please, provide the manuccript number!)
+
+arXiv:2301.03113v5 [math.OC] 11 Jun 2025
+
+Authors are encouraged to submit new papers to INFORMS journals by means of
+a style file template, which includes the journal title. However, use of a template
+does not certify that the paper has been accepted for publication in the named journal. INFORMS journal templates are for the exclusive purpose of submitting to an
+INFORMS journal and should not be used to distribute the papers in print or online
+or to submit the papers to another publication.
+
+Randomized Block-Coordinate Optimistic Gradient
+Algorithms for Root-Finding Problems
+Quoc Tran-Dinh and Yang Luo
+Department of Statistics and Operations Research
+The University of North Carolina at Chapel Hill (UNC), 318-Hanes Hall, Chapel Hill, NC27599-3260, USA.
+quoctd@email.unc.edu; yangluo@unc.edu
+
+In this paper, we develop two new randomized block-coordinate optimistic gradient algorithms to approximate a solution of nonlinear equations in large-scale settings, which are known as root-finding problems.
+Our first algorithm
+non-accelerated with constant stepsizes, and achieves a O(1/k) best-iterate conver is 
+gence rate on E ∥Gxk ∥2 when the underlying operator G is Lipschitz continuous and possesses a weak
+Minty solution, where E [·] is the expectation and k is the iteration counter. Our second method is a new
+accelerated
+randomized block-coordinate optimistic
+both O 1/k2 and
+
+ algorithm.
+ k+1 We kestablish
+
+ gradient
+2
+k 2
+2
+− x ∥ for this algorithm under
+o 1/k last-iterate convergence rates on both E ∥Gx ∥ and E ∥x
+the co-coerciveness of G. In addition, we prove that the iterate sequence {xk } converges to a solution almost
+surely and ∥Gxk ∥ attains a o (1/k) almost sure convergence rate. Then, we apply our methods to a class of
+large-scale finite-sum inclusions, which covers prominent applications in machine learning, statistical learning, and network optimization, especially in federated learning. We obtain two new federated learning-type
+algorithms and their convergence rate guarantees for solving this problem class. We test our algorithms on
+four numerical examples using both synthetic and real data, and compare them with related methods. Our
+numerical experiments show some promising performance of the proposed methods against their competitors.
+Key words : Randomized block-coordinate algorithm; optimistic gradient method; Nesterov’s accelerated
+method; weak Minty solution; co-coercive equation; finite-sum inclusion.
+MSC2000 subject classification : 90C25, 90C06, 90-08
+OR/MS subject classification : Operations research; mathematical programming; game theory
+
+1. Introduction. In this paper, we first develop two new randomized block-coordinate optimistic gradient-type algorithms to solve the following [non]linear equation:
+Find x⋆ ∈ dom(G) such that: Gx⋆ = 0,
+
+(NE)
+
+where G : Rp → Rp is a single-valued operator satisfying a given assumption: either Assumption 1
+in Section 3 or Assumption 2 in Section 4, and dom(G) is the domain of G.
+Next, we apply our methods to solve the following finite-sum [non]linear inclusion (FNI):
+n
+
+Find x⋆ ∈ Rp such that: 0 ∈ Gx⋆ + T x⋆ ≡
+p
+
+1X
+Gi x⋆ + T x⋆ ,
+n i=1
+p
+
+(FNI)
+
+where T : Rp ⇒ 2R is maximally monotone and Gi : Rp ⇒ 2R (∀i ∈ [n]) satisfy given conditions
+(possibly nonmonotone) specified later in Section 5. If n = 1, then (FNI) is just a classical [non]linear
+inclusion [7]. Both (NE) and (FNI) are called root-finding problems in the literature.
+1
+
+2
+
+Quoc Tran-Dinh and Yang Luo: Randomized Block-Coordinate Optimistic Gradient Algorithms
+Article submitted to Mathematics of Operations Research; manuscript no. (Please, provide the manuccript number!)
+
+Since we will focus on algorithmic development and convergence analysis, we assume throughout
+this paper that the solution sets zer(G) := {x⋆ ∈ Rp : Gx⋆ = 0} of (NE) and zer(G + T ) := {x⋆ ∈
+Rp : 0 ∈ Gx⋆ + T x⋆ } of (FNI) are nonempty.
+Though (NE) and (FNI) look simple, it is well-known that (NE) is equivalent to the problem of
+finding a fixed-point x⋆ of the operator T := I − ηG, i.e. x⋆ = T x⋆ , where I is the identity operator,
+and η > 0 is any positive constant. Similarly, (FNI) also covers variational inequality problems as
+special cases (see Subsection 2.4 for more concrete examples). Therefore, (NE) and (FNI) cope with
+many fundamental problems across different fields by appropriately reformulating them into special
+cases of (NE) or (FNI) (see, e.g., [7, 25, 15, 32, 73, 76, 82, 81, 84]). In addition, in this paper, we can
+handle a class of nonmonotone operators G (i.e. G possesses a weak Minty solution), which allows
+us to tackle a broader class of problems than recent works in [25, 73]. Note that the finite-sum
+structure in (FNI) provides a unified template to model various optimization, game theory, and
+minimax problems in networks and distributed systems, statistical learning, and machine learning,
+including federated learning (FL), see, e.g., [11, 25, 61, 64, 83].
+Motivation. This work is motivated by the following aspects.
+Large-scale applications. We focus on settings where the operator G in (NE) resides in a highdimensional space Rp (p ≫ 1) making operations on full-dimensional vectors computationally
+intractable. Such models often arise in modern applications of machine learning, statistics, and
+data science, especially when model parameters are matrices or even tensors [14, 45, 86]. One
+common approach to tackle these problems is block-coordinate methods (BC), which iteratively
+update one or a small number of block-coordinates instead of the full-dimensional vector or matrix
+of the model parameters. This approach is though very classical [6, 71], it has garnered widespread
+attention in recent years in optimization, monotone inclusions, and fixed-point problems, see, e.g.,
+[8, 22, 46, 69, 70, 73, 79, 94]. As a concrete example, [37] illustrated that block-coordinate methods
+can solve large-scale inverse covariance estimation problems involving millions of variables (i.e. p
+in a range of 1012 ). Such a large-scale problem is very hard or prohibited to handle by classical
+optimization techniques. This aspect motivates us to develop block-coordinate methods for (NE).
+Limitation of current BC methods. While deterministic methods for solving both (NE) and (FNI)
+are well developed under both monotone and certain nonmonotone settings [7, 23, 26, 32, 51, 56, 77,
+93], designing efficient block-coordinate variants of these methods for (NE) and (FNI) remains limited, especially when the underlying operators are nonmonotone, see [20, 22, 73] as a few examples.
+Most existing works focus on special cases of (NE) and (FNI) such as optimization, convex-concave
+minimax, and supervised learning problems, see e.g., [8, 46, 70, 69, 79, 94]. Moreover, developing
+Nesterov’s accelerated coordinate methods for (NE) and (FNI) is still open.
+Limitation of convergence analysis. In deterministic methods for (NE), we often use the residual
+norm ∥Gxk ∥ to characterize an approximate solution xk , making it difficult to adapt this analysis
+to randomized block-coordinate (RBC) schemes, especially in accelerated variants. In fact, we can
+see from [4, 96] that generalizing Nesterov’s accelerated methods from convex optimization to
+root-finding problems is not straightforward, especially for explicit methods such as forward or
+gradient-type schemes. Apart from a momentum term, accelerated methods for (NE) are often
+aided by a “gradient” correction term Gxk − Gxk−1 , see [89] as an example. Recent attempts on
+designing deterministic accelerated methods for monotone inclusions and monotone VIPs have
+been made such as in [4, 17, 38, 55, 91]. These algorithms often achieve faster convergence rates
+than their classical counterparts on an appropriate residual norm. However, it remains unclear if
+one can still adapt the theoretical analysis of these algorithms to BC methods for (NE) and (FNI).
+Better convergence guarantees. In terms of convergence rates, classical methods for solving (NE)
+and (FNI) such as dual averaging, extragradient-type, and splitting schemes (including forwardbackward and Douglas-Rachford splitting) can achieve up to O (1/k) (or sometimes o (1/k)) convergence rates on the squared residual norm or on a gap function under the monotonicity of G or some
+
+Quoc Tran-Dinh and Yang Luo: Randomized Block-Coordinate Optimistic Gradient Algorithms
+Article submitted to Mathematics of Operations Research; manuscript no. (Please, provide the manuccript number!)
+
+3
+
+special nonmonotone extensions, where k is the iteration counter, see, e.g., [12, 26, 29, 32, 65, 68, 74].
+In accelerated methods, these rates can be boosted up to O (1/k 2 ) (or faster, o (1/k 2 )) under the
+monotonicity. The O (1/k 2 ) rate matches the lower bound of convergence rates in different settings, see [39, 67, 72]. Moreover, a O (1/k 2 ) rate can be achieved if G satisfies a co-hypomonotone
+condition as shown in [47, 88]. Nevertheless, we are not aware of any accelerated RBC optimistic
+gradient-type method for (NE) that achieves similar convergence rates as ours. Note that the
+convergence of iterate sequences in accelerated RBC algorithms for (NE) remains open.
+Broader applications. As mentioned earlier, since (NE) can be reformulated equivalently to a
+fixed-point problem, theory and solution methods from one field can be applied to another and vice
+versa. This relation expands the applicable scope of our methods. Note that the nonexpansiveness
+in the fixed-point theory is equivalent to the co-coerciveness of G in (NE), see [7, Proposition 4.11].
+Furthermore, both (NE) and (FNI) can cover many common applications in scientific computing
+beyond optimization models as discussed in [73, 84]. For instance, they can be specified to handle
+linear systems, [composite] smooth and nonsmooth optimization, feasibility problems, decentralized
+optimization, federated learning, adversarial training and learning, and [distributionally] robust
+optimization as discussed in Subsection 2.4, see also [9, 53, 73, 84].
+Our goal and challenges. Our goal in this paper is to advance a recent development in
+variational inequality problems (VIPs) and apply it to design new randomized block-coordinate
+(RBC) schemes for solving (NE) and (FNI). Our approach relies on Popov’s past-extragradient
+method [77] (also equivalent to the optimistic gradient (OG) method from [62] in our context). We
+argue that developing RBC methods for (NE) and (FNI) faces at least three main challenges.
+First, unlike the gradient method in convex or nonconvex optimization, which guarantees to
+converge under only the Lipschitz continuity of the objective gradient, its counterpart, the forward
+or fixed-point scheme for (NE) may not converge when G is monotone and Lipschitz continuous,
+see, e.g., [74]. This issue prevents us from adopting RBC methods for optimization to (NE).
+Second, RBC methods for an optimization or a minimax problem often use its objective function
+to build a Lyapunov function for convergence analysis, while this object does not exist in (NE).
+Hitherto, most convergence analysis of existing methods for (NE) rely on a squared distance to
+solution ∥xk − x⋆ ∥2 , a Bregman distance, or a gap or restricted gap function [22, 43, 73]. Nevertheless, it remains unclear if any of these metrics can play a similar role as the objective function in
+optimization to analyze the convergence of RBC methods for (NE).
+Third, it is difficult to apply existing convergence analysis techniques from deterministic algorithms such as extragradient methods [42] and Halpern’s fixed-point iteration [35] to RBC variants
+for (NE) due to the dependence on the operator value Gxk+1 (but not on the iterate xk+1 alone) of
+the underlying potential or Lyapunov function, where xk+1 is random. This dependence prevents
+us from passing the expectation operator E[·] between Gxk+1 and xk+1 . In this paper, we aim at
+addressing these challenges by tackling two settings of (NE) in the high-dimensional regime.
+Our contribution. Our main contribution in this paper can be summarized as follows.
+(a) First, we propose a new RBC optimistic gradient scheme (called RCOG) to approximate a
+solution of (NE) when G is Lipschitz continuous and possesses a weak Minty solution (cf. Assumption 1) as in [29]. Under an appropriate condition on the problem parameters, we establish a
+O (1/k) best-iterate convergence rate on E[∥Gxk ∥2 ].
+(b) Second, we develop a novel accelerated RBC optimistic gradient algorithm (called ARCOG)
+to solve (NE).
+This
+achieves
+both O (1/k 2 ) and o (1/k 2 ) last-iterate convergence rates on
+
+ method
+
+k 2
+k+1
+k 2
+E ∥Gx ∥ and E ∥x − x ∥ under the co-coerciveness of G (cf. Assumption 2). In addition, we
+establish that ∥Gxk ∥ attains a o (1/k) almost sure convergence rate, and the iterate sequence {xk }
+converges to x⋆ ∈ zer(G) almost surely. We also utilize a change of variable to derive a practical
+variant of ARCOG, which avoids full dimensional operations on the iterates.
+
+4
+
+Quoc Tran-Dinh and Yang Luo: Randomized Block-Coordinate Optimistic Gradient Algorithms
+Article submitted to Mathematics of Operations Research; manuscript no. (Please, provide the manuccript number!)
+
+(c) Third, we apply our methods from (a) and (b) to solve (FNI) which forms a basic model of
+many supervised machine learning tasks, including federated learning [40, 48, 60, 61]. We obtain
+two new federated learning-type algorithms. The first one achieves a O (1/k) convergence rate
+under the existence of a weak Minty-type solution (cf. Assumption 3). The second algorithm is an
+accelerated RBC variant of the Douglas-Rachford splitting method, which achieves both O (1/k 2 )
+and o (1/k 2 ) last-iterate convergence rates, as well as almost sure convergence results.
+Related work and comparison. Let us compare our contribution with the most related works.
+First, our algorithms are very simple to implement due to their single loop and simple operations.
+They also significantly differ from existing methods. Indeed, one of the most related works to our
+methods is [73], which extends the asynchronous RBC method to (NE). Though this algorithm is
+asynchronous, it is non-accelerated, and therefore, in our context, achieves O (1/k) and at most
+o (1/k) convergence rates on E[∥Gxk ∥2 ] under a quasi-co-coerciveness of G. Moreover, the form of
+our algorithm is also different from [73] due to a “double forward” step and a momentum term
+(see ARCOG), while achieving O (1/k 2 ) and o (1/k 2 ) last-iterate convergence rates.
+Second, our algorithms are also different from the RBC fixed-point-type method in [22], which
+renders from fixed-point iteration xk+1 := xk − ηGxk or its variants. These methods use a stronger
+assumption (i.e. averaged operators [7]) than Assumption 1 in RCOG and achieve asymptotically
+convergence results almost surely. Under Assumption 1, the method in [22] does not have a convergence guarantee (or not known yet). Note that [22] uses equivalent assumptions as ARCOG, but
+it only has asymptotic convergence guarantees. In contrast, our ARCOG method achieves both
+O (1/k 2 ) and o (1/k 2 ) convergence rates on E[∥Gxk ∥2 ], a o (1/k)-almost sure convergence rate on
+∥xk+1 − xk ∥ and ∥Gxk ∥, and an almost sure convergence of {xk } to a solution of (NE).
+Third, compared to a recent work [43], our non-accelerated scheme, RCOG, has a similar form as
+Algorithm 3 in [43]. However, [43] requires two strong assumptions which exclude our class of problems covered by Assumption 1. Theorem 4.2 in [43] requires a quasi-strongly monotone condition
+(1.7), i.e. ⟨Gx, x − x⋆ ⟩ ≥ µV (x, x⋆ ) for all x, where µ > 0 and V is a given Bregman distance. This
+is much stronger than Assumption 1, and is closely related to the strong monotonicity. Alternatively, Theorem 4.4 in [43] requires a monotone condition (2.28) to achieve a convergence guarantee
+on a gap function. Note that establishing a convergence rate via a gap function only works for
+the “monotone” case. It is not applicable to the nonmonotone setting as in our Assumption 1.
+Therefore, the analysis in [43] is not applicable to our RCOG even when ρ = 0 in Assumption 1.
+Fourth, unlike methods for convex problems, convergence analysis of algorithms for nonlinear
+equations such as (NE) fundamentally relies on an appropriate potential or Lyapunov function,
+which is often non-trivial to construct. Moreover, it is still unclear if some recent analysis techniques
+for VIPs and minimax problems, e.g., in [28, 47, 50, 96] can be extended to [randomized] BC
+variants. In this paper, we follow a different approach compared to those, including convergence
+analysis techniques. Our analysis is also different from works directly using dual averaging and
+mirror descent methods and gap function techniques for VIPs such as [65, 68], but our rates can
+be converted into gap function using a trick from [28] provided that dom(G) is bounded.
+Finally, our applications to the finite-sum inclusion (FNI) in Section 5 are new compared to [25]
+since our problem setting is more general than that of [25] and covers also a nonmonotone case.
+In addition, the condition on the product Lρ in Theorem 3 of Algorithm 1 does not depend on
+the probability p of choosing block coordinates as in Theorem 1. Furthermore, our Algorithm 2
+for solving (FNI) relies on an accelerated RBC variant of the Douglas-Rachford splitting scheme
+instead of a forward-type method as in [25]. Both proposed algorithms can be implemented in
+a [synchronous] federated learning fashion such as FedAvg [59] and FedProx [49], but they can
+overcome major challenges of FL (see Section 5 for more details) and can solve more general
+problems than a majority of existing methods, including those in [31, 49, 59, 85, 87].
+
+Quoc Tran-Dinh and Yang Luo: Randomized Block-Coordinate Optimistic Gradient Algorithms
+Article submitted to Mathematics of Operations Research; manuscript no. (Please, provide the manuccript number!)
+
+5
+
+Paper organization. The rest of this paper is organized as follows. In Section 2 we briefly review
+some background related to (NE) and (FNI), recall the optimistic gradient method and its variants,
+and present several relevant examples. Section 3 develops a new non-accelerated randomized blockcoordinate optimistic gradient (RCOG) method to solve (NE) and establishes its convergence.
+Section 4 proposes a novel accelerated variant of our RCOG method and analyzes its convergence.
+Section 5 applies our algorithms to solve (FNI) in the context of federated learning and investigates
+their convergence. Section 6 presents three numerical examples to verify our algorithms. For the
+sake of presentation, most technical proofs are deferred to the appendix.
+Notations and terminologies. We work with a finite dimensional space Rp equipped with the
+p
+standard inner product ⟨·, ·⟩ and Euclidean norm ∥ · ∥. For a multivalued mapping G : Rp ⇒ 2R ,
+dom(G) = {x ∈ Rp : Gx ̸= ∅} denotes its domain, gra(G) = {(x, u) ∈ dom(G) × Rp : u ∈ Gx} denotes
+p
+its graph, where 2R is the set of all subsets of Rp . Furthermore, we assume that the variable x
+of (NE) is decomposed into n-blocks as x = [x1 , x2 , · · · , xn ], where xi ∈ Rpi is the i-th block subvector for i ∈ [n] := {1, 2, · · · , n}, 1 ≤ n ≤ p, and p1 + · · · + pn = p. Given G in (NE), we denote
+[Gx]i the i-th block coordinate of Gx such that Gx = [[Gx]1 , · · · , [Gx]n ]. We also denote G[i] x =
+[0, · · · , 0, [Gx]i , 0, · · · , 0] so that only the i-th block is presented and other blocks are zero. For any
+Pn
+1/2
+vector x = [x1 , · · · , xn ] ∈ Rp , we define a block-weighted norm of x as ∥x∥σ := ( i=1 σi ∥xi ∥2 )
+n
+real-valued vectors). We also use
+associated with a weight vector σ ∈ R++ (the set of all positive
+Pn
+2
+the conventions σ ◦ x := [σ1 x1 , · · · , σn xn ] and σ ◦ ∥x∥ := i=1 σi ∥xi ∥2 . For a symmetric matrix Q,
+λmin (Q) stands for the smallest eigenvalue of Q. We denote Fk to be the smallest σ-algebra generated by {x0 , x1 , · · · , xk } collecting all the randomness up to the k-th iteration of our algorithms. We
+also use Ek [·] := Eik [· | Fk ] for the conditional expectation and E [·] for the total or full expectation.
+2. Background, Preliminary Results, and Examples. We first review necessary background on monotone operators and related concepts used in this paper. Then, we recall the optimistic gradient method and its variants, including a Nesterov’s accelerated variant. Finally, we
+present the equivalence between (NE) and (FNI) and some concrete examples of (NE) and (FNI).
+2.1. Monotone operators and related concepts. For a multivalued mapping G : Rp ⇒
+p
+2R , we say that G is monotone if ⟨u − v, x − y ⟩ ≥ 0 for all (x, u), (y, v) ∈ gra(G). G is said to be ρco-hypomonotone if ⟨u − v, x − y ⟩ ≥ −ρ∥u − v ∥2 for all (x, u), (y, v) ∈ gra(G), where ρ > 0 is a given
+parameter. Note that a ρ-co-hypomonotone operator is not necessarily monotone. If G is singlevalued, then these conditions reduce to ⟨Gx − Gy, x − y ⟩ ≥ 0 and ⟨Gx − Gy, x − y ⟩ ≥ −ρ∥Gx − Gy ∥2 ,
+respectively. We say that G is maximally [co-hypo]monotone if gra(G) is not properly contained in
+the graph of any other [co-hypo]monotone operator.
+A single-valued operator G is said to be L-Lipschitz continuous if ∥Gx − Gy ∥ ≤ L∥x − y ∥ for all
+x, y ∈ dom(G), where L ≥ 0 is a Lipschitz constant. If L = 1, then we say that G is nonexpansive.
+We say that G is β-co-coercive if ⟨u − v, x − y ⟩ ≥ β ∥u − v ∥2 for all (x, u), (y, v) ∈ gra(G). If G is
+β-co-coercive, then by using the Cauchy-Schwarz inequality, G is also monotone and β1 -Lipschitz
+continuous, but the reverse statement is not true in general.
+The operator JG x := {y ∈ Rp : x ∈ y + Gy } is called the resolvent of G, often denoted by JG x =
+(I + G)−1 x, where I is the identity mapping. If G is monotone, then JG is singled-valued, and if G
+is maximally monotone, then JG is singled-valued and dom(JG ) = Rp .
+2.2. The optimistic gradient method and its variants. Popov’s past extragradient
+method in [77] (also equivalent to the optimistic gradient (OG) scheme in [62]) for solving (NE)
+can be written as follows. Starting from x0 ∈ dom(G), set x−1 := x0 , and for k ≥ 0, we update
+
+xk+1 := xk − ηk Gxk − γk Gxk−1 ,
+(OG)
+where ηk > 0 and γk ∈ (0, 1) are given parameters. Though OG is a “double forward” scheme, it
+only requires one evaluation Gxk of G per iteration. If we denote η̂k := η2k and choose γk := 12 ,
+
+6
+
+Quoc Tran-Dinh and Yang Luo: Randomized Block-Coordinate Optimistic Gradient Algorithms
+Article submitted to Mathematics of Operations Research; manuscript no. (Please, provide the manuccript number!)
+
+then OG becomes xk+1 = xk − η̂k (2Gxk − Gxk−1 ), which exactly reduces to the forward-reflectedbackward splitting method proposed in [57] for solving (NE) (the backward step is identical) when
+1
+G is monotone and L-Lipschitz continuous, where η̂k ∈ (0, 2L
+). If η̂k := η̂ is fixed, then OG can also
+k+1
+k
+k
+k−1
+be rewritten equivalently to y
+= y − η̂G(2y − y ) with y k := xk + η̂Gxk−1 , which is known
+as the reflected gradient method in [56]. The OG scheme can be rewritten as xk+1 = xk − αk Gxk −
+γk ηk (Gxk − Gxk−1 ), where αk := ηk (1 − γk ) > 0. This form can be viewed as a gradient/forward
+method with a “gradient” correction term γk ηk (Gxk − Gxk−1 ) to solve (NE).
+We can modify OG by adding a momentum term θk (xk − xk−1 ) to obtain the following momentum
+OG (or accelerated OG) method to solve (NE):
+
+xk+1 := xk + θk (xk − xk−1 ) − ηk Gxk − γk Gxk−1 ,
+(AOG)
+where θk ≥ 0 is a given parameter. If we additionally introduce y k+1 := xk − αk Gxk , then we can
+equivalently transform AOG into the following form:
+(
+y k+1 := xk − αk Gxk ,
+(NesOG)
+xk+1 := y k+1 + θk (y k+1 − y k ) + νk (xk − y k+1 ),
+γ
+
+θ
+
+η
+
+η
+
+k+1
+and νk := 1 + θk − γ k+1η k .
+where αk := k+1
+θk+1
+k+1 k+1
+If νk = 0, then NesOG is identical to Nesterov’s accelerated methods in convex optimization with
+G(·) = ∇f (·), see [66, 67]. However, as discussed in [4, 54], the term νk (xk − y k+1 ) plays a crucial
+role to establish the convergence of accelerated methods for solving (NE).
+2.3. The equivalence between (NE) and (FNI). It is clear that (FNI) covers (NE) as
+a special case when T = 0. However, under appropriate assumptions, (FNI) can equivalently be
+reformulated into (NE). Let us discuss some common reformations below.
+The first common equivalent form of (FNI) is the resolvent equation Jλ(G+T ) x = 0, where
+Jλ(G+T ) := (I + λ(G + T ))−1 is the resolvent of λ(G + T ) for any λ > 0. This reformulation is used
+to develop proximal-point methods for solving (FNI). However, evaluating the resolvent Jλ(G+T ) is
+usually challenging in most cases, limiting the applicability of proximal-point methods in practice.
+Next, if G is β-co-coercive, then finding a solution x⋆ of (FNI) is equivalent to solving
+
+Fλ x⋆ = 0,
+
+where
+
+Fλ x := λ−1 (x − JλT (x − λGx))
+
+for any
+
+λ > 0.
+
+(1)
+
+The operator Fλ is called the forward-backward splitting (FBS) residual. It is well-known [7]
+that Fλ is λ(4β−λ)
+-co-coercive, provided that 0 < λ < 4β. Hence, Fλ fulfills Assumption 2 below.
+4β
+Alternatively, we can also reformulate (FNI) equivalently to Hλ y ⋆ = 0, where Hλ (·) := G(JλT (·)) +
+λ−1 (I − JλT )(·) is the backward-forward splitting (BFS) operator (see Proposition 2.4. in [5]). Then,
+x⋆ solves (FNI) iff x⋆ := JλT y ⋆ solves Hλ y ⋆ = 0. This reformulation is very useful to develop efficient
+stochastic algorithms for solving the finite-sum setting (FNI), see [25] as an example.
+If both G and T are maximally monotone, then we can reformulate (FNI) equivalently to
+Vβ u⋆ = 0,
+
+where
+
+Vβ u := β −1 (JβT u − JβT (2JβG u − u))
+
+for any
+
+β > 0.
+
+(2)
+
+The operator Vβ is called the Douglas-Rachford splitting (DRS) residual, which is β-co-coercive.
+Note that u⋆ solves (2) iff x⋆ := JβT u⋆ solves (FNI). Furthermore, if T := C + T̂ , where T̂ is
+maximally monotone and C is β-co-coercive, then we can reformulate (FNI) equivalently to (NE)
+using a three-operator splitting residual in [26].
+Finally, if G is possibly nonmonotone, e.g., G satisfies a variant of Assumption 1 below, then
+we can reformulate (FNI) equivalently to (NE) using Tseng’s forward-backward-forward splitting
+(FBFS) residual from [93]. We refer to Subsection 5.2 below for more details.
+2.4. Examples. Both settings (NE) and (FNI) cover many fundamental problems in practice.
+Let us recall some important special cases of these problems here. We also refer to [25, 73, 84] for
+further details and additional examples.
+
+Quoc Tran-Dinh and Yang Luo: Randomized Block-Coordinate Optimistic Gradient Algorithms
+Article submitted to Mathematics of Operations Research; manuscript no. (Please, provide the manuccript number!)
+
+7
+
+2.4.1. Optimization problems. Consider the following composite optimization problem:
+
+minp ϕ(x) := f (x) + g(x) ,
+(3)
+x∈R
+
+where f : Rp → R ∪{+∞} is given and g : Rp → R ∪{+∞} is proper, closed, and convex. Problem (3)
+covers many applications such as linear and nonlinear least-squares, logistic regression, optimization
+over networks, and distributed optimization
+Pn [7, 14, 19, 21, 86, 95].
+As a concrete example, if f (x) := n1 i=1 ℓ(⟨Zi , x⟩; yi ) represents an empirical loss associated
+with a dataset {(Zi , yi )}ni=1 and g(x) := τ R(x) is a regularizer to promote desired structures of x
+(e.g., sparsity or low-rankness), then (3) covers many learning problems such as linear regression
+2
+with ℓ(τ, s) := (τ −s)
+, logistic regression with ℓ(τ, s) := log(1 + exp(−sτ ))), and soft-margin support
+2
+vector machine (SVM) with the hinge loss ℓ(τ, s) := max{0, 1 − τ s}.
+Let us recall ∂f and ∂g as the subdifferentials or gradients of f and g, respectively. Then, under
+appropriate regularity assumptions [7, 82], the optimality condition of (3) is
+0 ∈ ∂f (x⋆ ) + ∂g(x⋆ ).
+
+⋆
+
+(4)
+
+If (3) is convex, then x solves (4) iff it solves (3). Clearly, (3) is a special case of (FNI) with
+G := ∂f and T := ∂g. If g = δX , the indicator of a nonempty and closed set X , then (3) also covers
+constrained optimization problems. If g = 0 and f is differentiable, then (4) reduces to ∇f (x⋆ ) = 0,
+which is a special case of (NE) with G := ∇f . Our methods developed in this paper will reduce to
+new randomized block-coordinate gradient-type algorithms for solving (3).
+2.4.2. Minimax problems. Consider the following minimax problem:
+n
+o
+min
+max
+L(u, v) := f (u) + Ψ(u, v) − g(v) ,
+(5)
+p
+p
+u∈R 1 v∈R 2
+
+p1
+
+where f : R → R ∪ {+∞} and g : Rp2 → R ∪ {+∞} are proper, closed, and convex, and Ψ :
+Rp1 × Rp2 → R is a given joint objective function. This minimax problem is a central model in
+robust and distributionally robust optimization [10, 78, 63], two-person games [36, 44], fairness
+machine learning [31, 58], and generative adversarial networks (GANs) [3, 24, 34], among others.
+As a concrete example, if f (u) := δ∆p1 (u) and g(v) := δ∆p2 (v) are the indicators of the standard simplexes ∆p1 and ∆p2 , respectively, and Ψ(u, v) := ⟨Au, v ⟩ is a bilinear form, where A is a
+pay-off matrix, then (5) covers the classical bilinear game problem. Another common example is
+the following
+ non-probabilistic robust optimization model obtained from Wald’s minimax model:
+p
+minu∈R 1 ϕ(u) := ψ(u) + f (u) ≡ maxv∈V Ψ(u, v) + f (u) , where u is a decision variable, v represents
+an uncertainty vector on V ⊂ Rp2 , and the objective term ψ(u) := maxv∈V Ψ(u, v) is the worst-case
+risk over all possible candidates v in V (see [10] for concrete instances of this model).
+Again, under appropriate regularity conditions [7, 82], the optimality condition of (5) becomes
+
+ 
+
+∂u Ψ(u⋆ , v ⋆ )
+∂f (u⋆ )
+0∈
++
+.
+(6)
+−∂v Ψ(u⋆ , v ⋆ )
+∂g(v ⋆ )
+If Ψ is convex-concave, then (6) is necessary and sufficient for (u⋆ , v ⋆ ) to be an optimal solution
+of (5). Otherwise, it is only a necessary condition. If f and g are the indicators of given convex
+sets, then (5) also covers constrained minimax problems. Clearly, if we define x := [u, v], G :=
+[∂u Ψ, −∂v Ψ], and T := [∂f, ∂g], then (6) can be viewed as a special case of (FNI). If f = 0 and
+g = 0, then the optimality condition (6) reduces to Gx⋆ = 0, a special case of (NE).
+2.4.3. Variational Inequality Problems (VIP). If T = NX , the normal cone of a
+nonempty, closed, and convex set X , then (FNI) reduces to
+Find x⋆ ∈ X such that: ⟨Gx⋆ , x − x⋆ ⟩ ≥ 0, for all x ∈ X .
+
+(VIP)
+
+More generally, if T = ∂g, the subdifferential of a convex function g, then (FNI) reduces to a
+mixed VIP. The formulation (VIP) covers many well-known problems in practice, including unconstrained and constrained optimization, minimax problems, complementarity problems, and Nash’s
+equilibria, see also [32, 41] for concrete examples in traffic networks and economics.
+
+8
+
+Quoc Tran-Dinh and Yang Luo: Randomized Block-Coordinate Optimistic Gradient Algorithms
+Article submitted to Mathematics of Operations Research; manuscript no. (Please, provide the manuccript number!)
+
+2.4.4. Fixed-point problems. The fixed-point problem is fundamental in computational
+mathematics, which has various applications in numerical analysis, ordinary and partial differential
+equations, engineering, and physics [1, 7, 18]. The classical fixed-point problem is written as
+Find x⋆ ∈ Rp such that:
+
+x⋆ = F x⋆ ,
+
+(FP)
+
+where F : Rp → Rp is a given mapping. This problem is equivalent to (NE) with G := I − F , where
+I is the identity mapping. Our algorithms developed in this paper for (NE) can be applied to solve
+certain classes of (FP). We can also generalize (FP) to a multivalued mapping fixed-point problem
+x⋆ ∈ F x⋆ (known as Kakutani’s fixed-point problem), which is also equivalent to (FNI).
+3. The Non-Accelerated Randomized Block-Coordinate OG Method. In this section,
+we develop a new randomized block-coordinate optimistic gradient (RCOG) method to solve (NE)
+that satisfies the following assumption.
+Assumption 1. The operator G in (NE) is Li -block coordinate-wise Lipschitz continuous, i.e.
+there exists L := (L1 , · · · , Ln ) ∈ [0, +∞)n such that for any x, y ∈ dom(G):
+∥[Gx]i − [Gy]i ∥ ≤ Li ∥xi − yi ∥,
+
+for all i ∈ [n].
+
+(7)
+
+Weak-Minty solution: There exist ρ := (ρ1 , · · · , ρn ) ∈ [0, L] and x⋆ ∈ zer(G) of (NE) such that:
+⟨Gx, x − x⋆ ⟩ ≥ −ρ ◦ ∥Gx∥2 ,
+
+for all x ∈ dom(G).
+
+(8)
+
+The expression (7) shows that G is block-coordinate-wise
+Lipschitz continuous. It also implies
+Pn
+that G is L̄-Lipschitz continuous with L̄ := ( i=1 L2i )1/2 . The Lipschitz continuity of G is required
+in most numerical methods for solving (NE) and its generalizations, see, e.g., [32].
+The condition (8) is also referred to as a weak Minty solution of (NE), see [29] for more details
+and examples. If ρi = ρ̂ ≥ 0 for all i ∈ [n], then it exactly reduces to the weak Minty condition
+⟨Gx, x − x⋆ ⟩ ≥ −ρ̂∥Gx∥2 used in many recent works, including [12, 29, 74]. It is weaker than the
+ρ̂-co-hypomonotonicity of G [47, 88]. We can refer to (8) as a ρ̂-“star” co-hypomonotonicity of G.
+Note that under condition (8), G is not necessarily monotone. If ρ = 0, then G is star-monotone,
+i.e. ⟨Gx, x − x⋆ ⟩ ≥ 0 for all x ∈ dom(G). As a concrete example, if we consider a linear mapping
+Gx := Gx + g for an invertible symmetric matrix G with λmin (G−1 ) < 0, and a given g, then G is
+not monotone, but ρ̂-co-hypomonotone with ρ̂ := −λmin (G−1 ) > 0. Hence, G satisfies (8).
+In contrast to (7), many works such as [43, 73] rely on a quasi-strongly monotone condition
+⟨Gx, x − x⋆ ⟩ ≥ µ∥x − x⋆ ∥2 for x ∈ dom(G), where µ > 0. This assumption is slightly weaker than
+the strong monotonicity of G, but significantly different from (8) due to different right-hand side.
+Note that the quasi-strong monotonicity of G also implies the error bound condition ∥x − x⋆ ∥ ≤
+µ−1 ∥Gx∥ as in [52]. However, error bound conditions are often imposed locally to establish a linear
+convergence of optimization methods, see, e.g., [30] for further discussion.
+3.1. The derivation of algorithm. Since our method is randomized, we introduce a random
+variable ik on [n] := {1, 2, · · · , n} to select the i-th block coordinate with the following probability:
+Prob (ik = i) = pi , for all i ∈ [n],
+(9)
+Pn
+where pi > 0 for all i ∈ [n] and i=1 pi = 1 is a given probability distribution. We also denote
+pmin := mini∈[n] pi > 0. If pi = n1 , then ik is a uniform random variable. Otherwise, we also cover
+non-uniform randomized block-coordinate methods.
+Our randomized block-coordinate optimistic gradient (RCOG) method is described as
+follows. Given an initial point x0 ∈ dom(G), we set x−1 := x0 , and at each iteration k ≥ 0, we
+randomly sample an i.i.d. block-coordinate ik ∈ [n] satisfying (9), and update:
+
+η
+(RCOG)
+xk+1 := xk − piik G[ik ] xk − γik G[ik ] xk−1 ,
+k
+
+Quoc Tran-Dinh and Yang Luo: Randomized Block-Coordinate Optimistic Gradient Algorithms
+Article submitted to Mathematics of Operations Research; manuscript no. (Please, provide the manuccript number!)
+
+9
+
+where ηik > 0 and γik ∈ (0, 1) are given parameters corresponding to the ik -th block coordinate
+(determined later), and G[i] x = [0, 0, · · · , 0, [Gx]i , 0, · · · , 0] such that only the ith-block is [Gx]i , and
+other blocks are zero.
+If n = 1 (i.e. one block), then RCOG reduces to OG in the deterministic case. For each blockcoordinate i, we use different constant parameters ηi and γi at all iterations. In terms of algorithmic
+form, RCOG uses two block-coordinate evaluations [Gxk ]ik and [Gxk−1 ]ik of G evaluated at the
+two consecutive iterates xk and xk−1 , respectively.
+3.2. Lyapunov function and descent lemma. We introduce a new Lyapunov function:
+Pk := ∥xk − x⋆ + γη ◦ Gxk−1 ∥2 + ∥xk − xk−1 ∥2σ ,
+
+(10)
+
+where σ := (σ1 , · · · , σn ) ∈ Rn++ is a given weight vector. Then, the following lemma provides a key
+descent property to analyze the convergence of RCOG, whose proof is in Appendix A.3.
+k
+Lemma 1. Suppose that zer(G) ̸= ∅ and Assumption 1 holds.
+ Let {x } be generated by RCOG
+2 2 2
+to solve (NE) and Pk be defined by (10). If Li γi ηi 2 − pi + 2σi ≤ pi σi for all i ∈ [n], then
+
+
+
+
+Pn
+i)
+· ∥[Gxk ]i ∥2 .
+Ek Pk+1 ≤ Pk − i=1 2γi ηi (1 − γi ) ηi − γρii − ηi (1−γγiip)(1+σ
+(11)
+i
+
+3.3. Main result 1: Convergence of RCOG. Utilizing Lemma 1, we prove our first main
+result in the following theorem.
+Theorem 1. Suppose that zer(G) ̸= ∅ and Assumption 1 holds for (NE). Let Pk be defined by
+1+σi
+< γi < 1 for i ∈ [n]. Suppose that
+(10) for some σ ∈ Rn++ and γi is chosen such that 1+σ
+i +pi
+h
+i
+√
+√
+κ p
+i)
+Li ρi < κi pi 1 − (1+σγii)(1−γ
+and 0 < ηi ≤ γii Li i ,
+(12)
+pi
+σi
+. Then, the following estimate holds:
+for all i ∈ [n], where κ2i := 2(1+σ
+i)
+
+
+
+ 
+
+E Pk+1 ≤ E Pk − ψ ◦ E ∥Gxk ∥2 ,
+(13)
+
+
+i)
+where ψi := 2γi ηi (1 − γi ) ηi − γρii − ηi (1+σγiip)(1−γ
+> 0 and ψ := (ψ1 , · · · , ψn ). Moreover, for ψmin :=
+i
+min{ψi : i ∈ [n]} > 0, the following convergence bound also holds:
+
+K
+K
+
+ 3∥x0 − x⋆ ∥2
+
+1 X
+ψmin X 
+k 2
+E ∥Gx ∥ ≤
+ψ ◦ E ∥Gxk ∥2 ≤
+.
+(14)
+K + 1 k=0
+K + 1 k=0
+K +1
+√
+σi
+Proof. First, we denote κ2i := 2(1+σ
+. Since pi ∈ (0, 1), if Li γi ηi ≤ κi pi for all i ∈ [n], then the
+i)
+√
+condition L2i γi2 ηi2 [2(1
++ σi ) − pi ] ≤ pi σi in Lemma 1 holds. Moreover, the condition Li γi ηi ≤ κi pi
+√
+κ p
+leads to 0 < ηi ≤ γii Li i as our choice of ηi in (12) of Theorem 1.
+
+
+i)
+Next, let us denote ψi := 2γi ηi (1 − γi ) ηi − γρii − ηi (1+σγiip)(1−γ
+. To guarantee ψi > 0, we first need
+i
+ρi pi
+to impose that γi pi > (1 + σi )(1 − γi ) and then choose ηi > γi pi −(1+σ
+. The first condition
+i )(1−γi )
+1+σi
+holds if we choose 1+σi +pi < γi < 1 as we stated. Clearly, combining the second condition and
+√
+
+√ 
+κ p
+i)
+0 < ηi ≤ γii Li i , we have Li ρi < κi pi 1 − (1+σγii)(1−γ
+as stated in (12) of Theorem 1.
+pi
+
+
+ηi (1+σi )(1−γi )
+ρi
+Now, using ψi := 2γi ηi (1 − γi ) ηi − γi −
+> 0 and ψ := (ψ1 , · · · , ψn ), we obtain
+γi pi
+
+
+Ek Pk+1 ≤ Pk − ψ ◦ ∥Gxk ∥2 from (11). Taking the full expectation of this inequality, we get (13).
+Since Pk ≥ 0, letting ψmin := mini∈[n] ψi , and then averaging (13) from k := 0 to k := K, we get
+K
+K
+
+
+
+ψmin X 
+1 X
+P0
+k 2
+·
+E ∥Gx ∥ ≤
+ψ ◦ E ∥Gxk ]∥2 ≤
+.
+K + 1 k=0
+K + 1 k=0
+K +1
+
+√
+Finally, since x−1 = x0 and Gx⋆ = 0, by the Lipschitz continuity of G andP2γi2 ηi2 L2i ≤ 2κi pi ≤ 1,
+n
+we have P0 = ∥x0 + γη ◦ Gx0 − x⋆ ∥2 ≤ 2∥x0 − x⋆ ∥2 + 2γ 2 η 2 ◦ ∥Gx0 − Gx⋆ ∥2 ≤ i=1 (2 + 2γi2 ηi2 L2i )∥x0i −
+⋆ 2
+0
+⋆ 2
+xi ∥ ≤ 3∥x − x ∥ . Substituting this bound of P0 into the last inequality, we obtain (14).
+□
+
+Quoc Tran-Dinh and Yang Luo: Randomized Block-Coordinate Optimistic Gradient Algorithms
+Article submitted to Mathematics of Operations Research; manuscript no. (Please, provide the manuccript number!)
+
+10
+
+One simple choice of γi and ηi is
+√ 
+
+κi pi
+2(1 + σi )
+pi
+and ηi :=
+γi :=
+1+
+.
+2(1 + σi ) + pi
+Li
+2(1 + σi )
+√
+In this case, the condition on
+Li ρi becomes 2Li ρi < κi pi . In particular, if we choose σi := 1,
+√
+√
+(4+pi ) pi
+4
+and ηi =
+, and the last condition is simplified as 4Li ρi < pi . If ρi = 0, i.e.
+then γi = 4+p
+8Li
+i
+√
+⟨Gx, x − x⋆ ⟩ ≥ 0 for all x ∈ dom(G), then the condition 4Li ρi < pi automatically holds.
+To see the dependence of the convergence bound (14) on the number of block coordinates n, we
+again choose σi := 1 for all i ∈ [n]. For simplicity, we also assume that ρ = 0 and Li = L, and choose
+pi = n1 for all i ∈ [n]. Then by Jensen’s inequality, (14) reduces to
+√
+K
+
+  1 X
+
+1/2 4 3nL∥x0 − x⋆ ∥
+k
+k 2
+√
+min E ∥Gx ∥ ≤
+E ∥Gx ∥
+≤
+.
+(15)
+0≤k≤K
+K + 1 k=0
+K +1
+
+
+0
+⋆
+This bound shows that min E[∥Gxk ∥] = O nL∥x√K−x ∥ , which means that the best-iterate con0≤k≤K
+
+
+vergence rate of E ∥Gxk ∥ depends linearly on the number of blocks n. This linear dependence is
+consistent with previous known results in the literature, e.g., in [43, Theorem 4.4], but for a different
+k
+class of problems covered by Assumption 1. Note that we can also choose the output x̂
+
+ uniformly
+0
+⋆
+and randomly from {x0 , x1 , · · · , xk } generated by RCOG to obtain E[∥Gx̂k ∥] = O nL∥x√K−x ∥ .
+From
+1, by applying the supermartingale theorem [80, Theorem 1], we can also prove that
+P∞ Lemma
+k 2
+∥
+Gx
+∥
+<
++∞ almost surely, leading to limk→∞ ∥Gxk ∥ = 0 almost surely.
+k=0
+Remark 2 (Non-uniform
+distribution of p). If Li in (7) are different for all i ∈ [n], then
+Pn
+Lν
+i
+we can choose pi := Sν ∈ (0, 1) for i ∈ [n], where Sν := i=1 Lνi for some ν > 0. For σi := 1, if
+Remark 1 (Simple stepsizes and distribution).
+
+4
+we choose γi := 4+p
+and ηi :=
+i
+
+√
+(4+pi ) pi
+8Li
+
+p2
+
+L2ν−2
+
+i
+as in Remark 1, then ψi := 16Li 2 = 16S
+2 . If ν = 1, then
+ν
+i
+√
+Pn
+0
+⋆
+4 3S1 ·∥x −x ∥
+1
+k
+√
+ψi = 16S
+, which only depends on S1 := i=1 Li .
+2 , and (15) becomes min E[∥Gx ∥] ≤
+K+1
+1
+
+0≤k≤K
+
+√
+
+0
+
+⋆
+
+ν ·∥x −x ∥
+If ν ̸= 1, then (15) reduces to min E[∥Gxk ∥] ≤ 4 L3S
+, where Lmin := min{Li : i ∈ [n]}.
+ν−1 √
+K+1
+
+0≤k≤K
+
+min
+
+4. The Accelerated Randomized Block-Coordinate OG Method. Alternative to the
+non-accelerated method in Section 3, in this section, we develop an accelerated variant of RCOG
+for solving (NE) under the following assumption.
+Assumption 2. The operator G in (NE) is β̄-co-coercive, i.e. there exists β̄ := (β̄1 , · · · , β̄n ) ∈
+[0, +∞)n such that for any x, y ∈ dom(G):
+⟨Gx − Gy, x − y ⟩ ≥ β̄ ◦ ∥Gx − Gy ∥2 .
+
+(CP)
+
+Assumption 2 states that G is 1-co-coercive w.r.t. a weighted norm ∥ · ∥β̄ . Clearly, under (CP),
+⟨Gx − Gy, x − y ⟩ ≥ β̄min ∥Gx − Gy ∥2 , showing that G is β̄min -co-coercive, where β̄min := min{β̄i : i ∈
+[n]}. Conversely, if G is β̂-co-coercive, then it satisfies (CP) with β̄i = β̂ for all i ∈ [n]. Note that
+(CP) is weaker than the block-coordinate-wise co-coerciveness of G, i.e. ⟨[Gx]i − [Gy]i , xi − yi ⟩ ≥
+β̄i ∥[Gx]i − [Gy]i ∥2 for all x, y ∈ dom(G) and i ∈ [n].
+ The condition
+−1 (CP) also implies that G is monotone and L̄-Lipschitz continuous with L̄ := min β̄i : i ∈ [n]
+. It is stronger than Assumption 1.
+As shown in Subsection 2.4, (NE) is equivalent to the fixed-point problem (FP) of F := I − ηG
+for any η > 0. Moreover, the co-coerciveness of G is equivalent to the non-expansiveness of F [7,
+Proposition 4.11]. Therefore, the problem of finding a fixed-point of a non-expansive operator F ,
+can be cast into (NE) under Assumption 2, which covers a broad range of applications.
+In smooth and convex optimization, if Gx = ∇f (x), the gradient of the objective function f ,
+then the convexity of f and the L-Lipschitz continuity of ∇f is equivalent to the L1 -co-coerciveness
+of G, see [67, Theorem 2.1.5]. Thus Assumption 2 is not restrictive.
+
+Quoc Tran-Dinh and Yang Luo: Randomized Block-Coordinate Optimistic Gradient Algorithms
+Article submitted to Mathematics of Operations Research; manuscript no. (Please, provide the manuccript number!)
+
+11
+
+4.1. The derivation of algorithm. Our accelerated randomized block-coordinate optimistic gradient (ARCOG) scheme for solving (NE) is presented as follows: Starting from x0 ∈
+dom(G), we set x−1 := x0 , and at each iteration k ≥ 0, we randomly sample a block-coordinate
+ik ∈ [n] using (9) and update
+
+ηk
+xk+1 := xk + θk (xk − xk−1 ) −
+G[ik ] xk − γk G[ik ] xk−1 ,
+(ARCOG)
+pik
+where θk ∈ (0, 1), ηk > 0, and γk ∈ (0, 1) are given parameters at each iteration k and for all blockcoordinates (determined later), and G[i] xk = [0, · · · , 0, [Gxk ]i , 0, · · · , 0] such that [Gxk ]i is the i-the
+block of Gxk (i ∈ [n]).
+Compared to RCOG, our ARCOG still requires to use simultaneously two block-coordinates
+[Gxk ]ik and [Gxk−1 ]ik evaluated at the two consecutive iterates xk and xk−1 , respectively but it
+now additionally has a momentum or an inertial term θk (xk − xk−1 ). These two features make it
+different from existing randomized [block]-coordinate methods in [22, 73] for monotone inclusions
+as well as randomized coordinate-type methods for optimization such as [33, 46, 69, 70, 79, 94].
+4.2. Practical variant of ARCOG. Due to the momentum term θk (xk − xk−1 ), ARCOG
+still requires full vector update at each iteration k. To resolve this issue, we derive an alternative
+form of ARCOG as in the following proposition so that it is easier to implement in practice. The
+proof of Proposition 1 is deferred to Appendix A.2.
+Proposition 1. Given x0 ∈ dom(G), we set z 0 = z −1 := x0 and w0 = w−1 := 0, and at each
+iteration k ≥ 0, we update
+ k
+dik
+:= [G(z k + ck wk )]ik − γk [G(z k−1 + ck−1 wk−1 )]ik , (only block ik )
+
+
+
+( k
+
+
+wi − pi τηk dki , if i = ik ,
+
+
+k+1
+ wik+1 :=
+(16)
+wik ,
+otherwise,
+
+(
+
+
+
+zik + pηi τk ck dki , if i = ik ,
+
+k+1
+
+k+1
+
+z
+:=
+ i
+k
+zi ,
+otherwise,
+where c0 = c−1 := 0 and τ0 := 1 and τk and ck are respectively updated as
+τk+1 := τk θk
+
+and
+
+ck := ck−1 + τk .
+
+(17)
+
+Then, xk := z k + ck wk is identical to the one generated by ARCOG for all k ≥ 0.
+
+The scheme (16) is different from accelerated randomized block-coordinate methods for convex
+optimization such as [2, 33, 69, 90]. Nevertheless, it still uses block-coordinate evaluations of G
+at z k + ck wk and z k−1 + ck−1 wk−1 as in methods for convex optimization. Such evaluations do not
+necessarily require one to form the full vectors z k + ck wk and z k−1 + ck−1 wk−1 , see, e.g., [33] for
+concrete examples. Since (16) does not require full dimensional updates of wk and z k , we only
+update z k and wk at the active block ik , and then compute xk at the last iteration. Note that one
+can also extend ARCOG and variant (16) to update multiple blocks by randomly choosing a subset
+of block coordinates Sk ⊂ [n] such that Prob (i ∈ Sk ) = pi > 0 for i ∈ [n].
+4.3. Lyapunov function and descent lemma. Given β̄ in Assumption 2, let βi be given
+such that 0 < βi ≤ β̄i for all i ∈ [n]. We introduce the following Lyapunov function:
+
+
+P̂k := 2rtk ηk−1 ⟨Gxk−1 , xk−1 − x⋆ ⟩ − β ◦ ∥Gxk−1 ∥2 + ∥r(xk−1 − x⋆ ) + tk (xk − xk−1 )∥2
+(18)
++ µr∥xk−1 − x⋆ ∥2 ,
+
+where x⋆ ∈ zer(G), β := (β1 , · · · , βn ), and tk > 0, r > 0, and µ ≥ 0 are given parameters (determined
+later). Clearly, under Assumption 2 and the choice of βi , we have P̂k ≥ 0 regardless the values of
+xk−1 and xk . We first state the following descent lemma, whose proof is deferred to Appendix A.4.
+
+12
+
+Quoc Tran-Dinh and Yang Luo: Randomized Block-Coordinate Optimistic Gradient Algorithms
+Article submitted to Mathematics of Operations Research; manuscript no. (Please, provide the manuccript number!)
+
+Lemma 2. Suppose that zer(G) ̸= ∅ and Assumption 2 holds for (NE). Let {xk } be generated
+by ARCOG and P̂k be defined by (18). Let the parameters in ARCOG and (18) satisfy
+θk :=
+
+tk − r − µ
+tk+1
+
+and
+
+γk :=
+
+tk+1 θk
+∈ (0, 1).
+tk+1 θk + r
+
+Then, for all k ≥ 0, the following estimate holds:
+
+
+P̂k − Ek P̂k+1 ≥ µ(2tk − r − µ)∥xk − xk−1 ∥2 + 2t2k+1 θk ηk (β̄ − β) ◦ ∥Gxk − Gxk−1 ∥2
+
+
++ 2r tk ηk−1 − tk+1 γk ηk ⟨Gxk−1 , xk−1 − x⋆ ⟩ − β ◦ ∥Gxk−1 ∥2
+Pn tk+1 ηk [2βi pi (tk+1 θk +r)−tk+1 ηk ]
+∥[Gxk ]i − γk [Gxk−1 ]i ∥2 .
++
+i=1
+pi
+
+(19)
+
+(20)
+
+4.4. Main result 2: Convergence of ARCOG. For simplicity of our presentation, given β̄
+in Assumption 2 and p in (9), for 0 < βi ≤ β̄i (i ∈ [n]) and 0 < ω < min{2βi pi : i ∈ [n]}, we denote
+
+
+(
+Λ0 := max 2β1 i : i ∈ [n] ,
+Λ21 := max β̄12 : i ∈ [n] ,
+
+ i 1
+(21)
+i
+Λ2 := max 2β1−p
+:
+i
+∈
+[n]
+,
+Λ
+:=
+max
+:
+i
+∈
+[n]
+.
+3
+p
+−ω
+2β
+p
+−ω
+i i
+i i
+Next, for r > 2, we introduce the following constants:
+
+
+ω 2 (r−1)2 (r−2)Λ2
+1
+
++ [ωr(r − 1)Λ0 + r + 1] · max 4r , ωΛ2 ,
+C0 :=
+
+
+(r+1)
+
+ C0
+
+2(r+1)2
+C
+:=
++
+ωr(r
+−
+1)Λ
++
+r
++
+1
+,
+1
+0
+2
+2
+r−2
+ω
+(r−1)
+
+
+
+ C := Λ r(r − 1)Λ + r+1  + rC .
+2
+3
+1
+0
+ω
+
+(22)
+
+Now, we are ready to prove the convergence of ARCOG in the following theorem.
+Theorem 2. Suppose that zer(G) ̸= ∅ and Assumption 2 holds for (NE). Let βi be given such
+that 0 < βi ≤ β̄i for all i ∈ [n]. For given r > 2 and 0 < ω < min {2βi pi : i ∈ [n]}, let {xk } be generated
+by ARCOG using the following parameters:
+θk :=
+
+k
+,
+k+r+2
+
+γk :=
+
+k
+,
+k+r
+
+and
+
+ηk :=
+
+ω(k + r)
+.
+k+r+2
+
+(23)
+
+Then, for Λ0 , C0 , C1 , and C2 given in (21) and (22), the following statements hold:
+(i) [Summable bounds] The following summable results are achieved:
+
+
+P+∞
+k
+k−1 2
+∥ ]
+≤ ωr(r − 1)Λ0 + r + 1 · ∥x0 − x⋆ ∥2 ,
+k=1 (2k + r + 1) · E [∥x − x
+
+
+P+∞
+Pn (2βi pi −ω)
+2
+· ∥x0 − x⋆ ∥2 ,
+· E [∥[Gxk ]i − γk [Gxk−1 ]i ∥2 ] ≤ r(r − 1)Λ0 + r+1
+k=0 (k + r) ·
+i=1
+pi
+ω
+(24)
+P+∞
+k 2
+0
+⋆ 2
+(k
++
+r
++
+1)
+·
+E
+∥
+Gx
+∥
+≤
+C
+·
+∥
+x
+−
+x
+∥
+,
+[
+]
+1
+k=0
+
+P+∞ 2 
+k
+k−1 2
+∥
+≤ ωC2 2 · ∥x0 − x⋆ ∥2 .
+k=1 k · E β̄ ◦ ∥Gx − Gx
+(ii) [Big-O and small-o convergence rates] We have the following convergence rates:
+
+ω 2 C2
+0
+⋆ 2
+
+E [∥xk+1 − xk ∥2 ]
+≤ 2(k+r+2)
+2 · ∥x − x ∥ ,
+
+
+
+
+
+2(r+1)2 (C0 +C2 )
+
+ E [∥Gxk ∥2 ]
+≤
+· ∥x0 − x⋆ ∥2 ,
+(r−1)2 (k+r−1)(k+r+2)
+
+
+
+
+lim (k + r + 2)2 · E [∥xk+1 − xk ∥2 ]
+
+
+k→∞
+
+
+
+ lim (k + r − 1)(k + r + 2) · E [∥Gxk ∥2 ]
+k→∞
+
+= 0,
+= 0.
+
+(25)
+
+Quoc Tran-Dinh and Yang Luo: Randomized Block-Coordinate Optimistic Gradient Algorithms
+Article submitted to Mathematics of Operations Research; manuscript no. (Please, provide the manuccript number!)
+
+13
+
+(iii) [Almost sure convergence] The following statements hold in the almost sure sense:
+P+∞
+P+∞
+k+1
+k 2
+− xk ∥2 < +∞ and
+k=0 (k + r + 2)∥x
+k=0 (k + r + 1)∥Gx ∥ < +∞,
+limk→∞ k 2 ∥xk+1 − xk ∥2 = 0
+
+and
+
+limk→∞ k 2 ∥Gxk ∥2 = 0.
+
+Moreover, {xk } converges almost surely to x⋆ ∈ zer(G).
+
+Theorem 2 establishes the convergence rates of ARCOG on two main criteria E [∥Gxk ∥2 ] and
+E [∥xk+1 − xk ∥2 ], among other summable results as stated in (24) and the almost sure convergence
+stated in (iii). While the first two lines of (25)
+present the O (1/k 2 )-convergence
+rates, its last
+
+
+1
+1
+k+1
+k 2
+k 2
+two lines show that E [∥x
+− x ∥ ] = o k2 and E [∥Gx ∥ ] = o k2 , respectively, which state
+o (1/k 2 )-convergence rates. Note that in accelerated randomized block-coordinate methods for convex optimization, it is not trivial to prove convergence of the iterative sequence. The almost sure
+convergence of iterates was proven for non-accelerated randomized block-coordinate methods such
+as in [22]. However, to the best of our knowledge, Statement (iii) is the first result in accelerated
+randomized block-coordinate methods, even in the context of convex optimization.
+Remark 3 (Dependence on n). To see the dependence of the first and second bounds in
+(25) on the number of blocks n, we assume that βi := β = β̄ > 0, and choose pi := n1 for all
+i ∈ [n], and r := 3 for simplicity of our analysis. Moreover, we also choose ω := nβ , which satisfies
+1
+, Λ21 = β12 , Λ2 = n−1
+, and
+the conditions of Theorem 2. Then, we can easily show that Λ0 = 2β
+β
+
+
+
+2
+n
+16
+4
+1
+8n
+7
+1
+28
+n2
+Λ3 = β . In this case, we also have C0 = 3 + n + n2 = O 1 , C1 = β 2 3 + n + n2 = O β 2 , and
+
+2
+2
+28
+C2 = n(3+4n)
++ n7 + n12 = O nβ 2 .
++ 24n
+3
+β2
+β2
+Using these expressions, we can show that
+ 0
+ 2
+
+
+
+
+ k+1
+
+∥x − x⋆ ∥2
+n · ∥x0 − x⋆ ∥2
+k 2
+k 2
+E ∥x
+−x ∥ =O
+and E ∥Gx ∥ = O
+.
+k2
+β 2 · k2
+Clearly, the first estimate is independent of both n and β, while the second one depends on both
+n and β. The dependence of convergence rates on n2 has been observed in Nesterov’s accelerated
+RBC first-order methods for convex optimization, see, e.g., [2, 33, 69].
+Note that we have not tried to tighten the constants defined in (21) and (22) of Theorem 2
+and Remark 3, leading to some undesirably large values of C0 , C1 , and C2 . They can be further
+improved by refining the proof of Theorem 2. In addition, one can choose different values for pi ,
+ω, and r to reduce these constants. For example, we can choose pi := β̄ ν1Sν for all i ∈ [n] and
+i
+Pn
+some ν > 0, where Sν := i=1 β̄i−ν , ω := S1ν , and r := 2.1. This choice of pi takes into account the
+non-homogeneity of β̄ in (CP), and can improve the dependence on n of our convergence rates.
+The proof of Theorem 2. We divide our proof into several steps as follows.
+(a) The choice of parameters. First, for simplicity of our proof, we choose µ := 1 in P̂k given by
+(18). Then, from (19), we have θk := tkt−r−1 and γk := tkt−r−1
+. Next, to guarantee the non-negativity
+k+1
+k −1
+of the right-hand side of (20), we impose the following two conditions:
+tk ηk−1 ≥ tk+1 γk ηk
+
+and
+
+2βi pi (tk+1 θk + r) − tk+1 ηk ≥ 0.
+
+(26)
+
+Now, for a given r ≥ 1, we update tk := k + r + 1 and ηk := ω(tt k −1) = ω(k+r)
+as in (23), where
+k+r+2
+k+1
+0 < ω ≤ min{2βi pi : i ∈ [n]}. Then, both conditions in (26) are satisfied. Finally, since tk := k + r + 1,
+k
+k
+we can easily show that θk = k+r+2
+and γk = k+r
+as stated in the update rule (23).
+0
+(b) Upper bounding P̂0 and ∥Gx ∥. From (CP) and Gx⋆ = 0, we have β̄i ∥[Gx0 ]i ∥ ≤ ∥x0i − x⋆i ∥ for
+all i ∈ [n]. By this relation and the Cauchy-Schwarz and Young inequalities, we can show that
+
+Pn
+Pn
+⟨Gx0 , x0 − x⋆ ⟩ ≤ i=1 ∥[Gx0 ]i ∥∥x0i − x⋆i ∥ ≤ i=1 βi ∥[Gxk ]i ∥2 + 14 · max β1i · ∥x0 − x⋆ ∥2 .
+i∈[n]
+
+14
+
+Quoc Tran-Dinh and Yang Luo: Randomized Block-Coordinate Optimistic Gradient Algorithms
+Article submitted to Mathematics of Operations Research; manuscript no. (Please, provide the manuccript number!)
+
+Moreover, from (23) we have t0 η−1 = ω(r − 1). Using this fact, µ = 1, x0 = x−1 , Λ0 := max{ 2β1 i : i ∈
+[n]}, and Λ21 := max{ β̄12 : i ∈ [n]} from (21), we can derive from (18) that
+i
+
+
+(27)
+P̂0 ≤ ωr(r − 1)Λ0 + r + 1 · ∥x0 − x⋆ ∥2 and ∥Gx0 ∥2 ≤ Λ21 · ∥x0 − x⋆ ∥2 .
+(c) The first two summable bounds of (24). By (23), (26) holds. Hence, (20) reduces to
+
+
+Pn
+P̂k − Ek P̂k+1 ≥ ω(k + r)2 · i=1 (2βi ppii −ω) ∥[Gxk ]i − γk [Gxk−1 ]i ∥2 + (2k + r + 1) · ∥xk − xk−1 ∥2 .
+Taking the full expectation of this inequality, we obtain
+
+
+ 
+
+
+Pn
+E P̂k − E P̂k+1 ≥ ω(k + r)2 · i=1 (2βi ppii −ω) · E ∥[Gxk ]i − γk [Gxk−1 ]i ∥2
+(28)
+
+
++ (2k + r + 1) · E ∥xk − xk−1 ∥2 .
+ 
+Since E P̂k ≥ 0, summing up (28) from k := 0 to k := K, and noting that x−1 = x0 , we obtain
+
+ 
+PK
+Pn (2βi pi −ω) 
+2
+· E ∥[Gxk ]i − γk [Gxk−1 ]i ∥2 ≤ ω1 · E P̂0 ,
+k=0 (k + r) ·
+i=1
+pi
+(29)
+ 
+PK
+k
+k−1 2
+(2k
++
+r
++
+1)
+·
+E
+∥
+x
+−
+x
+∥
+≤
+E
+P̂
+.
+[
+]
+0
+k=1
+These
+  inequalities imply the first two lines of (24) after taking the limit as K → +∞ and using
+E P̂0 = P̂0 ≤ [ωr(r − 1)Λ0 + r + 1] · ∥x0 − x⋆ ∥2 from (27).
+(d) The third summable bound of (24). Let us define the following full vector:
+x̄k+1 := xk + θk (xk − xk−1 ) − ηk (Gxk − γk Gxk−1 ) = z k − ηk dk ,
+
+(30)
+
+where z k := xk + θk (xk − xk−1 ) and dk := Gxk − γk Gxk−1 . Then, from ARCOG we have xk+1 =
+z k − pηik dk[ik ] . Therefore, for any vector uk independent of ik , we can derive that
+k
+
+
+ −1 k 2 
+k
+k
+k
+2
+Ek [∥xk+1 − uk ∥2 ] = ∥z k − uk ∥2 − 2ηk Ek ⟨p−1
+ik d[ik ] , z − u ⟩ + ηk · Ek ∥pik d[ik ] ∥
+Pn
+(68)
+= ∥z k − uk ∥2 − 2ηk ⟨dk , z k − uk ⟩ + ηk2 · i=1 p1i ∥dki ∥2
+(31)
+
+Pn
+= ∥z k − ηk dk − uk ∥2 + ηk2 · i=1 p1i − 1 ∥dki ∥2
+
+Pn
+= ∥x̄k+1 − uk ∥2 + ηk2 · i=1 p1i − 1 ∥dki ∥2 .
+Now, if we denote τk := ηγk ηk , then, from (30) we can easily show that
+k−1
+
+k −θk
+x̄k+1 − xk + ηk Gxk = τk (xk − xk−1 + ηk−1 Gxk−1 ) + (1 − τk ) · τ1−τ
+(xk−1 − xk ).
+k
+
+rk+(r−1)(r+2)
+(k+r+1)k
+Since r ≥ 1, utilizing (23), we can show that τk = (k+r+2)(k+r−1)
+∈ (0, 1), 1 − τk = (k+r−1)(k+r+2)
+≤
+τk −θk
+r(k+r+1)
+2k
+2
+2
+, and 1−τ = rk+(r+2)(r−1) ≤ r . Hence, by the convexity of ∥ · ∥ , we have
+(k+r−1)(k+r+2)
+k
+k)
+∥x̄k+1 − xk + ηk Gxk ∥2 ≤ τk ∥xk − xk−1 + ηk−1 Gxk−1 ∥2 + 4(1−τ
+∥xk − xk−1 ∥2 .
+r2
+
+Using a shorthand v k := xk+1 − xk and substituting uk := xk − ηk Gxk and dk := Gxk − γk Gxk−1 into
+(31), and then combining the result with the last inequality, we can show that
+k(k+r+1)
+4(k+r+1)
+Ek [∥v k + ηk Gxk ∥2 ] ≤ (k+r−1)(k+r+2)
+· ∥v k−1 + ηk−1 Gxk−1 ∥2 + r(k+r−1)(k+r+2)
+· ∥xk − xk−1 ∥2
+
+ω 2 (k+r)2 Pn
+1−pi
++ (k+r+2)
+· ∥[Gxk ]i − γk [Gxk−1 ]i ∥2 .
+2 ·
+i=1
+pi
+
+Taking the full expectation both sides of this inequality and using k + r − 1 ≤ k + r + 2, we get
+E [∥v k + ηk Gxk ∥2 ] ≤
+
+k(k+r+1)
+4(k+r+1)
+· E [∥v k−1 + ηk−1 Gxk−1 ∥2 ] + r(k+r−1)(k+r+2)
+· E [∥xk − xk−1 ∥2 ]
+(k+r−1)(k+r+2)
+2
+
+2
+
+ω (k+r)
++ (k+r−1)(k+r+2)
+·
+
+Pn
+
+i=1
+
+1−pi
+pi
+
+
+
+· E [∥[Gxk ]i − γk [Gxk−1 ]i ∥2 ] .
+
+Quoc Tran-Dinh and Yang Luo: Randomized Block-Coordinate Optimistic Gradient Algorithms
+Article submitted to Mathematics of Operations Research; manuscript no. (Please, provide the manuccript number!)
+
+15
+
+Multiplying this inequality by (k + r − 1)(k + r + 2) and rearranging the result, we obtain
+(k + r − 1)(k + r + 2) E [∥v k + ηk Gxk ∥2 ] ≤ (k + r − 2)(k + r + 1)E [∥v k−1 + ηk−1 Gxk−1 ∥2 ]
+− (r − 2)(k + r + 1)E [∥v k−1 + ηk−1 Gxk−1 ∥2 ]
+
+Pn
+i
++ ω 2 (k + r)2 · i=1 1−p
+· E [∥[Gxk ]i − γk [Gxk−1 ]i ∥2 ]
+pi
+
+(32)
+
+· E [∥xk − xk−1 ∥2 ] .
++ 4(k+r+1)
+r
+
+Summing up (32) from k := 0 to k := K, and then using (29), x−1 = x0 , η−1 = ω(r−1)
+, (27), and Λ21
+r+1
+and Λ2 from (21), we get
+PK
+(K + r − 1)(K + r + 2) E [∥v K + ηK GxK ∥2 ] + (r − 2) k=0 (k + r + 1) · E [∥v k−1 + ηk−1 Gxk−1 ∥2 ]
+PK
+2
+2
+(r−2)
+· E [∥Gx0 ∥2 ] + 4r · k=0 (2k + r + 1) · E [∥xk − xk−1 ∥2 ]
+≤ ω (r−1)
+(r+1)
+PK
+Pn
+ω(1−pi )
++ k=0 ω(k + r)2 i=1 2βi ppii −ω · 2β
+· E [∥[Gxk ]i − γk [Gxk−1 ]i ∥2 ]
+i pi −ω
+(33)
+n
+o  
+(29) 2
+
+2
+ω(1−pi )
+(r−2)
+· E [∥Gx0 ∥2 ] + max 4r , max 2β
+· E P̂0
+≤ ω (r−1)
+(r+1)
+i pi −ω
+i∈[n]
+i
+(27) h 2
+ω (r−1)2 (r−2)Λ2
+4
+1
++
+[ωr(r
+−
+1)Λ
++
+r
++
+1]
+·
+max
+{
+,
+ωΛ
+}
+· ∥x0 − x⋆ ∥2 .
+≤
+0
+2
+(r+1)
+r
+If we define C0 :=
+
+
+ω 2 (r−1)2 (r−2)Λ2
+1
++ [ωr(r − 1)Λ0 + r + 1] · max 4r , ωΛ2
+(r+1)
+0
+
+as in (22), then (33) implies
+
+⋆ 2
+
+C0 ∥x −x ∥
+E [∥xk+1 − xk + ηk Gxk ∥2 ] ≤ (k+r−1)(k+r+2)
+,
+P+∞
+(r − 2) k=0 (k + r + 1) · E [∥xk − xk−1 + ηk−1 Gxk−1 ∥2 ] ≤ C0 · ∥x0 − x⋆ ∥2 .
+
+(34)
+
+≥ ω(r−1)
+, by Young’s inequality, we can show that
+Next, noting that ηk−1 = ω(k+r−1)
+k+r+1
+r+1
+ω 2 (r−1)2
+2
+∥Gxk−1 ∥2
+∥Gxk−1 ∥2 ≤ ηk−1
+(r+1)2
+
+≤ 2∥xk − xk−1 + ηk−1 Gxk−1 ∥2 + 2∥xk − xk−1 ∥2 .
+
+Utilizing this inequality, (34) and the third line of (29), we obtain
+ C0
+
+PK
+2(r+1)2
+k 2
+0
+⋆ 2
+k=1 (k + r + 1) · E [∥Gx ∥ ] ≤ ω 2 (r−1)2 r−2 + ωr(r − 1)Λ0 + r + 1 · ∥x − x ∥ .
+
+(35)
+
+(36)
+
+Using C1 defined by (22), this inequality proves the third line of (24).
+k
+(e) The fourth summable bounds of (24). From xk+1 − xk = θk (xk − xk−1 ) − ηk p−1
+ik d[ik ] of ARCOG,
+we can easily show that
+k
+k
+k−1
+k
+2
+∥xk+1 − xk ∥2 = θk2 ∥xk − xk−1 ∥2 − 2ηk θk ⟨p−1
+⟩ + ηk2 ∥p−1
+ik d[ik ] , x − x
+ik d[ik ] ∥ .
+
+Taking the conditional expectation Ek [·], and using (68) below, we have
+Pn
+Ek [∥xk+1 − xk ∥2 ] = θk2 ∥xk − xk−1 ∥2 − 2ηk θk ⟨dk , xk − xk−1 ⟩ + ηk2 i=1 p1i ∥dki ∥2
+Pn
+= θk2 ∥xk − xk−1 ∥2 + ηk2 · i=1 p1i ∥[Gxk ]i − γk [Gxk−1 ]i ∥2
+
+− 2γk ηk θk ⟨Gxk − Gxk−1 , xk − xk−1 ⟩ − 2(1 − γk )ηk θk ⟨Gxk , xk − xk−1 ⟩.
+
+Utilizing (CP) and Young’s inequality into the last expression, we can show that
+
+
+Ek [∥xk+1 − xk ∥2 ] ≤ θk2 + (1−γkω)ηk θk ∥xk − xk−1 ∥2 + ω(1 − γk )ηk θk ∥Gxk ∥2
+Pn
+− 2γk ηk θk · i=1 β̄i ∥[Gxk ]i − [Gxk−1 ]i ∥2
+Pn
++ ηk2 · i=1 p1i ∥[Gxk ]i − γk [Gxk−1 ]i ∥2 .
+
+16
+
+Quoc Tran-Dinh and Yang Luo: Randomized Block-Coordinate Optimistic Gradient Algorithms
+Article submitted to Mathematics of Operations Research; manuscript no. (Please, provide the manuccript number!)
+2
+
+ηk θk (1−γk )
+k(k+r)
+ωrk
+ωk
+2
+By (23), we have γk ηk θk = (k+r+2)
+= (k+r+2)
+2 , θk +
+2 , and (1 − γk )ηk θk = (k+r+2)2 . Using
+ω
+these expressions into the last inequality, and taking the full expectation, we can show that
+(k + r + 2)2 E [∥xk+1 − xk ∥2 ] ≤ (k + r + 1)2 E [∥xk − xk−1 ∥2 ] − (r + 2)(k + r)E [∥xk − xk−1 ∥2 ]
+Pn ω2 (k+r)2
+(37)
+· E [∥[Gxk ]i − γk [Gxk−1 ]i ∥2 ]
++
+i=1
+pi
+P
+n
+− 2ωk 2 i=1 β̄i E [∥[Gxk ]i − [Gxk−1 ]i ∥2 ] + ω 2 rk · E [∥Gxk ∥2 ] .
+
+Summing up (37) from k := 0 to k := K and noting that x0 = x−1 , we obtain
+PK
+(K + r + 2)2 E [∥xK+1 − xK ∥2 ] + (r + 2) k=1 (k + r)E [∥xk − xk−1 ∥2 ]
+PK
+Pn
++ 2ω k=1 k 2 i=1 β̄i E [∥[Gxk ]i − [Gxk−1 ]i ∥2 ]
+
+PK
+PK
+Pn 1 
+k
+k−1
+2
+2
+]i ∥2 + ω 2 r k=1 k · E [∥Gxk ∥2 ]
+≤
+k=0 ω (k + r)
+i=1 pi E ∥[Gx ]i − γk [Gx
+
+
+
+PK
+Pn
+2
+(38)
+≤ max 2βiωpi −ω · k=0 (k + r)2 i=1 2βi ppii −ω · E ∥[Gxk ]i − γk [Gxk−1 ]i ∥2
+i∈[n]
+
+PK
++ ω 2 r k=1 (k + r + 1) · E [∥Gxk ∥2 ]
+i
+(22) h
+
+
+2
+0
+⋆ 2
+2
+0
+⋆ 2
+≤ ω 2 Λ3 r(r − 1)Λ0 + r+1
++
+ω
+rC
+1 · ∥x − x ∥ ≡ ω C2 · ∥x − x ∥ ,
+ω
+
+where Λ3 := max 2βi p1i −ω as defined in (21) and C2 is given in (22). In this case, (38) leads to the
+i∈[n]
+
+fourth line of (24).
+(f) The O (1/k 2 ) and o (1/k 2 ) rates in (25). The first bound of (25) comes from (38). Now, utilizing (38) and the second line of (29), we can conclude that limk→∞
++r +2)2 · E [∥xk+1 − xk ∥2 ] exists.
+P(k
+∞
+Combining the existence of this limit and the summable result k=1 (2k + r + 1) · E [∥xk − xk−1 ∥2 ] ≤
+2
+[ωr(r − 1)Λ0 + r + 1] · ∥x0 − x⋆ ∥2 , we obtain limk→∞ (k + r + 2)2 · E [∥xk+1 − xk ∥] = 0, which proves
+2
+k+1
+k 2
+a o (1/k )-convergence rate of E [∥x
+− x ∥ ] in (25).
+Utilizing the first line of (34) and the first bound of (25), we can show that
+(35)
+
+2
+
+2
+
+k+1
+k+1
+− xk + ηk Gxk ∥2 ] + ω2(r+1)
+− xk ∥2 ]
+E [∥Gxk ∥2 ] ≤ ω2(r+1)
+2 (r−1)2 · E [∥x
+2 (r−1)2 · E [∥x
+h
+i
+2
+C0
+C2
+0
+⋆ 2
+≤ 2(r+1)
++ (k+r+2)
+2 · ∥x − x ∥ ,
+(r−1)2 (k+r−1)(k+r+2)
+
+which proves the second bound of (25). From the first and second lines of (34), we get
+
+
+lim (k + r − 1)(k + r + 2) · E ∥xk+1 − xk + ηk Gxk ∥2 = 0.
+k→∞
+
+Exploiting this limit, the third line limk→∞ (k + r + 2)2 · E [∥xk+1 − xk ∥2 ] = 0 of (25), and (35), we
+can deduce that limk→∞ (k + r − 1)(k + r + 2) · E [∥Gxk ∥2 ] = 0, which proves the last line of (25),
+showing a o (1/k 2 )-convergence rate of E [∥Gxk ∥2 ].
+(g) Almost sure convergence. As proven in Lemma 7, we have that {xk } is bounded almost
+surely. Let x⋆ be an almost sure cluster point of {xk }, i.e. there exists a subsequence {xk }k∈K such
+that limk∈K→∞ xk = x⋆ almost surely. Since we have proven in Lemma 7 that limk→∞ k 2 ∥Gxk ∥2 = 0
+almost surely, we have limk∈K→∞ ∥Gxk ∥ = 0 almost surely. By Lemma 7, limk→∞ ∥xk − x⋆ ∥2 exists
+almost surely for any x⋆ ∈ zer(G). Applying Lemma 6, we conclude that {xk } converges almost
+surely to x⋆ ∈ zer(G) (a zer(G)-valued random variable). The remaining conclusions in Statement
+(iii) are already proven in (71) of Lemma 7.
+□
+Remark 4 (Application to fixed-point problems). We can apply ARCOG to approximate a fixed-point x⋆ of a nonexpansive operator F , i.e. x⋆ = F x⋆ . Indeed, F is nonexpansive iff
+G := I − F is 1/2-co-coercive [7, Proposition 4.11], and x⋆ = F x⋆ iff Gx⋆ = 0, where I is the identity
+operator. We can apply ARCOG to solve Gx⋆ = 0, which is equivalent to finding a fixed point
+x⋆ of F . Alternatively, we can also apply RCOG to solve this fixed-point problem, but under the
+condition ⟨x − F x, x − x⋆ ⟩ ≥ −ρ ◦ ∥x − F x∥2 for all x ∈ Rp and the Lipschitz continuity of I − F .
+
+Quoc Tran-Dinh and Yang Luo: Randomized Block-Coordinate Optimistic Gradient Algorithms
+Article submitted to Mathematics of Operations Research; manuscript no. (Please, provide the manuccript number!)
+
+17
+
+Remark 5 (Application to operator splitting methods). Subsection 2.3 shows several
+ways to reformulate (FNI) equivalently to (NE) by imposing appropriate assumptions on G and
+T . However, specifying RCOG and ARCOG to these reformulations are straightforward, so that
+we omit their derivation and convergence analysis here, and only highlight the main idea.
+If the sum G + T of (FNI) satisfies Assumption 1 and G is Lipschitz continuous, then we can
+reformulate (FNI) into Sλ x = 0, where Sλ is Tseng’s FBFS operator defined by (41) in Subsection 5.2 below. In this case, we can apply RCOG to solve Sλ x⋆ = 0 and obtain a new variant of
+RCOG for solving a class of nonmonotone (FNI) (see also Section 6).
+If G is β-co-coercive, then finding a solution x⋆ of (FNI) is equivalent to solving Fλ x⋆ = 0, where
+Fλ is the FBS operator defined by (1). In this case, if we apply ARCOG to Fλ x⋆ = 0, then we obtain
+a new accelerated RBC-FBS algorithm for solving (FNI). Alternatively, we can reformulate (FNI)
+into Hλ y ⋆ = 0, where Hλ is the BFS operator defined in [5]. If we apply ARCOG to Hλ y ⋆ = 0, then
+we obtain a new accelerated RBC-BFS variant to solve (FNI).
+If both G and T in (FNI) are maximally monotone, then by applying ARCOG to solve Vβ u⋆ = 0
+defined by the DRS operator Vβ in (2), we obtain a new randomized block-coordinate DRS method.
+Note that it is also possible to apply ARCOG to three-operator splitting methods in [26].
+5. Application to Finite-Sum Root-Finding Problems. The finite-sum inclusion (FNI)
+provides a unified template to cope with many applications in different fields, including networks,
+distributed systems, statistical learning, and machine learning as mentioned earlier. In this work,
+we are interested in instances of (FNI) arising from federated learning (FL), where the number of
+users n is sufficiently large.
+Briefly, FL is a recent paradigm in machine learning to train a learning algorithm that coordinates
+different users (also called workers or agents) to perform a given task without sharing users’ raw
+data. A key point that distinguishes FL from traditional distributed or parallel algorithms is the
+privacy of data, where the raw data of users must not be shared. Moreover, due to a large number
+of users and a heterogeneity of the system, only one or a small number of users can participate
+in each communication round (i.e. each iteration k). Existing FL algorithms are often designed to
+solve FL optimization problems such as [40, 48, 60, 61]. There is only a limited number of works
+studying minimax problems and other extensions, e.g., [31, 85, 87] but these works often require
+strong assumptions and generally do not cover our model (FNI).
+Our goal is to apply both RCOG and ARCOG to develop new FL-type algorithms for solving (FNI). Our algorithms can solve a more general class of problems covered by (FNI) beyond
+optimization under milder assumptions than many previous works. Moreover, they only require
+exchanging certain intermediate vectors between users, which fulfills the privacy requirement. They
+also do not require the full participation of all users at each communication round k.
+5.1. Reformulation and solution characterization. To develop new variants of RCOG
+and ARCOG for solving (FNI), we need to reformulate (FNI) into an appropriate form. By duplicating x as x := [x1 , x2 , · · · , xn ], where xi ∈ Rp , we can reformulate (FNI) equivalently to
+0 ∈ Gx⋆ + T1 x⋆ + ∂δL (x⋆ ),
+
+(39)
+
+where Gx := [G1 x1 , · · · , Gn xn ], T1 x := [nT x1 , 0, · · · , 0], and ∂δL is the subdifferential of the indicator δL of the linear subspace L := {x = [x1 , · · · , xn ] ∈ Rnp : xi = x1 , ∀i = 2, · · · , n}. It is obvious
+to show that x⋆ is a solution of (FNI) if and only if x⋆ = [x⋆ , · · · , x⋆ ] solves (39), see, e.g., [92].
+Moreover, G and T1 in (39) are separable.
+Lemma 3. We characterize a solution of (FNI) using (39) in two cases as follows.
+(a) For all i ∈ [n], given (x⋆i , vi⋆ ) ∈ gra(Gi ), denote u⋆i := x⋆i − λvi⋆ , and for any λ > 0 define
+n
+ X
+
+⋆
+⋆
+1
+û := JλT n
+ui .
+(40)
+i=1
+
+Then, if
+
+Pn
+
+⋆
+⋆ 2
+⋆
+⋆
+⋆
+i=1 ∥xi − û ∥ = 0, then xi = û for all i ∈ [n], and û is a solution of (FNI).
+
+18
+
+Quoc Tran-Dinh and Yang Luo: Randomized Block-Coordinate Optimistic Gradient Algorithms
+Article submitted to Mathematics of Operations Research; manuscript no. (Please, provide the manuccript number!)
+
+(b) For all i ∈ [n], given u⋆i ∈ dom(Gi ), we denote û⋆ as in (40). Then, if we have
+JλGi (2û⋆ − u⋆i )∥2 = 0, then û⋆ is a solution of (FNI).
+
+Pn
+
+i=1 ∥û
+
+⋆
+
+−
+
+⋆
+⋆
+⋆
+⋆
+⋆
+⋆
+Proof. (a) Since (x⋆i
+i ) for i ∈ [n], we have ui := xi − λvi ∈ xi − λGi xi for all
+P,nvi ) ∈⋆gra(G
+⋆ 2
+⋆
+⋆
+i ∈ [n]. However, since
+0, we obtain xi = û for all i ∈ [n].
+this relation,
+Pn i=1⋆ ∥xi ⋆− ûλ ∥P=
+PnUsing
+n
+1
+1
+⋆
+⋆
+⋆
+we can
+ui ) is equivalent
+Pnshow that n i=1 ui ∈ û − n i=1 Gi û . Alternatively, û := JλT ( n i=1P
+n
+to n1 i=1 u⋆i ∈ û⋆ + λT û⋆ . Combining the last two expressions, we arrive at 0 ∈ n1 i=1 Gi û⋆ + T û⋆ ,
+showing that û⋆ solvesP(FNI).
+Pn
+n
+⋆
+(2û⋆ − u⋆i ), which
+(b) For û⋆ := JλT ( n1 i=1 u⋆i ), if i=1 ∥û⋆ − JλGi (2û⋆ − u⋆i )∥2 = 0, then
+i
+Pn û ⋆= JλλG
+P
+n
+1
+⋆
+⋆
+⋆
+⋆
+⋆
+⋆
+⋆
+is equivalent to û − uP
+i ∈ λGi û for i ∈ [n]. Hence, û + λT û − n Pi=1 ui ∈ n
+i=1 Gi û + λT û .
+n
+n
+However, û⋆ := JλT ( n1 i=1 u⋆i ) isPequivalent to 0 ∈ û⋆ + λT û⋆ − n1 i=1 u⋆i . Summing up the last
+n
+⋆
+two expressions, we obtain 0 ∈ n1 i=1 Gi û⋆ + T û⋆ . Therefore, ûP
+is a solution to (FNI).
+□
+n
+∗
+∗ 2
+2
+∗
+For a given tolerance ϵ > 0, from Lemma 3 we can say that if i=1
+∥
+x
+−
+û
+∥
+≤
+ϵ
+,
+then
+û
+can
+be
+Pn i
+viewed as an ϵ-[approximate] solution of (FNI). Alternatively, if i=1 ∥û∗ − JλGi (2û∗ − u∗i )∥2 ≤ ϵ2 ,
+then û∗ is also an ϵ-solution to (FNI). These criteria will be used in the sequel.
+In order to apply RCOG and ARCOG to solve (39), we need to reformulate it equivalently to
+(FNI). Let us exploit the structures of G and ∂δL and consider two cases: applying the FBFS
+operator to (39) in Subsection 5.2 and applying the DRS operator to (39) in Subsection 5.3,
+respectively. Then, we customize RCOG for the first setting and ARCOG for the second one.
+
+5.2. Federated optimistic gradient algorithm. For given T1 and ∂δL from (39), let us
+denote T := T1 + ∂δL and define
+
+Sλ x := x − JλT (x − λGx) − λ Gx − G ◦ JλT (x − λGx) ,
+(41)
+where λ > 0 is determined later and ◦ is the composition operator. Note that we use the FBFS
+operator Sλ instead of a forward-backward splitting or DRS operator to avoid computing the
+resolvent of Gi and to handle a nonmonotone case of Gi for i ∈ [n] (see Assumption 3 below). By
+Lemma 5, x⋆ solves (39) iff Sλ x⋆ = 0.
+First, we apply RCOG to solve Sλ x⋆ = 0, leading to the following scheme:
+
+(42)
+xk+1 := xk − pηi (Sλ )[ik ] xk − γ(Sλ )[ik ] xk−1 ,
+k
+
+where (Sλ )[ik ] x = [0, 0, · · · , 0, [Sλ x]ik , 0, · · · , 0] and [Sλ x]i = xi − [JλT (x − λGx)]i − λ(Gi xi −
+Gi ([JλT (x − λAx)]i )). Here, we also choose the same parameters η and γ forPall block-coordinates.
+n
+Next, by Lemma 4, if we define ui := xi − λGi xi for i ∈ [n] and û := JλT ( n1 i=1 ui ), then [Sλ x]i =
+xi − û − λ(Gi xi − Gi û). Moreover, since at the k-th iteration, only ukik is updated to uk+1
+ik , we
+Pn k+1
+Pn k 1 k+1
+k+1
+1
+1
+1
+k+1
+k
+k
+k
+k
+have ū
+:= n i=1 ui = n i=1 ui + n (uik − uik ) = ū + n ∆uik , where ∆uik := uik − ukik .
+Utilizing these expressions, we can describe our first federated optimistic gradient method (FedOG)
+for solving (FNI) as in Algorithm 1.
+Finally, we apply Theorem 1 to establish the convergence of Algorithm 1. However, we need to
+interpret Assumption 1 in the context of (FNI) and (41) as follows.
+Assumption 3. For (FNI), each Gi is L-Lipschitz continuous for i ∈ [n] and T is maximally
+p
+monotone. For any
+i ) for i = 2, · · · , n and si ∈ R
+Pn(x1 , u1 ) ∈ gra(G1 + nT ) and (xi , ui ) ∈ gra(G
+⋆
+(i ∈ [n]) such that i=1 si = 0, there exist ρ > 0 and a solution x ∈ zer(G + T ) such that 8Lρ ≤ 1
+and ⟨ui + si , xi − x⋆ ⟩ ≥ −ρ∥ui + si ∥2 for all i ∈ [n].
+Note that Assumption 3 does not guarantee the monotonicity of Gi . It is equivalent to a ρ-“star”
+co-hypomonotone of G + T1 + ∂δL in (39) (or equivalently, a weak Minty solution of (39) exists).
+Hence, it also covers a class of nonmonotone operators Gi for all i ∈ [n].
+
+Quoc Tran-Dinh and Yang Luo: Randomized Block-Coordinate Optimistic Gradient Algorithms
+Article submitted to Mathematics of Operations Research; manuscript no. (Please, provide the manuccript number!)
+
+19
+
+Algorithm 1 (Federated Optimistic Gradient Algorithm (FedOG))
+1: Initialization: Input an initial point x0 ∈ Rp .
+0
+0
+0
+0
+2:
+Initialize each user i with x0iP
+= x−1
+i := x and compute ui := x − λGi x .
+n
+3:
+Initialize sever with ū0 := n1 i=1 u0i and û0 := JλT (ū0 ). Set û−1 := û0 .
+4: For k := 0, · · · , kmax do
+5:
+6:
+7:
+
+Sample an active user ik ∈ [n] following the probability distribution (9).
+[Communication] Server sends ûk to user ik .
+[Local update] User ik updates its iterates xkik and ukik as
+ k−1
+k−1
+k−1
+gik := xk−1
+− λ(Gik xk−1
+),
+
+ik − û
+ik − Gik û
+
+
+
+
+ gik := xki − ûk − λ(Gik xki − Gik ûk ),
+k
+k
+k
+
+),
+xk+1
+:= xkik − pηi (gikk − γgik−1
+ik
+
+k
+
+k
+
+
+ uk+1 := xk+1 − λG xk+1 .
+ik
+
+ik
+
+ik
+
+ik
+
+k
+[Communication] User ik sends ∆ukik := uk+1
+ik − uik back to server.
+[Server update] Server updates ūk+1 := ūk + n1 ∆ukik and ûk+1 := JλT (ūk+1 ).
+
+8:
+9:
+10: End For
+
+
+Theorem 3. Assume that zer(G + T ) ̸= ∅ and Assumption 3 holds for (FNI). Let (xki , ûk )
+be generated by Algorithm 1 so that its parameters satisfy
+√
+(4+pmin ) pmin
+4
+(43)
+<
+γ
+<
+1,
+and
+0
+<
+η
+≤
+,
+4+pmin
+8γLs
+√
+√
+1−8Lρ
+1−8Lρ
+where λ := 1−2ρL−
+> 0, λ̄ := 1−2ρL+
+≥ λ, and Ls := (1 + λL)(2 + λL). Then, for given
+2L(1+Lρ)
+2L(1+Lρ)
+2
+pmin
+ψmin := 16L2 > 0, the following bound holds:
+s
+
+λ ≤ λ ≤ λ̄,
+
+K
+n
+i
+1 X hX k
+3∥x0 − x⋆ ∥2
+.
+E
+∥xi − ûk ∥2 ≤
+K + 1 k=0
+ψmin (1 − Lλ)2 (K + 1)
+i=1
+
+(44)
+
+Proof. First, given G in (39) and T in (41), since Gi is L-Lipschitz continuous for all i ∈ [n],
+so is G. Alternatively, since T is maximally monotone, so is T. Moreover, x⋆ solves (FNI) iff
+x⋆ = [x⋆ , · · · , x⋆ ] solves (39).
+Next, since Sλ defined by (41) is the same as the one in (54) of Lemma 5, for any x = [x1 , · · · , xn ],
+if we take any v ∈ Gx + T1 x + δL x, then by Assumption
+3, we have v1 = u1 + s1 ∈ G1 x1 + nT x1 + s1
+Pn
+and vi = ui + si ∈ Gi xi + si for i = 2, · · · , n and i=1 si = 0. Thus the condition⟨ui + si , xi − x⋆ ⟩ ≥
+⋆
+2
+−ρ∥ui + si ∥2 of Assumption 3 is equivalent to
+√ the condition ⟨v, x − x√⟩ ≥ −ρ∥v∥ of Lemma 5.
+1−2ρL− 1−8Lρ
+1−2ρL+ 1−8Lρ
+Now, since 8Lρ ≤ 1, let choose λ := 2L(1+Lρ) ≤ λ ≤ λ̄ := 2L(1+Lρ) . Then, it is obvious to
+check that λ > 0 and Lλ ≤ Lλ̄ < 1. By Lemma 5, we have ⟨Sλ x, x − x⋆ ⟩ ≥ 0.
+From our derivation, we know that Algorithm 1 is exactly equivalent to RCOG applying to solve
+Sλ x⋆ = 0 for Sλ defined by (41). By Theorem 1, since σi = 1, we can choose 4+p4min < γ < 1 and
+√
+(4+pmin ) pmin
+0<η≤
+as shown in (43), where Ls := (1 + λL)(2 + λL) > 0. Then, given ψmin as in
+8γLs
+Theorem 3, utilizing (14), we get
+K
+
+1 X 
+3
+E ∥Sλ xk ∥2 ≤
+∥ x0 − x⋆ ∥ 2 .
+K + 1 k=0
+ψmin (K + 1)
+Pn
+k 2
+k
+k
+k
+k 2
+Finally,
+by
+the
+L-Lipschitz
+continuity
+of
+G
+,
+we
+have
+∥
+S
+x
+∥
+=
+i
+λ
+i=1 ∥xi − û − λ(Gi xi − Gi ū )∥ ≥
+Pn
+2
+k
+k 2
+0
+⋆ 2
+0
+⋆ 2
+i=1 (1 − Lλ) ∥xi − û ∥ . In addition, it is obvious that ∥x − x ∥ = n∥x − x ∥ . Using these
+relations into the last inequality, we obtain (44).
+□
+
+20
+
+Quoc Tran-Dinh and Yang Luo: Randomized Block-Coordinate Optimistic Gradient Algorithms
+Article submitted to Mathematics of Operations Research; manuscript no. (Please, provide the manuccript number!)
+
+5.3. Accelerated federated Douglas-Rachford splitting algorithm. We consider the
+case Gi (i ∈ [n]) in (FNI) are maximally monotone and possibly multivalued. Hence, we use the
+following DRS operator to reformulate (39) into (FNI):
+Vβ u := β1 (JβT u − JβG (2JβT u − u)) ,
+
+(45)
+
+where β > 0 is given, and JβG and JβT are the resolvents of βG and βT, respectively with T :=
+T1 + ∂δL . Here, we also use u := [u1 , · · · , un ]. As shown in [89], Vβ is β-co-coercive and dom(Vβ ) =
+Rnp . Moreover, x⋆ is a solution of (39) iff there exists u⋆ such that Vβ u⋆ = 0 and x⋆ = JβT u⋆ .
+First, we directly apply ARCOG to solve Vβ u⋆ = 0 and exploit the separable structure of G and
+the form of T to obtain the following scheme:
+ k−1
+Pn k−1 
+1
+,
+(previously computed – no cost)
+û
+:=
+J
+
+βT
+i=1 ui
+n
+
+
+
+P
+
+n
+
+(centralized step on server)
+ûk := JβT n1 i=1 uki ,
+
+
+
+
+
+k−1
+k−1
+k−1
+k−1
+ ĝi
+− uik ), only block ik ,
+:= û
+− JβGik (2û
+k
+(AcFedDR)
+
+gikk := ûk − JβGik (2ûk − ukik ),
+only block ik ,
+
+
+
+( k
+
+
+ηk
+
+
+) − βp
+ui + θk (uki − uk−1
+gik − γk ĝik−1 , if i = ik ,
+
+i
+k+1
+i
+
+
+:=
+ ui
+),
+otherwise,
+uki + θk (uki − uk−1
+i
+where u0 := [u0 , · · · , u0 ] with u0 ∈ Rp is given, u−1 := u0 , ik ∈ [n] is randomly sampled based on (9),
+and θk , ηk , and γk are chosen as in ARCOG. We call this scheme the accelerated federated DR
+method (abbreviated by AcFedDR).
+Next, we use
+the trick P
+in Subsection 4.2 to eliminate uki in AcFedDR.
+Since uki = zik + P
+ck wik , we
+P
+P
+n
+n
+n
+n
+1
+1
+1
+1
+have ūk := n i=1 uki = n i=1 (zik + ck wik ) = z̄ k + ck w̄k , where z̄ k := n i=1 zik and w̄k := n i=1 wik .
+However, at each iteration k, only wikk and zikk are updated, we have
+Pn
+Pn
+( k+1
+z̄
+:= n1 i=1 zik+1 = n1 i=1 zik + n1 (zik+1
+− zikk ) = z̄ k + n1 ∆zikk ,
+k
+Pn
+Pn
+w̄k+1 := n1 i=1 wik+1 = n1 i=1 wik + n1 (wik+1
+− wikk ) = w̄k + n1 ∆wikk ,
+k
+where ∆zikk := zik+1
+− zikk and ∆wikk := wik+1
+− wikk .
+k
+k
+Now, we are ready to specify AcFedDR for solving (FNI) as in Algorithm 2.
+Remark 6. Both Algorithms 1 and 2 are still synchronous but they only require the participation of one user ik (or a subset of users) at each communication round k. They share some similarity
+as SAGA [27] and its variant for co-coercive equations in [25]. However, our algorithms can solve
+a more general class of problems (FNI), where G is not necessarily monotone or co-coercive as in
+[25]. In particular, since (FNI) is more general than that of [25], we can specialize our algorithms
+to solve several special cases of (FNI) as in [25]. Nevertheless, we omit these derivations.
+Finally, we are ready to state the convergence of Algorithm 2.
+Theorem 4. Assume that zer(G + T ) ̸= ∅ and Gi (i ∈ [n]) and T in (FNI) are maximally
+monotone. For given r > 3, β > 0, and 0 < ω < 2β · min{pi : i ∈ [n]}, let {(wik , zik )} be generated by
+Algorithm 2 usingPthe update
+rules of θk , ηk , and γk as in (23). Let uki := zik + ck wik for all i ∈ [n]
+
+n
+and ûk := JβT n1 i=1 uki . Then, we have the following summable results:
+P+∞
+Pn
+k
+k
+k 2
+2
+0
+⋆ 2
+k=0 (k + r + 1) · E [
+i=1 ∥û − JβGi (2û − ui )∥ ] ≤ nβ C1 · ∥u − u ∥ ,
+(46)
+Pn
+
+P+∞
+k+1
+− uki ∥2
+≤ n[ωr(r − 1)Λ0 + r + 1] · ∥u0 − u⋆ ∥2 ,
+k=0 (2k + r + 1) · E
+i=1 ∥ui
+where Λ0 and C1 are given in Theorem 2 with β̄i := β for i ∈ [n].
+Moreover, for given C0 and C2 in Theorem 2, the following O (1/k 2 )-rates holds:
+
+Quoc Tran-Dinh and Yang Luo: Randomized Block-Coordinate Optimistic Gradient Algorithms
+Article submitted to Mathematics of Operations Research; manuscript no. (Please, provide the manuccript number!)
+
+21
+
+Algorithm 2 (Accelerated Federated Douglas-Rachford Algorithm (AcFedDR))
+1: Initialization: Input an initial point u0 ∈ Rp and set c0 := c−1 := 0 and τ0 := 1.
+2:
+Initialize each user i with zi0 = zi−1 := u0 and wi0 = wi−1 := 0 for i ∈ [n].
+3:
+Initialize sever with û0 = û−1 := u0 , z̄ 0 := 0, and w̄0 := 0.
+4: For k := 0, · · · , kmax do
+5:
+6:
+7:
+
+Sample an active user ik ∈ [n] following the probability distribution (9).
+[Communication] Server sends ûk and ûk−1 to the active user ik .
+[Local update] User ik updates its iterates wik+1
+and zik+1
+as
+k
+k
+ k−1
+− ck−1 wik−1
+),
+ĝik := ûk−1 − JβGik (2ûk−1 − zik−1
+
+k
+k
+
+
+
+
+ gikk := ûk − JβGik (2ûk − zikk − ck wikk ),
+
+wik+1
+:= wikk + ∆wikk , where ∆wikk := − βτ ηk pi (gikk − γk ĝik−1
+),
+
+
+k
+k
+k+1 k
+
+
+
+ z k+1 := z k + ∆z k , where ∆z k := ηk ck (g k − γ ĝ k−1 ).
+ik
+
+ik
+
+ik
+
+ik
+
+βτk+1 pi
+
+k
+
+k ik
+
+ik
+
+[Communication] User ik sends ∆wikk and ∆zikk back to server.
+[Server update] Server updates w̄k+1 := w̄k + n1 ∆wikk and z̄ k+1 := z̄ k + n1 ∆zikk .
+Then, it computes ûk+1 := JβT (z̄ k+1 + ck+1 w̄k+1 ).
+10: End For
+8:
+9:
+
+ P
+n
+
+E [ i=1 ∥ûk − JβGi (2ûk − uki )∥2 ] ≤
+
+
+
+ P
+
+n
+E
+∥uk+1
+− uki ∥2
+≤
+i
+i=1
+
+
+
+
+ E [∥ûk+1 − ûk ∥2 ]
+≤
+
+2nβ 2 (r+1)2 (C0 +C2 )
+(r−1)2 (k+r−1)(k+r+2)
+
+· ∥u0 − u⋆ ∥2 ,
+
+nω 2 C2
+· ∥u0 − u⋆ ∥2 ,
+2(k+r+2)2
+
+(47)
+
+ω 2 C2
+· ∥u0 − u⋆ ∥2 ,
+2(k+r+2)2
+
+and the following o (1/k 2 )-convergence rates also hold:
+n
+o
+
+Pn
+k
+k
+k 2
+
+(k
++
+r
+−
+1)(k
++
+r
++
+2)
+·
+E
+∥
+û
+−
+J
+lim
+(2û
+−
+u
+)
+∥
+= 0,
+[
+]
+βGi
+i
+
+i=1
+
+k→∞
+
+
+n
+o
+Pn
+
+− uki ∥2
+= 0,
+lim (k + r + 2)2 · E
+∥uk+1
+i
+i=1
+k→∞
+
+
+n
+o
+
+
+ lim (k + r + 2)2 · E [∥ûk+1 − ûk ∥2 ]
+= 0.
+
+(48)
+
+k→∞
+
+Moreover, the iterate sequence {ûk } also converges almost surely to x⋆ ∈ zer(G + T ).
+Proof. Since Algorithm 2 is equivalent
+Vβ u⋆ = 0 for Vβ defined by
+P+∞ to ARCOG applyingk to
+2
+0
+⋆ 2
+(45), utilizing Theorem
+β u ∥ ] ≤ C1 ∥u − u ∥ . However, by
+Pn 2, kwe obtain k k=0k(k 2+ r +2 1) · Ek[∥V
+2
+Lemma 4, we have i=1 ∥ûi − JβGi (2û − ui )∥ = β ∥Vβ u ∥ . Combining both expressions and the
+fact that ∥u0 − u⋆ ∥2 = n∥u0 − u⋆ ∥2 , we obtain the first line of (46).
+The second line of (46) is a direct consequence of the first line of (24) and ∥u0 − u⋆ ∥2 = n∥u0 −
+⋆ 2
+u ∥ . The bounds in (47) and the limits in (48) are consequences of (25) and the fact that
+Pn
+Pn
+∥ûk+1 − ûk ∥2 = ∥JβT ( n1 i=1 uk+1
+) − JβT ( n1 i=1 uki )∥2
+i
+Pn
+≤ n12 ∥ i=1 (uk+1
+− uki )∥2
+i
+P
+n
+≤ n1 i=1 ∥uk+1
+− uki ∥2 .
+i
+Similar to the proof of Statement (iii) in Theorem 2 we can show that {uk } converges to u⋆ ∈
+zer(Vβ ) almost surely. However, we have
+
+22
+
+Quoc Tran-Dinh and Yang Luo: Randomized Block-Coordinate Optimistic Gradient Algorithms
+Article submitted to Mathematics of Operations Research; manuscript no. (Please, provide the manuccript number!)
+
+Pn
+Pn
+∥ûk − x⋆ ∥2 = ∥JβT ( n1 i=1 uki ) − JβT (u⋆ )∥2 ≤ n12 ∥ i=1 (uki − u⋆i )∥2
+Pn
+≤ n1 i=1 ∥uki − u⋆i ∥2 = n1 ∥uk − u⋆ ∥2 .
+
+This relation and the almost sure convergence of {uk } to u⋆ imply that {ûk } also converges almost
+surely to x⋆ ∈ zer(G + T ), a solution of (FNI).
+□
+By Lemma 3, we can see that ûk obtained from either Theorem 3 or Theorem 4 is an approximation to a solution x⋆ of (FNI), but with different convergence rates.
+6. Numerical Experiments. In this section, we verify both RCOG and ARCOG and compare them with the most related existing methods in [22, 24, 43, 73]. We also compare Algorithm 1
+and Algorithm 2 with FedAvg a baseline FL algorithm in [59]. All algorithms are implemented in
+Python and run on a MacBookPro. 2.8GHz Quad-Core Intel Core I7, 16Gb Memory.
+6.1. Minimax problems. Our first mathematical model for numerical experiments is the
+following minimax problem, which is possibly nonconvex-nonconcave:
+n
+o
+⊤
+⊤
+⊤
+1 ⊤
+1 ⊤
+min
+max
+L
+(u,
+v)
+:=
+f
+(u)
++
+u
+P
+u
++
+b
+u
++
+u
+Hv
+−
+v
+Qv
+−
+c
+v
+−
+g(v)
+,
+(49)
+2
+2
+p
+p
+u∈R 1 v∈R 2
+
+where f : Rp1 → R ∪ {+∞} and g : Rp2 → R ∪ {+∞} are two proper, closed, and convex functions,
+often used to handle constraints or regularizers, P ∈ Rp1 ×p1 and Q ∈ Rp2 ×p2 are two given symmetric
+matrices, H ∈ Rp1 ×p2 is a given matrix, and b ∈ Rp1 and c ∈ Rp2 are given vectors.
+We denote x := [u, v] ∈ Rp for p := p1 + p2 as the concatenation of the primal variable u and its
+dual variable v. We also define G := [[P, H], [−H, Q]] as the KKT matrix in Rp×p formed from 4
+blocks P , H, −H, and Q, and g := [b, c] ∈ Rp as the concatenation of b and c. When f and g are
+present, we denote T := [∂f ; ∂g] as a maximally monotone mapping formed from the subdifferentials
+of f and g. Then, the optimality condition of (49) can be written as 0 ∈ Gx + g + T x ≡ Gx + T x,
+which is a special form of (FNI), where Gx := Gx + g is a linear mapping. If T = 0, i.e. f and g are
+absent in (49), then this optimality condition reduces to Gx = 0 (i.e. Gx + g = 0 – a linear system)
+as a special case of (NE). Since H ̸= 0, G is non-symmetric. In addition, P and Q are possibly not
+positive semidefinite, implying that G may not be monotone.
+6.2. Unconstrained minimax problems with synthetic data. Since our RCOG can solve
+a class of non-monotone (NE), we first apply it to solve a nonconvex-nonconcave instance of (49)
+when f = 0 and g = 0. As we are not aware of existing coordinate methods for non-monotone (NE),
+we only compare RCOG with its deterministic counterpart, i.e. the optimistic gradient method
+(OG) in Subsection 2.2. Next, we apply our ARCOG to solve a convex-concave instance of (49) as
+a special case of (NE) under Assumption 2 and compare it with methods in [22, 43, 73].
+Our synthetic data is generated as follows. All matrices and vectors are generated
+PN randomly
+from standard normal distribution. Matrix P is averaged from N samples as P := N1 i=1 Ui Di Ui⊤ ,
+where Ui is an orthonormal matrix obtained from a QR factorization of a random matrix, and Di :=
+diag(di1 , · · · , dip1 ) is a diagonal matrix such that dij is generated randomly and then clipped so that
+dij ≥ d. Here, the lower bound d is used to control the nonconvexity-nonconcavity of (49). If d < 0,
+then (49) is possibly nonconvex-nonconcave, or equivalently P
+G is possibly nonmonotone. P
+Matrix
+N
+N
+1
+1
+Q is also generated by the same way as P . Matrix H := N i=1 Hi , and vectors b := N i=1 bi
+P
+N
+and c := N1 i=1 ci are generated randomly. Note that these finite-sums often appear in statistical
+learning and machine learning applications such as linear least-squares and support vector machine.
+In our first test, we carry out two experiments: Experiment 1 with N = 5000, p = 1000, and
+d = −0.1, and Experiment 2 with N = 10000, p = 2000, and d := −0.1. Since it is challenging
+to estimate the parameter ρ in Assumption 1 and β̄ in Assumption 2, we have manually tuned
+the stepsizes in all algorithms by a grid search to obtain the best possible performance for these
+algorithms in each experiment. We always choose the same starting point x0 := 0.01 · ones(p).
+For each experiment, we run OG and three variants of RCOG corresponding to n = 10, n = 50,
+and n = 100 block-coordinates on 10 problem instances and report the mean of the relative operator
+
+Quoc Tran-Dinh and Yang Luo: Randomized Block-Coordinate Optimistic Gradient Algorithms
+Article submitted to Mathematics of Operations Research; manuscript no. (Please, provide the manuccript number!)
+
+23
+
+norm ∥Gxk ∥/∥Gx0 ∥ against the number of full dimension passes (i.e. one pass corresponds to nblock coordinates, which is equal to the full dimension p). The results are depicted in Figure 1 for
+two experiments after 200 full dimension passes (the same cost as 200 iterations of OG).
+Experiment 1: p = 1000
+
+100
+
+Experiment 2: p = 2000
+Relative operator norm kGxk k/kGx0 k
+
+Relative operator norm kGxk k/kGx0 k
+
+100
+
+10−1
+
+10−2
+
+10−2
+10−3
+
+10−4
+
+10−4
+10−5
+
+10−6
+
+OG
+RCOG (n=5)
+
+10−6
+
+RCOG (n=10)
+
+RCOG (n=10)
+
+10−8
+
+RCOG (n=50)
+
+10−7
+
+OG
+RCOG (n=5)
+
+RCOG (n=100)
+
+RCOG (n=50)
+RCOG (n=100)
+
+10−8
+0
+
+25
+
+50
+75
+100
+125
+150
+Number of full dimension passes
+
+175
+
+200
+
+0
+
+25
+
+50
+75
+100
+125
+150
+Number of full dimension passes
+
+175
+
+200
+
+Figure 1. Comparison of OG and three variants of RCOG to solve a unconstrained nonconvex-nonconcave instance
+of (49) on 2 experiments. The plot reveals the mean of 10 problem instances.
+
+As we can see from Figure 1 that our RCOG with n ≥ 10 works well, and outperforms OG.
+Its performance increases when we increase the number of block coordinates, but not significantly
+when n goes from 10 to 100 in this experiment.
+Next, we implement the randomized coordinate forward algorithm (RCFA) in [22] (which is also
+equivalent to the synchronous variant of ARock in [73]), the Stochastic Block Operator Extrapolation (SBOE) in [43, Algorithm 3], and our ARCOG to solve a convex-concave instance of (49).
+The data is generated by the same way as in the first test, but we choose d = 0 to guarantee the
+monotonicity of G. Figure 2 shows the results of three algorithms on two experiments using 10
+problem instances. Each algorithm has two variants corresponding to n = 50 and n = 100.
+Experiment 2: p = 2000
+
+10−1
+10
+
+Relative operator norm kGxk k/kGx0 k
+
+Relative operator norm kGxk k/kGx0 k
+
+Experiment 1: p = 1000
+
+−3
+
+10−5
+10
+
+−7
+
+RCFA (n=50)
+
+10−9
+
+RCFA (n=100)
+
+10−11
+10
+
+−13
+
+10
+
+−15
+
+SBOE (n=100)
+
+SBOE (n=50)
+SBOE (n=100)
+ARCOG (n=50)
+
+10−7
+
+ARCOG (n=100)
+
+10−9
+
+10−15
+
+ARCOG (n=100)
+50
+75
+100
+125
+150
+Number of full-dimension passes
+
+10
+
+−5
+
+RCFA (n=100)
+
+10−13
+
+ARCOG (n=50)
+
+25
+
+10
+
+−3
+
+10−11
+
+SBOE (n=50)
+
+0
+
+RCFA (n=50)
+
+10−1
+
+175
+
+200
+
+0
+
+25
+
+50
+75
+100
+125
+150
+Number of full-dimension passes
+
+175
+
+200
+
+Figure 2. Comparison of three algorithms: RCFA [22, 73], SBOE [43], and ARCOG to solve a convex-concave case
+of (49) on 2 experiments. The plot is the mean of 10 problem instances.
+
+Figure 2 shows that our ARCOG highly outperforms its competitors in both experiments. The
+solution accuracy of our method is already in the range of 10−15 after 200 passes, which is sufficiently
+high. We also see that SBOE has a better performance than RCFA in these two experiments.
+However, as a compensation, the cost per-pass of ARCOG and SBOE is twice that of RCFA.
+
+Quoc Tran-Dinh and Yang Luo: Randomized Block-Coordinate Optimistic Gradient Algorithms
+Article submitted to Mathematics of Operations Research; manuscript no. (Please, provide the manuccript number!)
+
+24
+
+6.3. Constrained minimax problems with synthetic data. In this test, we consider the
+minimax problem (5) with constraints u ∈ ∆p1 and v ∈ ∆p2 , where ∆p1 and ∆p2 are the standard
+simplexes in Rp1 and Rp2 , respectively. These constraints correspond to f (u) := δ∆p1 (u) and g(v) :=
+δ∆p2 (v) in (49), where δX is the indicator of X . Therefore, if we define x := [u, v] ∈ Rp with p :=
+p1 + p2 , G as in Subsection 6.1, and T := [∂δ∆p1 , ∂δ∆p2 ], then the optimality condition of (49)
+becomes 0 ∈ Gx + T x, which is in the form (FNI). Now, we reformulate 0 ∈ Gx + T x into (NE) as
+Sλ x⋆ = 0 using Tseng’s FBFS operator Sλ defined by(41) and λ := 0.5.
+We first apply our RCOG to solve Sλ x = 0 and compare it with OG as in Subsection 6.1.
+We generate Gx = Gx + g, where G := [P, H; −H; Q] and g := [b, c]. Matrix P is constructed as
+P := U D1 U ⊤ , where U is an orthonormal matrix computed from a QR factorization of a random
+matrix, and D1 = diag(d11 , · · · , d1p1 ) is a diagonal matrix generated randomly and clipped such
+that dij ≥ d. Matrix Q is generated similarly as P . Matrix H and vectors b and c are generated
+randomly as in Subsection 6.1, but we do not take average of samples. Then, we normalize G as
+√
+G/ p. We first choose d := −0.5 so that G is possibly nonmonotone.
+We carry out two experiments as in Subsection 6.1 but with large dimensions: Experiment 1
+with p = 5000 and Experiment 2 with p = 10000. We run all algorithms on these two experiments
+for kmax := 100 full dimension passes using 10 problem instances. Then, we report the mean of
+∥Sλ xk ∥/∥Sλ x0 ∥ against the number of full dimension passes. The results are shown in Figure 3.
+Experiment 2: p = 10000
+Relative operator norm kSλ xk k/kSλ x0 k
+
+Relative operator norm kSλ xk k/kSλ x0 k
+
+Experiment 1: p = 5000
+10−1
+
+100
+
+OG
+RCOG (n=10)
+RCOG (n=50)
+
+10−1
+
+10−3
+10−5
+
+10−2
+
+10−7
+
+10−3
+
+10−9
+
+OG
+RCOG (n=10)
+
+10−11
+
+10−4
+
+RCOG (n=50)
+
+10−5
+0
+
+20
+
+40
+60
+Number of full dimension passes
+
+80
+
+100
+
+0
+
+20
+
+40
+60
+Number of full dimension passes
+
+80
+
+100
+
+Figure 3. Comparison of OG and two variants of RCOG to solve a constrained nonconvex-nonconcave instance of
+(49) on 2 experiments with p = 5000 and p = 10000, respectively. The plot is on the average of 10 problem instances.
+
+We can see that in both experiments, RCOG performs much better than OG. Moreover, RCOG
+can also achieve high accuracy in the first experiment, while OG is saturated for a long period.
+Next, we compare our ARCOG and SBOE in [43] on the constrained convex-concave setting of
+(49). We generate our data as in the previous test, but using d = 0 to ensure that G is monotone.
+The results of this test is plotted in Figure 4 for the case of n = 50 block coordinates.
+Figure 4 shows that while both methods essentially have the same per-iteration cost, ARCOG
+highly outperforms SBOE on this experiment. Clearly, this observation is not surprised since
+ARCOG is an accelerated method with a faster convergence rate, while SBOE is not.
+6.4. Regularized logistic regression with ambiguous features. We consider a standard
+regularized logistic regression model associated with a given dataset {(X̂i , yi )}N
+i=1 , where X̂i is an
+i.i.d. sample of a feature vector and yi ∈ {0, 1} is the corresponding label of X̂i . We assume that X̂i
+is ambiguous, i.e. it belongs to one of m possible examples {Xij }m
+j=1 . Since we do not know X̂i to
+evaluate the loss, we consider the worst-case loss fi (w) := max1≤j≤m ℓ(⟨Xij , w⟩, yi ) computed from
+m examples, where ℓ(τ, s) := log(1 + exp(τ )) − sτ P
+is the standard logistic loss.
+m
+Using the fact that max1≤j≤m ℓj (·) = maxv∈∆m j=1 vj ℓj (·), where ∆m is the standard simplex
+m
+in R , we can model this regularized logistic regression into the following minimax problem:
+
+Quoc Tran-Dinh and Yang Luo: Randomized Block-Coordinate Optimistic Gradient Algorithms
+Article submitted to Mathematics of Operations Research; manuscript no. (Please, provide the manuccript number!)
+
+Experiment 2: p = 10000
+SBOE (n=50)
+ARCOG (n=50)
+
+10−1
+
+SBOE (n=50)
+
+10−1
+
+ARCOG (n=50)
+
+10
+
+10−2
+
+−2
+
+10−3
+
+10−3
+
+10−4
+
+10−4
+10
+
+100
+
+Relative operator norm kFλ xk k/kFλ x0 k
+
+Relative operator norm kFλ xk k/kFλ x0 k
+
+Experiment 1: p = 5000
+100
+
+25
+
+10−5
+
+−5
+
+10−6
+10−7
+
+10−6
+
+10−8
+
+10−7
+0
+
+20
+
+40
+60
+Number of full dimension passes
+
+80
+
+100
+
+0
+
+20
+
+40
+60
+Number of full dimension passes
+
+80
+
+100
+
+Figure 4. Comparison of two algorithms: SBOE in [43] and our ARCOG to solve a constrained convex-concave
+instance of (49) on 2 experiments. The plot is on the average of 10 problem instances.
+N
+m
+n
+o
+1 XX
+L
+(w,
+v)
+:=
+v
+ℓ(
+⟨
+X
+,
+w
+⟩
+,
+y
+)
++
+τ
+R(w)
+−
+δ
+,
+min max
+(v)
+j
+ij
+i
+∆m
+N i=1 j=1
+w∈Rd v∈Rm
+
+(50)
+
+where R(w) := ∥w∥1 is an ℓ1 -norm regularizer, τ > 0 is a regularization parameter, and δ∆m is the
+indicator of ∆m that handles the constraint v ∈ ∆m .
+First, we denote x := [w; v], and
+ Pm
+
+′
+Gi :=
+j=1 vj ℓ (⟨Xij , w ⟩, yi )Xij ; −ℓ(⟨Xi1 , w ⟩, yi ); · · · ; −ℓ(⟨Xim , w ⟩, yi ) , and T := [τ ∂R(·); ∂δ∆m (·)],
+exp(τ )
+− s. Then, the optimality condition of (50) can be written as (FNI). Next,
+where ℓ′ (τ, s) = 1+exp(τ
+)
+we reformulate this condition into (NE) as Sλ x⋆ = 0, where Sλ is Tseng’s FBFS operator defined
+by (41) and λ := 0.5. Finally, we implement OG, RCOG, and ARCOG to solve Sλ x⋆ = 0. We use
+a fine tuning procedure to select appropriate stepsizes for all methods.
+We test these algorithms on two real datasets: w8a (300 features and 49749 samples) and
+leukemia (7129 features and 38 samples) downloaded from LIBSVM [16]. We first normalize the
+feature vector X̂i such that each sample has unit norm, and add a column of all ones to address
+the bias term. To generate ambiguous features, we take the nominal feature vector X̂i and add a
+random noise generated from a normal distribution of zero mean and variance σ = 0.25. In our test,
+we choose τ := 5 × 10−4 and m := 10. We run two variants of each algorithm: RCOG or ARCOG
+with n = 5 and n = 10, respectively. The relative norm ∥Sλ xk ∥/∥Sλ x0 ∥ against the number of full
+dimension passes is plotted in Figure 5 for both datasets.
+As we can observe from Figure 5 that both RCOG and ARCOG perform much better than OG,
+but ARCOG performs best. If the number of block coordinates is n = 10, our methods seem to work
+better than the case n = 5. For w8a, both RCOG and ARCOG are oscillated, while for leukemia,
+they have a slightly smoother progress. Note that three methods have similar computational costs
+at each full dimension pass, but we do not implement any enhancement such as restart for ARCOG.
+6.5. Experiments of Algorithms 1 and 2 Finally, we validate our Algorithm 1 and Algorithm 2 and compare them with a baseline optimization algorithm in federated learning, called
+Federated Averaging (FedAvg) method in [59]. Since FedAvg was developed to solve optimization,
+we test three algorithms on a federated logistic regression problem as in [59]. Specifically, given a
+Ni
+N
+dataset
+Pn {(Xi , yi )}i=1 , we partition it into n [nearly] equal sub-datasets {(Xij , yij )}j=1 , i = 1, · · · , n,
+and i=1 Ni = N , where each sub-dataset corresponds to an user in a FL system. The underlying
+optimization problem of this FL system becomes
+n
+n
+o
+1X
+i
+minp f (w; (X, y)) =
+,
+(51)
+fi w; {(Xij , yij )}N
+j=1
+w∈R
+n i=1
+
+Quoc Tran-Dinh and Yang Luo: Randomized Block-Coordinate Optimistic Gradient Algorithms
+Article submitted to Mathematics of Operations Research; manuscript no. (Please, provide the manuccript number!)
+
+26
+
+The leukemia dataset: (n, p) = (38, 7129)
+
+OG
+RCOG (n=5)
+RCOG (n=10)
+ARCOG (n=5)
+ARCOG (n=10)
+
+10 1
+10 2
+10 3
+10 4
+10 5
+
+0
+
+20
+40
+60
+80
+Number of full dimension passes
+
+Relative operator norm S xk / S x0
+
+Relative operator norm S xk / S x0
+
+The w8a Dataset: (n, p) = (49749, 300)
+
+100
+
+OG
+RCOG (n=5)
+RCOG (n=10)
+ARCOG (n=5)
+ARCOG (n=10)
+
+10 1
+10 2
+10 3
+10 4
+
+0
+
+20
+40
+60
+80
+Number of full dimension passes
+
+100
+
+Figure 5. The performance of 3 algorithms: OG, RCOG, and ARCOG for solving (50) on w8a and leukemia.
+
+The w7a Dataset (30 users)
+
+100
+
+FedOG
+AcFedDR
+FedAvg
+
+10 1
+10 2
+10 3
+0
+
+10
+20
+30
+40
+Number of communication rounds
+
+50
+
+Relative operator norm Gwk / Gw0
+
+Relative operator norm Gwk / Gw0
+
+ n PNi
+i
+where fi w; {(Xij , yij )}N
+j=1 = N
+j=1 ℓ(w; (Xij , yij )) and ℓ(w; (Xj , yj )) := log(1 + exp(⟨Xj , w ⟩)) −
+yj ⟨Xj , w⟩ is the standard logistic loss. The optimality condition of (51) is a special case of (52)
+and can be explicitly written as
+Pn
+Gw⋆ ≡ n1 i=1 Gi w⋆ = 0,
+(52)
+ n PNi
+Ni
+where Gi w := ∇w fi w, {(Xij , yij )}j=1 = N j=1 ∇w ℓ(w; (Xij , yij )).
+In this test, we implement our Algorithm 1 (FedOG) and Algorithm 2 (AcFedDR), and compare
+them with FedAvg. Since it requires significant effort to estimate the model constants, we instead
+manually tune three algorithms to find the best possible parameters that work well for each algorithm. In particular, for FedAvg, we choose the fraction of active users in each communication
+round to be C = 0.2 and the number of local training epochs to be E = 5 as suggested in [59].
+Similar to Subsection 6.4, we test these algorithms on two real datasets downloaded from LIBSVM
+[16]: w7a (300 features and 24692 samples) and a9a (123 features and 32561 samples). For preprocessing, we normalize the feature vector Xi to obtain unit norm samples and add a column of all
+ones to handle the bias term. In the context of federated learning, we assume that our model has
+30 users for the w7a dataset and 20 users for the a9a dataset. Since we only test the performance
+k
+∥
+of these algorithms in the context of optimization, we only report the relative operator norm ∥Gw
+∥Gw0 ∥
+against the number of communication rounds, and do not report the training and test errors as in
+machine learning. The results of our test are plotted in Figure 6 for both datasets.
+
+The a9a Dataset (20 users)
+
+100
+10 1
+10 2
+10 3
+10 4
+10 5
+
+FedOG
+AcFedDR
+FedAvg
+
+10 6
+0
+
+10
+20
+30
+40
+Number of communication rounds
+
+50
+
+Figure 6. The performance of 3 algorithms: Algorithm 1, Algorithm 2, and FedAvg for solving (52) with the two
+datasets: w7a and a9a after 50 communication rounds.
+
+From Figure 6, we observe that on the w7a dataset, both FedOG (Algorithm 1) and AcFedDR (Algorithm 2) significantly outperform FedAvg, and AcFedDR achieves the best performance, reducing
+
+Quoc Tran-Dinh and Yang Luo: Randomized Block-Coordinate Optimistic Gradient Algorithms
+Article submitted to Mathematics of Operations Research; manuscript no. (Please, provide the manuccript number!)
+
+27
+
+the overall relative operator norm to below 10−3 after 50 communication rounds. FedAvg exhibits
+a reasonable performance but it is significantly slower than FedOG and AcFedOG, probably due to
+the heterogeneity of the data. Note that our methods are designed to avoid such an issue.
+On the a9a dataset, the behavior of these algorithms remains consistent with their performance
+on the w7a dataset. However, both FedOG and AcFedDR achieve significantly better accuracy, where
+the relative operator norm reduces to approximately 10−5 and 10−6 , respectively.
+Acknowledgements. This paper is based upon work partially supported by the National
+Science Foundation (NSF), grant no. NSF-RTG DMS-2134107, and the Office of Naval Research
+(ONR), grant No. N00014-20-1-2088 and N00014-23-1-2588. The authors would like to thank Mr.
+Nghia Nguyen-Trung for his implementation and experiments on the last example in this paper.
+Appendix A: Technical Lemmas and Proofs. In this appendix, we provide some supporting lemmas and the full proof of our technical results in the main text.
+A.1. Technical lemmas. The following results will be used in Section 5.
+Lemma 4. Let L := {x = [x1 , · · · , xn ] ∈ Rnp : xi = x1 , ∀i = 2, · · · , n} and T1 x := [nT x1 , 0, · · · , 0]
+for a given maximally monotone operator T . Then, for any β > 0 and u := [u1 , · · · , un ], we have
+Jβ(T1 +∂δL ) u = [û, · · · , û],
+
+where
+
+û := JβT
+
+ n
+X
+1
+n
+
+
+ui .
+
+i=1
+
+Proof. Computing the resolvent Jβ(T1 +∂δL ) u of β(T1 + ∂δL ) at u := [u1 , · · · , un ] is equivalent to
+solving the following system in ũi and s̃i (i ∈ [n]):
+(
+0 ∈ nβT ũ1 + βs̃1 + ũ1 − u1 ,
+(53)
+0 = βs̃i + ũi − ui , i = 2, · · · , n,
+Pn
+where s̃ := [s̃1 , · · · , s̃n ] ∈ ∂δL (ũ) ≡ L⊥ := {s̃ := [s̃1 , · · · , s̃n ] : i=1 s̃P
+i = 0}. The last line of (53) leads
+n
+to ũi = ui − βs̃i for i = 2, · · · , n. Therefore, since ũ ∈ L and
+i=1 s̃i = 0, we have ũi = ũ1 for
+i = 2, · · · , n and
+(n − 1)ũ1 =
+
+n
+X
+i=2
+
+ui − β
+
+n
+X
+i=2
+
+s̃i =
+
+n
+X
+i=2
+
+ui − β
+
+n
+X
+i=1
+
+s̃i + βs̃1 =
+
+n
+X
+
+ui + βs̃1 .
+
+i=2
+
+Pn
+This equation implies that ũ1 + βs̃1 =P
+nũ1 − i=2 ui . Substituting this expression
+Pninto the first
+n
+1
+line of (53), we get 0 ∈ nβT ũ1 + nũ1 −
+− n i=1
+ i , or equivalently, 0 ∈ βT ũ1 + ũ1P
+ ui . Solving
+Pn i=1 u
+n
+this inclusion, we obtain ũ1 = JβT n1 i=1 ui . Let us define û := ũ1 = JβT n1 i=1 ui . Then, since
+ũi = ũ1 = û for i = 2, · · · , n, we have Jβ(T1 +∂δL ) u = [û, · · · , û] as desired.
+□
+The following lemma is modified from [13, Proposition 1] to cover nonmonotone operators (i.e.
+(39) possesses a weak Minty solution).
+p
+
+Lemma 5. Let T : Rp ⇒ 2R be maximally monotone and G : Rp → Rp be L-Lipschitz continuous,
+and ⟨u, x − x⋆ ⟩ ≥ −ρ∥u∥2 for any (x, u) ∈ gra(G + T ) and x⋆ ∈ zer(G + T ), where L > 0 and ρ ≥ 0
+are given. For some λ > 0, we consider the following Tseng’s FBFS operator
+Sλ x := x − JλT (x − λGx) − λ (Gx − G ◦ JλT (x − λGx)) .
+
+(54)
+
+Then, Sλ is Ls -Lipschitz continuous with Ls := (1 + λL)(2 + λL). Moreover, x⋆ ∈ zer(G + T ) iff
+ρ
+1−λL
+Sλ x⋆ = 0. For ρ̂ := (1+λL)
+2 − λ , the following property holds:
+⟨Sλ x, x − x⋆ ⟩ ≥ ρ̂∥Sλ x∥2 ,
+√
+
+∀x ∈ dom(G + T ).
+
+√
+1−8Lρ
+1−2Lρ+ 1−8Lρ
+≤
+λ
+≤
+, we have ρ̂ ≥ 0.
+If 8Lρ ≤ 1, then for any λ such that 0 < 1−2Lρ−
+2L(1+Lρ)
+2L(1+Lρ)
+
+(55)
+
+28
+
+Quoc Tran-Dinh and Yang Luo: Randomized Block-Coordinate Optimistic Gradient Algorithms
+Article submitted to Mathematics of Operations Research; manuscript no. (Please, provide the manuccript number!)
+
+Proof. The statement x⋆ ∈ zer(G + T ) iff Sλ x⋆ = 0 and the Ls -Lipschitz continuity of Sλ were
+proven in [13, Proposition 1]. For any x ∈ dom(G + T ), if we denote z := JλT (x − λGx), then by (54),
+we have Sλ x = x − z − λ(Gx − Gz). Moreover, u := λ1 Sλ x = λ1 (x − z) − (Gx − Gz) ∈ (G + T )z, which
+shows that (z, u) ∈ gra(G + T ). In addition, by [13, Proposition 1], we have ∥Sλ x∥ ≤ (1 + λL)∥x − z ∥.
+Now, for any x⋆ ∈ zer(G + T ), since u := λ1 Sλ x ∈ (G + T )z, by our assumption ⟨u, z − x⋆ ⟩ ≥
+−ρ∥u∥2 , we have ⟨Sλ x, z − x⋆ ⟩ ≥ − λρ ∥Sλ x∥2 . This inequality leads to
+⟨Sλ x, x − x⋆ ⟩ ≥ ⟨x − z − λ(Gx − Gz), x − z ⟩ − λρ ∥Sλ x∥2
+≥ (1 − λL)∥x − z ∥2 − λρ ∥Sλ x∥2
+
+
+ρ
+1−λL
+≥ (1+λL)
+∥Sλ x∥2 ,
+2 − λ
+
+ρ
+1−λL
+2
+which proves (55). Finally, since ρ̂ := (1+λL)
+2 − λ , if L(1 + Lρ)λ − (1 − 2Lρ)λ + ρ ≤ 0, then ρ̂ ≥ 0.
+√
+√
+1−8Lρ
+1−8Lρ
+The last condition holds if 0 < 1−2Lρ−
+≤ λ ≤ 1−2Lρ+
+, provided that 8Lρ ≤ 1.
+□
+2L(1+Lρ)
+2L(1+Lρ)
+
+From ARCOG, we have xk+1 − xk = θk (xk − xk−1 ) −
+for a given positive sequence
+k
+{τk }. This relation leads to τk+1 = τk θk . Moreover, we can write ARCOG as
+A.2. The proof of Proposition 1.
+
+τ
+ηk k
+d[ik ] , where dk := Gxk − γk Gxk−1 . Let us assume that θk = k+1
+pi
+τk
+
+1
+(xk+1 − xk ) = τ1 (xk − xk−1 ) − pi ητk dk[ik ] .
+τk+1
+k
+k+1
+k
+
+Now, if we introduce w
+
+k
+
+:= τ1 (xk − xk−1 ), then ARCOG can be rewritten as
+k
+
+xk := xk−1 + τk wk
+By induction, we have xk = x0 +
+
+and wk+1 := wk − pi ητk
+
+k k+1
+
+dk[ik ] .
+
+Pk
+
+i
+i=1 τi w . Let us express this representation as
+
+xk = x0 − τ1 (w2 − w1 ) − (τ1 + τ2 )(w3 − w2 ) − (τ1 + τ2 + τ3 )(w4 − w3 )
+
+− · · · − (τ1 + · · · + τk−1 )(wk − wk−1 ) + (τ1 + · · · + τk−1 + τk )wk .
+Pk
+Therefore, if we define ck := i=1 τi with a convention that c0 := 0, and ∆wk := wk+1 − wk , then
+we can write xk as
+Pk−1
+xk = x0 − i=1 ci ∆wi + ck wk .
+Pk−1
+If we introduce z k := x0 − i=1 ci ∆wi , then z k = z k−1 − ck−1 ∆wk−1 with z 0 := x0 , and hence,
+xk = z k + ck wk . Therefore, we can summarize our derivation above as
+ k
+x
+:= z k + ck wk ,
+
+
+ k+1
+w
+:= wk − pi ητk dkik ,
+k k+1
+
+
+ z k+1 := z k − c ∆wk = z k + ck ηk dk .
+k
+ik
+pi τ
+k k+1
+
+Eliminating xk and xk−1 from dk of the last scheme, we can write ARCOG equivalently to (16).
+Here, we set z 0 = z −1 := x0 and w0 = w−1 := 0. Moreover, the parameters τk and ck are respectively
+updated as in (17). From the above derivation, we conclude that xk := z k + ck wk is identical to the
+one generated by ARCOG.
+□
+A.3. The proof of Lemma 1. For simplicity of notation, we will use the following convenp
+tions. For given vectors η, γ, σ ∈ Rn++ , operator G,
+denote γη := (γi ηi )ni=1 ,
+Pnand vectors x, v ∈ R , we P
+n
+2
+2 n
+η := (ηi )i=1 ,P
+(elementwise product), η ◦ Gx := i=1 ηi [Gx]i , η ◦ ⟨Gx, v ⟩ := i=1 ηi ⟨[Gx]i , vi ⟩, and
+n
+2
+2
+η ◦ ∥Gx∥ := i=1 ηi ∥[Gx]i ∥ . Let us divide our proof into several steps as follows.
+Step 1: Expanding ∥xk+1 − x⋆ + γη ◦ Gxk ∥2 . First, we expand ∥xk+1 − x⋆ + γη ◦ Gxk ∥2 of Pk+1 as
+Tk+1 := ∥xk+1 − x⋆ + γη ◦ Gxk ∥2 = ∥xk+1 − x⋆ ∥2 + 2γη ◦ ⟨Gxk , xk+1 − x⋆ ⟩ + γ 2 η 2 ◦ ∥Gxk ∥2 .
+
+(56)
+
+Quoc Tran-Dinh and Yang Luo: Randomized Block-Coordinate Optimistic Gradient Algorithms
+Article submitted to Mathematics of Operations Research; manuscript no. (Please, provide the manuccript number!)
+
+29
+
+Next, using xk+1 from RCOG, we can expand the first term of (56) as follows:
+ 2
+η
+RCOG
+∥xk+1 − x⋆ ∥2 =
+xk − x⋆ − piik G[ik ] xk − γik G[ik ] xk−1
+k
+
+=
+
+ηi2
+
+∥x − x ∥ + p2k ∥[Gxk ]ik − γik [Gxk−1 ]ik ∥2
+k
+
+⋆ 2
+
+(57)
+
+ik
+
+2ηi
+
+− pi k ⟨[Gxk ]ik , xkik − x⋆ik ⟩ +
+k
+
+2γi ηi
+k k
+⟨[Gxk−1 ]ik , xkik − x⋆ik ⟩.
+pi
+k
+
+Alternatively, applying again RCOG, we can process the second term of (56) as
+
+ηi
+⟨Gxk , xk+1 − x⋆ ⟩ = ⟨Gxk , xk − x⋆ − pik G[ik ] xk − γik G[ik ] xk−1 ⟩
+k
+
+γ
+
+ηi
+
+η
+
+= ⟨Gx , x − x ⟩ − pik ∥[Gxk ]ik ∥2 + ipki ik ⟨[Gxk ]ik , [Gxk−1 ]ik ⟩.
+k
+
+k
+
+⋆
+
+k
+
+(58)
+
+k
+
+Substituting (57) and (58) into (56), we can show that
+Tk+1 := ∥xk+1 − x⋆ + γη ◦ Gxk ∥2 = ∥xk − x⋆ ∥2 + 2γη ◦ ⟨Gxk , xk − x⋆ ⟩ + γ 2 η 2 ◦ ∥Gxk ∥2
+η2
+
+2η
+
++ pi2k ∥[Gxk ]ik − γik [Gxk−1 ]ik ∥2 − piik ⟨[Gxk ]ik , xkik − x⋆ik ⟩
+ik
+
++
+
+2γi ηi
+k
+
+pi
+
+(59)
+
+k
+
+k
+
+k
+
+⟨[Gxk−1 ]ik , xkik − x⋆ik ⟩ −
+
+2γi ηi2
+k k
+pi
+k
+
+∥[Gxk ]ik ∥2 +
+
+2γi2 ηi2
+k k
+pi
+k
+
+⟨[Gxk ]ik , [Gxk−1 ]ik ⟩.
+
+Step 2: Applying the conditional expectation to Tk+1 . Using (9), we have
+
+  ηi k
+Ek pi ⟨[Gxk ]ik , xkik − x⋆ik ⟩
+= η ◦ ⟨Gxk , xk − x⋆ ⟩,
+
+
+k
+
+
+
+γ η
+
+
+
+Ek ipki ik ⟨[Gxk−1 ]ik , xkik − x⋆ik ⟩ = γη ◦ ⟨Gxk−1 , xk − x⋆ ⟩,
+
+
+k
+
+
+
+
+  γik ηi2k
+Ek pi ∥[Gxk ]ik ∥2
+= γη 2 ◦ ∥Gxk ∥2 ,
+k
+
+
+ γi2 ηi2
+
+
+
+k k
+
+E
+⟨[Gxk ]ik , [Gxk−1 ]ik ⟩
+= γ 2 η 2 ◦ ⟨Gxk , Gxk−1 ⟩,
+
+k
+pi
+
+k
+
+
+
+
+
+ 2
+2
+P
+
+ Ek ηi2k ∥G[i ] xk − γi G[i ] xk−1 ∥2 = n ηi ∥[Gxk ]i − γi [Gxk−1 ]i ∥2 .
+i=1 pi
+k
+k
+k
+p
+
+(60)
+
+ik
+
+Taking the conditional expectation Ek [·] = Eik [· | Fk ] of (59) and then using (60), we can prove that
+
+
+Ek Tk+1 = ∥xk − x⋆ ∥2 + 2γη ◦ ⟨Gxk−1 , xk − x⋆ ⟩ + γ 2 η 2 ◦ ∥Gxk ∥2
+− 2(1 − γ)η ◦ ⟨Gxk , xk − x⋆ ⟩ − 2γη 2 ◦ ∥Gxk ∥2 + 2γ 2 η 2 ◦ ⟨Gxk , Gxk−1 ⟩
+Pn ηi2
+k
+k−1
+]i ∥2 .
++
+i=1 pi ∥[Gx ]i − γi [Gx
+
+Step 3: Using Assumption 1. From (8) of Assumption 1, we also have
+(
+−⟨Gxk , xk − x⋆ ⟩ ≤ ρ ◦ ∥Gxk ∥2 ,
+
+2⟨Gxk , Gxk−1 ⟩ = ∥Gxk ∥2 + ∥Gxk−1 ∥2 − ∥Gxk − Gxk−1 ∥2 .
+
+(61)
+
+(62)
+
+Substituting (62) into (61), we can further derive
+
+
+Ek Tk+1 ≤ ∥xk − x⋆ + γη ◦ Gxk−1 ∥2 − 2γ(1 − γ)η 2 ◦ ∥Gxk ∥2 − γ 2 η 2 ◦ ∥Gxk − Gxk−1 ∥2
+Pn ηi2
+k
+k−1
+]i ∥2 + 2(1 − γ)ηρ ◦ ∥Gxk ∥2 .
++
+i=1 pi ∥[Gx ]i − γi [Gx
+Applying Young’s inequality, for all i ∈ [n], we can show that
+∥[Gxk ]i − γi [Gxk−1 ]i ∥2 ≤ 2γi2 ∥[Gxk ]i − [Gxk−1 ]i ∥2 + 2(1 − γi )2 ∥[Gxk ]i ∥2 .
+
+(63)
+
+30
+
+Quoc Tran-Dinh and Yang Luo: Randomized Block-Coordinate Optimistic Gradient Algorithms
+Article submitted to Mathematics of Operations Research; manuscript no. (Please, provide the manuccript number!)
+
+
+
+Substituting (63) into last inequality of Ek Tk+1 , we can upper bound it as
+
+
+
+Pn
+Ek Tk+1 ≤ ∥xk − x⋆ + γη ◦ Gxk−1 ∥2 + i=1 γi2 ηi2 p2i − 1 · ∥[Gxk ]i − [Gxk−1 ]i ∥2 .
+
+
+Pn
+ηi (1−γi )
+−
+· ∥[Gxk ]i ∥2 .
+i=1 2ηi (1 − γi ) γi ηi − ρi −
+pi
+
+
+Step 4: Bounding Ek ∥xk+1 − xk ∥2σ . Using again RCOG, (60), and (63), we have
+
+(64)
+
+
+ RCOG
+ σi η2
+ (60) Pn σi η2
+k
+k−1
+i
+]i ∥2
+Ek ∥xk+1 − xk ∥2σ
+= Ek pk2 ik ∥[Gxk ]ik − γik [Gxk−1 ]ik ∥2 =
+i=1 pi ∥[Gx ]i − γi [Gx
+ik
+(65)
+(63) P
+Pn 2σi ηi2 (1−γi )2
+n
+2σi γi2 ηi2
+k
+k−1
+2
+k
+2
+≤
+∥[Gx ]i − [Gx ]i ∥ + i=1
+∥[Gx ]i ∥ .
+i=1
+pi
+pi
+Step 5: Deriving (11). First, adding (65) to (64) and then utilizing (10), we get
+
+
+
+
+
+ (10)
+Ek Pk+1 := Ek Tk+1 + Ek ∥xk+1 − xk ∥2σ
+Pn γ 2 η2 (2−p +2σ )
+≤ ∥xk − x⋆ + γη ◦ Gxk−1 ∥2 + i=1 i i pi i i · ∥[Gxk ]i − [Gxk−1 ]i ∥2 .
+
+
+Pn
+ηi (1−γi )(1+σi )
+−
+· ∥[Gxk ]i ∥2 .
+i=1 2ηi (1 − γi ) γi ηi − ρi −
+pi
+γ 2 η 2 (2−p +2σ )
+
+Next, leveraging (7) and imposing the condition i i pi i i ≤ Lσ2i for all i ∈ [n], we can derive
+i
+from the last estimate that
+
+
+Ek Pk+1 ≤ Pk = ∥xk + γη ◦ Gxk−1 − x⋆ ∥2 + ∥xk − xk−1 ∥2σ
+
+
+Pn
+ηi (1−γi )(1+σi )
+−
+· ∥[Gxk ]i ∥2 ,
+i=1 2ηi (1 − γi ) γi ηi − ρi −
+pi
+γ 2 η 2 (2−p +2σ )
+
+which proves (11). Finally, notice that the condition i i pi i i ≤ Lσ2i above is equivalent to
+i
+□
+L2i γi2 ηi2 (2 − pi + 2σi ) ≤ pi σi for all i ∈ [n] as stated in Lemma 1.
+A.4. The proof of Lemma 2. Given r > 0 and µ > 0, we introduce the following function:
+Qk := ∥r(xk−1 − x⋆ ) + tk (xk − xk−1 )∥2 + µr∥xk−1 − x⋆ ∥2 .
+
+(66)
+
+Now, we divide the proof of Lemma 2 into several steps as follows.
+Step 1: Expanding Qk − Qk+1 . If we denote dk := Gxk − γk Gxk−1 , then we can rewrite ARCOG as
+xk+1 − xk = θk (xk − xk−1 ) − pηik dk[ik ] . Using this representation, we can show that
+k
+
+k
+2
+∥r(xk − x⋆ ) + tk+1 (xk+1 − xk )∥2 = ∥r(xk − x⋆ ) + tk+1 θk (xk − xk−1 ) − tk+1 ηk p−1
+ik d[ik ] ∥
+
+k
+2
+= r2 ∥xk − x⋆ ∥2 + t2k+1 θk2 ∥xk − xk−1 ∥2 + t2k+1 ηk2 ∥p−1
+ik d[ik ] ∥
+
+k
+k
+⋆
++ 2rtk+1 θk ⟨xk − xk−1 , xk − x⋆ ⟩ − 2rtk+1 ηk ⟨p−1
+ik d[ik ] , x − x ⟩
+k
+k
+k−1
+− 2t2k+1 θk ηk ⟨p−1
+⟩.
+ik d[ik ] , x − x
+
+Alternatively, we can expand
+∥r(xk−1 − x⋆ ) + tk (xk − xk−1 )∥2 = ∥r(xk − x⋆ ) + (tk − r)(xk − xk−1 )∥2
+
+= r2 ∥xk − x⋆ ∥2 + 2r(tk − r)⟨xk − xk−1 , xk − x⋆ ⟩ + (tk − r)2 ∥xk − xk−1 ∥2 .
+
+In addition, for r > 0 and µ ≥ 0, we also have the following identity
+µr∥xk−1 − x⋆ ∥2 − µr∥xk − x⋆ ∥2 = µr∥xk − xk−1 ∥2 − 2µr⟨xk − xk−1 , xk − x⋆ ⟩.
+Combining the last three expressions, and using Qk from (66), we can show that
+
+Quoc Tran-Dinh and Yang Luo: Randomized Block-Coordinate Optimistic Gradient Algorithms
+Article submitted to Mathematics of Operations Research; manuscript no. (Please, provide the manuccript number!)
+
+31
+
+
+
+2
+k
+Qk − Qk+1 = (tk − r)2 − t2k+1 θk2 + µr ∥xk − xk−1 ∥2 − t2k+1 ηk2 ∥p−1
+ik d[ik ] ∥
+
+−1 k
+k
+k
+⋆
+2
+k
+k−1
++ 2rtk+1 ηk ⟨p−1
+⟩
+ik d[ik ] , x − x ⟩ + 2tk+1 θk ηk ⟨pik d[ik ] , x − x
+
+(67)
+
++ 2r (tk − r − µ − tk+1 θk ) ⟨xk − xk−1 , xk − x⋆ ⟩.
+
+Step 2: Applying the conditional expectation. Next, since dk[ik ] = [0, · · · , 0, dkik , 0, · · · , 0] and dk =
+Gxk − γk Gxk−1 , applying (9), we can easily show that
+  −1
+
+Pn
+Pn
+k 2
+k
+k−1
+Ek ∥pik dk[ik ] ∥2
+= i=1 p−1
+= i=1 p−1
+]i ∥2 ,
+
+i ∥di ∥
+i ∥[Gx ]i − γk [Gx
+
+ 
+
+Pn
+k
+k
+⋆
+Ek ⟨p−1
+= i=1 ⟨dki , xki − x⋆i ⟩ = ⟨Gxk − γk Gxk−1 , xk − x⋆ ⟩,
+(68)
+ik d[ik ] , x − x ⟩
+
+
+ E ⟨p−1 dk , xk − xk−1 ⟩ = Pn ⟨dk , xk − xk−1 ⟩ = ⟨Gxk − γ Gxk−1 , xk − xk−1 ⟩.
+k
+
+ik
+
+[ik ]
+
+i=1
+
+i
+
+i
+
+i
+
+k
+
+Taking the conditional expectation Ek [·] both sides of (67) and then using (68), we get
+
+
+Pn
+Qk − Ek [Qk+1 ] = (tk − r)2 − t2k+1 θk2 + µr ∥xk − xk−1 ∥2 − t2k+1 ηk2 i=1 p1i ∥[Gxk ]i − γk [Gxk−1 ]i ∥2
++ 2rtk+1 ηk ⟨Gxk , xk − x⋆ ⟩ − 2rtk+1 γk ηk ⟨Gxk−1 , xk−1 − x⋆ ⟩
+
++ 2t2k+1 θk ηk ⟨Gxk − Gxk−1 , xk − xk−1 ⟩
+
++ 2tk+1 ηk [tk+1 θk (1 − γk ) − rγk ] ⟨Gxk−1 , xk − xk−1 ⟩
++ 2r (tk − r − µ − tk+1 θk ) ⟨xk − xk−1 , xk − x⋆ ⟩.
+
+Step 3: Lower bounding Qk − Ek [Qk+1 ] by using (CP). Utilizing (CP) in Assumption 2 into the
+last expression, we arrive at
+
+
+Pn
+Qk − Ek [Qk+1 ] ≥ (tk − r)2 − t2k+1 θk2 + µr ∥xk − xk−1 ∥2 − t2k+1 ηk2 i=1 p1i ∥[Gxk ]i − γk [Gxk−1 ]i ∥2
++ 2rtk+1 ηk ⟨Gxk , xk − x⋆ ⟩ − 2rtk+1 γk ηk ⟨Gxk−1 , xk−1 − x⋆ ⟩
+
++ 2t2k+1 θk ηk β̄ ◦ ∥Gxk − Gxk−1 ∥2
+
+
++ 2tk+1 ηk tk+1 θk (1 − γk ) − rγk ⟨Gxk−1 , xk − xk−1 ⟩
+
++ 2r tk − r − µ − tk+1 θk ⟨xk − xk−1 , xk − x⋆ ⟩.
+
+Adding and subtracting 2t2k+1 θk ηk β ◦ ∥Gxk − Gxk−1 ∥2 , we can expand the last estimate as
+
+
+Qk − Ek [Qk+1 ] ≥ (tk − r)2 − t2k+1 θk2 + µr ∥xk − xk−1 ∥2
++ 2t2k+1 θk ηk (β̄ − β) ◦ ∥Gxk − Gxk−1 ∥2
+
+
++ 2rtk+1 ηk ⟨Gxk , xk − x⋆ ⟩ − β ◦ ∥Gxk ∥2
+
+
+− 2rtk+1 γk ηk ⟨Gxk−1 , xk−1 − x⋆ ⟩ − β ◦ ∥Gxk−1 ∥2
+Pn [2β p (t θ +r)−tk+1 ηk ]
++ tk+1 ηk i=1 i i k+1 pki
+∥[Gxk ]i ∥2
+Pn [2β p (t θ −rγ )−t η γ 2 ]
++ tk+1 ηk i=1 i i k+1 k pi k k+1 k k ∥[Gxk−1 ]i ∥2
+Pn
+− 2t2k+1 ηk i=1 (2βi pi θpki−γk ηk ) ⟨[Gxk ]i , [Gxk−1 ]i ⟩
+
+
++ 2tk+1 ηk tk+1 θk (1 − γk ) − rγk ⟨Gxk−1 , xk − xk−1 ⟩
+
++ 2r tk − r − µ − tk+1 θk ⟨xk − xk−1 , xk − x⋆ ⟩.
+
+(69)
+
+Step 4: Simplifying to obtain (20). We first impose the following two conditions:
+tk − r − µ − tk+1 θk = 0
+
+These conditions lead to θk := tkt−r−µ
+k+1
+
+and tk+1 θk (1 − γk ) − rγk = 0.
+
+(70)
+
+t
+θk
+and γk := t k+1θ +r
+= tkt−r−µ
+, respectively as stated in (19).
+k+1 k
+k −µ
+
+Exploiting the condition (70), we can show that
+
+32
+
+Quoc Tran-Dinh and Yang Luo: Randomized Block-Coordinate Optimistic Gradient Algorithms
+Article submitted to Mathematics of Operations Research; manuscript no. (Please, provide the manuccript number!)
+
+ k
+t
+η [2β p (t
+θk +r)−tk+1 ηk ]
+t
+η [2β p (t
+θk +r)−tk+1 ηk ]
+= k+1 k i i k+1
+,
+Ai := k+1 k i i k+1
+
+p
+p
+
+i
+i
+
+
+2
+t
+η (2β p θ −γ η )
+t
+η [2β p (t
+θk +r)−tk+1 ηk ]
+Bik := k+1 k ipii k k k
+= k+1 k i i k+1
+· γk ,
+pi
+
+
+
+2
+ k
+t
+η [2β p (t
+θ −rγ )−t
+η γ ]
+t
+η [2β p (t
+θk +r)−tk+1 ηk ]
+Ci := k+1 k i i k+1pik k k+1 k k = k+1 k i i k+1
+· γk2 .
+pi
+Next, we utilize these three coefficients Aki , Bik , and Cik to prove that
+[i]
+Tb[1] :=
+
+2t2 η (2β p θ −γ η )
+tk+1 ηk [2βi pi (tk+1 θk +r)−tk+1 ηk ]
+∥[Gxk ]i ∥2 − k+1 k pi i i k k k ⟨[Gxk ]i , [Gxk−1 ]i ⟩
+pi
+
++
+=
+
+2
+tk+1 ηk [2βi pi (tk+1 θk −rγk )−tk+1 ηk γk
+]
+∥[Gxk−1 ]i ∥2
+pi
+
+tk+1 ηk [2βi pi (tk+1 θk +r)−tk+1 ηk ]
+∥[Gxk ]i − γk [Gxk−1 ]i ∥2 .
+pi
+
+[i]
+Finally, using again (70) and Tb[1] above, we can simplify (69) as
+
+
+Qk − Ek [Qk+1 ] ≥ µ(2tk − r − µ)∥xk − xk−1 ∥2 + 2rtk+1 ηk ⟨Gxk , xk − x⋆ ⟩ − β ◦ ∥Gxk ∥2
+
+
+− 2rtk+1 γk ηk ⟨Gxk−1 , xk−1 − x⋆ ⟩ − β ◦ ∥Gxk−1 ∥2
+
++ 2t2k+1 θk ηk (β̄ − β) ◦ ∥Gxk − Gxk−1 ∥2
+Pn tk+1 ηk [2βi pi (tk+1 θk +r)−tk+1 ηk ]
++
+∥[Gxk ]i − γk [Gxk−1 ]i ∥2 .
+i=1
+pi
+
+Finally, rearranging the last expression and using the definition of P̂k from (18), we obtain (20). □
+We will need the following version of Opial’s lemma, whose proof is similar to [25,
+Proposition 4.1]. (This is a correction for the published version on MOR).
+Lemma 6. Suppose that G : Rp → Rp is continuous and zer(G) ̸= ∅. Let {xk } be a sequence of
+random vectors such that for all x⋆ ∈ zer(G), the sequence {∥xk − x⋆ ∥2 } almost surely converges to
+a [0, ∞)-valued random variable. In addition, assume that {∥Gxk ∥} also almost surely converges to
+zero. Then, {xk } almost surely converges to a zer(G)-valued random variable.
+To prove the almost sure convergence in Theorem 2 we will use the following lemma.
+Lemma 7. Under the same conditions as in Theorem 2, almost surely, we have
+P∞
+k
+k−1 2
+∥ < +∞,
+k=0 (2k + r + 1)∥x − x
+P∞
+2
+k
+k−1 2
+∥ < +∞,
+k=0 (k + r) ∥Gx − γk Gx
+P+∞
+k 2
+k=0 (k + r + 1)∥Gx ∥ < +∞,
+limk→∞ k 2 ∥xk+1 − xk ∥2 = 0,
+
+and
+
+(71)
+
+limk→∞ k 2 ∥Gxk ∥2 = 0.
+
+Moreover, limk→∞ ∥xk − x⋆ ∥2 exists almost surely for any x⋆ ∈ zer(G).
+Proof. We divide this proof into the following steps.
+Step 1: The first two summable bounds in
+ (71). First, similar to the proof of (28), under the
+conditions of βi and ω, we have Λ0 := min 2βi ppii −ω : i ∈ [n] > 0. Thus (20) reduces to
+
+
+Ek P̂k+1 ≤ P̂k − (2k + r + 1)∥xk − xk−1 ∥2 − ωΛ0 (k + r)2 ∥Gxk − γk Gxk−1 ∥2 .
+Now, applying the Robbins and Siegmund Supermartingale Convergence Theorem in [80, Theorem
+1] we conclude that limk→∞ P̂k exists almost surely. Moreover, almost surely, we also have
+P∞
+P∞
+k
+k−1 2
+2
+k
+k−1 2
+∥ < +∞ and
+∥ < +∞.
+(72)
+k=0 (2k + r + 1)∥x − x
+k=0 (k + r) ∥Gx − γk Gx
+These prove the first two summable bounds in (71).
+
+Quoc Tran-Dinh and Yang Luo: Randomized Block-Coordinate Optimistic Gradient Algorithms
+Article submitted to Mathematics of Operations Research; manuscript no. (Please, provide the manuccript number!)
+
+33
+
+Step 2: The third summable bound in (71). Next, similar to the proof
+of (32), but without taking
+
+1−pi
+k
+k+1
+k
+the full expectation, with v := x
+− x and ψ := maxi∈[n] pi , we have
+(k + r − 1)(k + r + 2) Ek [∥v k + ηk Gxk ∥2 ] ≤ (k + r − 2)(k + r + 1)∥v k−1 + ηk−1 Gxk−1 ∥2
+− (r − 2)(k + r + 1)∥v k−1 + ηk−1 Gxk−1 ∥2
+
+· ∥xk − xk−1 ∥2 .
++ ψω 2 (k + r)2 · ∥Gxk − γk Gxk−1 ∥2 + 4(k+r+1)
+r
+
+Since the last two terms are summable almost surely as proven in (72), applying again [80, Theorem 1], we conclude that P
+limk→∞ (k + r − 2)(k + r + 1)∥v k−1 + ηk−1 Gxk−1 ∥2 exists almost surely.
+∞
+Moreover, we also obtain k=0 (k + r + 1)∥v k−1 + ηk−1 Gxk−1 ∥2 < +∞ almost surely. Combining
+both statements, almost surely, we conclude that
+limk→∞ (k + r − 2)(k + r + 1)∥v k−1 + ηk−1 Gxk−1 ∥2 = 0,
+P∞
+k−1
++ ηk−1 Gxk−1 ∥2 < +∞.
+k=0 (k + r + 1)∥v
+
+(73)
+
+Utilizing
+P+∞(35), the first summable bound in (72), and the second line of (73), we can easily show
+that k=0 (k + r + 1)∥Gxk ∥2 < +∞ almost surely, which proves the third line of (71).
+Step 3: The last two limits in (71). Now, similar to the proof of (37) but without taking the full
+expectation, we get
+(k + r + 2)2 Ek [∥xk+1 − xk ∥2 ] ≤ (k + r + 1)2 ∥xk − xk−1 ∥2 − (r + 2)(k + r)∥xk − xk−1 ∥2
+2
+
+2
+
++ ω p(k+r)
+· ∥Gxk − γk Gxk−1 ∥2 + ω 2 rk · ∥Gxk ∥2 .
+min
+
+Since the last two terms are summable almost surely due to (72) and (73), applying one more
+time [80, Theorem 1], we obtain that limk→∞ (k + r + 1)2 ∥xk − xk−1 ∥2 exists almost surely and
+P
+∞
+k
+k−1 2
+∥ < +∞ almost surely. These two statements imply the first limit in the
+k=0 (k + r)∥x − x
+last line of (71), that is
+limk→∞ (k + r + 1)2 ∥xk − xk−1 ∥2 = 0
+
+almost surely.
+
+(74)
+
+Combining the limit in the first line of (73), the limit in (74), and (35), we can prove that
+limk→∞ k 2 ∥Gxk ∥2 = 0 almost surely, which proves the second limit in the last line of (71).
+Step 4: The existence of limk→∞ ∥xk − x⋆ ∥2 . Furthermore, for µ = 1, it is obvious to see that
+r∥xk − x⋆ ∥2 ≤ P̂k for all k ≥ 0. Combining this relation and the existence of limk→∞ P̂k almost
+surely, there exists M > 0 such that almost surely
+∥xk − x⋆ ∥2 ≤ M,
+
+for all k ≥ 0.
+
+(75)
+
+ωr
+Since r+2
+≤ ηk ≤ ω for all k ≥ 0 due to (23) and tk := k + r + 1, by the Cauchy-Schwarz inequality,
+(75), and the last limit of (71), we can show that almost surely
+
+|tk ηk−1 ⟨Gxk−1 , xk−1 − x⋆ ⟩|2 ≤ |tk ⟨Gxk−1 , xk−1 − x⋆ ⟩|2
+
+≤ ∥xk−1 − x⋆ ∥2 · t2k ∥Gxk−1 ∥2
+
+(75)
+
+(71)
+
+≤ M t2k ∥Gxk−1 ∥2 → 0
+
+as k → ∞.
+
+Thus we get limk→∞ |tk ηk−1 ⟨Gxk−1 , xk−1 − x⋆ ⟩| = 0 almost surely. Moreover, from the third line of
+(71), we have limk→∞ tk ηk−1 ∥Gxk−1 ∥2 = 0 almost surely. Combining the last two limits yields
+
+
+lim tk ηk−1 ⟨Gxk−1 , xk−1 − x⋆ ⟩ − β ◦ ∥Gxk−1 ∥2 = 0 almost surely.
+(76)
+k→∞
+
+Similarly, by the Cauchy-Schwarz inequality, (75), and the last line of (71), we have, almost surely
+
+34
+
+Quoc Tran-Dinh and Yang Luo: Randomized Block-Coordinate Optimistic Gradient Algorithms
+Article submitted to Mathematics of Operations Research; manuscript no. (Please, provide the manuccript number!)
+
+|tk ⟨xk−1 − x⋆ , xk − xk−1 ⟩|2 ≤ ∥xk−1 − x⋆ ∥2 · t2k ∥xk − xk−1 ∥2
+(75)
+
+(71)
+
+≤ M t2k ∥xk − xk−1 ∥2 → 0
+
+Hence, we conclude that
+
+lim |tk ⟨xk−1 − x⋆ , xk − xk−1 ⟩| = 0
+
+k→∞
+
+as k → ∞.
+
+almost surely.
+
+(77)
+
+Finally, from (18), with µ = 1, we can rewrite P̂k as
+
+
+P̂k = 2rtk ηk−1 ⟨Gxk−1 , xk−1 − x⋆ ⟩ − β ◦ ∥Gxk−1 ∥2 + 2rtk ⟨xk−1 − x⋆ , xk − xk−1 ⟩
++ t2k ∥xk − xk−1 ∥2 + r(r + 1)∥xk−1 − x⋆ ∥2 .
+
+Since, almost surely, the limit on the left-hand side of this expression exists, the limit of the first two
+terms on the right-hand side is zero due to (76) and (77), respectively. The limit of the third term
+t2k ∥xk − xk−1 ∥2 on the right-hand side is zero almost surely due to the last line of (71). Therefore,
+we conclude that limk→∞ ∥xk−1 − x⋆ ∥2 exists almost surely, which proves our claim.
+□
+References
+[1] Agarwal RP, Meehan M, O’regan D (2001) Fixed point theory and applications, volume 141 (Cambridge
+university press).
+[2] Alacaoglu A, Tran-Dinh Q, Fercoq O, Cevher V (2017) Smooth Primal-Dual Coordinate Descent
+Algorithms for Nonsmooth Convex Optimization. Advances in Neural Information Processing Systems
+(NIPS) 1–9.
+[3] Arjovsky M, Chintala S, Bottou L (2017) Wasserstein generative adversarial networks. International
+Conference on Machine Learning, 214–223.
+[4] Attouch H, Cabot A (2020) Convergence of a relaxed inertial proximal algorithm for maximally monotone operators. Math. Program. 184(1):243–287.
+[5] Attouch H, Peypouquet J, Redont P (2018) Backward–forward algorithms for structured monotone
+inclusions in Hilbert spaces. J. Math. Anal. Appl. 457(2):1095–1117.
+[6] Auslender A (1971) Méthodes numériques pour la décomposition et la minimisation de fonctions non
+différentiables. Numerische Mathematik 18(3):213–223.
+[7] Bauschke HH, Combettes P (2017) Convex analysis and monotone operators theory in Hilbert spaces
+(Springer-Verlag), 2nd edition.
+[8] Beck A, Pauwels E, Sabach S (2015) The cyclic block conditional gradient method for convex optimization problems. SIAM J. Optim. 25(4):2024–2049.
+[9] Ben-Tal A, El Ghaoui L, Nemirovski A (2009) Robust optimization (Princeton University Press).
+[10] Ben-Tal A, Margalit T, Nemirovski A (2001) The ordered subsets mirror descent optimization method
+with applications to tomography. SIAM J. Optim. 12:79–108.
+[11] Bertsekas D, Tsitsiklis JN (1989) Parallel and distributed computation: Numerical methods (Prentice
+Hall).
+[12] Böhm A (2022) Solving nonconvex-nonconcave min-max problems exhibiting weak Minty solutions.
+Transactions on Machine Learning Research .
+[13] Bot RI, Sedlmayer M, Vuong PT (2023) A relaxed inertial forward-backward-forward algorithm for
+solving monotone inclusions with application to GANs. J. Mach. Learn. Res. (JMLR) 24:1–37.
+[14] Bottou L, Curtis FE, Nocedal J (2018) Optimization Methods for Large-Scale Machine Learning. SIAM
+Rev. 60(2):223–311.
+[15] Burachik RS, Iusem A (2008) Set-Valued Mappings and Enlargements of Monotone Operators (New
+York: Springer).
+[16] Chang CC, Lin CJ (2011) LIBSVM: A library for Support Vector Machines. ACM Transactions on
+Intelligent Systems and Technology 2:27:1–27:27.
+
+Quoc Tran-Dinh and Yang Luo: Randomized Block-Coordinate Optimistic Gradient Algorithms
+Article submitted to Mathematics of Operations Research; manuscript no. (Please, provide the manuccript number!)
+
+35
+
+[17] Chen Y, Lan G, Ouyang Y (2017) Accelerated schemes for a class of variational inequalities. Math.
+Program. 165(1):113–149.
+[18] Combettes P, Pesquet JC (2011) Fixed-Point Algorithms for Inverse Problems in Science and Engineering, chapter Proximal Splitting Methods in Signal Processing, 185–212 (Springer-Velarg).
+[19] Combettes P, Pesquet JC (2011) Signal recovery by proximal forward-backward splitting. Fixed-Point
+Algorithms for Inverse Problems in Science and Engineering, 185–212 (Springer-Verlag).
+[20] Combettes PL, Eckstein J (2018) Asynchronous block-iterative primal-dual decomposition methods for
+monotone inclusions. Math. Program. 168(1):645–672.
+[21] Combettes PL, Pesquet JC (2011) Proximal splitting methods in signal processing. Fixed-point algorithms for inverse problems in science and engineering, 185–212 (Springer).
+[22] Combettes PL, Pesquet JC (2015) Stochastic quasi-Fejér block-coordinate fixed point iterations with
+random sweeping. SIAM J. Optim. 25(2):1221–1248.
+[23] Combettes PL, Wajs VR (2005) Signal recovery by proximal forward-backward splitting. Multiscale
+Model. Simul. 4:1168–1200.
+[24] Daskalakis C, Ilyas A, Syrgkanis V, Zeng H (2018) Training GANs with Optimism. International Conference on Learning Representations (ICLR 2018).
+[25] Davis D (2022) Variance reduction for root-finding problems. Math. Program. 1–36.
+[26] Davis D, Yin W (2017) A three-operator splitting scheme and its optimization applications. Set-Valued
+Var. Anal. 25(4):829–858.
+[27] Defazio A, Bach F, Lacoste-Julien S (2014) SAGA: A fast incremental gradient method with support for
+non-strongly convex composite objectives. Advances in Neural Information Processing Systems (NIPS),
+1646–1654.
+[28] Diakonikolas J (2020) Halpern iteration for near-optimal and parameter-free monotone inclusion and
+strong solutions to variational inequalities. Conference on Learning Theory, 1428–1451 (PMLR).
+[29] Diakonikolas J, Daskalakis C, Jordan M (2021) Efficient methods for structured nonconvex-nonconcave
+min-max optimization. International Conference on Artificial Intelligence and Statistics, 2746–2754
+(PMLR).
+[30] Drusvyatskiy D, Lewis A (2018) Error bounds, quadratic growth, and linear convergence of proximal
+methods. Math. Oper. Res. 43(3):919–948.
+[31] Du W, Xu D, Wu X, Tong H (2021) Fairness-aware agnostic federated learning. Proceedings of the 2021
+SIAM International Conference on Data Mining (SDM), 181–189 (SIAM).
+[32] Facchinei F, Pang JS (2003) Finite-dimensional variational inequalities and complementarity problems,
+volume 1-2 (Springer-Verlag).
+[33] Fercoq O, Richtárik P (2015) Accelerated, parallel, and proximal coordinate descent. SIAM J. Optim.
+25(4):1997–2023.
+[34] Goodfellow I, Pouget-Abadie J, Mirza M, Xu B, Warde-Farley D, Ozair S, Courville A, Bengio Y (2014)
+Generative adversarial nets. Advances in neural information processing systems, 2672–2680.
+[35] Halpern B (1967) Fixed points of nonexpanding maps. Bull. Am. Math. Soc. 73(6):957–961.
+[36] Ho E, Rajagopalan A, Skvortsov A, Arulampalam S, Piraveenan M (2022) Game theory in defence
+applications: A review. Sensors 22(3):1032.
+[37] Hsieh CJ, Sustik MA, Dhillon IS, Ravikumar PK, Poldrack R (2013) BIG & QUIC: Sparse inverse
+covariance estimation for a million variables. Advances in Neural Information Processing Systems, 3165–
+3173.
+[38] Kim D (2021) Accelerated proximal point method for maximally monotone operators. Math. Program.
+1–31.
+[39] Kim D, Fessler JA (2016) Optimized first-order methods for smooth convex minimization. Math. Program. 159(1-2):81–107.
+
+36
+
+Quoc Tran-Dinh and Yang Luo: Randomized Block-Coordinate Optimistic Gradient Algorithms
+Article submitted to Mathematics of Operations Research; manuscript no. (Please, provide the manuccript number!)
+
+[40] Konečnỳ J, McMahan HB, Ramage D, Richtárik P (2016) Federated optimization: Distributed machine
+learning for on-device intelligence. CoRR abs/1610.02527.
+[41] Konnov I (2001) Combined relaxation methods for variational inequalities. (Springer-Verlag).
+[42] Korpelevich G (1976) The extragradient method for finding saddle points and other problems. Matecon
+12:747–756.
+[43] Kotsalis G, Lan G, Li T (2022) Simple and optimal methods for stochastic variational inequalities, i:
+operator extrapolation. SIAM J. Optim. 32(3):2041–2073.
+[44] Kuhn HW, Harsanyi J, Selten R, Weibul J, van Damme E (1996) The work of John nash in game theory.
+journal of economic theory 69(1):153–185.
+[45] Lan G (2020) First-order and Stochastic Optimization Methods for Machine Learning (Springer).
+[46] Latafat P, Themelis A, Patrinos P (2019) Block-coordinate and incremental aggregated proximal gradient methods for nonsmooth nonconvex problems. Math. Program. 1–30.
+[47] Lee S, Kim D (2021) Fast extra gradient methods for smooth structured nonconvex-nonconcave minimax
+problems. Thirty-fifth Conference on Neural Information Processing Systems (NeurIPs2021) .
+[48] Li T, Sahu AK, Talwalkar A, Smith V (2020) Federated learning: Challenges, methods, and future
+directions. IEEE Signal Processing Magazine 37(3):50–60.
+[49] Li T, Sahu AK, Zaheer M, Sanjabi M, Talwalkar A, Smith V (2020) Federated optimization in heterogeneous networks. Dhillon I, Papailiopoulos D, Sze V, eds., Proceedings of Machine Learning and
+Systems, volume 2, 429–450.
+[50] Lieder F (2021) On the convergence rate of the halpern-iteration. Optim. Letters 15(2):405–418.
+[51] Lions PL, Mercier B (1979) Splitting algorithms for the sum of two nonlinear operators. SIAM J. Num.
+Anal. 16:964–979.
+[52] Luo ZQ, Tseng P (1993) Error bounds and convergence analysis of feasible descent methods: a general
+approach. Annal. Oper. Research 46(1):157–178.
+[53] Madry A, Makelov A, Schmidt L, Tsipras D, Vladu A (2018) Towards deep learning models resistant
+to adversarial attacks. International Conference on Learning Representations.
+[54] Maingé PE (2021) Accelerated proximal algorithms with a correction term for monotone inclusions.
+Applied Mathematics & Optimization 84(2):2027–2061.
+[55] Maingé PE (2022) Fast convergence of generalized forward-backward algorithms for structured monotone
+inclusions. J. Convex Anal. 29:893–920.
+[56] Malitsky Y (2015) Projected reflected gradient methods for monotone variational inequalities. SIAM J.
+Optim. 25(1):502–520.
+[57] Malitsky Y, Tam MK (2020) A forward-backward splitting method for monotone inclusions without
+cocoercivity. SIAM J. Optim. 30(2):1451–1472.
+[58] Martinez N, Bertran M, Sapiro G (2020) Minimax pareto fairness: A multi objective perspective. International Conference on Machine Learning, 6755–6764 (PMLR).
+[59] McMahan B, Moore E, Ramage D, Hampson S, y Arcas BA (2017) Communication-efficient learning of
+deep networks from decentralized data. Artificial Intelligence and Statistics, 1273–1282 (PMLR).
+[60] McMahan B, Ramage D (2017) Federated learning: Collaborative machine learning without centralized
+training data.
+[61] McMahan HB, et al. (2021) Advances and open problems in federated learning. Foundations and
+Trends® in Machine Learning 14(1).
+[62] Mokhtari A, Ozdaglar A, Pattathil S (2020) A unified analysis of extra-gradient and optimistic gradient
+methods for saddle point problems: Proximal point approach. International Conference on Artificial
+Intelligence and Statistics, 1497–1507 (PMLR).
+[63] Namkoong H, Duchi J (2016) Stochastic gradient methods for distributionally robust optimization with
+f-divergences. Advances in neural information processing systems 29.
+
+Quoc Tran-Dinh and Yang Luo: Randomized Block-Coordinate Optimistic Gradient Algorithms
+Article submitted to Mathematics of Operations Research; manuscript no. (Please, provide the manuccript number!)
+
+37
+
+[64] Nedı́c A, Ozdaglar A (2009) Distributed subgradient methods for multi-agent optimization. IEEE Trans.
+Automatic Control 54:48–61.
+[65] Nemirovskii A (2004) Prox-method with rate of convergence O(1/t) for variational inequalities with
+Lipschitz continuous monotone operators and smooth convex-concave saddle point problems. SIAM J.
+Optim. 15(1):229–251.
+[66] Nesterov Y (1983) A method for unconstrained convex minimization problem with the rate of convergence O(1/k 2 ). Doklady AN SSSR 269:543–547, translated as Soviet Math. Dokl.
+
+[67] Nesterov Y (2004) Introductory lectures on convex optimization: A basic course, volume 87 of Applied
+Optimization (Kluwer Academic Publishers).
+
+[68] Nesterov Y (2007) Dual extrapolation and its applications to solving variational inequalities and related
+problems. Math. Program. 109(2–3):319–344.
+[69] Nesterov Y (2012) Efficiency of coordinate descent methods on huge-scale optimization problems. SIAM
+J. Optim. 22(2):341–362.
+[70] Nesterov Y, Stich SU (2017) Efficiency of the accelerated coordinate descent method on structured
+optimization problems. SIAM J. Optim. 27(1):110–123.
+[71] Ortega JM, Rheinboldt WC (2000) Iterative solution of nonlinear equations in several variables
+(Philadelphia, PA, USA: Society for Industrial and Applied Mathematics), ISBN 0-89871-461-3.
+[72] Ouyang Y, Xu Y (2021) Lower complexity bounds of first-order methods for convex-concave bilinear
+saddle-point problems. Math. Program. 185(1-2):1–35.
+[73] Peng Z, Xu Y, Yan M, Yin W (2016) ARock: an algorithmic framework for asynchronous parallel
+coordinate updates. SIAM J. Scientific Comput. 38(5):2851–2879.
+[74] Pethick T, Patrinos P, Fercoq O, Cevher V (2022) Escaping limit cycles: Global convergence for constrained nonconvex-nonconcave minimax problems. International Conference on Learning Representations.
+[75] Peypouquet J, Sorin S (2010) Evolution equations for maximal monotone operators: Asymptotic analysis
+in continuous and discrete time. Journal of Convex Analysis 17(3&4):1113–1163.
+[76] Phelps RR (2009) Convex functions, monotone operators and differentiability, volume 1364 (Springer).
+[77] Popov LD (1980) A modification of the Arrow-Hurwicz method for search of saddle points. Math. notes
+of the Academy of Sciences of the USSR 28(5):845–848.
+[78] Rahimian H, Mehrotra S (2019) Distributionally robust optimization: A review. arXiv preprint
+arXiv:1908.05659 .
+[79] Richtárik P, Takáč M (2016) Parallel coordinate descent methods for big data optimization. Math.
+Program. 156(1-2):433–484.
+[80] Robbins H, Siegmund D (1971) A convergence theorem for non negative almost supermartingales and
+some applications. Optimizing methods in statistics, 233–257 (Elsevier).
+[81] Rockafellar R (1976) Monotone operators and the proximal point algorithm. SIAM J. Control Optim.
+14:877–898.
+[82] Rockafellar R, Wets R (2004) Variational Analysis, volume 317 (Springer).
+[83] Ryu E, Yin W (2022) Large-scale convex optimization: Algorithms & analyses via monotone operators
+(Cambridge University Press).
+[84] Ryu EK, Boyd S (2016) Primer on monotone operator methods. Appl. Comput. Math 15(1):3–43.
+[85] Sharma P, Panda R, Joshi G, Varshney P (2022) Federated minimax optimization: Improved convergence
+analyses and algorithms. International Conference on Machine Learning, 19683–19730 (PMLR).
+[86] Sra S, Nowozin S, Wright SJ (2012) Optimization for Machine Learning (MIT Press).
+[87] Tarzanagh DA, Li M, Thrampoulidis C, Oymak S (2022) Fednest: Federated bilevel, minimax, and
+compositional optimization. International Conference on Machine Learning, 21146–21179 (PMLR).
+[88] Tran-Dinh Q (2023) Extragradient-Type Methods with O(1/k)-Convergence Rates for CoHypomonotone Inclusions. J. Global Optim. 1–25.
+
+38
+
+Quoc Tran-Dinh and Yang Luo: Randomized Block-Coordinate Optimistic Gradient Algorithms
+Article submitted to Mathematics of Operations Research; manuscript no. (Please, provide the manuccript number!)
+
+[89] Tran-Dinh Q (2024) From Halpern’s fixed-point iterations to Nesterov’s accelerated interpretations for
+root-finding problems. Comput. Optim. Appl. 87(1):181–218.
+[90] Tran-Dinh Q, Liu D (2022) A new randomized primal-dual algorithm for convex optimization with
+optimal last iterate rates. Optim. Methods Soft. 38(1):184–217.
+[91] Tran-Dinh Q, Luo Y (2021) Halpern-type accelerated and splitting algorithms for monotone inclusions.
+arXiv preprint arXiv:2110.08150 .
+[92] Tran-Dinh Q, Pham NH, Phan DT, Nguyen LM (2021) FedDR–Randomized Douglas-Rachford splitting
+algorithms for nonconvex federated composite optimization. NeurIPs 2021 1–39.
+[93] Tseng P (2000) A modified forward-backward splitting method for maximal monotone mappings. SIAM
+J. Control and Optim. 38(2):431–446.
+[94] Wright SJ (2015) Coordinate descent algorithms. Math. Program. 151(1):3–34.
+[95] Wright SJ (2017) Optimization Algorithms for Data Analysis. IAS/Park City Mathematics Series 1–49.
+[96] Yoon T, Ryu EK (2021) Accelerated algorithms for smooth convex-concave minimax problems with
+O(1/k 2 ) rate on squared gradient norm. International Conference on Machine Learning, 12098–12109
+(PMLR).
+
+

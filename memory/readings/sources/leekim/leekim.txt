@@ -1,0 +1,2891 @@
+
+Accelerated Algorithms for Stochastic Monotone Inclusions with Fixed Queries
+ Report GitHub Issue
+ ×
+ Title:
+ Content selection saved. Describe the issue below:
+ Description:
+ Submit without GitHub
+ Submit in GitHub
+ arXiv is now an independent nonprofit!
+ Learn more
+ ×
+ Back to arXiv
+ Why HTML?
+ Report Issue
+ Back to Abstract
+ Download PDF
+Abstract
+1 Introduction
+2 Problem Setting
+3 Related Work
+Deterministic methods.
+Stochastic methods.
+Deterministic and stochastic optimality.
+Recursive regularization.
+4 VRAF: Optimal
+Variance Dependence
+for Composite Inclusions
+5 Impossibility of achieving optimal deterministic and stochastic rates simultaneously
+6 RRSEG:
+Optimal deterministic and near-optimal stochastic rates
+7 Experiments
+8 Discussion
+9 Conclusion
+References
+A Further related work
+Gap lower bounds.
+Beyond monotonicity.
+Implicit and strong-convergence viewpoints.
+Continuous-time and structural interpretations of anchoring.
+Variance-reduction mechanisms.
+A.1 RAIN under the expected squared residual
+B Complete VRAF Proof
+B.1 Potential and residual extraction
+B.2 One-step bound
+B.3 Initialization and conclusion
+B.4 Tightness of the deterministic rate
+C Proofs for Impossibility of Simultaneous Optimality
+C.1 Hard family
+C.2 Reduction to noisy binary search
+C.3 Residual accuracy implies identification
+C.4 Proof of Theorem 
+C.5 Proof of Corollary 
+D Complete RRSEG proof
+D.1 Preliminary bounds
+D.1.1 One-step stochastic forward-backward-forward bound
+D.1.2 Effect of recentering
+D.1.3 Schedule-free residual bounds
+D.2 Tracking bound and schedule
+D.3 Reaching $a_{N}=L$ and the core finite-horizon bound
+D.4 Choosing the quartic tracking envelope
+D.5 Equation case
+D.6 Composite output
+D.7 Final parameter choices
+D.8 Shape of the concrete schedule
+E Experimental details
+E.1 Evaluation protocol and parameter choices
+E.2 Plot construction
+E.3 VRAF stepsize sensitivity
+E.4 Exact test problems and stochastic oracles
+E.5 Rock-paper-scissors gap diagnostic
+F Further discussion
+F.1 Anytime wrapper for RRSEG
+F.2 VRAF need not converge pointwise
+ License: CC BY 4.0
+arXiv:2609.35631v1 [math.OC] 28 Sep 2026
+Accelerated Algorithms for Stochastic Monotone Inclusions with Fixed Queries
+Sucheol Lee
+Affiliation: AI Center
+Affiliation: Samsung Electronics
+Affiliation: Suwon, Republic of Korea
+Email: sucheol0.lee@samsung.com
+Donghwan Kim
+Affiliation: Department of Mathematical Sciences
+Affiliation: Korea Advanced Institute of Science and Technology
+Affiliation: Daejeon, Republic of Korea
+Email: donghwankim@kaist.ac.kr
+Abstract
+We study acceleration of stochastic first-order methods for monotone Lipschitz inclusions with a fixed number of oracle queries per iteration, measured by the expected squared residual.
+Existing methods either have suboptimal oracle complexity, require an increasing number of oracle queries per iteration, or both.
+ Under same-sample oracle access and mean-square Lipschitz stochastic noise, we develop variance-reduced anchored forward-backward (VRAF),
+an anytime composite method that
+ makes two oracle queries per iteration. VRAF attains
+ the first log-free $O(1/\epsilon)$ complexity
+under these oracle assumptions and hence the optimal $O(\sigma^{2}/\epsilon)$ variance dependence.
+This, however, leaves open
+whether the optimal $O(1/\sqrt{\epsilon})$ deterministic term
+can also be attained.
+We establish an impossibility result
+by extending the lower bound of Foster et al. (2019) to stochastic oracles permitting repeated queries to sampled stochastic operators, showing that $O(LD/\sqrt{\epsilon}+\sigma^{2}/\epsilon)$ oracle complexity is unattainable in general.
+We therefore develop recentered regularized stochastic extragradient (RRSEG),
+which attains the near-optimal oracle complexity previously achievable only with an increasing number of queries per iteration, while using a fixed number of queries.
+1 Introduction
+Finding equilibrium points and solving minimax problems are fundamental tasks in optimization and modern machine learning.
+Representative examples arise in generative adversarial networks (Goodfellow et al., 2014; Arjovsky et al., 2017),
+game theory (Rosen, 1965),
+multi-agent learning (Littman, 1994; Mazumdar et al., 2025),
+and recent approaches to LLM alignment (Munos et al., 2024; Xu et al., 2025).
+In large-scale learning problems, the underlying operator is typically accessible only through a stochastic oracle,
+motivating extensive efforts to develop efficient stochastic methods.
+Yet our understanding remains limited even for basic monotone Lipschitz inclusions.
+For the expected squared residual, a standard optimality measure in this setting,
+the oracle complexity has a lower bound of $\Omega(\sigma^{2}/\epsilon)$ for achieving accuracy $\epsilon$ (Foster et al., 2019),
+where $\sigma^{2}$ bounds the stochastic oracle variance. However,
+no stochastic method is known to attain the optimal dependence on $\sigma^{2}$ .
+E-Halpern and S-Dual-OHM
+have $O(\sigma^{2}\epsilon^{-3/2})$ 
+stochastic terms,
+while RAIN improves this to the near-optimal $\widetilde{O}(\sigma^{2}/\epsilon)$ term
+(Cai et al., 2022; Yoon and Loizou, 2026; Chen and Luo, 2024).
+These methods, however, require an increasing number of oracle queries per iteration as iterations proceed or as $\epsilon$ decreases.
+This motivates our first question: Can the optimal $O(\sigma^{2}/\epsilon)$ stochastic term be attained with a fixed number of oracle queries per iteration?
+We answer this question affirmatively with variance-reduced anchored forward-backward (VRAF), an anytime fixed-query method for monotone Lipschitz inclusions.
+VRAF makes exactly two oracle queries per iteration,
+both using the same sampled stochastic operator.
+It achieves
+ $O(((L^{2}+L_{\Delta}^{2})D^{2}+\sigma^{2})/{\epsilon})$ 
+oracle complexity,
+ where $L$ is the Lipschitz constant of the operator,
+ $L_{\Delta}$ is the mean-square Lipschitz constant of the stochastic noise,
+and $D$ is the initial distance.
+To our knowledge, this is the first log-free $O(1/\epsilon)$ oracle complexity for the expected squared residual of monotone Lipschitz inclusions
+ under same-sample access and Lipschitz stochastic noise, even among methods allowing an increasing number of oracle queries per iteration.
+A worst-case example shows that the $O(L^{2}D^{2}/\epsilon)$ deterministic term of VRAF is order-tight. This leads to our second question: Can a different method retain the optimal dependence on $\sigma^{2}$ 
+while also attaining the optimal $O(LD/\sqrt{\epsilon})$ deterministic term?
+Such simultaneous optimality
+is possible in stochastic convex minimization and, for gap functions, in stochastic variational inequalities (Lan, 2012; Juditsky et al., 2011).
+For the expected squared residual, the corresponding target is
+ $O(LD/\sqrt{\epsilon}+\sigma^{2}/\epsilon)$ .
+We establish an impossibility result
+by extending the worst-case construction of Foster et al. (2019) to stochastic oracles that allow repeated queries to previously sampled stochastic operators, showing that this complexity is unattainable even for two-dimensional monotone Lipschitz equations satisfying $L_{\Delta}\leq L$ .
+This impossibility
+motivates our second method, recentered regularized stochastic extragradient (RRSEG).
+RRSEG uses two independent oracle queries per iteration and achieves
+ $\widetilde{O}(LD/\sqrt{\epsilon}+\sigma^{2}/\epsilon)$ 
+oracle complexity,
+with an optimal deterministic term and a near-optimal stochastic term.
+More explicitly, RRSEG has an
+ $O(\sigma^{2}\log^{3}N/N)$ stochastic term, matching the logarithmic
+power in the near-optimal bound of RAIN, while using a fixed, rather than
+increasing, number of oracle queries per iteration.
+Corollary 5.2 rules out every logarithmic power
+ $p
+2 Problem Setting
+Let $\mathcal{H}$ be a real Hilbert space. We consider the monotone Lipschitz inclusion
+ | 
+ $\displaystyle 0\in F(z_{\star})+A(z_{\star}),$ | 
+ | 
+(1) | 
+where $z_{\star}\in\mathcal{H}$ .
+When $A=0$ , equation 1 reduces to $F(z_{\star})=0$ ,
+which we call a monotone Lipschitz equation.
+Assumption 2.1.
+For some $L>0$ , the operator $F:\mathcal{H}\to\mathcal{H}$ is monotone and $L$ -Lipschitz continuous, i.e., for all $x,y\in\mathcal{H}$ ,
+ | 
+ $\displaystyle\langle F(x)-F(y),x-y\rangle$ | 
+ $\displaystyle\geq 0,$ | 
+ $\displaystyle\|F(x)-F(y)\|$ | 
+ $\displaystyle\leq L\|x-y\|,$ | 
+ | 
+and
+ $A:\mathcal{H}\rightrightarrows\mathcal{H}$ is maximally monotone.
+For a given initial point $z_{0}$ ,
+there exists a solution $z_{\star}$ of equation 1 such that
+ $\|z_{0}-z_{\star}\|\leq D$ for some $D>0$ .
+We access $F$ only through its unbiased and bounded stochastic oracle $F_{\xi}$ 
+and assume exact access to the resolvent $J_{\alpha A}:=(I+\alpha A)^{-1}$ 
+for every $\alpha>0$ .
+Assumption 2.2 (Unbiased and bounded stochastic oracle).
+For some $\sigma\geq 0$ and every $z\in\mathcal{H}$ ,
+ | 
+ $\displaystyle F_{\xi}(z)$ | 
+ $\displaystyle=F(z)+\delta_{\xi}(z),$ | 
+ $\displaystyle\mathbb{E}[\delta_{\xi}(z)]$ | 
+ $\displaystyle=0,$ | 
+ $\displaystyle\mathbb{E}\|\delta_{\xi}(z)\|^{2}$ | 
+ $\displaystyle\leq\sigma^{2}.$ | 
+ | 
+We also use the following additional oracle conditions where stated.
+Assumption 2.3 (Same-sample oracle access).
+For each sampled stochastic operator $F_{\xi}$ , the algorithm may evaluate $F_{\xi}$ at multiple query points.
+Assumption 2.4 (Lipschitz stochastic noise).
+There exists $L_{\Delta}\geq 0$ such that, for all $x,y\in\mathcal{H}$ ,
+ | 
+ $\displaystyle\mathbb{E}\|\delta_{\xi}(x)-\delta_{\xi}(y)\|^{2}\leq L_{\Delta}^{2}\|x-y\|^{2}.$ | 
+ | 
+Same-sample oracle access and mean-square Lipschitz continuity of the stochastic oracle are commonly used in stochastic variance reduction Cai et al. (2022); Pethick et al. (2023).
+Together with the Lipschitz continuity of $F$ , Assumption 2.4 is equivalent up to constants to the latter condition.11
+ 1
+ Under Assumption 2.2, $\mathbb{E}\|F_{\xi}(x)-F_{\xi}(y)\|^{2}=\|F(x)-F(y)\|^{2}+\mathbb{E}\|\delta_{\xi}(x)-\delta_{\xi}(y)\|^{2}$ .
+Assumptions 2.1, 2.2, and 2.4 therefore imply
+ | 
+ $\displaystyle\mathbb{E}\|F_{\xi}(x)-F_{\xi}(y)\|^{2}\leq\overline{L}^{2}\|x-y\|^{2},$ | 
+ | 
+where $\overline{L}^{2}:=L^{2}+L_{\Delta}^{2}$ .
+Fresh samples are independent.
+ The access in Assumption 2.3
+is available when $\xi$ identifies, for example, a retained data sample or a replayable random seed, but not for a fresh-sample-only black-box oracle.
+Each evaluation $F_{\xi}(z)$ counts as one oracle query; resolvent evaluations are not counted as oracle queries.
+We call a method fixed-query if there exists a constant $r$ , depending only on the method, such that every iteration uses at most $r$ oracle queries, uniformly over all admissible problem instances, iteration indices, the total number of iterations (horizon), and the target accuracy.
+Define the residual
+ $\mathcal{R}(z):=\dist\left(0,F(z)+A(z)\right)$ .
+We use the expected squared residual as our optimality measure
+(Cai et al., 2022; Pethick et al., 2023):
+ | 
+ $\displaystyle\mathbb{E}[\mathcal{R}(z)^{2}].$ | 
+ | 
+In the deterministic setting, the corresponding criterion is the squared tangent residual used by Cai et al. (2024).
+When $A=0$ , $\mathcal{R}(z)=\|F(z)\|$ .
+The oracle complexity is the number of stochastic oracle queries required to produce an output $\widehat{z}$ satisfying
+ | 
+ $\displaystyle\mathbb{E}[\mathcal{R}(\widehat{z})^{2}]\leq\epsilon.$ | 
+ | 
+3 Related Work
+Deterministic methods.
+For monotone Lipschitz equations, extragradient and Popov’s method have $O(L^{2}D^{2}/\epsilon)$ oracle complexity for squared residual accuracy $\epsilon$ (Korpelevich, 1976; Popov, 1980; Gorbunov et al., 2022a; Gorbunov et al., 2022b).
+Extragradient-type
+methods extend to monotone Lipschitz inclusions through forward-backward-forward splitting (Tseng, 2000).
+Anchoring-only methods attain the same order,
+and P-AGD extends the anchored forward-backward update to monotone Lipschitz inclusions (Ryu et al., 2020; Surina et al., 2026; Cai and Zheng, 2026).
+In these anchoring-only methods, the stepsize is diminishing. By contrast, combining anchoring with an extragradient or Popov-style optimistic correction
+can maintain a nonvanishing stepsize and attain
+the optimal $O(LD/\sqrt{\epsilon})$ complexity;
+representative examples include
+EAG, FEG, and their extensions (Yoon and Ryu, 2021; Lee and Kim, 2021; Cai et al., 2024; Alcala et al., 2023; Tran-Dinh and Luo, 2021; Cai and Zheng, 2023).
+This distinction is relevant here
+because VRAF builds on an anchoring-only forward-backward structure.
+Stochastic methods.
+Stochastic extensions of accelerated anchored methods, such as S-FEG and moving-anchor EAG-V, preserve the accelerated deterministic term under prescribed variance decay
+but yield a suboptimal stochastic term
+(Lee and Kim, 2021; Alcala et al., 2025).
+More generally, no existing stochastic method
+for the expected squared residual attains the optimal $O(\sigma^{2}/\epsilon)$ term in the oracle complexity.
+E-Halpern has $O(\epsilon^{-3/2})$ oracle complexity but uses an increasing number of oracle queries per iteration (Cai et al., 2022).
+S-Dual-OHM achieves the same order with a number of oracle queries per iteration that increases as $\epsilon$ decreases, but requires cocoercivity in expectation (Yoon and Loizou, 2026).
+RAIN attains the near-optimal $\widetilde{O}(LD/\sqrt{\epsilon}+\sigma^{2}/\epsilon)$ oracle complexity for monotone Lipschitz problems, but is not fixed-query (Chen and Luo, 2024).
+Among fixed-query methods, BC-(P)SEG+,
+stochastic GOMA, and a single-call
+stochastic Halpern method have $O(\epsilon^{-2})$ oracle complexity
+(Pethick et al., 2023; Sohrabi et al., 2026; Kim and Alacaoglu, 2026).
+VRAF attains the optimal $O(\sigma^{2}/\epsilon)$ term
+with a fixed number of oracle queries per iteration.
+Table 1 summarizes the main comparisons.
+Table 1: 
+Oracle complexity for $\mathbb{E}[\mathcal{R}(z)^{2}]\leq\epsilon$ .
+The Composite column indicates whether the guarantee applies to
+ $A\neq 0$ ;
+ $\triangle$ denotes constrained problems only.
+In the Output column,
+Terminal denotes a nonrandomized terminal output;
+for RRSEG, this is the corrected output $\widehat{z}_{N}$ in Theorem 6.1.
+The notation $\widetilde{O}$ hides logarithmic factors.
+∗Appendix A.1 derives the displayed expected-squared-residual complexity from the proof of Chen and Luo (2024),
+whose theorem is stated for the expected residual.
+†The prescribed variance decay is translated into oracle complexity using independent increasing batches under Assumption 2.2.
+ VRAF requires Assumption 2.3 and 2.4;
+RRSEG requires neither.
+Method | 
+Fixed-query | 
+Output | 
+Oracle complexity | 
+Composite | 
+Moving-anchor EAG-V | 
+ | 
+Terminal | 
+ $O\left(\frac{LD}{\sqrt{\epsilon}}+\frac{\sigma^{2}L^{3}D^{3}}{\epsilon^{5/2}}\right){}^{\dagger}$ | 
+ | 
+S-FEG | 
+ | 
+Terminal | 
+ $O\left(\frac{LD}{\sqrt{\epsilon}}+\frac{\sigma^{2}L^{2}D^{2}}{\epsilon^{2}}\right){}^{\dagger}$ | 
+ | 
+BC-(P)SEG+ | 
+ $\checkmark$ | 
+Randomized | 
+ $\widetilde{O}\left(\frac{\overline{L}^{4}D^{4}+\sigma^{4}}{\epsilon^{2}}\right)$ | 
+ $\checkmark$ | 
+Stochastic GOMA | 
+ $\checkmark$ | 
+Terminal | 
+ $O\left(\frac{L^{4}D^{4}+\sigma^{4}}{\epsilon^{2}}\right)$ | 
+ | 
+E-Halpern | 
+ | 
+Terminal | 
+ $O\left(\frac{\overline{L}^{3}D^{3}+\sigma^{2}\overline{L}D}{\epsilon^{3/2}}\right)$ | 
+ $\triangle$ | 
+RAIN | 
+ | 
+Randomized | 
+ $\widetilde{O}\left(\frac{LD}{\sqrt{\epsilon}}+\frac{\sigma^{2}}{\epsilon}\right){}^{\ast}$ | 
+ | 
+VRAF (ours) | 
+ $\checkmark$ | 
+Terminal | 
+ $O\left(\frac{\overline{L}^{2}D^{2}+\sigma^{2}}{\epsilon}\right)$ | 
+ $\checkmark$ | 
+RRSEG (ours) | 
+ $\checkmark$ | 
+Terminal | 
+ $\widetilde{O}\left(\frac{LD}{\sqrt{\epsilon}}+\frac{\sigma^{2}}{\epsilon}\right)$ | 
+✓ | 
+Deterministic and stochastic optimality.
+In stochastic convex minimization, the optimal deterministic and stochastic terms can be attained together for function-value accuracy. For the expected squared residual considered here, however, the lower-bound construction of Foster et al. (2019) yields an additional logarithmic factor. Section 5 extends this construction to stochastic oracles that allow repeated queries to previously sampled stochastic operators, showing that $O(LD/\sqrt{\epsilon}+\sigma^{2}/\epsilon)$ oracle complexity is unattainable in general.
+Recursive regularization.
+To approach the accelerated deterministic rate
+while retaining a near-optimal stochastic rate, RAIN employs recursive regularization.
+This technique was
+introduced for stochastic convex optimization by Allen-Zhu (2018) and was later adapted to stochastic minimax optimization
+by Chen and Luo (2024), who proposed RAIN,
+and to differentially private stochastic variational inequalities
+by Bassily et al. (2024).
+RAIN solves each regularized subproblem with a stochastic subroutine,
+which leads to an increasing number of oracle queries per iteration.
+RAIN
+also considers a single-loop
+variant
+in its numerical experiments
+(Algorithm 9 in Chen and Luo (2024)), but does not provide a convergence-rate guarantee for this variant.
+Building on this single-loop structure,
+we develop
+RRSEG with horizon-dependent parameters and prove an
+ $O(L^{2}D^{2}/N^{2}+\sigma^{2}\log^{3}N/N)$ 
+bound on the
+expected squared residual using two oracle queries per iteration.
+4 VRAF: Optimal
+Variance Dependence
+for Composite Inclusions
+We now develop variance-reduced anchored forward-backward (VRAF), an anytime fixed-query method for monotone Lipschitz inclusions that attains the optimal $O(\sigma^{2}/\epsilon)$ 
+dependence on the variance parameter.
+As discussed in Section 3,
+deterministic acceleration of anchored methods relies on an extragradient or optimistic correction that permits a nonvanishing stepsize. In existing stochastic extensions, the resulting stochastic error terms accumulate, and prescribed variance decay is used to control this accumulation while preserving the accelerated deterministic rate
+(Lee and Kim, 2021; Alcala et al., 2025).
+To avoid this additional source of error, VRAF instead uses an anchoring-only
+forward-backward update with a diminishing stepsize
+(Ryu et al., 2020; Surina et al., 2026; Cai and Zheng, 2026),
+at the cost of an $O(1/N)$ deterministic term.
+VRAF combines this update with
+a STORM-type variance-reduced
+recursive estimator
+(Cutkosky and Orabona, 2019).
+ Under Assumption 2.3, the variance reduction evaluates
+the same sampled stochastic operator at $z_{k}$ and $z_{k+1}$ ;
+ Assumption 2.4 then gives
+ $\mathbb{E}\|\delta_{\xi_{k+1}}(z_{k+1})-\delta_{\xi_{k+1}}(z_{k})\|^{2}\leq L_{\Delta}^{2}\|z_{k+1}-z_{k}\|^{2}$ .
+This gives the following recursion.
+For $\alpha_{k}>0$ and $\beta_{k},\gamma_{k+1}\in(0,1]$ , initialize $v_{0}=F_{\xi_{0}}(z_{0})$ and iterate
+ | 
+ $\displaystyle\begin{aligned} z_{k+1}&=J_{\alpha_{k}A}\bigl((1-\beta_{k})z_{k}+\beta_{k}z_{0}-\alpha_{k}v_{k}\bigr),\\
+v_{k+1}&=F_{\xi_{k+1}}(z_{k+1})+(1-\gamma_{k+1})\bigl(v_{k}-F_{\xi_{k+1}}(z_{k})\bigr).\end{aligned}$ | 
+ | 
+(VRAF) | 
+Theorem 4.1.
+Under Assumptions 2.1–2.4, VRAF with
+ $\alpha_{0}=\frac{7}{12\overline{L}}$ ,
+ $\alpha_{k+1}=\frac{2(k+3)}{2k+7}\alpha_{k}$ ,
+ $\beta_{k}=\frac{3}{k+3}$ ,
+and
+ $\gamma_{k+1}=\frac{4k+13}{4(k+3)(k+4)}$ 
+satisfies, for every integer $N\geq 1$ ,
+ | 
+ $\displaystyle\mathbb{E}[\mathcal{R}(z_{N})^{2}]\leq 35\frac{\overline{L}^{2}D^{2}+\sigma^{2}}{N+2}.$ | 
+ | 
+Remark 4.2.
+The VRAF stepsize satisfies $\alpha_{k}=\Theta\big(\frac{1}{\overline{L}\sqrt{k}}\big)$ ,
+while
+ $\beta_{k}=\Theta\big(\frac{1}{k}\big)$ .
+Indeed, since
+ $\sqrt{\frac{k+5/2}{k+7/2}}\leq\frac{\alpha_{k+1}}{\alpha_{k}}=\frac{k+3}{k+7/2}\leq\sqrt{\frac{k+3}{k+4}},$ 
+multiplying from $j=0,\ldots,k-1$ gives
+ $\frac{7}{12\overline{L}}\sqrt{\frac{5}{2k+5}}\leq\alpha_{k}\leq\frac{7}{12\overline{L}}\sqrt{\frac{3}{k+3}}.$ 
+Each VRAF iteration uses two oracle queries.
+Hence, Theorem 4.1 gives $O((\overline{L}^{2}D^{2}+\sigma^{2})/\epsilon)$ oracle complexity to achieve
+ $\mathbb{E}[\mathcal{R}(z)^{2}]\leq\epsilon$ .
+The parameters depend only on $k$ and $\overline{L}$ , so VRAF is anytime.
+We provide a proof sketch below;
+the complete proof is given in Appendix B.
+Proof sketch.
+For $k\geq 1$ , let $h_{k}\in A(z_{k})$ be the element selected by the resolvent step of VRAF, so that
+ | 
+ $\displaystyle z_{k}+\alpha_{k-1}h_{k}=(1-\beta_{k-1})z_{k-1}+\beta_{k-1}z_{0}-\alpha_{k-1}v_{k-1}.$ | 
+ | 
+Define the potential
+ | 
+ $\displaystyle V_{k}:=$ | 
+ $\displaystyle\frac{1}{2}\mathbb{E}\left\|z_{k}-z_{0}+\frac{\alpha_{k}}{\beta_{k}}\bigl(v_{k}-F(z_{k})\bigr)+\frac{\alpha_{k-1}}{\beta_{k-1}}\bigl(F(z_{k})+h_{k}\bigr)\right\|^{2}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle+\frac{1}{2}\mathbb{E}\left\|\frac{\alpha_{k}}{\beta_{k}}\bigl(v_{k}-F(z_{k})\bigr)-(z_{0}-z_{\star})\right\|^{2}.$ | 
+ | 
+The proof establishes
+that, for $k\geq 1$ ,
+ | 
+ $\displaystyle\mathbb{E}[\mathcal{R}(z_{k})^{2}]$ | 
+ $\displaystyle\leq 4\left(\frac{\beta_{k-1}}{\alpha_{k-1}}\right)^{2}V_{k},$ | 
+ | 
+ | 
+ $\displaystyle V_{k+1}$ | 
+ $\displaystyle\leq\left(1-\frac{2}{5(k+3)}\right)V_{k}+\frac{2}{5(k+3)}\frac{9}{10}\left(D^{2}+\frac{\sigma^{2}}{\overline{L}^{2}}\right),$ | 
+ | 
+ | 
+ $\displaystyle V_{1}$ | 
+ $\displaystyle\leq\frac{9}{10}\left(D^{2}+\frac{\sigma^{2}}{\overline{L}^{2}}\right).$ | 
+ | 
+The last two inequalities imply by induction that $V_{k}\leq\frac{9}{10}\big(D^{2}+\frac{\sigma^{2}}{\overline{L}^{2}}\big)$ for all $k\geq 1$ . Combining this bound with the first inequality gives
+ | 
+ $\displaystyle\mathbb{E}[\mathcal{R}(z_{k})^{2}]\leq 4\left(\frac{\beta_{k-1}}{\alpha_{k-1}}\right)^{2}\frac{9}{10}\left(D^{2}+\frac{\sigma^{2}}{\overline{L}^{2}}\right).$ | 
+ | 
+Finally, the parameter choices satisfy
+ $\big(\frac{\beta_{k-1}}{\alpha_{k-1}}\big)^{2}\leq\frac{175\overline{L}^{2}}{18(k+2)}.$ 
+Setting $k=N$ proves the theorem.
+∎
+The $O(L^{2}D^{2}/N)$ deterministic term in
+Theorem 4.1
+is order-tight for the VRAF.
+This already holds for the one-dimensional linear operator $F(z)=Lz$ with $A=0$ ;
+see Appendix B.4.
+Hence, the VRAF cannot attain the optimal $O(L^{2}D^{2}/N^{2})$ deterministic rate.
+5 Impossibility of achieving optimal deterministic and stochastic rates simultaneously
+Having established the optimal $O(\sigma^{2}/\epsilon)$ variance dependence with VRAF, we next ask whether
+it can be attained together
+with the optimal $O(LD/\sqrt{\epsilon})$ deterministic rate.
+We answer this question negatively with the following lower bound theorem.
+Theorem 5.1 (Impossibility of simultaneous optimality).
+Under Assumptions 2.1, 2.2, and 2.4,
+even when restricted to two-dimensional monotone Lipschitz equations with $A=0$ and $L_{\Delta}\leq L$ ,
+it is impossible to uniformly guarantee
+ $\mathbb{E}[\mathcal{R}(\widehat{z})^{2}]\leq\epsilon$ 
+using
+ $O\big(\frac{LD}{\sqrt{\epsilon}}+\frac{\sigma^{2}}{\epsilon}\big)$ 
+oracle queries.
+This impossibility holds even when previously sampled stochastic operators may be queried repeatedly.
+We provide a proof sketch below; the complete proof is given in Appendix C.
+Proof sketch.
+Let $F_{Z}$ be a rescaled version of the worst-case family of Foster et al. (2019).
+Appendix C extends this family so that $L=L_{\Delta}=3$ , $D=1$ , and $\sigma^{2}=\frac{1}{M^{2}}$ for $M\geq 16$ .
+At $\epsilon_{M}=\frac{1}{256M^{4}}$ , by the lower bound construction of Foster et al. (2019) and this extension, achieving $\mathbb{E}[\mathcal{R}(\widehat{z})^{2}]\leq\epsilon_{M}$ requires $\Omega(M^{2}\log M)$ oracle queries, while $LD/\sqrt{\epsilon_{M}}+\sigma^{2}/\epsilon_{M}=304M^{2}$ .
+∎
+For fixed-query methods, the $\Omega(M^{2}\log M)$ lower bound readily translates into a corresponding lower bound on the iteration count $N$ 
+as below.
+Corollary 5.2 (Necessity of a logarithmic factor for fixed-query methods).
+For every $0\leq p
+ | 
+ $\displaystyle\mathbb{E}[\mathcal{R}(\widehat{z}_{N})^{2}]=O\left(\frac{L^{2}D^{2}}{N^{2}}+\frac{\sigma^{2}\log^{p}N}{N}\right).$ | 
+ | 
+The proof is given in Appendix C.
+Corollary 5.2 leaves the range $1\leq p
+6 RRSEG:
+Optimal deterministic and near-optimal stochastic rates
+The impossibility result
+shows that $O(LD/\sqrt{\epsilon}+\sigma^{2}/\epsilon)$ oracle complexity is unattainable in general.
+We therefore ask whether a fixed-query method can retain the optimal deterministic rate
+while losing only logarithmic factors in the stochastic rate.
+RAIN achieved the near-optimal rate using recursive regularization (Chen and Luo, 2024).
+Let $H_{k}(z):=F(z)+a_{k}(z-c_{k})$ and let $r_{k}$ be the unique zero of $A+H_{k}$ , with $c_{0}=z_{0}$ .
+Since $\mathcal{R}(r_{0})\leq a_{0}D$ , choosing a small $a_{0}$ gives a small residual for the original inclusion but also a small strong-monotonicity constant.22
+ 2
+ An operator $H$ is $\mu$ -strongly monotone if $\langle H(x)-H(y),x-y\rangle\geq\mu\|x-y\|^{2}$ for all $x,y$ .
+If $r_{k}$ were available, adding $\lambda_{k}(z-r_{k})$ to $H_{k}$ would increase the strong-monotonicity constant while preserving $r_{k}$ as the zero of the regularized inclusion.
+However, RAIN implements
+this recursive regularization by solving each regularized subproblem with a stochastic subroutine (Chen and Luo, 2024).
+Chen and Luo (2024) also consider a single-loop variant with one stochastic extragradient step per update, but without providing a convergence rate analysis.
+Building on this single-loop structure, RRSEG
+applies one stochastic forward-backward-forward step to each regularized inclusion and then recenters the added regularization at the resulting iterate.
+When $A=0$ , this step reduces to stochastic extragradient.
+With horizon-dependent parameters, RRSEG
+retains the optimal deterministic rate while incurring
+only logarithmic factors in the stochastic rate.
+Unlike VRAF, its
+analysis uses only Assumptions 2.1 and 2.2;
+ in particular, it requires neither Assumption 2.3 nor Assumption 2.4.
+Since $r_{k}$ is unavailable, RRSEG replaces it with the one-step approximation $z_{k+1}$ :
+ | 
+ $\displaystyle H_{k+1}(z)=H_{k}(z)+\lambda_{k}(z-z_{k+1}).$ | 
+ | 
+This gives the following single-loop recursion.
+For $a_{0}>0$ , $c_{0}=z_{0}$ , $\eta_{k}>0$ , and $\lambda_{k}\geq 0$ , draw independent samples $\xi_{k}$ and $\zeta_{k}$ and iterate
+ | 
+ $\displaystyle\begin{aligned} y_{k}&=J_{\eta_{k}A}\bigl(z_{k}-\eta_{k}\bigl(F_{\xi_{k}}(z_{k})+a_{k}(z_{k}-c_{k})\bigr)\bigr),\\
+z_{k+1}&=y_{k}-\eta_{k}\bigl(F_{\zeta_{k}}(y_{k})+a_{k}(y_{k}-c_{k})-F_{\xi_{k}}(z_{k})-a_{k}(z_{k}-c_{k})\bigr),\\
+a_{k+1}&=a_{k}+\lambda_{k},\\
+c_{k+1}&=\frac{a_{k}c_{k}+\lambda_{k}z_{k+1}}{a_{k+1}}.\end{aligned}$ | 
+ | 
+(RRSEG) | 
+For $a_{0}\in(0,L)$ and $06.2 yields
+the simplified bound $O\bigl(\frac{L^{2}D^{2}}{N^{2}}+\frac{\sigma^{2}\log^{3}N}{N}\bigr)$ .
+Theorem 6.1 (RRSEG).
+Under Assumptions 2.1 and 2.2, fix an integer $N\geq 2$ , $a_{0}\in(0,L)$ , and $0
+ | 
+ $\displaystyle\left(\mathbb{E}[\mathcal{R}(\widehat{z}_{N})^{2}]\right)^{1/2}\leq$ | 
+ $\displaystyle\sqrt{2}LD\left[2\frac{a_{0}}{L}+\left(\sqrt{2}-1+\frac{77}{32}\right)\left(\frac{a_{0}}{L}\right)^{2}\right]+\frac{\sqrt{2}\sigma}{\sqrt{m}}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle+\sigma\sqrt{\frac{5}{2(2-3\gamma)(Q_{N,\gamma}(a_{0})+1)}}\left(\log\frac{L}{a_{0}}+\sqrt{2}+\frac{9}{4}\right).$ | 
+ | 
+(2) | 
+The average $\overline{F}_{N}$ uses oracle evaluations already generated by RRSEG, so computing $\widehat{z}_{N}$ requires no additional stochastic oracle queries.
+We provide a proof sketch below; the complete proof is given in Appendix D.
+Proof sketch.
+For each $k$ , let $r_{k}$ be the zero of $A+H_{k}$ .
+The proof establishes the following bounds on the distances from the iterates to these zeros:
+ | 
+ $\displaystyle\mathbb{E}\|z_{k}-r_{k}\|^{2}$ | 
+ $\displaystyle\leq\left(\frac{a_{0}}{a_{k}}\right)^{4}D^{2}+\frac{5\sigma^{2}}{4(2-3\gamma)(Q_{N,\gamma}(a_{0})+1)a_{k}^{2}},$ | 
+ | 
+ | 
+ $\displaystyle\mathbb{E}\|z_{k+1}-r_{k}\|^{2}$ | 
+ $\displaystyle\leq\left(\frac{a_{0}}{a_{k+1}}\right)^{4}D^{2}+\frac{5\sigma^{2}}{4(2-3\gamma)(Q_{N,\gamma}(a_{0})+1)a_{k+1}^{2}}.$ | 
+ | 
+With $p_{N}:=J_{\frac{1}{L}A}\left(z_{N}-\frac{1}{L}F(z_{N})\right)$ , the recentering relation and firm nonexpansiveness of the resolvent further give
+ | 
+ $\displaystyle L\left(\mathbb{E}\|z_{N}-p_{N}\|^{2}\right)^{1/2}\leq a_{0}D+\sum_{k=0}^{N-1}\lambda_{k}\left(\mathbb{E}\|z_{k+1}-r_{k}\|^{2}\right)^{1/2}+\sqrt{2}L\left(\mathbb{E}\|z_{N}-r_{N}\|^{2}\right)^{1/2}.$ | 
+ | 
+The choice of $Q_{N,\gamma}(a_{0})$ gives $a_{N}=L$ .
+Then, using $\sqrt{u+v}\leq\sqrt{u}+\sqrt{v}$ , the above inequalities give
+ | 
+ | 
+ $\displaystyle L\left(\mathbb{E}\|z_{N}-p_{N}\|^{2}\right)^{1/2}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\leq\left(a_{0}+a_{0}^{2}\sum_{k=0}^{N-1}\frac{\lambda_{k}}{a_{k+1}^{2}}+\sqrt{2}\frac{a_{0}^{2}}{L}\right)D+\sigma\sqrt{\frac{5}{4(2-3\gamma)(Q_{N,\gamma}(a_{0})+1)}}\left(\sum_{k=0}^{N-1}\frac{\lambda_{k}}{a_{k+1}}+\sqrt{2}\right)$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\leq\left(2a_{0}+(\sqrt{2}-1)\frac{a_{0}^{2}}{L}\right)D+\sigma\sqrt{\frac{5}{4(2-3\gamma)(Q_{N,\gamma}(a_{0})+1)}}\left(\log\frac{L}{a_{0}}+\sqrt{2}\right),$ | 
+ | 
+(3) | 
+where the last inequality follows from
+ | 
+ $\displaystyle\sum_{k=0}^{N-1}\frac{\lambda_{k}}{a_{k+1}^{2}}$ | 
+ $\displaystyle\leq\int_{a_{0}}^{L}\frac{da}{a^{2}}=\frac{1}{a_{0}}-\frac{1}{L},$ | 
+ $\displaystyle\sum_{k=0}^{N-1}\frac{\lambda_{k}}{a_{k+1}}$ | 
+ $\displaystyle\leq\int_{a_{0}}^{L}\frac{da}{a}=\log\frac{L}{a_{0}}.$ | 
+ | 
+The proof also gives
+ | 
+ $\displaystyle\left(\mathbb{E}\|\overline{F}_{N}-F(z_{N})\|^{2}\right)^{1/2}\leq\frac{77}{32}\frac{a_{0}^{2}}{L}D+\frac{\sigma}{\sqrt{m}}+\frac{9}{4}\sigma\sqrt{\frac{5}{4(2-3\gamma)(Q_{N,\gamma}(a_{0})+1)}}.$ | 
+ | 
+Finally,
+ | 
+ $\displaystyle\left(\mathbb{E}[\mathcal{R}(\widehat{z}_{N})^{2}]\right)^{1/2}\leq\sqrt{2}L\left(\mathbb{E}\|z_{N}-p_{N}\|^{2}\right)^{1/2}+\sqrt{2}\left(\mathbb{E}\|\overline{F}_{N}-F(z_{N})\|^{2}\right)^{1/2}.$ | 
+ | 
+Substituting the preceding bounds gives equation 2; the complete calculation is given in Appendix D.
+∎
+Corollary 6.2 (RRSEG with concrete parameter choices).
+Under the assumptions of Theorem 6.1, let $N\geq 19$ and set
+ $\gamma=\frac{1}{3}$ , $a_{0}=\frac{18L}{N}$ ,
+ $Q_{N}=\frac{N/18+1}{\log(N/18)}$ , and
+ $m_{N}=\lfloor\min\{Q_{N},N\}\rfloor$ .
+Then $Q_{N}>1$ , and RRSEG satisfies
+ | 
+ $\displaystyle\left(\mathbb{E}[\mathcal{R}(\widehat{z}_{N})^{2}]\right)^{1/2}\leq$ | 
+ $\displaystyle\frac{36\sqrt{2}LD}{N}+\frac{324\sqrt{2}LD}{N^{2}}\left(\sqrt{2}-1+\frac{77}{32}\right)+\frac{\sqrt{2}\sigma}{\sqrt{m_{N}}}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle+\sigma\sqrt{\frac{5}{2(Q_{N}+1)}}\left(\log\frac{N}{18}+\sqrt{2}+\frac{9}{4}\right).$ | 
+ | 
+Consequently,
+ $\mathbb{E}[\mathcal{R}(\widehat{z}_{N})^{2}]=O\big(\frac{L^{2}D^{2}}{N^{2}}+\frac{\sigma^{2}\log^{3}N}{N}\big)$ .
+Proof.
+For $N\geq 19$ , the displayed choice satisfies $a_{0}\in(0,L)$ and $Q_{N}>1$ ; Appendix D gives the elementary verification of the latter inequality.
+Substituting $\gamma=\frac{1}{3}$ and $a_{0}=\frac{18L}{N}$ into Theorem 6.1 gives the upper bound and the stated order.
+∎
+Corollary 6.2 is consistent with Theorem 5.1, since the stochastic term is optimal only up to logarithmic factors.
+Repeating RRSEG from the same initial point with doubling horizons
+yields an anytime method without changing the asymptotic rate; see Appendix F.1.
+When $A=0$ , $p_{N}=z_{N}-\frac{1}{L}F(z_{N})$ and hence $L(z_{N}-p_{N})=F(z_{N})$ .
+Therefore, equation 3 directly bounds $(\mathbb{E}\|F(z_{N})\|^{2})^{1/2}$ ,
+so the last iterate $z_{N}$ attains the same oracle-complexity order without the final output correction.
+Appendix D.8 illustrates the horizon-dependent schedule used in Corollary 6.2 and in the experiments.
+7 Experiments
+Figure 1 compares VRAF (Section 4), RRSEG (Section 6), BC-(P)SEG+ (Pethick et al., 2023), stochastic GOMA (Sohrabi et al., 2026), RAIN-SL (Chen and Luo, 2024), and E-Halpern (Cai et al., 2022).
+Problem 3 has $A\neq 0$ but is not a constrained problem, so only VRAF, RRSEG, and BC-PSEG+ are evaluated.
+Each uses at most
+ $10^{7}$ oracle queries.
+VRAF and RRSEG use their theoretical parameters
+without empirical tuning.
+VRAF (practical) replaces $\alpha_{k}$ by $4\alpha_{k}$ ;
+it is heuristic, and Appendix E.3 compares multipliers $1,2,4,$ and $8$ .
+RAIN-SL is the tuned Algorithm 9 of Chen and Luo (2024).
+E-Halpern is calibrated through its target error $\epsilon$ .
+Appendix E gives the remaining details.
+Figure 1: Squared residual versus the number of oracle queries.
+Solid curves show the mean over $50$ independent runs, and shaded regions show the pointwise $2.5\%$ – $97.5\%$ quantiles.
+Dashed curves show the theoretical bounds described in the text.
+ RRSEG solid curves show intermediate outputs from a single horizon-dependent run, whereas stars show terminal outputs from separate horizon-matched runs.
+A single RRSEG run is horizon-dependent, and E-Halpern uses a prescribed target accuracy.
+Their solid curves show the corresponding intermediate iterates.
+For RRSEG, stars show terminal outputs from separate horizon-matched runs; on Problem 3, they show the corrected outputs $\widehat{z}_{N}$ .
+The RRSEG dashed curve is horizon-matched, using equation 63 on Problems 1 and 2 and Corollary 6.2 on Problem 3.
+For RAIN-SL, NaN marks the first plotted query count at which at least one of the $50$ runs becomes nonfinite.
+Problems 1-3 are monotone, with $A\neq 0$ in Problem 3.
+For rock-paper-scissors (RPS), we parameterize the mixed strategies by softmax logits.
+The resulting operator
+is nonmonotone, so we include this problem
+to examine the behavior of the methods outside the monotone setting.
+Appendix E.4 gives the exact problems.
+The RRSEG curves decrease most rapidly near their terminal horizons.
+RAIN-SL decreases rapidly at early query counts, but at least one of its $50$ runs becomes nonfinite on every problem.
+For RPS, softmax saturation can make the residual in the logit variables small without making the saddle-point gap small.
+Appendix E.5 therefore also reports the mixed-strategy saddle-point gap,
+which decreases together with the squared residual for RRSEG and both VRAF variants.
+8 Discussion
+The main open question left by Theorem 5.1 is the tradeoff between the deterministic and stochastic terms.
+In particular, it remains open whether the exact $O(\sigma^{2}/N)$ stochastic term can be attained while improving the deterministic term $O(1/N)$ ,
+and whether
+ the logarithmic power in the
+ $O(\sigma^{2}\log^{3}N/N)$ stochastic term can be reduced toward the lower-bound threshold while preserving the optimal
+ $O(1/N^{2})$ deterministic term under fixed-query access.
+Our guarantees also rely on monotonicity.
+Although deterministic acceleration extends to negative comonotonicity
+(Lee and Kim, 2021; Gorbunov et al., 2023),
+corresponding stochastic guarantees are unknown;
+the RPS experiment therefore lies outside our theory.
+Finally, residual convergence does not imply pointwise convergence.
+Appendix F gives a counterexample for VRAF, and the RRSEG guarantees do not address pointwise convergence.
+9 Conclusion
+We studied fixed-query acceleration for stochastic monotone Lipschitz inclusions under the expected squared residual criterion.
+VRAF is the first method to attain the optimal $O(\sigma^{2}/\epsilon)$ variance dependence,
+even among methods allowing an increasing number of oracle queries per iteration, while itself using only a fixed number of queries.
+We also established a lower bound showing that the optimal deterministic and stochastic rates cannot, in general, be attained simultaneously, even when $L_{\Delta}\leq L$ and
+repeated queries to previously sampled stochastic operators are allowed.
+RRSEG attains the near-optimal $\widetilde{O}(LD/\sqrt{\epsilon}+\sigma^{2}/\epsilon)$ oracle complexity previously achieved with increasing oracle queries, while using only a fixed number of oracle queries per iteration.
+AI use statement
+In this work, we used generative AI tools to assist with algorithmic exploration,
+mathematical analysis and proof development, numerical experiments,
+literature search, code development, translation, and manuscript editing.
+The research objectives and major methodological choices were determined by the authors.
+All AI-assisted work was reviewed and independently checked by the authors,
+who take responsibility for the final content of this work.
+Reproducibility statement
+The appendix contains complete proofs of the VRAF, RRSEG,
+and pointwise results, together with the lower-bound transfer.
+For the experiments, the appendix specifies the exact problems, schedules, tuning procedures, and evaluation protocol.
+References
+Alacaoglu and Malitsky (2022)
+A. Alacaoglu and Y. Malitsky
+Stochastic variance reduction for variational inequality methods.
+In Conference on Learning Theory,
+pp. 778–816.
+Cited by: Appendix A.
+Alcala et al. (2025)
+J. Alcala, Y. T. Chow, and M. Sunkula
+Stochastic Moving Anchor Algorithms and a Popov’s Scheme with Moving Anchor.
+arXiv preprint arXiv:2506.07290.
+Cited by: §3,
+§4.
+Alcala et al. (2023)
+J. K. Alcala, Y. T. Chow, and M. Sunkula
+Moving anchor extragradient methods for smooth structured minimax problems.
+arXiv preprint arXiv:2308.12359.
+Cited by: §3.
+Allen-Zhu (2018)
+Z. Allen-Zhu
+How to make the gradients small stochastically: Even faster convex and nonconvex sgd.
+Advances in Neural Information Processing Systems 31.
+Cited by: §3.
+Arjovsky et al. (2017)
+M. Arjovsky, S. Chintala, and L. Bottou
+Wasserstein generative adversarial networks.
+In International Conference on Machine Learning,
+pp. 214–223.
+Cited by: §1.
+Bassily et al. (2024)
+R. Bassily, C. Guzmán, and M. Menart
+Private algorithms for stochastic saddle points and variational inequalities: Beyond euclidean geometry.
+Advances in Neural Information Processing Systems 37, pp. 128603–128635.
+Cited by: §3.
+Boţ and Chenchene (2026)
+R. I. Boţ and E. Chenchene
+Extragradient Method with Flexible Anchoring: Strong Convergence and Fast Residual Decay.
+SIAM Journal on Optimization 36 (3), pp. 1420–1445.
+Cited by: Appendix A,
+Appendix A.
+Cai et al. (2022)
+X. Cai, C. Song, C. Guzmán, and J. Diakonikolas
+Stochastic Halpern iteration with variance reduction for stochastic monotone inclusions.
+Advances in Neural Information Processing Systems 35, pp. 24766–24779.
+Cited by: Appendix A,
+§E.1,
+§1,
+§2,
+§2,
+§3,
+§7.
+Cai et al. (2024)
+Y. Cai, A. Oikonomou, and W. Zheng
+Accelerated Algorithms for Constrained Nonconvex-Nonconcave Min-Max Optimization and Comonotone Inclusion.
+In Proceedings of the 41st International Conference on Machine Learning,
+pp. 5312–5347.
+Cited by: §2,
+§3.
+Cai and Zheng (2023)
+Y. Cai and W. Zheng
+Doubly optimal no-regret learning in monotone games.
+In International Conference on Machine Learning,
+pp. 3507–3524.
+Cited by: §3.
+Cai and Zheng (2026)
+Y. Cai and W. Zheng
+Last-Iterate Convergence of Anchored Gradient Descent.
+arXiv preprint arXiv:2604.12235.
+Cited by: §3,
+§4.
+Chen and Luo (2024)
+L. Chen and L. Luo
+Near-optimal algorithms for making the gradient small in stochastic minimax optimization.
+Journal of Machine Learning Research 25 (387), pp. 1–44.
+Cited by: §A.1,
+§A.1,
+§A.1,
+§E.1,
+§1,
+§3,
+§3,
+Table 1,
+§6,
+§6,
+§7.
+Chen (2026)
+Z. Chen
+A Unifying View of Anchoring via Operator-Side Tikhonov Regularization.
+arXiv preprint arXiv:2605.30905.
+Cited by: Appendix A.
+Cutkosky and Orabona (2019)
+A. Cutkosky and F. Orabona
+Momentum-based variance reduction in non-convex sgd.
+Advances in neural information processing systems 32.
+Cited by: Appendix A,
+§4.
+Diakonikolas et al. (2021)
+J. Diakonikolas, C. Daskalakis, and M. I. Jordan
+Efficient Methods for Structured Nonconvex-Nonconcave Min-Max Optimization.
+In Proceedings of The 24th International Conference on Artificial Intelligence and Statistics,
+pp. 2746–2754.
+Cited by: Appendix A.
+Diakonikolas (2020)
+J. Diakonikolas
+Halpern iteration for near-optimal and parameter-free monotone inclusion and strong solutions to variational inequalities.
+In Conference on Learning Theory,
+pp. 1428–1451.
+Cited by: Appendix A.
+Foster et al. (2019)
+D. J. Foster, A. Sekhari, O. Shamir, N. Srebro, K. Sridharan, and B. Woodworth
+The complexity of making the gradient small in stochastic convex optimization.
+In Conference on Learning Theory,
+pp. 1319–1345.
+Cited by: §C.1,
+Lemma C.2,
+§1,
+§1,
+§3,
+§5,
+Abstract.
+Golowich et al. (2020)
+N. Golowich, S. Pattathil, C. Daskalakis, and A. Ozdaglar
+Last iterate is slower than averaged iterate in smooth convex-concave saddle point problems.
+In Conference on Learning Theory,
+pp. 1758–1784.
+Cited by: Appendix A.
+Goodfellow et al. (2014)
+I. J. Goodfellow, J. Pouget-Abadie, M. Mirza, B. Xu, D. Warde-Farley, S. Ozair, A. Courville, and Y. Bengio
+Generative adversarial nets.
+Advances in neural information processing systems 27.
+Cited by: §1.
+Gorbunov et al. (2022a)
+E. Gorbunov, N. Loizou, and G. Gidel
+Extragradient method: O (1/k) last-iterate convergence for monotone variational inequalities and connections with cocoercivity.
+In International Conference on Artificial Intelligence and Statistics,
+pp. 366–402.
+Cited by: §3.
+Gorbunov et al. (2022b)
+E. Gorbunov, A. Taylor, and G. Gidel
+Last-iterate convergence of optimistic gradient method for monotone variational inequalities.
+Advances in neural information processing systems 35, pp. 21858–21870.
+Cited by: §3.
+Gorbunov et al. (2023)
+E. Gorbunov, A. Taylor, S. Horváth, and G. Gidel
+Convergence of proximal point and extragradient-based methods beyond monotonicity: the case of negative comonotonicity.
+In International Conference on Machine Learning,
+pp. 11614–11641.
+Cited by: Appendix A,
+§8.
+Juditsky et al. (2011)
+A. Juditsky, A. Nemirovski, and C. Tauvel
+Solving Variational Inequalities with Stochastic Mirror-Prox Algorithm.
+Stochastic Systems 1 (1), pp. 17–58.
+Cited by: §1.
+Kim (2021)
+D. Kim
+Accelerated proximal point method for maximally monotone operators.
+Mathematical Programming 190 (1-2), pp. 57–87.
+Cited by: Appendix A.
+Kim and Alacaoglu (2026)
+J. Kim and A. Alacaoglu
+Improving the Last-Iterate Guarantees of Anytime Algorithms for Stochastic Monotone Variational Inequalities.
+arXiv preprint arXiv:2609.15257.
+Cited by: §3.
+Korpelevich (1976)
+G. M. Korpelevich
+The extragradient method for finding saddle points and other problems.
+Matecon 12, pp. 747–756.
+Cited by: §3.
+Lan (2012)
+G. Lan
+An optimal method for stochastic composite optimization.
+Mathematical Programming 133 (1), pp. 365–397.
+Cited by: §1.
+Lee and Kim (2021)
+S. Lee and D. Kim
+Fast extra gradient methods for smooth structured nonconvex-nonconcave minimax problems.
+Advances in Neural Information Processing Systems 34, pp. 22588–22600.
+Cited by: Appendix A,
+§3,
+§3,
+§4,
+§8.
+Lee and Kim (2022)
+S. Lee and D. Kim
+Semi-Anchored Multi-Step Gradient Descent Ascent Method for Structured Nonconvex-Nonconcave Composite Minimax Problems.
+arXiv preprint arXiv:2105.15042.
+Cited by: Appendix A.
+Li et al. (2022)
+C. J. Li, W. Mou, M. Wainwright, and M. Jordan
+Root-sgd: Sharp nonasymptotics and asymptotic efficiency in a single algorithm.
+In Conference on Learning Theory,
+pp. 909–981.
+Cited by: Appendix A.
+Li et al. (2021)
+Z. Li, H. Bao, X. Zhang, and P. Richtarik
+PAGE: A Simple and Optimal Probabilistic Gradient Estimator for Nonconvex Optimization.
+In Proceedings of the 38th International Conference on Machine Learning,
+pp. 6286–6295.
+Cited by: Appendix A.
+Littman (1994)
+M. L. Littman
+Markov games as a framework for multi-agent reinforcement learning.
+In Machine Learning Proceedings 1994,
+pp. 157–163.
+Cited by: §1.
+Mazumdar et al. (2025)
+E. Mazumdar, K. Panaganti, and L. Shi
+Tractable multi-agent reinforcement learning through behavioral economics.
+In International Conference on Learning Representations,
+Vol. 2025, pp. 18058–18072.
+Cited by: §1.
+Munos et al. (2024)
+R. Munos, M. Valko, D. Calandriello, M. G. Azar, M. Rowland, Z. D. Guo, Y. Tang, M. Geist, T. Mesnard, C. Fiegel, A. Michi, M. Selvi, S. Girgin, N. Momchev, O. Bachem, D. J. Mankowitz, D. Precup, and B. Piot
+Nash Learning from Human Feedback.
+In Proceedings of the 41st International Conference on Machine Learning,
+pp. 36743–36768.
+Cited by: §1.
+Ouyang and Xu (2021)
+Y. Ouyang and Y. Xu
+Lower complexity bounds of first-order methods for convex-concave bilinear saddle-point problems.
+Mathematical Programming 185 (1-2), pp. 1–35.
+Cited by: Appendix A.
+Park and Ryu (2022)
+J. Park and E. K. Ryu
+Exact optimal accelerated complexity for fixed-point iterations.
+In International Conference on Machine Learning,
+pp. 17420–17457.
+Cited by: Appendix A.
+Pethick et al. (2023)
+T. Pethick, O. Fercoq, P. Latafat, P. Patrinos, and V. Cevher
+Solving stochastic weak Minty variational inequalities without increasing batch size.
+In The Eleventh International Conference on Learning Representations,
+Cited by: §E.2,
+§2,
+§2,
+§3,
+§7.
+Pethick et al. (2022)
+T. Pethick, P. Latafat, P. Patrinos, O. Fercoq, and V. Cevher
+Escaping limit cycles: Global convergence for constrained nonconvex-nonconcave minimax problems.
+In International Conference on Learning Representations,
+Cited by: Appendix A.
+Popov (1980)
+L. D. Popov
+A modification of the Arrow-Hurwicz method for search of saddle points.
+Mathematical Notes of the Academy of Sciences of the USSR 28 (5), pp. 845–848.
+Cited by: §3.
+Rosen (1965)
+J. B. Rosen
+Existence and uniqueness of equilibrium points for concave n-person games.
+Econometrica: Journal of the Econometric Society, pp. 520–534.
+Cited by: §1.
+Ryu et al. (2020)
+E. K. Ryu, K. Yuan, and W. Yin
+ODE Analysis of Stochastic Gradient Methods with Optimism and Anchoring for Minimax Problems.
+arXiv preprint arXiv:1905.10899.
+Cited by: Appendix A,
+§3,
+§4.
+Sohrabi et al. (2026)
+M. Sohrabi, J. You, S. Lacoste-Julien, E. Gorbunov, and G. Gidel
+Accelerated and Stable Convergence with Anchored Generalized Optimistic Method.
+In Forty-Third International Conference on Machine Learning,
+Cited by: §E.1,
+§E.2,
+§3,
+§7.
+Song et al. (2020)
+C. Song, Z. Zhou, Y. Zhou, Y. Jiang, and Y. Ma
+Optimistic Dual Extrapolation for Coherent Non-monotone Variational Inequalities.
+Advances in Neural Information Processing Systems 33, pp. 14303–14314.
+Cited by: Appendix A.
+Suh et al. (2023)
+J. Suh, J. Park, and E. Ryu
+Continuous-time analysis of anchor acceleration.
+Advances in Neural Information Processing Systems 36, pp. 32782–32866.
+Cited by: Appendix A.
+Surina et al. (2026)
+A. Surina, A. Suggala, G. Tsoukalas, A. Kovsharov, S. Shirobokov, F. J. R. Ruiz, P. Kohli, and S. Chaudhuri
+An Improved Last-Iterate Convergence Rate for Anchored Gradient Descent Ascent.
+arXiv preprint arXiv:2604.03782.
+Cited by: §3,
+§4.
+Tran-Dinh and Luo (2021)
+Q. Tran-Dinh and Y. Luo
+Halpern-Type Accelerated and Splitting Algorithms For Monotone Inclusions.
+arXiv preprint arXiv:2110.08150.
+Cited by: Appendix A,
+§3.
+Tseng (2000)
+P. Tseng
+A Modified Forward-Backward Splitting Method for Maximal Monotone Mappings.
+SIAM Journal on Control and Optimization 38 (2), pp. 431–446.
+Cited by: §3.
+Xu et al. (2025)
+Z. Xu, S. Vemuri, K. Panaganti, D. Kalathil, R. Jain, and D. Ramachandran
+Robust LLM alignment via distributionally robust direct preference optimization.
+In The Thirty-Ninth Annual Conference on Neural Information Processing Systems,
+Cited by: §1.
+Yoon and Loizou (2026)
+T. Yoon and N. Loizou
+Direct Acceleration of Stochastic Root-Finding Without Variance Reduction and Regularization.
+arXiv preprint arXiv:2608.12043.
+Cited by: §1,
+§3.
+Yoon and Ryu (2021)
+T. Yoon and E. K. Ryu
+Accelerated algorithms for smooth convex-concave minimax problems with O (1/k^ 2) rate on squared gradient norm.
+In International Conference on Machine Learning,
+pp. 12098–12109.
+Cited by: §3.
+Yoon and Ryu (2025)
+T. Yoon and E. K. Ryu
+Accelerated Minimax Algorithms Flock Together.
+SIAM Journal on Optimization 35 (1), pp. 180–209.
+Cited by: Appendix A.
+Appendix A Further related work
+Gap lower bounds.
+First-order lower complexity bounds are known for convex-concave bilinear saddle-point problems under saddle-point criteria [Ouyang and Xu, 2021].
+For smooth convex-concave saddle-point problems, Golowich et al. [2020] prove an $O(N^{-1/2})$ last-iterate rate for extragradient and matching lower bounds for stationary linear iterative methods, for criteria including the restricted primal-dual gap and the Hamiltonian.
+These criteria differ from the tangent residual used in this paper, so these results do not imply the lower bound in Section 5.
+Beyond monotonicity.
+Several first-order methods retain convergence guarantees under assumptions weaker than monotonicity.
+EG+ is analyzed for structured nonconvex-nonconcave problems under a weak Minty-type condition [Diakonikolas et al., 2021], and Pethick et al. [2022] extend extragradient-type methods to constrained and regularized weak-Minty problems.
+FEG attains accelerated residual convergence under negative comonotonicity [Lee and Kim, 2021], while proximal-point, extragradient, and optimistic methods have also been analyzed under negative comonotonicity [Gorbunov et al., 2023].
+Optimistic dual extrapolation and semi-anchored schemes provide further guarantees for coherent nonmonotone variational inequalities and structured nonconvex-nonconcave composite minimax problems [Song et al., 2020, Lee and Kim, 2022].
+Implicit and strong-convergence viewpoints.
+Anchoring is closely connected to Halpern iteration and proximal-point methods.
+Halpern-based methods give near-optimal guarantees for monotone inclusions [Diakonikolas, 2020], while accelerated proximal-point and Halpern-type splitting methods give fast residual guarantees for maximally monotone operators and monotone inclusions [Kim, 2021, Tran-Dinh and Luo, 2021].
+For nonexpansive and contractive fixed-point problems, Park and Ryu [2022] derive exact optimal accelerated methods.
+Flexible anchoring has also been used to obtain strong convergence together with fast residual decay [Boţ and Chenchene, 2026], and Yoon and Ryu [2025] identify common trajectory structure among several accelerated minimax and fixed-point methods.
+Continuous-time and structural interpretations of anchoring.
+Continuous-time models have been used to explain optimism and anchoring in minimax dynamics [Ryu et al., 2020] and to characterize the rate produced by general anchor schedules [Suh et al., 2023].
+Flexible anchored extragradient can be derived by discretizing a Tikhonov-regularized monotone flow [Boţ and Chenchene, 2026], while operator-side Tikhonov regularization gives a common construction for Halpern, forward, extragradient, and Popov-type methods [Chen, 2026].
+Variance-reduction mechanisms.
+Recursive stochastic estimators have a broad literature outside monotone problems.
+STORM and PAGE are representative recursive estimators for stochastic nonconvex optimization [Cutkosky and Orabona, 2019, Li et al., 2021], and ROOT-SGD uses recursive averaging under a stochastic Lipschitz condition on the gradient noise [Li et al., 2022].
+For variational inequalities and monotone inclusions, variance reduction has been developed directly for extragradient and splitting schemes [Alacaoglu and Malitsky, 2022] and for Halpern iteration [Cai et al., 2022].
+A.1 RAIN under the expected squared residual
+Table 1 uses the criterion $\mathbb{E}\|F(z)\|^{2}\leq\epsilon$ , while the RAIN theorems of Chen and Luo [2024] are stated for $\mathbb{E}\|F(z)\|$ . The required second-moment rate follows from the same proof.
+Proposition A.1.
+For a monotone $L$ -Lipschitz equation with $\|z_{0}-z_{\star}\|\leq D$ , RAIN attains
+ | 
+ $\displaystyle\mathbb{E}\|F(z_{S})\|^{2}\leq\epsilon$ | 
+ | 
+with $\widetilde{O}(LD/\sqrt{\epsilon}+\sigma^{2}/\epsilon)$ oracle queries.
+In particular, the stochastic contribution in the oracle bound is
+ $O\left(\frac{\sigma^{2}}{\epsilon}\log^{3}\!\left(1+\frac{LD}{\sqrt{\epsilon}}\right)\right)$ .
+Proof.
+First consider the strongly monotone subproblem used by RAIN. Lemma 3.1 and equation (17) in the proof of Theorem 4.1 of Chen and Luo [2024] give, for a target $\delta>0$ ,
+ | 
+ $\displaystyle\|G(z_{S})\|\leq 16\sum_{s=0}^{S-1}\lambda_{s}\|e_{s}\|,\qquad 256\lambda_{s}^{2}S^{2}\mathbb{E}\|e_{s}\|^{2}\leq\delta^{2}.$ | 
+ | 
+Hence Cauchy-Schwarz gives $\mathbb{E}\|G(z_{S})\|^{2}\leq\delta^{2}$ . For a general monotone equation, RAIN applies this result to $G(z)=F(z)+\lambda(z-z_{0})$ . Lemma 3.2 of Chen and Luo [2024] gives $\|F(z)\|\leq 2\|G(z)\|+\lambda D$ . Choosing the internal tolerance and $\lambda D$ as constant multiples of $\sqrt{\epsilon}$ therefore yields $\mathbb{E}\|F(z_{S})\|^{2}\leq\epsilon$ , with only constant changes to the parameters. Substituting $\delta=\Theta(\sqrt{\epsilon})$ and $\lambda=\Theta(\sqrt{\epsilon}/D)$ into the oracle count in Theorems 4.1-4.2 of Chen and Luo [2024] gives the stated order.
+∎
+Appendix B Complete VRAF Proof
+B.1 Potential and residual extraction
+Let $\mathcal{F}_{k}:=\sigma(\xi_{0},\ldots,\xi_{k})$ and
+ $\mathbb{E}_{k}[\cdot]:=\mathbb{E}[\cdot\mid\mathcal{F}_{k}]$ .
+For $k\geq 1$ , let $h_{k}\in A(z_{k})$ be the element selected by the resolvent at iteration $k-1$ , so that
+ | 
+ $\displaystyle z_{k}+\alpha_{k-1}h_{k}$ | 
+ $\displaystyle=(1-\beta_{k-1})z_{k-1}+\beta_{k-1}z_{0}-\alpha_{k-1}v_{k-1}.$ | 
+ | 
+Define
+ | 
+ $\displaystyle T_{k}$ | 
+ $\displaystyle:=\frac{\alpha_{k}}{\beta_{k}},$ | 
+ $\displaystyle u_{k}$ | 
+ $\displaystyle:=T_{k}\bigl(v_{k}-F(z_{k})\bigr)\quad(k\geq 0),$ | 
+ | 
+ | 
+ $\displaystyle p_{k}$ | 
+ $\displaystyle:=T_{k-1}\bigl(F(z_{k})+h_{k}\bigr)\quad(k\geq 1),$ | 
+ $\displaystyle d$ | 
+ $\displaystyle:=z_{0}-z_{\star},$ | 
+ | 
+and, for $k\geq 1$ ,
+ | 
+ $\displaystyle V_{k}:=\frac{1}{2}\mathbb{E}\|z_{k}-z_{0}+u_{k}+p_{k}\|^{2}+\frac{1}{2}\mathbb{E}\|u_{k}-d\|^{2}.$ | 
+ | 
+Since $p_{k}/T_{k-1}=F(z_{k})+h_{k}\in(F+A)(z_{k})$ and
+ $0\in(F+A)(z_{\star})$ , monotonicity gives
+ | 
+ $\displaystyle\|z_{k}-z_{\star}+p_{k}\|^{2}-\|p_{k}\|^{2}$ | 
+ $\displaystyle=\|z_{k}-z_{\star}\|^{2}+2\langle p_{k},z_{k}-z_{\star}\rangle\geq 0.$ | 
+ | 
+Hence
+ | 
+ $\displaystyle\mathbb{E}[\mathcal{R}(z_{k})^{2}]$ | 
+ $\displaystyle\leq\frac{1}{T_{k-1}^{2}}\mathbb{E}\|p_{k}\|^{2}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\leq\frac{1}{T_{k-1}^{2}}\mathbb{E}\|z_{k}-z_{\star}+p_{k}\|^{2}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle=\frac{1}{T_{k-1}^{2}}\mathbb{E}\bigl\|(z_{k}-z_{0}+u_{k}+p_{k})-(u_{k}-d)\bigr\|^{2}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\leq\frac{4V_{k}}{T_{k-1}^{2}}.$ | 
+ | 
+(4) | 
+We first prove the uniform bound
+ | 
+ $\displaystyle V_{k}\leq\frac{9}{10}\left(D^{2}+\frac{\sigma^{2}}{\overline{L}^{2}}\right),\qquad k\geq 1.$ | 
+ | 
+(5) | 
+B.2 One-step bound
+The exact algebraic identities and coefficient-positivity checks in this proof
+are independently verified by the symbolic proof checker provided in the
+supplementary material; all checks use exact arithmetic.
+Proposition B.1.
+For every $k\geq 1$ ,
+ | 
+ $\displaystyle V_{k+1}\leq\left(1-\frac{2}{5(k+3)}\right)V_{k}+\frac{2}{5(k+3)}\frac{9}{10}\left(D^{2}+\frac{\sigma^{2}}{\overline{L}^{2}}\right).$ | 
+ | 
+(6) | 
+Proof.
+Fix $k\geq 1$ and set $t:=k+3\geq 4$ . Since $\beta_{k}=3/t$ and
+ $T_{k}=\alpha_{k}/\beta_{k}$ , the schedule gives
+ | 
+ $\displaystyle\frac{T_{k-1}}{T_{k}}$ | 
+ $\displaystyle=\frac{\alpha_{k-1}}{\alpha_{k}}\frac{\beta_{k}}{\beta_{k-1}}=\frac{2t-1}{2(t-1)}\frac{t-1}{t}=\frac{2t-1}{2t},$ | 
+ | 
+ | 
+ $\displaystyle\frac{T_{k+1}}{T_{k}}$ | 
+ $\displaystyle=\frac{\alpha_{k+1}}{\alpha_{k}}\frac{\beta_{k}}{\beta_{k+1}}=\frac{2t}{2t+1}\frac{t+1}{t}=\frac{2(t+1)}{2t+1},$ | 
+ | 
+ | 
+ $\displaystyle(1-\gamma_{k+1})\frac{T_{k+1}}{T_{k}}$ | 
+ $\displaystyle=\left(1-\frac{4t+1}{4t(t+1)}\right)\frac{2(t+1)}{2t+1}=\frac{2t-1}{2t}.$ | 
+ | 
+Set
+ | 
+ $\displaystyle q:=\frac{2t-1}{2t},\qquad\rho:=1-\frac{2}{5t}.$ | 
+ | 
+We will also use
+ | 
+ $\displaystyle\overline{L}^{2}\alpha_{k}^{2}\leq\frac{1}{k+3},\qquad k\geq 1.$ | 
+ | 
+(7) | 
+Indeed, $\alpha_{1}=1/(2\overline{L})$ , so the claim holds for $k=1$ . If it holds at $k$ , then
+ | 
+ $\displaystyle\overline{L}^{2}\alpha_{k+1}^{2}$ | 
+ $\displaystyle\leq\frac{1}{t}\left(\frac{2t}{2t+1}\right)^{2}=\frac{4t}{(2t+1)^{2}} | 
+Set
+ | 
+ $\displaystyle s:=\frac{z_{k}-z_{k+1}}{\beta_{k}},\qquad g:=T_{k}\bigl(F(z_{k+1})-F(z_{k})\bigr),\qquad w:=z_{k}-z_{0}+u_{k}+p_{k}.$ | 
+ | 
+The resolvent relation at iteration $k$ gives
+ | 
+ $\displaystyle z_{k+1}+\alpha_{k}h_{k+1}$ | 
+ $\displaystyle=(1-\beta_{k})z_{k}+\beta_{k}z_{0}-\alpha_{k}v_{k},$ | 
+ | 
+ | 
+ $\displaystyle s$ | 
+ $\displaystyle=z_{k}-z_{0}+T_{k}(v_{k}+h_{k+1})$ | 
+ | 
+ | 
+ | 
+ $\displaystyle=z_{k}-z_{0}+u_{k}+p_{k+1}-g.$ | 
+ | 
+Subtracting $F(z_{k+1})$ from the definition of $v_{k+1}$ and multiplying by $T_{k+1}$ gives
+ | 
+ $\displaystyle u_{k+1}=$ | 
+ $\displaystyle qu_{k}+qT_{k}\bigl(\delta_{\xi_{k+1}}(z_{k+1})-\delta_{\xi_{k+1}}(z_{k})\bigr)$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\quad+(T_{k+1}-qT_{k})\delta_{\xi_{k+1}}(z_{k+1})$ | 
+ | 
+ | 
+ $\displaystyle=$ | 
+ $\displaystyle qu_{k}+\omega_{k+1},$ | 
+ | 
+(8) | 
+where
+ | 
+ $\displaystyle\omega_{k+1}:=$ | 
+ $\displaystyle qT_{k}\bigl(\delta_{\xi_{k+1}}(z_{k+1})-\delta_{\xi_{k+1}}(z_{k})\bigr)+(T_{k+1}-qT_{k})\delta_{\xi_{k+1}}(z_{k+1}).$ | 
+ | 
+Both $z_{k}$ and $z_{k+1}$ are $\mathcal{F}_{k}$ -measurable, so unbiasedness gives
+ | 
+ $\displaystyle\mathbb{E}_{k}\omega_{k+1}=0.$ | 
+ | 
+Since $\mathbb{E}u_{0}=T_{0}\mathbb{E}\delta_{\xi_{0}}(z_{0})=0$ , equation 8 also gives
+ | 
+ $\displaystyle\mathbb{E}u_{k}=0,\qquad\mathbb{E}\langle u_{k},d\rangle=0,\qquad k\geq 0.$ | 
+ | 
+(9) | 
+Young’s inequality with $\varepsilon=9/20$ , together with Assumptions 2.2 and 2.4, gives
+ | 
+ $\displaystyle\mathbb{E}_{k}\|\omega_{k+1}\|^{2}$ | 
+ $\displaystyle\leq\frac{29}{20}q^{2}T_{k}^{2}L_{\Delta}^{2}\|z_{k+1}-z_{k}\|^{2}+\frac{29}{9}(T_{k+1}-qT_{k})^{2}\sigma^{2}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle=\frac{29}{20}q^{2}\alpha_{k}^{2}L_{\Delta}^{2}\|s\|^{2}+\frac{29}{9}(T_{k+1}-qT_{k})^{2}\sigma^{2}.$ | 
+ | 
+(10) | 
+Using $z_{k+1}=z_{k}-\beta_{k}s$ , equation 8, and
+ $z_{k}-z_{0}+p_{k+1}=s-u_{k}+g$ ,
+ | 
+ $\displaystyle z_{k+1}-z_{0}+u_{k+1}+p_{k+1}$ | 
+ $\displaystyle=(1-\beta_{k})s+(q-1)u_{k}+g+\omega_{k+1},$ | 
+ | 
+ | 
+ $\displaystyle u_{k+1}-d$ | 
+ $\displaystyle=qu_{k}-d+\omega_{k+1}.$ | 
+ | 
+Substituting these identities into $V_{k+1}$ , using
+ $\mathbb{E}_{k}\omega_{k+1}=0$ , and subtracting $\rho V_{k}$ gives
+ | 
+ $\displaystyle V_{k+1}-\rho V_{k}=$ | 
+ $\displaystyle\frac{1}{2}\mathbb{E}\|(1-\beta_{k})s+(q-1)u_{k}+g\|^{2}-\frac{\rho}{2}\mathbb{E}\|w\|^{2}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle+\frac{q^{2}-\rho}{2}\mathbb{E}\|u_{k}\|^{2}+\frac{1-\rho}{2}\|d\|^{2}+\mathbb{E}\|\omega_{k+1}\|^{2},$ | 
+ | 
+(11) | 
+where equation 9 removes the cross term with $d$ .
+Monotonicity of $F+A$ between $z_{k}$ and $z_{k+1}$ gives
+ | 
+ $\displaystyle 0$ | 
+ $\displaystyle\leq\langle F(z_{k})+h_{k}-F(z_{k+1})-h_{k+1},z_{k}-z_{k+1}\rangle$ | 
+ | 
+ | 
+ | 
+ $\displaystyle=\frac{\beta_{k}}{qT_{k}}\langle p_{k}-qp_{k+1},s\rangle.$ | 
+ | 
+Since $\beta_{k}/(qT_{k})>0$ and
+ $p_{k}-qp_{k+1}=w-s-g+(1-q)p_{k+1}$ ,
+ | 
+ $\displaystyle 0$ | 
+ $\displaystyle\leq\langle w,s\rangle+(1-q)\langle p_{k+1},s\rangle-\|s\|^{2}-\langle g,s\rangle.$ | 
+ | 
+(12) | 
+Monotonicity between $z_{k+1}$ and $z_{\star}$ gives
+ | 
+ $\displaystyle 0$ | 
+ $\displaystyle\leq T_{k}\langle F(z_{k+1})+h_{k+1},z_{k+1}-z_{\star}\rangle$ | 
+ | 
+ | 
+ | 
+ $\displaystyle=\langle p_{k+1},d-u_{k}-p_{k+1}+g+(1-\beta_{k})s\rangle.$ | 
+ | 
+(13) | 
+Finally, Lipschitz continuity of $F$ gives
+ | 
+ $\displaystyle 0$ | 
+ $\displaystyle\leq\alpha_{k}^{2}L^{2}\|s\|^{2}-\|g\|^{2}.$ | 
+ | 
+(14) | 
+For $t\geq 4$ , the coefficients
+ $1-8/(5t)$ , $1/(5t)$ , and $29q^{2}/20$ are nonnegative. Add these multiples of
+equation 12, equation 13, and
+equation 14, respectively, to the right-hand side of
+equation 11. Then equation 10 gives
+ | 
+ $\displaystyle V_{k+1}-\rho V_{k}\leq$ | 
+ $\displaystyle\mathbb{E}\Bigg[\frac{1}{2}\left\|\left(1-\frac{3}{t}\right)s+(q-1)u_{k}+g\right\|^{2}-\frac{\rho}{2}\|w\|^{2}+\frac{q^{2}-\rho}{2}\|u_{k}\|^{2}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle+\left(1-\frac{8}{5t}\right)\bigl(\langle w,s\rangle+(1-q)\langle p_{k+1},s\rangle-\|s\|^{2}-\langle g,s\rangle\bigr)$ | 
+ | 
+ | 
+ | 
+ $\displaystyle+\frac{1}{5t}\langle p_{k+1},d-u_{k}-p_{k+1}+g+(1-3/t)s\rangle$ | 
+ | 
+ | 
+ | 
+ $\displaystyle+\frac{29}{20}q^{2}\alpha_{k}^{2}\overline{L}^{2}\|s\|^{2}-\frac{29}{20}q^{2}\|g\|^{2}\Bigg]$ | 
+ | 
+ | 
+ | 
+ $\displaystyle+\frac{1-\rho}{2}D^{2}+\frac{29}{9}(T_{k+1}-qT_{k})^{2}\sigma^{2}.$ | 
+ | 
+Using equation 7 and
+ | 
+ $\displaystyle\left(1-\frac{8}{5t}\right)(1-q)+\frac{1-3/t}{5t}=\frac{7(t-2)}{10t^{2}},$ | 
+ | 
+this becomes
+ | 
+ $\displaystyle V_{k+1}-\rho V_{k}\leq$ | 
+ $\displaystyle\mathbb{E}\Bigg[\frac{1}{2}\left\|\left(1-\frac{3}{t}\right)s+(q-1)u_{k}+g\right\|^{2}+\frac{q^{2}-\rho}{2}\|u_{k}\|^{2}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle-\frac{\rho}{2}\|w\|^{2}+\left(1-\frac{8}{5t}\right)\langle w,s\rangle$ | 
+ | 
+ | 
+ | 
+ $\displaystyle-\frac{1}{5t}\|p_{k+1}\|^{2}+\frac{1}{5t}\left\langle p_{k+1},d-u_{k}+g+\frac{7(t-2)}{2t}s\right\rangle$ | 
+ | 
+ | 
+ | 
+ $\displaystyle+\left(\frac{29q^{2}}{20t}-1+\frac{8}{5t}\right)\|s\|^{2}-\left(1-\frac{8}{5t}\right)\langle g,s\rangle-\frac{29}{20}q^{2}\|g\|^{2}\Bigg]$ | 
+ | 
+ | 
+ | 
+ $\displaystyle+\frac{1-\rho}{2}D^{2}+\frac{29}{9}(T_{k+1}-qT_{k})^{2}\sigma^{2}.$ | 
+ | 
+The two terms containing $w$ satisfy
+ | 
+ $\displaystyle-\frac{\rho}{2}\|w\|^{2}+\left(1-\frac{8}{5t}\right)\langle w,s\rangle$ | 
+ $\displaystyle=-\frac{\rho}{2}\left\|w-\frac{1-8/(5t)}{\rho}s\right\|^{2}+\frac{(1-8/(5t))^{2}}{2\rho}\|s\|^{2},$ | 
+ | 
+and the two terms containing $p_{k+1}$ satisfy
+ | 
+ | 
+ $\displaystyle-\frac{1}{5t}\|p_{k+1}\|^{2}+\frac{1}{5t}\left\langle p_{k+1},d-u_{k}+g+\frac{7(t-2)}{2t}s\right\rangle$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\quad=-\frac{1}{5t}\left\|p_{k+1}-\frac{1}{2}(d-u_{k}+g)-\frac{7(t-2)}{4t}s\right\|^{2}+\frac{1}{20t}\left\|d-u_{k}+g+\frac{7(t-2)}{2t}s\right\|^{2}.$ | 
+ | 
+After discarding these two nonpositive squared norms, define
+ | 
+ $\displaystyle\widehat{Q}_{t}(u,s,g,d):=$ | 
+ $\displaystyle\frac{1}{2}\left\|\left(1-\frac{3}{t}\right)s+(q-1)u+g\right\|^{2}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle+\left[\frac{(1-8/(5t))^{2}}{2\rho}-1+\frac{8}{5t}+\frac{29q^{2}}{20t}\right]\|s\|^{2}-\left(1-\frac{8}{5t}\right)\langle g,s\rangle$ | 
+ | 
+ | 
+ | 
+ $\displaystyle+\frac{1}{20t}\left\|d-u+g+\frac{7(t-2)}{2t}s\right\|^{2}-\frac{29}{20}q^{2}\|g\|^{2}+\frac{q^{2}-\rho}{2}\|u\|^{2}.$ | 
+ | 
+Then
+ | 
+ $\displaystyle V_{k+1}-\rho V_{k}\leq\mathbb{E}\widehat{Q}_{t}(u_{k},s,g,d)+\frac{1-\rho}{2}D^{2}+\frac{29}{9}(T_{k+1}-qT_{k})^{2}\sigma^{2}.$ | 
+ | 
+(15) | 
+Substituting $q=(2t-1)/(2t)$ and $\rho=1-2/(5t)$ gives
+ | 
+ | 
+ $\displaystyle\frac{2}{5}(1-\rho)\|d\|^{2}-\frac{3}{10t}\langle u,d\rangle-\widehat{Q}_{t}(u,s,g,d)$ | 
+ | 
+ | 
+ | 
+ $\displaystyle=\frac{t-1}{4t^{2}}\|u\|^{2}+\frac{295t^{3}-646t^{2}-1029t+450}{80t^{3}(5t-2)}\|s\|^{2}+\frac{76t^{2}-120t+29}{80t^{2}}\|g\|^{2}+\frac{11}{100t}\|d\|^{2}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\quad+\frac{17t-44}{20t^{2}}\langle u,s\rangle+\frac{3}{5t}\langle u,g\rangle-\frac{1}{5t}\langle u,d\rangle+\frac{7(3t+2)}{20t^{2}}\langle s,g\rangle$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\quad-\frac{7(t-2)}{20t^{2}}\langle s,d\rangle-\frac{1}{10t}\langle g,d\rangle.$ | 
+ | 
+Completing the terms involving $d$ gives
+ | 
+ | 
+ $\displaystyle\frac{11}{100t}\left\|d-\frac{10}{11}u-\frac{5}{11}g-\frac{35(t-2)}{22t}s\right\|^{2}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\quad+\frac{7t-11}{44t^{2}}\|u\|^{2}+\frac{2020t^{3}-1716t^{2}-18179t+6910}{880t^{3}(5t-2)}\|s\|^{2}+\frac{836t^{2}-1340t+319}{880t^{2}}\|g\|^{2}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\quad+\frac{117t-344}{220t^{2}}\langle u,s\rangle+\frac{28}{55t}\langle u,g\rangle+\frac{7(7t+8)}{55t^{2}}\langle s,g\rangle.$ | 
+ | 
+Completing the terms involving $u$ gives
+ | 
+ | 
+ $\displaystyle\frac{11}{100t}\left\|d-\frac{10}{11}u-\frac{5}{11}g-\frac{35(t-2)}{22t}s\right\|^{2}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\quad+\frac{7t-11}{44t^{2}}\left\|u+\frac{(117t-344)s+112tg}{70t-110}\right\|^{2}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\quad+\frac{205t^{4}+23518t^{3}-117687t^{2}+134397t-34550}{400t^{3}(5t-2)(7t-11)}\|s\|^{2}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\quad+\frac{7(t^{2}+53t-40)}{25t^{2}(7t-11)}\langle s,g\rangle+\frac{2660t^{3}-9584t^{2}+7715t-1595}{400t^{2}(7t-11)}\|g\|^{2}.$ | 
+ | 
+For $c>0$ ,
+ | 
+ $\displaystyle a\|s\|^{2}+b\langle s,g\rangle+c\|g\|^{2}=c\left\|g+\frac{b}{2c}s\right\|^{2}+\left(a-\frac{b^{2}}{4c}\right)\|s\|^{2}.$ | 
+ | 
+Set $m:=t-4\geq 0$ . For the last three terms above, the coefficient of
+ $\|g\|^{2}$ is
+ | 
+ $\displaystyle\frac{2660m^{3}+22336m^{2}+58723m+46161}{400(m+4)^{2}(7m+17)}>0.$ | 
+ | 
+After completing the square in $g$ , the remaining coefficient of $\|s\|^{2}$ is
+ | 
+ $\displaystyle\frac{\left(\begin{aligned} &15580m^{6}+2129188m^{5}+26216605m^{4}+125305406m^{3}\\
+&\qquad+267420385m^{2}+214441225m+2604726\end{aligned}\right)}{80(m+4)^{3}(5m+18)(2660m^{3}+22336m^{2}+58723m+46161)}>0.$ | 
+ | 
+Therefore
+ | 
+ $\displaystyle\widehat{Q}_{t}(u,s,g,d)$ | 
+ $\displaystyle\leq\frac{2}{5}(1-\rho)\|d\|^{2}-\frac{3}{10t}\langle u,d\rangle.$ | 
+ | 
+(16) | 
+Taking expectation in equation 16 and using equation 9,
+ | 
+ $\displaystyle\mathbb{E}\widehat{Q}_{t}(u_{k},s,g,d)\leq\frac{2}{5}(1-\rho)D^{2}.$ | 
+ | 
+(17) | 
+Finally, $qT_{k}=(1-\gamma_{k+1})T_{k+1}$ , so
+ $T_{k+1}-qT_{k}=\gamma_{k+1}T_{k+1}$ . By
+equation 7 at $k+1$ and $\beta_{k+1}=3/(t+1)$ ,
+ | 
+ $\displaystyle\overline{L}^{2}T_{k+1}^{2}=\overline{L}^{2}\alpha_{k+1}^{2}\frac{(t+1)^{2}}{9}\leq\frac{t+1}{9}.$ | 
+ | 
+Hence
+ | 
+ $\displaystyle\frac{29}{9}\overline{L}^{2}(T_{k+1}-qT_{k})^{2}$ | 
+ $\displaystyle\leq\frac{29(4t+1)^{2}}{1296t^{2}(t+1)},$ | 
+ | 
+ | 
+ $\displaystyle\frac{9}{25t}-\frac{29(4t+1)^{2}}{1296t^{2}(t+1)}$ | 
+ $\displaystyle=\frac{64t^{2}+5864t-725}{32400t^{2}(t+1)}>0.$ | 
+ | 
+Since $9/(25t)=(9/10)(1-\rho)$ ,
+ | 
+ $\displaystyle\frac{29}{9}(T_{k+1}-qT_{k})^{2}\sigma^{2}\leq\frac{9}{10}(1-\rho)\frac{\sigma^{2}}{\overline{L}^{2}}.$ | 
+ | 
+(18) | 
+Combining equation 15,
+equation 17, and equation 18 gives
+ | 
+ $\displaystyle V_{k+1}-\rho V_{k}$ | 
+ $\displaystyle\leq\left(\frac{1}{2}+\frac{2}{5}\right)(1-\rho)D^{2}+\frac{9}{10}(1-\rho)\frac{\sigma^{2}}{\overline{L}^{2}}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle=\frac{9}{10}(1-\rho)\left(D^{2}+\frac{\sigma^{2}}{\overline{L}^{2}}\right).$ | 
+ | 
+Since $1-\rho=2/[5(k+3)]$ , this is equation 6.
+∎
+B.3 Initialization and conclusion
+At $k=0$ ,
+ | 
+ $\displaystyle\beta_{0}$ | 
+ $\displaystyle=1,$ | 
+ $\displaystyle T_{0}$ | 
+ $\displaystyle=\alpha_{0}=\frac{7}{12\overline{L}},$ | 
+ $\displaystyle\alpha_{1}$ | 
+ $\displaystyle=\frac{1}{2\overline{L}},$ | 
+ | 
+ | 
+ $\displaystyle\beta_{1}$ | 
+ $\displaystyle=\frac{3}{4},$ | 
+ $\displaystyle T_{1}$ | 
+ $\displaystyle=\frac{2}{3\overline{L}},$ | 
+ $\displaystyle\gamma_{1}$ | 
+ $\displaystyle=\frac{13}{48}.$ | 
+ | 
+Set
+ | 
+ $\displaystyle s_{0}:=z_{0}-z_{1},\qquad g_{0}:=T_{0}\bigl(F(z_{1})-F(z_{0})\bigr),\qquad\ell:=\frac{L^{2}}{\overline{L}^{2}}\in[0,1].$ | 
+ | 
+Since $\beta_{0}=1$ , the resolvent relation gives
+ | 
+ $\displaystyle s_{0}$ | 
+ $\displaystyle=T_{0}(v_{0}+h_{1})=u_{0}+T_{0}\bigl(F(z_{0})+h_{1}\bigr)=u_{0}+p_{1}-g_{0},$ | 
+ | 
+ | 
+ $\displaystyle p_{1}$ | 
+ $\displaystyle=s_{0}-u_{0}+g_{0}.$ | 
+ | 
+Subtracting $F(z_{1})$ from the definition of $v_{1}$ and multiplying by $T_{1}$ gives
+ | 
+ $\displaystyle u_{1}=$ | 
+ $\displaystyle\frac{5}{6}u_{0}+\frac{35}{72\overline{L}}\bigl(\delta_{\xi_{1}}(z_{1})-\delta_{\xi_{1}}(z_{0})\bigr)+\frac{13}{72\overline{L}}\delta_{\xi_{1}}(z_{1})$ | 
+ | 
+ | 
+ $\displaystyle=$ | 
+ $\displaystyle\frac{5}{6}u_{0}+\omega_{1},$ | 
+ | 
+where
+ | 
+ $\displaystyle\omega_{1}:=\frac{35}{72\overline{L}}\bigl(\delta_{\xi_{1}}(z_{1})-\delta_{\xi_{1}}(z_{0})\bigr)+\frac{13}{72\overline{L}}\delta_{\xi_{1}}(z_{1}),\qquad\mathbb{E}_{0}\omega_{1}=0.$ | 
+ | 
+Young’s inequality with $\varepsilon=3/10$ gives
+ | 
+ $\displaystyle\mathbb{E}_{0}\|\omega_{1}\|^{2}$ | 
+ $\displaystyle\leq\frac{3185}{10368}(1-\ell)\|s_{0}\|^{2}+\frac{2197}{15552}\frac{\sigma^{2}}{\overline{L}^{2}}.$ | 
+ | 
+(19) | 
+Since $z_{1}-z_{0}+p_{1}=-u_{0}+g_{0}$ ,
+ | 
+ $\displaystyle z_{1}-z_{0}+u_{1}+p_{1}$ | 
+ $\displaystyle=g_{0}-\frac{1}{6}u_{0}+\omega_{1},$ | 
+ | 
+ | 
+ $\displaystyle u_{1}-d$ | 
+ $\displaystyle=\frac{5}{6}u_{0}-d+\omega_{1}.$ | 
+ | 
+Using $\mathbb{E}_{0}\omega_{1}=0$ and equation 19 in the definition of $V_{1}$ ,
+ | 
+ $\displaystyle V_{1}\leq$ | 
+ $\displaystyle\mathbb{E}\left[\frac{1}{2}\left\|g_{0}-\frac{1}{6}u_{0}\right\|^{2}+\frac{1}{2}\left\|\frac{5}{6}u_{0}-d\right\|^{2}+\frac{3185}{10368}(1-\ell)\|s_{0}\|^{2}\right]+\frac{2197}{15552}\frac{\sigma^{2}}{\overline{L}^{2}}.$ | 
+ | 
+(20) | 
+Monotonicity, Lipschitz continuity, and unbiasedness give
+ | 
+ $\displaystyle\langle s_{0}-u_{0}+g_{0},d-s_{0}\rangle$ | 
+ $\displaystyle\geq 0,$ | 
+ | 
+(21) | 
+ | 
+ $\displaystyle\frac{49\ell}{144}\|s_{0}\|^{2}-\|g_{0}\|^{2}$ | 
+ $\displaystyle\geq 0,$ | 
+ | 
+(22) | 
+ | 
+ $\displaystyle\mathbb{E}\langle u_{0},d\rangle$ | 
+ $\displaystyle=0.$ | 
+ | 
+(23) | 
+For any $g,u,d,s\in\mathcal{H}$ ,
+ | 
+ | 
+ $\displaystyle\frac{9}{10}\|d\|^{2}+\frac{21}{10}\|u\|^{2}-\frac{1}{2}\left\|g-\frac{1}{6}u\right\|^{2}-\frac{1}{2}\left\|\frac{5}{6}u-d\right\|^{2}-\frac{3185}{10368}(1-\ell)\|s\|^{2}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\quad-\frac{7}{10}\langle s-u+g,d-s\rangle-\left(\frac{49\ell}{144}\|s\|^{2}-\|g\|^{2}\right)-\frac{4}{5}\langle u,d\rangle$ | 
+ | 
+ | 
+ | 
+ $\displaystyle=\frac{1}{2}\left\|g+\frac{1}{6}u-\frac{7}{10}d+\frac{7}{10}s\right\|^{2}+\frac{69}{40}\left\|u+\frac{17}{69}d-\frac{49}{207}s\right\|^{2}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\quad+\frac{347}{6900}\left\|d-\frac{91}{1041}s\right\|^{2}+\frac{4417}{249840}\|s\|^{2}+(1-\ell)\frac{343}{10368}\|s\|^{2}.$ | 
+ | 
+(24) | 
+The right-hand side is nonnegative. Applying equation 24 to
+ $(g_{0},u_{0},d,s_{0})$ , taking expectation, and using
+equation 21–equation 23 gives
+ | 
+ | 
+ $\displaystyle\mathbb{E}\left[\frac{1}{2}\left\|g_{0}-\frac{1}{6}u_{0}\right\|^{2}+\frac{1}{2}\left\|\frac{5}{6}u_{0}-d\right\|^{2}+\frac{3185}{10368}(1-\ell)\|s_{0}\|^{2}\right]$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\qquad\leq\frac{9}{10}\|d\|^{2}+\frac{21}{10}\mathbb{E}\|u_{0}\|^{2}.$ | 
+ | 
+(25) | 
+Moreover,
+ | 
+ $\displaystyle\mathbb{E}\|u_{0}\|^{2}=T_{0}^{2}\mathbb{E}\|\delta_{\xi_{0}}(z_{0})\|^{2}\leq\frac{49}{144}\frac{\sigma^{2}}{\overline{L}^{2}}.$ | 
+ | 
+Combining this bound with equation 20 and
+equation 25,
+ | 
+ $\displaystyle V_{1}$ | 
+ $\displaystyle\leq\frac{9}{10}\|d\|^{2}+\frac{66551}{77760}\frac{\sigma^{2}}{\overline{L}^{2}}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\leq\frac{9}{10}\left(D^{2}+\frac{\sigma^{2}}{\overline{L}^{2}}\right).$ | 
+ | 
+(26) | 
+By equation 6, equation 26 implies
+equation 5 by induction.
+It remains to lower-bound $T_{k}$ . The schedule gives
+ | 
+ $\displaystyle\frac{T_{k+1}}{T_{k}}$ | 
+ $\displaystyle=\frac{2(k+4)}{2k+7},$ | 
+ | 
+ | 
+ $\displaystyle\frac{T_{k+1}^{2}/(k+4)}{T_{k}^{2}/(k+3)}$ | 
+ $\displaystyle=1-\frac{1}{(2k+7)^{2}}.$ | 
+ | 
+Since $\overline{L}^{2}T_{0}^{2}/3=49/432$ ,
+ | 
+ $\displaystyle\frac{\overline{L}^{2}T_{k}^{2}}{k+3}$ | 
+ $\displaystyle=\frac{49}{432}\prod_{j=0}^{k-1}\left(1-\frac{1}{(2j+7)^{2}}\right)$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\geq\frac{49}{432}\prod_{j=0}^{\infty}\left(1-\frac{1}{(2j+7)^{2}}\right)$ | 
+ | 
+ | 
+ | 
+ $\displaystyle=\frac{49}{432}\frac{75\pi}{256}=\frac{1225\pi}{36864}>\frac{18}{175},$ | 
+ | 
+where the equality uses the Wallis product and the last inequality follows from $\pi>31/10$ . Thus
+ | 
+ $\displaystyle T_{k}^{2}$ | 
+ $\displaystyle\geq\frac{1225\pi}{36864\overline{L}^{2}}(k+3)>\frac{18}{175\overline{L}^{2}}(k+3),\qquad k\geq 0.$ | 
+ | 
+(27) | 
+Finally, equation 4, equation 5, and
+equation 27 give, for every $N\geq 1$ ,
+ | 
+ $\displaystyle\mathbb{E}[\mathcal{R}(z_{N})^{2}]$ | 
+ $\displaystyle\leq\frac{4V_{N}}{T_{N-1}^{2}}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\leq 4\cdot\frac{9}{10}\left(D^{2}+\frac{\sigma^{2}}{\overline{L}^{2}}\right)\frac{175\overline{L}^{2}}{18(N+2)}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle=35\frac{\overline{L}^{2}D^{2}+\sigma^{2}}{N+2}.$ | 
+ | 
+This proves Theorem 4.1.
+B.4 Tightness of the deterministic rate
+The $O(1/N)$ deterministic term in Theorem 4.1 is tight for the VRAF schedule. The following argument applies more generally to the equation VRAF whenever
+ $L\alpha_{k}=\Theta(k^{-1/2})$ and $\beta_{k}=\Theta(k^{-1})$ .
+Lemma B.2.
+Consider the deterministic iteration
+ | 
+ $\displaystyle z_{k+1}=z_{k}-\alpha_{k}F(z_{k})+\beta_{k}(z_{0}-z_{k}),$ | 
+ | 
+(28) | 
+where $\alpha_{k},\beta_{k}>0$ , $L\alpha_{k}=\Theta(k^{-1/2})$ , and
+ $\beta_{k}=\Theta(k^{-1})$ . For the one-dimensional monotone $L$ -Lipschitz operator
+ $F(z)=Lz$ and $z_{0}=D>0$ ,
+ | 
+ $\displaystyle\|F(z_{k})\|^{2}=\Omega\left(\frac{L^{2}D^{2}}{k}\right).$ | 
+ | 
+Proof.
+For $F(z)=Lz$ ,
+ | 
+ $\displaystyle z_{k+1}=(1-L\alpha_{k}-\beta_{k})z_{k}+D\beta_{k}.$ | 
+ | 
+(29) | 
+For all sufficiently large $k$ ,
+ $0\leq 1-L\alpha_{k}-\beta_{k}\leq 1$ , and there are constants $a,b>0$ such that
+ | 
+ $\displaystyle L\alpha_{k}\leq\frac{a}{\sqrt{k+1}},\qquad\beta_{k}\geq\frac{b}{k+1}.$ | 
+ | 
+Moreover, $z_{k}>0$ from some index onward. Whenever $z_{k}\leq 0$ ,
+equation 29 gives
+ | 
+ $\displaystyle z_{k+1}-z_{k}=-(L\alpha_{k}+\beta_{k})z_{k}+D\beta_{k}\geq D\beta_{k}.$ | 
+ | 
+Since $\sum_{k}\beta_{k}=\infty$ , the iterates cannot remain nonpositive; once
+ $z_{k}>0$ , the nonnegative coefficient in
+equation 29 keeps all subsequent iterates positive.
+Choose an index $K$ from which these properties hold and choose $c>0$ sufficiently small that
+ | 
+ $\displaystyle\frac{cD}{\sqrt{K+1}}\leq z_{K},\qquad c\leq\frac{1}{2},\qquad ac | 
+Set $w_{k}=cD/\sqrt{k+1}$ . For every $k\geq K$ ,
+ | 
+ $\displaystyle(1-L\alpha_{k}-\beta_{k})w_{k}+D\beta_{k}-w_{k+1}$ | 
+ $\displaystyle=(w_{k}-w_{k+1})+\beta_{k}(D-w_{k})-L\alpha_{k}w_{k}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\geq\frac{bD}{2(k+1)}-\frac{acD}{k+1}>0.$ | 
+ | 
+Hence equation 29 and induction give
+ $z_{k}\geq w_{k}=cD/\sqrt{k+1}$ for every $k\geq K$ . Therefore
+ | 
+ $\displaystyle\|F(z_{k})\|^{2}=L^{2}z_{k}^{2}\geq\frac{c^{2}L^{2}D^{2}}{k+1},$ | 
+ | 
+which proves the claim.
+∎
+In the deterministic case, VRAF has $v_{k}=F(z_{k})$ and therefore reduces to
+equation 28 when $A=0$ . Moreover,
+Remark 4.2 gives $L\alpha_{k}=\Theta(k^{-1/2})$ ,
+and $\beta_{k}=3/(k+3)=\Theta(k^{-1})$ . Lemma B.2
+therefore shows that the deterministic $O(L^{2}D^{2}/N)$ term in
+Theorem 4.1 is order-tight for the VRAF schedule.
+Appendix C Proofs for Impossibility of Simultaneous Optimality
+We prove the lower bound for adaptive randomized algorithms. At each oracle query, the algorithm may choose the query point and may query either a fresh stochastic operator or any previously sampled stochastic operator, based on its internal randomness and all previous observations.
+C.1 Hard family
+We use a rescaled version of the one-dimensional noisy binary search family in Foster et al. [2019, Theorem 11]. Fix $M\geq 16$ and a hidden index $j\in\{0,\ldots,M-1\}$ . Let $Z=(Z_{0},\ldots,Z_{M})\in\{-1,1\}^{M+1}$ have independent coordinates with
+ | 
+ $\displaystyle\mathbb{P}_{j}(Z_{i}=1)=\begin{cases}\frac{1}{2}-\frac{1}{8M},&i\leq j,\\
+\frac{1}{2}+\frac{1}{8M},&i>j.\end{cases}$ | 
+ | 
+Define $F_{Z}:\mathbb{R}\to\mathbb{R}$ by
+ | 
+ $\displaystyle F_{Z}(x)=\begin{cases}\frac{Z_{0}}{M},&x1.\end{cases}$ | 
+ | 
+Let $\mathbb{E}_{j}$ denote expectation under $\mathbb{P}_{j}$ and define $F_{j}:=\mathbb{E}_{j}[F_{Z}]$ . For the monotone inclusion, set $A=0$ and $z_{0}=0$ .
+Lemma C.1.
+For every $M\geq 16$ and $j\in\{0,\ldots,M-1\}$ , $F_{j}$ is monotone and $1/(2M)$ -Lipschitz, with unique zero $x_{j}^{\star}=(j+\tfrac{1}{2})/M$ . The oracle $F_{Z}$ satisfies Assumptions 2.2 and 2.4. Hence Assumptions 2.1–2.4 hold with
+ | 
+ $\displaystyle D=1,\qquad L=\frac{1}{2M},\qquad\sigma^{2}=\frac{1}{M^{2}},\qquad L_{\Delta}=3.$ | 
+ | 
+(30) | 
+Proof.
+The coordinate means are
+ | 
+ $\displaystyle\mathbb{E}_{j}[Z_{i}]=\begin{cases}-\frac{1}{4M},&i\leq j,\\
+\frac{1}{4M},&i>j.\end{cases}$ | 
+ | 
+Therefore
+ | 
+ $\displaystyle F_{j}(x)=\begin{cases}-\frac{1}{4M^{2}},&x\leq\frac{j}{M},\\[5.69054pt]
+\frac{x-(j+\tfrac{1}{2})/M}{2M},&\frac{j}{M}\leq x\leq\frac{j+1}{M},\\[8.53581pt]
+\frac{1}{4M^{2}},&x\geq\frac{j+1}{M}.\end{cases}$ | 
+ | 
+Thus $F_{j}$ is monotone and $1/(2M)$ -Lipschitz and vanishes only at $x_{j}^{\star}$ . Since $x_{j}^{\star}\in(0,1)$ and $z_{0}=0$ , $|z_{0}-x_{j}^{\star}|\leq 1$ .
+Unbiasedness follows from $F_{j}=\mathbb{E}_{j}[F_{Z}]$ . Moreover, $|F_{Z}(x)|\leq 1/M$ for every $x$ , so
+ | 
+ $\displaystyle\mathbb{E}_{j}|F_{Z}(x)-F_{j}(x)|^{2}=\operatorname{Var}_{\mathbb{P}_{j}}(F_{Z}(x))\leq\frac{1}{M^{2}}.$ | 
+ | 
+Finally, adjacent grid values of $F_{Z}$ differ by at most $2/M$ over an interval of length $1/M$ , so every $F_{Z}$ is $2$ -Lipschitz. Since $F_{j}$ is $1/(2M)$ -Lipschitz,
+ | 
+ $\displaystyle|[F_{Z}(x)-F_{j}(x)]-[F_{Z}(y)-F_{j}(y)]|$ | 
+ $\displaystyle\leq\left(2+\frac{1}{2M}\right)|x-y|$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\leq 3|x-y|.$ | 
+ | 
+This proves equation 30.
+∎
+C.2 Reduction to noisy binary search
+Lemma C.2 (Adaptive noisy binary search;
+cf. Foster et al. [2019, proof of Theorem 11]).
+Let $J$ be uniform on $\{0,\ldots,M-1\}$ and, conditional on $J=j$ , let the rows $Z^{(s)}=(Z_{0}^{(s)},\ldots,Z_{M}^{(s)})$ , $s\geq 1$ , be independent with independent coordinates satisfying
+ | 
+ $\displaystyle\mathbb{P}(Z_{i}^{(s)}=1\mid J=j)=\begin{cases}\frac{1}{2}-\frac{1}{8M},&i\leq j,\\
+\frac{1}{2}+\frac{1}{8M},&i>j.\end{cases}$ | 
+ | 
+An adaptive randomized algorithm may query arbitrary entries $(s,i)$ , including multiple entries from the same row and repeated entries. If it identifies $J$ with probability at least $3/4$ , then it requires $\Omega(M^{2}\log M)$ matrix-entry queries.
+Proof.
+Let $a:=1/(8M)$ and let $\mathcal{T}_{q}$ be the transcript after $q$ queries, including the algorithm’s internal randomness. The query location at step $t$ is determined by $\mathcal{T}_{t-1}$ . A repeated query to an already observed entry gives no additional information. For a new entry, conditional on $\mathcal{T}_{t-1}$ its distribution is either $\operatorname{Ber}(\frac{1}{2}-a)$ or $\operatorname{Ber}(\frac{1}{2}+a)$ , according to the queried coordinate and $J$ . Hence
+ | 
+ $\displaystyle I(J;Y_{t}\mid\mathcal{T}_{t-1})$ | 
+ $\displaystyle\leq\max\!\left\{D_{\rm KL}\!\left(\operatorname{Ber}(\tfrac{1}{2}+a)\,\middle\|\,\operatorname{Ber}(\tfrac{1}{2}-a)\right),D_{\rm KL}\!\left(\operatorname{Ber}(\tfrac{1}{2}-a)\,\middle\|\,\operatorname{Ber}(\tfrac{1}{2}+a)\right)\right\}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle=2a\log\frac{1+2a}{1-2a}\leq 16a^{2}=\frac{1}{4M^{2}}.$ | 
+ | 
+By the chain rule, $I(J;\mathcal{T}_{q})\leq q/(4M^{2})$ . If an estimator $\widehat{J}$ based on $\mathcal{T}_{q}$ has error probability at most $1/4$ , Fano’s inequality gives
+ | 
+ $\displaystyle I(J;\mathcal{T}_{q})\geq\frac{3}{4}\log M-\log 2\geq\frac{1}{2}\log M,$ | 
+ | 
+where the last inequality uses $M\geq 16$ . Therefore $q\geq 2M^{2}\log M$ , proving the claimed order.
+∎
+Each query to a sampled stochastic operator can be simulated using at most two matrix-entry queries. If $x\in[i/M,(i+1)/M]$ , then
+ | 
+ $\displaystyle F_{Z^{(s)}}(x)=\frac{(i+1-Mx)Z_{i}^{(s)}+(Mx-i)Z_{i+1}^{(s)}}{M},$ | 
+ | 
+so only $Z_{i}^{(s)}$ and $Z_{i+1}^{(s)}$ are needed; outside $[0,1]$ , only one boundary entry is needed. Repeatedly querying the same sampled stochastic operator corresponds to querying further entries of the same matrix row. Hence $Q$ stochastic-oracle queries reveal at most $2Q$ matrix entries, and Lemma C.2 implies that identification with probability at least $3/4$ requires
+ | 
+ $\displaystyle Q=\Omega(M^{2}\log M).$ | 
+ | 
+(31) | 
+C.3 Residual accuracy implies identification
+Define
+ | 
+ $\displaystyle\tau_{M}:=\frac{1}{8M^{2}},\qquad I_{j}:=\left[\frac{j+\tfrac{1}{4}}{M},\frac{j+\tfrac{3}{4}}{M}\right].$ | 
+ | 
+Since $A=0$ , $\mathcal{R}(x)=|F_{j}(x)|$ .
+Lemma C.3.
+For every $M\geq 16$ , any adaptive randomized algorithm satisfying
+ | 
+ $\displaystyle\sup_{0\leq j | 
+(32) | 
+for the family in Subsection C.1 requires $\Omega(M^{2}\log M)$ oracle queries.
+Proof.
+The expression for $F_{j}$ in the proof of Lemma C.1 gives
+ | 
+ $\displaystyle|F_{j}(x)|\leq\tau_{M}\quad\Longleftrightarrow\quad x\in I_{j}.$ | 
+ | 
+(33) | 
+The intervals $I_{0},\ldots,I_{M-1}$ are pairwise disjoint. By Markov’s inequality and equation 32,
+ | 
+ $\displaystyle\mathbb{P}_{j}(\widehat{X}\notin I_{j})$ | 
+ $\displaystyle=\mathbb{P}_{j}\bigl(|F_{j}(\widehat{X})|>\tau_{M}\bigr)$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\leq\frac{\mathbb{E}_{j}|F_{j}(\widehat{X})|^{2}}{\tau_{M}^{2}}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\leq\frac{1}{4}.$ | 
+ | 
+Define $\widehat{J}=\ell$ when $\widehat{X}\in I_{\ell}$ , and assign any value when $\widehat{X}$ lies outside all $I_{\ell}$ . Then
+ | 
+ $\displaystyle\mathbb{P}_{j}(\widehat{J}=j)\geq\mathbb{P}_{j}(\widehat{X}\in I_{j})\geq\frac{3}{4}.$ | 
+ | 
+Thus $\widehat{J}$ identifies $j$ with probability at least $3/4$ , and equation 31 gives the result.
+∎
+C.4 Proof of Theorem 5.1
+Proof.
+Fix $M\geq 16$ and define on $\mathbb{R}^{2}$ 
+ $\widetilde{F}_{Z}(x,u):=(F_{Z}(x),3u)$ and
+ $\widetilde{F}_{j}(x,u):=(F_{j}(x),3u)$ , with $\widetilde{A}=0$ and $\widetilde{z}_{0}=(0,0)$ . By Lemma C.1,
+ | 
+ $\displaystyle\langle\widetilde{F}_{j}(x,u)-\widetilde{F}_{j}(y,v),(x-y,u-v)\rangle$ | 
+ $\displaystyle=(F_{j}(x)-F_{j}(y))(x-y)+3|u-v|^{2}\geq 0,$ | 
+ | 
+ | 
+ $\displaystyle\|\widetilde{F}_{j}(x,u)-\widetilde{F}_{j}(y,v)\|^{2}$ | 
+ $\displaystyle\leq\frac{1}{4M^{2}}|x-y|^{2}+9|u-v|^{2}\leq 9\|(x,u)-(y,v)\|^{2}.$ | 
+ | 
+Thus $\widetilde{F}_{j}$ is monotone, and taking $x=y$ and $u\neq v$ shows that its Lipschitz modulus is exactly $L=3$ . Its unique zero is $(x_{j}^{\star},0)$ , whose distance from $\widetilde{z}_{0}$ is at most $1$ .
+The lifted noise is $\widetilde{\delta}_{Z}(x,u)=(F_{Z}(x)-F_{j}(x),0)$ , so
+ $\mathbb{E}_{j}\|\widetilde{\delta}_{Z}(x,u)\|^{2}\leq 1/M^{2}$ and
+ $\mathbb{E}_{j}\|\widetilde{\delta}_{Z}(x,u)-\widetilde{\delta}_{Z}(y,v)\|^{2}\leq 9\|(x,u)-(y,v)\|^{2}$ .
+Hence the lifted family satisfies the assumptions with
+ $D=1$ , $L=3$ , $\sigma^{2}=1/M^{2}$ , and $L_{\Delta}=3$ , and
+ $\mathcal{R}_{j}(x,u)^{2}=|F_{j}(x)|^{2}+9u^{2}$ .
+Each query to $\widetilde{F}_{Z}(x,u)$ is simulated by one query to $F_{Z}(x)$ followed by the deterministic coordinate $3u$ , including repeated queries to a previously sampled operator. Therefore, at $\epsilon_{M}:=1/(256M^{4})$ , lifted residual accuracy implies the scalar criterion in Lemma C.3, and hence requires $\Omega(M^{2}\log M)$ oracle queries. But
+ $LD/\sqrt{\epsilon_{M}}+\sigma^{2}/\epsilon_{M}=48M^{2}+256M^{2}=304M^{2}$ ,
+so a uniform $O(LD/\sqrt{\epsilon}+\sigma^{2}/\epsilon)$ bound gives only $O(M^{2})$ queries, a contradiction for sufficiently large $M$ .
+∎
+C.5 Proof of Corollary 5.2
+Proof.
+Fix $0\leq p0$ and every integer $N\geq 2$ ,
+ | 
+ $\displaystyle\mathbb{E}[\mathcal{R}(\widehat{z}_{N})^{2}]\leq C\left(\frac{L^{2}D^{2}}{N^{2}}+\frac{\sigma^{2}\log^{p}N}{N}\right).$ | 
+ | 
+(34) | 
+By the definition of a fixed-query method, there is a constant $r$ such that each iteration uses at most $r$ oracle queries.
+Apply equation 34 to the lifted hard family in the proof of Theorem 5.1, for which
+ $L=3$ , $D=1$ , $\sigma^{2}=M^{-2}$ , and $\epsilon_{M}=(256M^{4})^{-1}$ .
+Choose
+ | 
+ $\displaystyle N_{M}=\left\lceil KM^{2}(\log M)^{p}\right\rceil,$ | 
+ | 
+where $K$ is a sufficiently large constant depending only on $C$ and $p$ .
+Since $\log N_{M}=O(\log M)$ ,
+ | 
+ $\displaystyle C\frac{L^{2}D^{2}}{N_{M}^{2}}$ | 
+ $\displaystyle=O\!\left(\frac{1}{M^{4}(\log M)^{2p}}\right),$ | 
+ | 
+ | 
+ $\displaystyle C\frac{\sigma^{2}\log^{p}N_{M}}{N_{M}}$ | 
+ $\displaystyle=O\!\left(\frac{1}{KM^{4}}\right).$ | 
+ | 
+Thus, after increasing $K$ if necessary, equation 34 gives
+ $\mathbb{E}[\mathcal{R}(\widehat{z}_{N_{M}})^{2}]\leq\epsilon_{M}$ for all sufficiently large $M$ .
+The method then uses at most
+ | 
+ $\displaystyle rN_{M}=O\!\left(M^{2}(\log M)^{p}\right)=o(M^{2}\log M)$ | 
+ | 
+oracle queries
+because $p31 and Lemma C.3.
+∎
+Appendix D Complete RRSEG proof
+D.1 Preliminary bounds
+For each $k$ , define $H_{k}(z):=F(z)+a_{k}(z-c_{k})$ and let $r_{k}$ be the unique zero of $A+H_{k}$ .
+The operator $H_{k}$ is $a_{k}$ -strongly monotone and $(L+a_{k})$ -Lipschitz.
+We first derive bounds that do not depend on the particular horizon-dependent schedule.
+D.1.1 One-step stochastic forward-backward-forward bound
+Lemma D.1 (One-step stochastic forward-backward-forward contraction).
+Let $B:\mathcal{H}\to\mathcal{H}$ be $\mu$ -strongly monotone and $M$ -Lipschitz, let $A$ be maximally monotone, and let $r$ satisfy $0\in B(r)+A(r)$ .
+Assume $2\mu\leq M$ and consider
+ | 
+ $\displaystyle y$ | 
+ $\displaystyle=J_{\eta A}\bigl(x-\eta(B(x)+\varepsilon)\bigr),$ | 
+ | 
+ | 
+ $\displaystyle x^{+}$ | 
+ $\displaystyle=y-\eta\bigl(B(y)+\zeta-B(x)-\varepsilon\bigr),$ | 
+ | 
+where $\mathbb{E}\varepsilon=0$ , $\mathbb{E}\|\varepsilon\|^{2}\leq\sigma^{2}$ , and, conditional on $\varepsilon$ ,
+ | 
+ $\displaystyle\mathbb{E}[\zeta\mid\varepsilon]=0,\qquad\mathbb{E}[\|\zeta\|^{2}\mid\varepsilon]\leq\sigma^{2}.$ | 
+ | 
+If $\eta M\leq 1/3$ , then
+ | 
+ $\displaystyle\mathbb{E}\|x^{+}-r\|^{2}\leq\left(1-\frac{4}{3}\eta\mu\right)\|x-r\|^{2}+\frac{5}{2}\eta^{2}\sigma^{2}.$ | 
+ | 
+(35) | 
+Proof.
+The resolvent step gives
+ | 
+ $\displaystyle h_{y}:=\frac{x-y}{\eta}-B(x)-\varepsilon\in A(y).$ | 
+ | 
+Choose $h_{r}=-B(r)\in A(r)$ .
+Then
+ | 
+ $\displaystyle x^{+}=x-\eta\bigl(h_{y}+B(y)+\zeta\bigr).$ | 
+ | 
+Conditioning on $\varepsilon$ and using the conditional mean of $\zeta$ ,
+ | 
+ $\displaystyle\mathbb{E}[\|x^{+}-r\|^{2}\mid\varepsilon]=$ | 
+ $\displaystyle\|x-r\|^{2}-2\eta\langle h_{y}+B(y),x-r\rangle$ | 
+ | 
+ | 
+ | 
+ $\displaystyle+\eta^{2}\|h_{y}+B(y)\|^{2}+\eta^{2}\mathbb{E}[\|\zeta\|^{2}\mid\varepsilon]$ | 
+ | 
+ | 
+ $\displaystyle\leq$ | 
+ $\displaystyle\|x-r\|^{2}-2\eta\mu\|y-r\|^{2}-2\eta\langle h_{y}+B(y),x-y\rangle$ | 
+ | 
+ | 
+ | 
+ $\displaystyle+\eta^{2}\|h_{y}+B(y)\|^{2}+\eta^{2}\sigma^{2},$ | 
+ | 
+where the inequality uses monotonicity of $A$ and strong monotonicity of $B$ .
+Moreover,
+ | 
+ | 
+ $\displaystyle-2\eta\langle h_{y}+B(y),x-y\rangle+\eta^{2}\|h_{y}+B(y)\|^{2}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\qquad=-\|x-y\|^{2}+\eta^{2}\|\varepsilon+B(x)-B(y)\|^{2}.$ | 
+ | 
+Let $t:=\eta M$ .
+Young’s inequality and Lipschitz continuity of $B$ give
+ | 
+ $\displaystyle\eta^{2}\|\varepsilon+B(x)-B(y)\|^{2}$ | 
+ $\displaystyle\leq\frac{\eta^{2}}{1-t}\|\varepsilon\|^{2}+\frac{\eta^{2}}{t}\|B(x)-B(y)\|^{2}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\leq\frac{\eta^{2}}{1-t}\|\varepsilon\|^{2}+t\|x-y\|^{2}.$ | 
+ | 
+Taking expectation over $\varepsilon$ yields
+ | 
+ $\displaystyle\mathbb{E}\|x^{+}-r\|^{2}\leq$ | 
+ $\displaystyle\|x-r\|^{2}-2\eta\mu\mathbb{E}\|y-r\|^{2}-(1-t)\mathbb{E}\|x-y\|^{2}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle+\frac{2-t}{1-t}\eta^{2}\sigma^{2}.$ | 
+ | 
+(36) | 
+Write $s:=\eta\mu$ .
+Since $2\mu\leq M$ , we have $2s\leq t$ .
+Together with $t\leq 1/3$ , this gives $1-t-4s\geq 1-3t\geq 0$ .
+Hence
+ | 
+ | 
+ $\displaystyle 2s\|y-r\|^{2}+(1-t)\|x-y\|^{2}-\frac{4}{3}s\|x-r\|^{2}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\quad=(1-t+2s)\left\|x-y-\frac{2s}{1-t+2s}(x-r)\right\|^{2}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\qquad+\frac{2s(1-t-4s)}{3(1-t+2s)}\|x-r\|^{2}\geq 0.$ | 
+ | 
+Also,
+ | 
+ $\displaystyle\frac{5}{2}-\frac{2-t}{1-t}=\frac{1-3t}{2(1-t)}\geq 0.$ | 
+ | 
+Substituting the last two inequalities into equation 36 proves equation 35.
+∎
+For the schedules considered below, $a_{k}\leq L$ , so $2a_{k}\leq L+a_{k}$ .
+Applying Lemma D.1 conditionally with
+ | 
+ $\displaystyle B(z)=H_{k}(z),\qquad\mu=a_{k},\qquad M=L+a_{k},$ | 
+ | 
+gives, whenever $\eta_{k}(L+a_{k})\leq 1/3$ ,
+ | 
+ $\displaystyle\mathbb{E}\|z_{k+1}-r_{k}\|^{2}\leq\left(1-\frac{4}{3}\eta_{k}a_{k}\right)\mathbb{E}\|z_{k}-r_{k}\|^{2}+\frac{5}{2}\eta_{k}^{2}\sigma^{2}.$ | 
+ | 
+(37) | 
+D.1.2 Effect of recentering
+For each $k$ , choose $h_{k}\in A(r_{k})$ such that
+ | 
+ $\displaystyle F(r_{k})+h_{k}+a_{k}(r_{k}-c_{k})=0.$ | 
+ | 
+(38) | 
+The recentering update gives
+ | 
+ $\displaystyle a_{k+1}(z-c_{k+1})=a_{k}(z-c_{k})+\lambda_{k}(z-z_{k+1}).$ | 
+ | 
+(39) | 
+Subtracting equation 38 at $k$ and $k+1$ and using equation 39,
+ | 
+ $\displaystyle\lambda_{k}(z_{k+1}-r_{k})=$ | 
+ $\displaystyle F(r_{k+1})+h_{k+1}-F(r_{k})-h_{k}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle+a_{k+1}(r_{k+1}-r_{k}).$ | 
+ | 
+(40) | 
+Lemma D.2 (Bounds from recentering).
+For every RRSEG update,
+ | 
+ $\displaystyle\|z_{k+1}-r_{k+1}\|$ | 
+ $\displaystyle\leq\|z_{k+1}-r_{k}\|,$ | 
+ | 
+(41) | 
+ | 
+ $\displaystyle\|r_{k+1}-r_{k}\|$ | 
+ $\displaystyle\leq\frac{\lambda_{k}}{a_{k+1}}\|z_{k+1}-r_{k}\|.$ | 
+ | 
+(42) | 
+Moreover, if
+ | 
+ $\displaystyle g_{k}:=F(r_{k})+h_{k}+a_{0}(r_{k}-z_{0}),$ | 
+ | 
+then $g_{0}=0$ and
+ | 
+ $\displaystyle\|g_{k+1}-g_{k}\|\leq\lambda_{k}\|z_{k+1}-r_{k}\|.$ | 
+ | 
+(43) | 
+Proof.
+The monotonicity of $F+A$ gives
+ | 
+ $\displaystyle\left\langle F(r_{k+1})+h_{k+1}-F(r_{k})-h_{k},r_{k+1}-r_{k}\right\rangle\geq 0.$ | 
+ | 
+If $\lambda_{k}=0$ , then equation 40 and strong monotonicity give $r_{k+1}=r_{k}$ , so all conclusions are immediate.
+Suppose $\lambda_{k}>0$ .
+Taking the inner product of equation 40 with $r_{k+1}-r_{k}$ gives
+ | 
+ $\displaystyle a_{k+1}\|r_{k+1}-r_{k}\|^{2}\leq\lambda_{k}\langle z_{k+1}-r_{k},r_{k+1}-r_{k}\rangle,$ | 
+ | 
+which proves equation 42.
+Using the same inequality,
+ | 
+ | 
+ $\displaystyle\|z_{k+1}-r_{k}\|^{2}-\|z_{k+1}-r_{k+1}\|^{2}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\quad=2\langle z_{k+1}-r_{k},r_{k+1}-r_{k}\rangle-\|r_{k+1}-r_{k}\|^{2}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\quad\geq\left(\frac{2a_{k+1}}{\lambda_{k}}-1\right)\|r_{k+1}-r_{k}\|^{2}\geq 0,$ | 
+ | 
+which proves equation 41.
+The identity equation 40 can also be written as
+ | 
+ $\displaystyle\lambda_{k}(z_{k+1}-r_{k})=(g_{k+1}-g_{k})+(a_{k+1}-a_{0})(r_{k+1}-r_{k}).$ | 
+ | 
+Moreover,
+ | 
+ $\displaystyle\langle g_{k+1}-g_{k},r_{k+1}-r_{k}\rangle\geq a_{0}\|r_{k+1}-r_{k}\|^{2}\geq 0.$ | 
+ | 
+Therefore
+ | 
+ $\displaystyle\lambda_{k}^{2}\|z_{k+1}-r_{k}\|^{2}\geq\|g_{k+1}-g_{k}\|^{2},$ | 
+ | 
+which proves equation 43.
+∎
+D.1.3 Schedule-free residual bounds
+Proposition D.3 (Residual bound at the regularized zero).
+For every $m\geq 1$ ,
+ | 
+ $\displaystyle\left(\mathbb{E}[\mathcal{R}(r_{m})^{2}]\right)^{1/2}$ | 
+ $\displaystyle\leq\left(\mathbb{E}\|F(r_{m})+h_{m}\|^{2}\right)^{1/2}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\leq a_{0}D+\sum_{k=0}^{m-1}\lambda_{k}\left(\mathbb{E}\|z_{k+1}-r_{k}\|^{2}\right)^{1/2}.$ | 
+ | 
+(44) | 
+Proof.
+Let $z_{\star}$ solve the original inclusion and choose $h_{\star}\in A(z_{\star})$ such that $F(z_{\star})+h_{\star}=0$ .
+At $k=0$ , equation 38 gives
+ | 
+ $\displaystyle F(r_{0})+h_{0}=a_{0}(z_{0}-r_{0}).$ | 
+ | 
+Monotonicity of $F+A$ gives
+ | 
+ $\displaystyle 0$ | 
+ $\displaystyle\leq\langle F(r_{0})+h_{0}-F(z_{\star})-h_{\star},r_{0}-z_{\star}\rangle$ | 
+ | 
+ | 
+ | 
+ $\displaystyle=a_{0}\langle z_{0}-r_{0},z_{0}-z_{\star}\rangle-a_{0}\|z_{0}-r_{0}\|^{2},$ | 
+ | 
+so
+ | 
+ $\displaystyle\|z_{0}-r_{0}\|\leq D.$ | 
+ | 
+(45) | 
+By equation 43 and $g_{0}=0$ ,
+ | 
+ $\displaystyle\|g_{m}\|\leq\sum_{k=0}^{m-1}\lambda_{k}\|z_{k+1}-r_{k}\|.$ | 
+ | 
+(46) | 
+Monotonicity of $F+A$ also gives
+ | 
+ $\displaystyle\langle g_{m},r_{m}-r_{0}\rangle\geq a_{0}\|r_{m}-r_{0}\|^{2}.$ | 
+ | 
+Hence
+ | 
+ $\displaystyle\|g_{m}-a_{0}(r_{m}-r_{0})\|^{2}$ | 
+ $\displaystyle\leq\|g_{m}\|^{2}.$ | 
+ | 
+Since
+ | 
+ $\displaystyle F(r_{m})+h_{m}=g_{m}-a_{0}(r_{m}-r_{0})+a_{0}(z_{0}-r_{0}),$ | 
+ | 
+we obtain
+ | 
+ $\displaystyle\|F(r_{m})+h_{m}\|\leq a_{0}D+\|g_{m}\|.$ | 
+ | 
+Combining this inequality with equation 46, taking $L_{2}$ norms, and applying Minkowski’s inequality proves equation 44.
+∎
+The final composite output will be obtained from the forward-backward displacement.
+Lemma D.4 (Forward-backward displacement).
+Let
+ | 
+ $\displaystyle p_{m}:=J_{\frac{1}{L}A}\left(z_{m}-\frac{1}{L}F(z_{m})\right).$ | 
+ | 
+Then
+ | 
+ $\displaystyle L\left(\mathbb{E}\|z_{m}-p_{m}\|^{2}\right)^{1/2}\leq$ | 
+ $\displaystyle\sqrt{2}L\left(\mathbb{E}\|z_{m}-r_{m}\|^{2}\right)^{1/2}+\left(\mathbb{E}\|F(r_{m})+h_{m}\|^{2}\right)^{1/2}$ | 
+ | 
+ | 
+ $\displaystyle\leq$ | 
+ $\displaystyle\sqrt{2}L\left(\mathbb{E}\|z_{m}-r_{m}\|^{2}\right)^{1/2}+a_{0}D+\sum_{k=0}^{m-1}\lambda_{k}\left(\mathbb{E}\|z_{k+1}-r_{k}\|^{2}\right)^{1/2}.$ | 
+ | 
+(47) | 
+Proof.
+Write
+ | 
+ $\displaystyle d$ | 
+ $\displaystyle:=z_{m}-r_{m},$ | 
+ $\displaystyle f$ | 
+ $\displaystyle:=\frac{F(z_{m})-F(r_{m})}{L},$ | 
+ $\displaystyle q$ | 
+ $\displaystyle:=\frac{F(r_{m})+h_{m}}{L}.$ | 
+ | 
+Since $h_{m}\in A(r_{m})$ ,
+ | 
+ $\displaystyle r_{m}=J_{\frac{1}{L}A}\left(r_{m}-\frac{1}{L}F(r_{m})+q\right).$ | 
+ | 
+Let $s:=p_{m}-r_{m}$ .
+Firm nonexpansiveness of the resolvent gives
+ | 
+ $\displaystyle\|s\|^{2}\leq\langle s,d-f-q\rangle,$ | 
+ | 
+which is equivalent to
+ | 
+ $\displaystyle\left\|s-\frac{1}{2}(d-f-q)\right\|\leq\frac{1}{2}\|d-f-q\|.$ | 
+ | 
+Therefore
+ | 
+ $\displaystyle\|z_{m}-p_{m}\|$ | 
+ $\displaystyle=\|d-s\|$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\leq\frac{1}{2}\bigl(\|d+f+q\|+\|d-f-q\|\bigr)$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\leq\sqrt{\|d\|^{2}+\|f+q\|^{2}}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\leq\sqrt{\|d\|^{2}+\bigl(\|d\|+\|q\|\bigr)^{2}}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\leq\sqrt{2}\|d\|+\|q\|.$ | 
+ | 
+Here the third line follows from the parallelogram identity, the fourth uses the $L$ -Lipschitz continuity of $F$ , and the last uses
+ $\sqrt{a^{2}+(a+b)^{2}}\leq\sqrt{2}a+b$ for $a,b\geq 0$ .
+Taking $L_{2}$ norms gives the first inequality in equation 47; the second follows from Proposition D.3.
+∎
+D.2 Tracking bound and schedule
+The schedule-free bounds contain the sum
+ $\sum_{k}\lambda_{k}(\mathbb{E}\|z_{k+1}-r_{k}\|^{2})^{1/2}$ .
+For the deterministic part, consider the envelope $(a_{0}/a_{k})^{p}D^{2}$ .
+When $a_{N}=L$ ,
+ | 
+ $\displaystyle a_{0}^{p/2}\sum_{k=0}^{N-1}\frac{\lambda_{k}}{a_{k+1}^{p/2}}$ | 
+ $\displaystyle\leq a_{0}^{p/2}\int_{a_{0}}^{L}\frac{da}{a^{p/2}}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle=\frac{2L}{p-2}\left[\frac{a_{0}}{L}-\left(\frac{a_{0}}{L}\right)^{p/2}\right]$ | 
+ | 
+for $p>2$ , so any $p>2$ keeps this contribution of order $a_{0}D$ .
+For the stochastic part, an envelope proportional to $\sigma^{2}/a_{k}^{2}$ makes the same sum proportional to
+ $\sum_{k}\lambda_{k}/a_{k+1}$ and hence logarithmic.
+This motivates the two envelopes used below.
+Let $Q\geq 1$ , $\gamma>0$ , and define
+ | 
+ $\displaystyle\eta_{k}$ | 
+ $\displaystyle=\frac{1}{3(L+Qa_{k})},$ | 
+ | 
+ | 
+ $\displaystyle a_{k+1}$ | 
+ $\displaystyle=\min\left\{L,\frac{a_{k}}{1-\gamma\eta_{k}a_{k}}\right\},\qquad\lambda_{k}=a_{k+1}-a_{k}.$ | 
+ | 
+(48) | 
+Then
+ | 
+ $\displaystyle\eta_{k}(L+a_{k})$ | 
+ $\displaystyle\leq\frac{1}{3},$ | 
+ $\displaystyle\eta_{k}a_{k}$ | 
+ $\displaystyle\leq\frac{1}{3(Q+1)}.$ | 
+ | 
+(49) | 
+Lemma D.5 (One-step envelope bounds).
+Let $p>2$ , $048,
+ | 
+ $\displaystyle\left(1-\frac{4}{3}\eta_{k}a_{k}\right)\left(\frac{a_{0}}{a_{k}}\right)^{p}$ | 
+ $\displaystyle\leq\left(\frac{a_{0}}{a_{k+1}}\right)^{p},$ | 
+ | 
+(50) | 
+ | 
+ $\displaystyle\left(1-\frac{4}{3}\eta_{k}a_{k}\right)\frac{5}{4(2-3\gamma)(Q+1)a_{k}^{2}}+\frac{5}{2}\eta_{k}^{2}$ | 
+ $\displaystyle\leq\frac{5}{4(2-3\gamma)(Q+1)a_{k+1}^{2}}.$ | 
+ | 
+(51) | 
+Proof.
+The update gives
+ | 
+ $\displaystyle\frac{a_{k}}{a_{k+1}}\geq 1-\gamma\eta_{k}a_{k}.$ | 
+ | 
+Bernoulli’s inequality and $p\gamma\leq 4/3$ therefore give
+ | 
+ $\displaystyle\left(\frac{a_{k}}{a_{k+1}}\right)^{p}\geq(1-\gamma\eta_{k}a_{k})^{p}\geq 1-p\gamma\eta_{k}a_{k}\geq 1-\frac{4}{3}\eta_{k}a_{k},$ | 
+ | 
+which proves equation 50.
+For equation 51, let $u_{k}:=1-a_{k}/a_{k+1}$ .
+Then $0\leq u_{k}\leq\gamma\eta_{k}a_{k}$ and
+ | 
+ $\displaystyle\frac{a_{k}^{2}}{a_{k+1}^{2}}-\left(1-\frac{4}{3}\eta_{k}a_{k}\right)$ | 
+ $\displaystyle=\frac{4}{3}\eta_{k}a_{k}-2u_{k}+u_{k}^{2}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\geq\left(\frac{4}{3}-2\gamma\right)\eta_{k}a_{k}.$ | 
+ | 
+Hence
+ | 
+ | 
+ $\displaystyle\frac{5}{4(2-3\gamma)(Q+1)a_{k+1}^{2}}-\left(1-\frac{4}{3}\eta_{k}a_{k}\right)\frac{5}{4(2-3\gamma)(Q+1)a_{k}^{2}}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\quad\geq\frac{5\eta_{k}}{6(Q+1)a_{k}}\geq\frac{5}{2}\eta_{k}^{2},$ | 
+ | 
+where the last inequality follows from equation 49.
+∎
+Lemma D.6 (Tracking bound).
+Let $p>2$ , $048,
+ | 
+ $\displaystyle\mathbb{E}\|z_{k}-r_{k}\|^{2}$ | 
+ $\displaystyle\leq\left(\frac{a_{0}}{a_{k}}\right)^{p}D^{2}+\frac{5\sigma^{2}}{4(2-3\gamma)(Q+1)a_{k}^{2}},$ | 
+ | 
+(52) | 
+ | 
+ $\displaystyle\mathbb{E}\|z_{k+1}-r_{k}\|^{2}$ | 
+ $\displaystyle\leq\left(\frac{a_{0}}{a_{k+1}}\right)^{p}D^{2}+\frac{5\sigma^{2}}{4(2-3\gamma)(Q+1)a_{k+1}^{2}}.$ | 
+ | 
+(53) | 
+Proof.
+At $k=0$ , equation 45 gives $\|z_{0}-r_{0}\|\leq D$ .
+Assume equation 52 holds at iteration $k$ .
+Using equation 37, equation 50, and equation 51,
+ | 
+ $\displaystyle\mathbb{E}\|z_{k+1}-r_{k}\|^{2}$ | 
+ $\displaystyle\leq\left(1-\frac{4}{3}\eta_{k}a_{k}\right)\mathbb{E}\|z_{k}-r_{k}\|^{2}+\frac{5}{2}\eta_{k}^{2}\sigma^{2}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\leq\left(\frac{a_{0}}{a_{k+1}}\right)^{p}D^{2}+\frac{5\sigma^{2}}{4(2-3\gamma)(Q+1)a_{k+1}^{2}}.$ | 
+ | 
+Thus equation 53 holds.
+Then equation 41 gives equation 52 at iteration $k+1$ .
+∎
+D.3 Reaching $a_{N}=L$ and the core finite-horizon bound
+Lemma D.7 (Condition for $a_{N}=L$ ).
+Suppose equation 48 is used for $N$ iterations and
+ | 
+ $\displaystyle\frac{3}{\gamma}\left(\frac{L}{a_{0}}-1+Q\log\frac{L}{a_{0}}\right)\leq N.$ | 
+ | 
+(54) | 
+Then $a_{N}=L$ .
+Proof.
+Assume $a_{N}
+ | 
+ $\displaystyle\frac{1}{a_{k+1}}=\frac{1}{a_{k}}-\gamma\eta_{k},\qquad\frac{a_{k+1}}{a_{k}}=\frac{1}{1-\gamma\eta_{k}a_{k}}.$ | 
+ | 
+Using $-\log(1-x)\geq x$ ,
+ | 
+ | 
+ $\displaystyle\frac{3}{\gamma}\left[L\left(\frac{1}{a_{k}}-\frac{1}{a_{k+1}}\right)+Q\log\frac{a_{k+1}}{a_{k}}\right]$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\quad=3L\eta_{k}+\frac{3Q}{\gamma}\bigl[-\log(1-\gamma\eta_{k}a_{k})\bigr]$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\quad\geq 3\eta_{k}(L+Qa_{k})=1.$ | 
+ | 
+Summing over $k=0,\ldots,N-1$ gives
+ | 
+ $\displaystyle\frac{3}{\gamma}\left[L\left(\frac{1}{a_{0}}-\frac{1}{a_{N}}\right)+Q\log\frac{a_{N}}{a_{0}}\right]\geq N.$ | 
+ | 
+The expression in brackets is strictly increasing in $a_{N}$ .
+Since $a_{N}54.
+∎
+Proposition D.8 (Core finite-horizon bound).
+Let $p>2$ , $054 holds, define
+ | 
+ $\displaystyle p_{N}:=J_{\frac{1}{L}A}\left(z_{N}-\frac{1}{L}F(z_{N})\right).$ | 
+ | 
+Then
+ | 
+ $\displaystyle L\left(\mathbb{E}\|z_{N}-p_{N}\|^{2}\right)^{1/2}\leq$ | 
+ $\displaystyle LD\left[\frac{p}{p-2}\frac{a_{0}}{L}+\left(\sqrt{2}-\frac{2}{p-2}\right)\left(\frac{a_{0}}{L}\right)^{p/2}\right]$ | 
+ | 
+ | 
+ | 
+ $\displaystyle+\sigma\sqrt{\frac{5}{4(2-3\gamma)(Q+1)}}\left(\log\frac{L}{a_{0}}+\sqrt{2}\right).$ | 
+ | 
+(55) | 
+Proof.
+Lemma D.7 gives $a_{N}=L$ .
+Lemma D.6 therefore gives
+ | 
+ $\displaystyle L\left(\mathbb{E}\|z_{N}-r_{N}\|^{2}\right)^{1/2}\leq LD\left(\frac{a_{0}}{L}\right)^{p/2}+\sigma\sqrt{\frac{5}{4(2-3\gamma)(Q+1)}}.$ | 
+ | 
+Proposition D.3 and equation 53 give
+ | 
+ $\displaystyle\left(\mathbb{E}\|F(r_{N})+h_{N}\|^{2}\right)^{1/2}\leq$ | 
+ $\displaystyle a_{0}D+a_{0}^{p/2}D\sum_{k=0}^{N-1}\frac{\lambda_{k}}{a_{k+1}^{p/2}}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle+\sigma\sqrt{\frac{5}{4(2-3\gamma)(Q+1)}}\sum_{k=0}^{N-1}\frac{\lambda_{k}}{a_{k+1}}.$ | 
+ | 
+Since both integrands are decreasing,
+ | 
+ $\displaystyle a_{0}^{p/2}\sum_{k=0}^{N-1}\frac{\lambda_{k}}{a_{k+1}^{p/2}}$ | 
+ $\displaystyle\leq\frac{2L}{p-2}\left[\frac{a_{0}}{L}-\left(\frac{a_{0}}{L}\right)^{p/2}\right],$ | 
+ | 
+ | 
+ $\displaystyle\sum_{k=0}^{N-1}\frac{\lambda_{k}}{a_{k+1}}$ | 
+ $\displaystyle\leq\log\frac{L}{a_{0}}.$ | 
+ | 
+Thus
+ | 
+ $\displaystyle\left(\mathbb{E}\|F(r_{N})+h_{N}\|^{2}\right)^{1/2}\leq$ | 
+ $\displaystyle LD\left[\frac{p}{p-2}\frac{a_{0}}{L}-\frac{2}{p-2}\left(\frac{a_{0}}{L}\right)^{p/2}\right]$ | 
+ | 
+ | 
+ | 
+ $\displaystyle+\sigma\sqrt{\frac{5}{4(2-3\gamma)(Q+1)}}\log\frac{L}{a_{0}}.$ | 
+ | 
+Substituting the last two bounds into Lemma D.4 proves equation 55.
+∎
+D.4 Choosing the quartic tracking envelope
+The admissible parameters satisfy $p>2$ and $p\gamma\leq 4/3$ .
+Solving equation 54 for the largest admissible $Q$ gives
+ | 
+ $\displaystyle Q=\frac{\frac{\gamma N}{3}-\left(\frac{L}{a_{0}}-1\right)}{\log\left(\frac{L}{a_{0}}\right)}.$ | 
+ | 
+To compare the leading coefficients, write
+ | 
+ $\displaystyle a_{0}=\frac{3\rho L}{\gamma N},\qquad\rho>1,$ | 
+ | 
+and hold $\rho$ fixed.
+Then
+ | 
+ $\displaystyle Q=\frac{\gamma(\rho-1)}{3\rho}\frac{N}{\log N}\bigl(1+o(1)\bigr).$ | 
+ | 
+The leading deterministic coefficient in Proposition D.8 is
+ | 
+ $\displaystyle\frac{3\rho}{N}\frac{p}{\gamma(p-2)}+o(N^{-1}).$ | 
+ | 
+For fixed $\gamma$ , $p/(p-2)$ decreases with $p$ , so $p\gamma\leq 4/3$ selects
+ | 
+ $\displaystyle p=\frac{4}{3\gamma}.$ | 
+ | 
+With this choice, the leading deterministic coefficient and the square of the leading stochastic coefficient both depend on $\gamma$ through
+ | 
+ $\displaystyle\frac{1}{\gamma(2-3\gamma)}.$ | 
+ | 
+Indeed,
+ | 
+ $\displaystyle\frac{p}{\gamma(p-2)}$ | 
+ $\displaystyle=\frac{2}{\gamma(2-3\gamma)},$ | 
+ | 
+while
+ | 
+ $\displaystyle\frac{1}{(2-3\gamma)Q}=\frac{3\rho}{\gamma(2-3\gamma)(\rho-1)}\frac{\log N}{N}\bigl(1+o(1)\bigr).$ | 
+ | 
+Since $\gamma(2-3\gamma)$ is maximized at $\gamma=1/3$ , the corresponding value is $p=4$ .
+We therefore use the quartic deterministic envelope and allow every $06.2 uses $\gamma=1/3$ .
+For $p=4$ , Proposition D.8 becomes
+ | 
+ $\displaystyle L\left(\mathbb{E}\|z_{N}-p_{N}\|^{2}\right)^{1/2}\leq$ | 
+ $\displaystyle\left(2a_{0}+(\sqrt{2}-1)\frac{a_{0}^{2}}{L}\right)D$ | 
+ | 
+ | 
+ | 
+ $\displaystyle+\sigma\sqrt{\frac{5}{4(2-3\gamma)(Q+1)}}\left(\log\frac{L}{a_{0}}+\sqrt{2}\right).$ | 
+ | 
+(56) | 
+D.5 Equation case
+The equation case uses the same one-step, recentering, tracking, and traversal bounds.
+Only the final conversion is simpler.
+Corollary D.9 (Equation-case last-iterate bound).
+Suppose $A=0$ , $p=4$ , $0D.7 hold.
+Then
+ | 
+ $\displaystyle\left(\mathbb{E}\|F(z_{N})\|^{2}\right)^{1/2}\leq 2a_{0}D+\sigma\sqrt{\frac{5}{4(2-3\gamma)(Q+1)}}\left(\log\frac{L}{a_{0}}+1\right).$ | 
+ | 
+(57) | 
+Proof.
+When $A=0$ , $h_{N}=0$ .
+Proposition D.3, equation 53, and the two integral bounds used in the proof of Proposition D.8 give
+ | 
+ $\displaystyle\left(\mathbb{E}\|F(r_{N})\|^{2}\right)^{1/2}\leq\left(2a_{0}-\frac{a_{0}^{2}}{L}\right)D+\sigma\sqrt{\frac{5}{4(2-3\gamma)(Q+1)}}\log\frac{L}{a_{0}}.$ | 
+ | 
+Lipschitz continuity and equation 52 give
+ | 
+ $\displaystyle\left(\mathbb{E}\|F(z_{N})-F(r_{N})\|^{2}\right)^{1/2}\leq\frac{a_{0}^{2}}{L}D+\sigma\sqrt{\frac{5}{4(2-3\gamma)(Q+1)}}.$ | 
+ | 
+Adding these two inequalities proves equation 57.
+∎
+D.6 Composite output
+Let
+ | 
+ $\displaystyle m:=\lfloor\min\{Q,N\}\rfloor,\qquad\overline{F}_{N}:=\frac{1}{m}\sum_{k=N-m}^{N-1}F_{\xi_{k}}(z_{k}),$ | 
+ | 
+and define
+ | 
+ $\displaystyle\widehat{z}_{N}:=J_{\frac{1}{L}A}\left(z_{N}-\frac{1}{L}\overline{F}_{N}\right).$ | 
+ | 
+The average uses oracle evaluations already computed by RRSEG.
+Lemma D.10 (Accuracy of the averaged oracle evaluations).
+Assume $p=4$ , $0
+ | 
+ $\displaystyle\left(\mathbb{E}\|\overline{F}_{N}-F(z_{N})\|^{2}\right)^{1/2}\leq$ | 
+ $\displaystyle\frac{77}{32}\frac{a_{0}^{2}}{L}D+\frac{\sigma}{\sqrt{m}}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle+\frac{9}{4}\sigma\sqrt{\frac{5}{4(2-3\gamma)(Q+1)}}.$ | 
+ | 
+(58) | 
+Proof.
+From the update of $a_{k}$ and equation 49,
+ | 
+ $\displaystyle 1-\frac{a_{k}}{a_{k+1}}\leq\gamma\eta_{k}a_{k}\leq\frac{1}{9(Q+1)}.$ | 
+ | 
+Since $m\leq Q$ and $a_{N}=L$ ,
+ | 
+ $\displaystyle\frac{a_{N-m}}{L}$ | 
+ $\displaystyle=\prod_{k=N-m}^{N-1}\frac{a_{k}}{a_{k+1}}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\geq 1-\sum_{k=N-m}^{N-1}\left(1-\frac{a_{k}}{a_{k+1}}\right)$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\geq 1-\frac{m}{9(Q+1)}>\frac{8}{9}.$ | 
+ | 
+Thus, for $N-m\leq k\leq N$ ,
+ | 
+ $\displaystyle\left(\mathbb{E}\|z_{k}-r_{k}\|^{2}\right)^{1/2}\leq\frac{81}{64}\frac{a_{0}^{2}}{L^{2}}D+\frac{9}{8}\frac{\sigma}{L}\sqrt{\frac{5}{4(2-3\gamma)(Q+1)}}.$ | 
+ | 
+(59) | 
+The same bound holds for
+ $(\mathbb{E}\|z_{k+1}-r_{k}\|^{2})^{1/2}$ when $N-m\leq k\leq N-1$ .
+At the terminal iterate, the sharper bound
+ | 
+ $\displaystyle\left(\mathbb{E}\|z_{N}-r_{N}\|^{2}\right)^{1/2}\leq\frac{a_{0}^{2}}{L^{2}}D+\frac{\sigma}{L}\sqrt{\frac{5}{4(2-3\gamma)(Q+1)}}$ | 
+ | 
+(60) | 
+follows directly from equation 52 and $a_{N}=L$ .
+By equation 42, for every $N-m\leq k\leq N$ ,
+ | 
+ $\displaystyle\left(\mathbb{E}\|r_{k}-r_{N}\|^{2}\right)^{1/2}$ | 
+ $\displaystyle\leq\sum_{j=k}^{N-1}\frac{\lambda_{j}}{a_{j+1}}\left(\mathbb{E}\|z_{j+1}-r_{j}\|^{2}\right)^{1/2}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle | 
+Combining this inequality with equation 59 and equation 60,
+ | 
+ $\displaystyle\left(\mathbb{E}\|z_{k}-z_{N}\|^{2}\right)^{1/2}\leq\frac{77}{32}\frac{a_{0}^{2}}{L^{2}}D+\frac{9}{4}\frac{\sigma}{L}\sqrt{\frac{5}{4(2-3\gamma)(Q+1)}}.$ | 
+ | 
+(61) | 
+Indeed, the deterministic coefficient is
+ $(1+1/9)(81/64)+1=77/32$ , and the stochastic coefficient is
+ $(1+1/9)(9/8)+1=9/4$ .
+Now decompose
+ | 
+ $\displaystyle\overline{F}_{N}-F(z_{N})=$ | 
+ $\displaystyle\frac{1}{m}\sum_{k=N-m}^{N-1}\bigl(F_{\xi_{k}}(z_{k})-F(z_{k})\bigr)$ | 
+ | 
+ | 
+ | 
+ $\displaystyle+\frac{1}{m}\sum_{k=N-m}^{N-1}\bigl(F(z_{k})-F(z_{N})\bigr).$ | 
+ | 
+Because $z_{k}$ is determined before $\xi_{k}$ is drawn, the errors in the first sum form a martingale difference sequence, so
+ | 
+ $\displaystyle\mathbb{E}\left\|\frac{1}{m}\sum_{k=N-m}^{N-1}\bigl(F_{\xi_{k}}(z_{k})-F(z_{k})\bigr)\right\|^{2}\leq\frac{\sigma^{2}}{m}.$ | 
+ | 
+For the second sum, Lipschitz continuity and equation 61 give
+ | 
+ | 
+ $\displaystyle\left(\mathbb{E}\left\|\frac{1}{m}\sum_{k=N-m}^{N-1}\bigl(F(z_{k})-F(z_{N})\bigr)\right\|^{2}\right)^{1/2}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\quad\leq\frac{77}{32}\frac{a_{0}^{2}}{L}D+\frac{9}{4}\sigma\sqrt{\frac{5}{4(2-3\gamma)(Q+1)}}.$ | 
+ | 
+Minkowski’s inequality proves equation 58.
+∎
+Lemma D.11 (Residual of the final resolvent point).
+Let
+ | 
+ $\displaystyle p_{N}=J_{\frac{1}{L}A}\left(z_{N}-\frac{1}{L}F(z_{N})\right).$ | 
+ | 
+Then
+ | 
+ $\displaystyle\mathcal{R}(\widehat{z}_{N})\leq\sqrt{2}L\|z_{N}-p_{N}\|+\sqrt{2}\|\overline{F}_{N}-F(z_{N})\|.$ | 
+ | 
+(62) | 
+Proof.
+The resolvent definitions give
+ | 
+ $\displaystyle h_{p}$ | 
+ $\displaystyle:=L(z_{N}-p_{N})-F(z_{N})\in A(p_{N}),$ | 
+ | 
+ | 
+ $\displaystyle h_{\widehat{z}}$ | 
+ $\displaystyle:=L(z_{N}-\widehat{z}_{N})-\overline{F}_{N}\in A(\widehat{z}_{N}).$ | 
+ | 
+By monotonicity and Lipschitz continuity of $F$ ,
+ | 
+ $\displaystyle\|F(p_{N})+h_{p}\|^{2}$ | 
+ $\displaystyle=\|L(z_{N}-p_{N})-(F(z_{N})-F(p_{N}))\|^{2}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\leq 2L^{2}\|z_{N}-p_{N}\|^{2}.$ | 
+ | 
+Let $e:=\widehat{z}_{N}-p_{N}$ and $\delta:=\overline{F}_{N}-F(z_{N})$ .
+Firm nonexpansiveness applied to the two resolvent inputs gives
+ | 
+ $\displaystyle\|e\|^{2}\leq-\frac{1}{L}\langle e,\delta\rangle.$ | 
+ | 
+Therefore
+ | 
+ $\displaystyle\left\|e+\frac{\delta}{L}\right\|^{2}\leq\frac{\|\delta\|^{2}}{L^{2}}-\|e\|^{2}.$ | 
+ | 
+Using Lipschitz continuity,
+ | 
+ | 
+ $\displaystyle\|(F(\widehat{z}_{N})+h_{\widehat{z}})-(F(p_{N})+h_{p})\|$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\quad\leq L\|e\|+L\left\|e+\frac{\delta}{L}\right\|$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\quad\leq\sqrt{2}\|\delta\|.$ | 
+ | 
+Combining the last two bounds proves equation 62.
+∎
+D.7 Final parameter choices
+Fix $054:
+ | 
+ $\displaystyle Q_{N,\gamma}(a_{0}):=\frac{\frac{\gamma N}{3}-\left(\frac{L}{a_{0}}-1\right)}{\log\left(\frac{L}{a_{0}}\right)}.$ | 
+ | 
+With $Q=Q_{N,\gamma}(a_{0})$ , Lemma D.7 gives $a_{N}=L$ .
+Combining equation 56, Lemma D.10, and equation 62 gives
+ | 
+ $\displaystyle\left(\mathbb{E}[\mathcal{R}(\widehat{z}_{N})^{2}]\right)^{1/2}\leq$ | 
+ $\displaystyle\sqrt{2}LD\left[2\frac{a_{0}}{L}+\left(\sqrt{2}-1+\frac{77}{32}\right)\left(\frac{a_{0}}{L}\right)^{2}\right]+\frac{\sqrt{2}\sigma}{\sqrt{m}}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle+\sigma\sqrt{\frac{5}{2(2-3\gamma)(Q+1)}}\left(\log\frac{L}{a_{0}}+\sqrt{2}+\frac{9}{4}\right),$ | 
+ | 
+where $m=\lfloor\min\{Q,N\}\rfloor$ .
+This proves Theorem 6.1.
+For Corollary 6.2, choose
+ | 
+ $\displaystyle\gamma=\frac{1}{3},\qquad a_{0}=\frac{18L}{N}.$ | 
+ | 
+Then
+ | 
+ $\displaystyle Q_{N}=Q_{N,1/3}\left(\frac{18L}{N}\right)=\frac{\frac{N}{18}+1}{\log\left(\frac{N}{18}\right)}.$ | 
+ | 
+For $N\geq 19$ , $N/18>1$ and
+ $01$ .
+Substituting these values into Theorem 6.1 gives
+ | 
+ $\displaystyle\left(\mathbb{E}[\mathcal{R}(\widehat{z}_{N})^{2}]\right)^{1/2}\leq$ | 
+ $\displaystyle\frac{36\sqrt{2}LD}{N}+\frac{324\sqrt{2}LD}{N^{2}}\left(\sqrt{2}-1+\frac{77}{32}\right)+\frac{\sqrt{2}\sigma}{\sqrt{m_{N}}}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle+\sigma\sqrt{\frac{5}{2(Q_{N}+1)}}\left(\log\frac{N}{18}+\sqrt{2}+\frac{9}{4}\right),$ | 
+ | 
+where
+ | 
+ $\displaystyle m_{N}=\lfloor\min\{Q_{N},N\}\rfloor.$ | 
+ | 
+Since $Q_{N}=\Theta(N/\log N)$ and $m_{N}=\Theta(N/\log N)$ ,
+ | 
+ $\displaystyle\mathbb{E}[\mathcal{R}(\widehat{z}_{N})^{2}]=O\left(\frac{L^{2}D^{2}}{N^{2}}+\frac{\sigma^{2}\log^{3}N}{N}\right).$ | 
+ | 
+Finally, applying Corollary D.9 to the same concrete schedule gives the sharper equation-case last-iterate bound
+ | 
+ $\displaystyle\left(\mathbb{E}\|F(z_{N})\|^{2}\right)^{1/2}\leq\frac{36LD}{N}+\sigma\sqrt{\frac{5}{4(Q_{N}+1)}}\left(\log\frac{N}{18}+1\right).$ | 
+ | 
+(63) | 
+D.8 Shape of the concrete schedule
+For the parameters in Corollary 6.2,
+ $a_{k}$ is nondecreasing and remains at most $L$ .
+Before it reaches $L$ ,
+ | 
+ $\displaystyle a_{k+1}-a_{k}$ | 
+ $\displaystyle=\frac{\frac{1}{3}\eta_{k}a_{k}^{2}}{1-\frac{1}{3}\eta_{k}a_{k}}=\frac{a_{k}^{2}}{9L+(9Q_{N}-1)a_{k}}.$ | 
+ | 
+The right-hand side increases with $a_{k}$ , so the regularization
+parameter grows more rapidly as it approaches $L$ .
+Figure 2 illustrates this behavior for the
+horizon used in the experiments.
+Figure 2: 
+RRSEG parameters from Corollary 6.2 for
+ $N=5{,}000{,}000$ , the horizon used for the solid RRSEG trajectories
+in the experiments.
+Left: $a_{k}/L$ . Right: $\eta_{k}a_{k}$ .
+Appendix E Experimental details
+E.1 Evaluation protocol and parameter choices
+Problems 1 and 2 and rock-paper-scissors use $A=0$ , while Problem 3 uses a nonzero full-domain nonsmooth operator. Each $F_{\xi}(z)$ evaluation counts as one oracle query; every method uses $50$ runs and at most $10^{7}$ oracle queries per run.
+RRSEG uses Corollary 6.2 with the single fixed horizon $N=5{,}000{,}000$ on all four problems. Every solid RRSEG curve records the intermediate iterates $z_{k}$ from that run.
+The stars in Figure 1 use separate RRSEG runs with horizon $N=Q/2$ at $Q\in\{10^{4},10^{5},10^{6},10^{7}\}$ oracle queries. Problems 1 and 2 and rock-paper-scissors use the terminal iterate $z_{N}$ , while Problem 3 uses the corrected output $\widehat{z}_{N}$ .
+On Problems 1 and 2 and rock-paper-scissors, BC-SEG+ uses $\gamma=1/(2L)$ and $\alpha_{k}=1/[18(k/100+1)]$ .
+On Problem 3, BC-PSEG+ uses $\gamma=1/(2L)$ and $\alpha_{k}=1/[18\sqrt{k/100+1}]$ .
+Stochastic GOMA is run as in Theorem 4 of Sohrabi et al. [2026].
+Stochastic GOMA and RAIN-SL apply to equations, while the composite guarantee of E-Halpern is restricted to constrained problems; none is run on Problem 3.
+For RAIN-SL, we use Algorithm 9 of Chen and Luo [2024], the single-loop experimental variant, and tune $(\eta,\lambda,\gamma)$ over
+ | 
+ $\displaystyle\eta$ | 
+ $\displaystyle\in\{0.005,0.01,0.05,0.1,1,5,10\},\qquad\lambda\in\{0.001,0.01,0.1,1\},\qquad\gamma\in\{0.001,0.01,0.1,1\}.$ | 
+ | 
+All candidates use the same tuning seed within each problem, disjoint from the evaluation seeds.
+No candidate remains finite after $10^{6}$ or $10^{5}$ oracle queries, so we select the finite triple with the smallest squared residual after $12{,}000$ oracle queries.
+The selected triple is $(0.05,0.001,0.001)$ for Problem 1 and rock-paper-scissors and $(0.1,0.001,0.001)$ for Problem 2.
+For E-Halpern, we use Algorithm 2 of Cai et al. [2022] and select $\epsilon$ using $50$ independent calibration runs.
+Among $100$ logarithmically spaced values from $0.8\mathcal{R}(z_{0})$ to $\max\{10^{-4}\mathcal{R}(z_{0}),10^{-6}\}$ , we choose the smallest $\epsilon$ whose prescribed schedule uses at most $10^{7}$ oracle queries on average.
+The selected values are $0.00413019$ , $0.00922484$ , and $0.02694452$ for Problems 1, 2, and rock-paper-scissors, respectively.
+Each evaluation run stops before a batch would make the total exceed $10^{7}$ oracle queries.
+E.2 Plot construction
+For E-Halpern, the query count of a completed iterate can differ across runs; at each checkpoint we use the last completed iterate within that budget and plot it at the mean actual query count.
+All fixed-query solid curves use the same logarithmic checkpoints, include the common initial point, and are obtained from one trajectory.
+The dashed curves use Theorem 4.1 for VRAF and Theorem 4 of Sohrabi et al. [2026] for stochastic GOMA.
+Following the experiments of Pethick et al. [2023], the BC-SEG+ solid curves show $z_{k}$ , while the BC-PSEG+ solid curve shows the resolvent point $\bar{z}_{k}$ . Their dashed curves use Theorems 6.1 and 7.1, respectively, which bound the corresponding $\alpha_{k}$ -weighted randomized outputs. For BC-PSEG+ on Problem 3, with $\alpha_{0}=1/18$ , $\gamma=1/2$ , $L_{\widehat{F}}=\sqrt{1.01}$ , and $\rho=0$ , the condition of Theorem 7.1 holds with $\eta\simeq 8.8995$ and $\mu\simeq 0.3133$ .
+For RRSEG, Problems 1 and 2 use the sharper $A=0$ last-iterate bound equation 63, while Problem 3 uses Corollary 6.2.
+For Problems 1 and 2, at each horizon $N\geq 19$ the sharper bound is
+ | 
+ $\displaystyle\left(\mathbb{E}\|F(z_{N})\|^{2}\right)^{1/2}\leq\frac{36LD}{N}+\sigma\sqrt{\frac{5}{4(Q_{N}+1)}}\left(\log\frac{N}{18}+1\right),\qquad Q_{N}=\frac{N/18+1}{\log(N/18)}.$ | 
+ | 
+The bounds are instantiated separately at each horizon and squared for the squared-residual axis.
+These dashed RRSEG points are horizon-by-horizon theoretical guarantees; every empirical RRSEG solid curve comes from the single run described above.
+The displayed BC-SEG+ and stochastic GOMA assumptions hold on Problems 1 and 2 with $L_{\widehat{F}}=1.2$ and $\kappa=1$ , respectively.
+E.3 VRAF stepsize sensitivity
+To assess VRAF (practical), we multiply the theorem-prescribed $\alpha_{k}$ by a common $c\in\{1,2,4,8\}$ and leave all other coefficients unchanged. The same $c$ is used on every problem, and the four curves share the same $50$ seeds within each problem. Thus this is a sensitivity diagnostic rather than per-problem tuning; $c=1$ is VRAF and $c=4$ is VRAF (practical).
+Since the VRAF schedule is initialized by $\alpha_{0}=7/(12\bar{L})$ and the subsequent recurrence is multiplicative, multiplying all $\alpha_{k}$ by $c$ is equivalent to using $\bar{L}/c$ in the stepsize schedule. The experiment therefore also measures robustness to multiplicative misspecification of the Lipschitz scale used by VRAF.
+Figure 3: VRAF sensitivity to a common multiplier on $\alpha_{k}$ . Curves show the mean over $50$ runs with pointwise $2.5\%$ – $97.5\%$ quantiles.
+E.4 Exact test problems and stochastic oracles
+For Problems 1 and 2, write $z=(z^{(1)},z^{(2)})$ and let $\phi(t)=t-\arctan t$ . Both use $A=0$ , are monotone and $1$ -Lipschitz, and have $L_{\Delta}=0.2$ and $\bar{L}=\sqrt{1.04}$ .
+Problem 1.
+We use $z_{\star}=(0.4,0.6)$ , $z_{0}=(0.95,0.05)$ , and
+ | 
+ $\displaystyle F(z)=\frac{2}{3}\left(\phi\bigl(z^{(1)}-0.4\bigr)+\frac{1}{4}\phi\bigl(z^{(1)}+z^{(2)}-1\bigr),\;z^{(2)}-0.6+\frac{1}{4}\phi\bigl(z^{(1)}+z^{(2)}-1\bigr)\right).$ | 
+ | 
+Here $\nabla F(z_{\star})=\operatorname{diag}(0,2/3)$ , so the first coordinate is locally flat.
+The stochastic oracle is
+ | 
+ $\displaystyle F_{\xi}(z)=F(z)$ | 
+ $\displaystyle+0.1\bigl(\rho_{1}\tanh(z^{(1)}-0.4),\rho_{2}\tanh(z^{(2)}-0.6)\bigr)$ | 
+ | 
+ | 
+ | 
+ $\displaystyle+0.05\rho_{3}\tanh\bigl(z^{(1)}+z^{(2)}-1\bigr)(1,1)+0.08(\rho_{4},\rho_{5}),$ | 
+ | 
+where $\rho_{1},\ldots,\rho_{5}$ are independent Rademacher variables; we use $\sigma^{2}=0.0378$ .
+Problem 2.
+We use
+ | 
+ $\displaystyle F(z)$ | 
+ $\displaystyle=\frac{1}{5}\left(\phi(z^{(1)})+2\phi(z^{(1)}+z^{(2)}),\;\phi(z^{(2)})+2\phi(z^{(1)}+z^{(2)})\right),$ | 
+ | 
+ | 
+ $\displaystyle z_{\star}$ | 
+ $\displaystyle=(0,0),$ | 
+ $\displaystyle z_{0}$ | 
+ $\displaystyle=(2,-2).$ | 
+ | 
+Here $\nabla F(z_{\star})=0$ .
+The stochastic oracle is
+ | 
+ $\displaystyle F_{\xi}(z)=F(z)$ | 
+ $\displaystyle+0.1\bigl(\rho_{1}\tanh z^{(1)},\rho_{2}\tanh z^{(2)}\bigr)$ | 
+ | 
+ | 
+ | 
+ $\displaystyle+0.05\rho_{3}\tanh(z^{(1)}+z^{(2)})(1,1)+0.08(\rho_{4},\rho_{5}),$ | 
+ | 
+where $\rho_{1},\ldots,\rho_{5}$ are independent Rademacher variables; we use $\sigma^{2}=0.0378$ .
+Problem 3.
+Let $g(z)=\frac{1}{3}|z^{(1)}|$ , $A=\partial g$ , and $\phi(t)=t-\arctan t$ . We use
+ | 
+ $\displaystyle F(z)$ | 
+ $\displaystyle=\frac{1}{3}\left(1+\phi(z^{(1)})+2z^{(2)},\;z^{(2)}-2z^{(1)}\right),$ | 
+ | 
+ | 
+ $\displaystyle z_{\star}$ | 
+ $\displaystyle=(0,0),$ | 
+ $\displaystyle z_{0}$ | 
+ $\displaystyle=(2,-2).$ | 
+ | 
+Since $F(z_{\star})=(1/3,0)$ and $A(z_{\star})=[-1/3,1/3]\times\{0\}$ , $z_{\star}$ solves the inclusion. Moreover,
+ | 
+ $\displaystyle\frac{\nabla F(z)+\nabla F(z)^{\top}}{2}$ | 
+ $\displaystyle=\frac{1}{3}\begin{pmatrix}\phi^{\prime}(z^{(1)})&0\\
+0&1\end{pmatrix}\succeq 0,$ | 
+ | 
+Since $0\leq\phi^{\prime}(t)\leq 1$ , $F$ is monotone and $\|\nabla F(z)\|\leq(1+2)/3=1$ . The inclusion is not locally strongly monotone: for $t>0$ , the common selection $(1/3,0)\in A(t,0)\cap A(0,0)$ gives the monotonicity inner product $t\phi(t)/3=o(t^{2})$ . The resolvent is
+ | 
+ $\displaystyle J_{\alpha A}(x,y)=\left(\operatorname{sign}(x)\max\{|x|-\alpha/3,0\},y\right),$ | 
+ | 
+so $A$ has full domain and the RRSEG intermediate iterates have finite residuals. The stochastic oracle is
+ | 
+ $\displaystyle F_{\xi}(z)=F(z)+0.1\bigl(\rho_{1}\tanh z^{(1)},\rho_{2}\tanh z^{(2)}\bigr)+0.35(\rho_{3},\rho_{4}).$ | 
+ | 
+Here $\rho_{1},\ldots,\rho_{4}$ are independent Rademacher variables, $L_{\Delta}=0.1$ , $\bar{L}=\sqrt{1.01}$ , and $\sigma^{2}=0.265$ . The residual is
+ | 
+ $\displaystyle\mathcal{R}(z)^{2}=\operatorname{dist}\!\left(-F_{1}(z),\tfrac{1}{3}\partial|z^{(1)}|\right)^{2}+F_{2}(z)^{2}.$ | 
+ | 
+Rock-paper-scissors.
+Let
+ | 
+ $\displaystyle M_{\rm RPS}$ | 
+ $\displaystyle=\begin{pmatrix}0&-1&1\\
+1&0&-1\\
+-1&1&0\end{pmatrix},$ | 
+ $\displaystyle p$ | 
+ $\displaystyle=\operatorname{softmax}(x),$ | 
+ $\displaystyle q$ | 
+ $\displaystyle=\operatorname{softmax}(y),$ | 
+ | 
+and define $F(x,y)=(\nabla_{x}\Psi(x,y),-\nabla_{y}\Psi(x,y))$ for $\Psi(x,y)=p^{\top}M_{\rm RPS}q$ .
+We use $x_{\star}=y_{\star}=0$ , $x_{0}=(2,-1,-1)$ , and $y_{0}=(-1,2,-1)$ .
+The stochastic oracle replaces $M_{\rm RPS}$ by
+ | 
+ $\displaystyle M_{\xi}=M_{\rm RPS}+0.3\rho\,\operatorname{diag}(1,-1,0),$ | 
+ | 
+where $\rho$ is Rademacher, and otherwise uses the same operator.
+We use $L=0.5$ , $L_{\Delta}=0.075$ , and $\sigma^{2}=0.045$ ; the logit-space operator is nonmonotone.
+E.5 Rock-paper-scissors gap diagnostic
+Softmax saturation can make the logit-space residual small even when the mixed strategies remain exploitable.
+We therefore also report
+ | 
+ $\displaystyle\operatorname{Gap}(p,q)$ | 
+ $\displaystyle=\max_{q^{\prime}\in\Delta_{3}}p^{\top}M_{\rm RPS}q^{\prime}-\min_{p^{\prime}\in\Delta_{3}}{p^{\prime}}^{\top}M_{\rm RPS}q$ | 
+ | 
+ | 
+ | 
+ $\displaystyle=-\min_{i}(M_{\rm RPS}p)_{i}-\min_{i}(M_{\rm RPS}q)_{i},$ | 
+ | 
+which vanishes at the uniform Nash equilibrium.
+Figure 4: Mixed-strategy saddle-point gap for rock-paper-scissors versus the number of oracle queries. Solid curves and shaded regions use the same $50$ runs and quantile convention as Figure 1.
+Appendix F Further discussion
+F.1 Anytime wrapper for RRSEG
+A standard doubling wrapper removes the need to specify a final horizon in advance.
+Fix $N_{0}\geq 19$ and, for $s=0,1,\ldots$ , run Corollary 6.2
+from $z_{0}$ with horizon
+ | 
+ $N_{s}=2^{s}N_{0}.$ | 
+ | 
+The runs are executed sequentially, and while the run with horizon $N_{s+1}$ 
+is in progress, the method returns the terminal output of the completed run
+with horizon $N_{s}$ .
+Suppose that a total of $T$ RRSEG iterations have been performed and that
+the run with horizon $N_{s}$ is the most recently completed one. Then
+ | 
+ $\sum_{j=0}^{s}N_{j}\leq T | 
+Hence $N_{s}>T/4$ . Applying Corollary 6.2 to the returned output gives
+ | 
+ $\mathbb{E}[\mathcal{R}(\widehat{z}_{N_{s}})^{2}]=O\!\left(\frac{L^{2}D^{2}}{T^{2}}+\frac{\sigma^{2}\log^{3}T}{T}\right).$ | 
+ | 
+Each RRSEG iteration still uses two stochastic oracle queries, so the wrapper
+remains fixed-query.
+F.2 VRAF need not converge pointwise
+The residual guarantee of VRAF does not imply convergence of its iterates.
+The failure already occurs for a state-independent Gaussian oracle when every sampled operator is monotone.
+Proposition F.1 (Pointwise failure of VRAF).
+Let $\mathcal{H}=\mathbb{R}$ , $A=0$ , $F\equiv 0$ , and $z_{0}=0$ .
+Use the valid Lipschitz upper bound $L=1$ and the state-independent Gaussian oracle
+ | 
+ $\displaystyle F_{\xi}(z)=\xi,\qquad\xi\sim\mathcal{N}(0,\sigma^{2}),\qquad\sigma>0.$ | 
+ | 
+Then Assumptions 2.1, 2.3, and 2.4 hold with $L_{\Delta}=0$ ,
+and every sampled operator $F_{\xi}$ is monotone.
+VRAF with the schedule of Theorem 4.1 satisfies
+ | 
+ $\displaystyle\mathcal{R}(z_{k})=0\qquad\text{for every }k,$ | 
+ | 
+but $(z_{k})$ does not converge in probability.
+In particular, it does not converge strongly almost surely.
+Proof.
+Write $X_{k}:=z_{k}$ and $W_{k}:=v_{k}$ .
+Since the same realization is used at $z_{k}$ and $z_{k+1}$ ,
+the VRAF recursion becomes
+ | 
+ $\displaystyle X_{k+1}$ | 
+ $\displaystyle=\frac{k}{k+3}X_{k}-\alpha_{k}W_{k},$ | 
+ $\displaystyle W_{k+1}$ | 
+ $\displaystyle=(1-\gamma_{k+1})W_{k}+\gamma_{k+1}\xi_{k+1},$ | 
+ | 
+(64) | 
+with $W_{0}=\xi_{0}$ .
+Iterating the first recursion gives, for $n\geq 1$ ,
+ | 
+ $\displaystyle X_{n}=-\frac{1}{n(n+1)(n+2)}\sum_{j=0}^{n-1}(j+1)(j+2)(j+3)\alpha_{j}W_{j}.$ | 
+ | 
+(65) | 
+For $m\geq 1$ , the schedule gives
+ | 
+ $\displaystyle\gamma_{m}$ | 
+ $\displaystyle=\frac{4m+9}{4(m+2)(m+3)},$ | 
+ $\displaystyle 1-\gamma_{m}$ | 
+ $\displaystyle=\frac{(2m+3)(2m+5)}{4(m+2)(m+3)}.$ | 
+ | 
+Hence
+ | 
+ $\displaystyle\gamma_{m}$ | 
+ $\displaystyle\geq\frac{1}{2(m+3)},$ | 
+ $\displaystyle 1-\gamma_{m}$ | 
+ $\displaystyle\geq\frac{m}{m+1}.$ | 
+ | 
+(66) | 
+For $1\leq i\leq j$ , let $r_{j,i}$ be the coefficient of $\xi_{i}$ in $W_{j}$ .
+Equation equation 64 and equation 66 give
+ | 
+ $\displaystyle r_{j,i}=\gamma_{i}\prod_{m=i+1}^{j}(1-\gamma_{m})\geq\frac{i+1}{2(i+3)(j+1)}.$ | 
+ | 
+(67) | 
+Let $q_{n,i}$ denote the coefficient of $\xi_{i}$ in $X_{n}$ . By equation 65,
+ | 
+ $\displaystyle|q_{n,i}|=\frac{1}{n(n+1)(n+2)}\sum_{j=i}^{n-1}(j+1)(j+2)(j+3)\alpha_{j}r_{j,i}.$ | 
+ | 
+(68) | 
+The Wallis estimate equation 27 and $\beta_{j}=3/(j+3)$ imply
+ | 
+ $\displaystyle\alpha_{j}^{2}\geq\frac{225\pi}{768(j+3)}.$ | 
+ | 
+Set $c_{\alpha}:=\sqrt{75\pi/768}$ . For $k\geq 6$ , take
+ | 
+ $\displaystyle k\leq i\leq\left\lfloor\frac{5k}{4}\right\rfloor,\qquad\left\lceil\frac{3k}{2}\right\rceil\leq j\leq 2k-1.$ | 
+ | 
+Then $j\geq i$ , $\alpha_{j}\geq c_{\alpha}/\sqrt{k}$ , and equation 67 gives $r_{j,i}\geq 1/(8k)$ .
+Moreover,
+ | 
+ $\displaystyle\frac{(j+1)(j+2)(j+3)}{2k(2k+1)(2k+2)}\geq\frac{1}{8}.$ | 
+ | 
+There are at least $k/3$ admissible indices $j$ .
+Therefore equation 68 yields
+ | 
+ $\displaystyle|q_{2k,i}|\geq\frac{c_{\alpha}}{192\sqrt{k}}\qquad\left(k\leq i\leq\left\lfloor\frac{5k}{4}\right\rfloor\right).$ | 
+ | 
+(69) | 
+Let $\mathcal{F}_{k}:=\sigma(\xi_{0},\ldots,\xi_{k-1})$ .
+The random variable $X_{k}$ is $\mathcal{F}_{k}$ -measurable, whereas the noises $\xi_{i}$ with $i\geq k$ are independent of $\mathcal{F}_{k}$ .
+Since all noises are Gaussian, $X_{2k}-X_{k}$ conditioned on $\mathcal{F}_{k}$ is Gaussian.
+Equation equation 69 gives
+ | 
+ $\displaystyle\operatorname{Var}(X_{2k}-X_{k}\mid\mathcal{F}_{k})$ | 
+ $\displaystyle\geq\sigma^{2}\sum_{i=k}^{\lfloor 5k/4\rfloor}q_{2k,i}^{2}$ | 
+ | 
+ | 
+ | 
+ $\displaystyle\geq\frac{c_{\alpha}^{2}}{4\cdot 192^{2}}\sigma^{2}=:\nu^{2}>0.$ | 
+ | 
+For a Gaussian variable with variance at least $\nu^{2}$ ,
+the probability of lying in an interval of length $\nu$ is maximized when its mean is the center of the interval.
+Thus
+ | 
+ $\displaystyle\mathbb{P}\left(|X_{2k}-X_{k}|\leq\frac{\nu}{2}\middle|\mathcal{F}_{k}\right)\leq 2\Phi(1/2)-1 | 
+where $\Phi$ is the standard normal distribution function.
+Hence $X_{2k}-X_{k}$ does not converge to zero in probability.
+The sequence $(X_{k})$ is not Cauchy in probability and therefore cannot converge in probability.
+Finally, $F\equiv 0$ and $A=0$ , so every point is a solution and $\mathcal{R}(X_{k})=0$ for every $k$ .
+∎
+The obstruction is tangential stochastic motion along the solution set.
+In the counterexample, the residual is identically zero, so no residual estimate can detect this motion.
+Any pointwise-convergence result for VRAF therefore requires an additional mechanism or stronger assumptions.
+ Experimental support, please
+ view the build logs
+ for errors. Generated by
+ L
+ A
+ T
+ E
+ xml
+ .
+ Instructions for reporting errors
+ We are continuing to improve HTML versions of papers, and your feedback helps enhance accessibility and mobile
+ support. To report errors in the HTML that will help us improve conversion and rendering, choose any of the
+ methods listed below:
+ Click the "Report Issue" (
+ ) button, located in the page header.
+ Tip: You can select the relevant text first, to include it in your report.
+ Our team has already identified the following issues. We appreciate your time reviewing and reporting rendering errors we
+ may not have found yet. Your efforts will help us improve the HTML versions for all readers, because disability
+ should not be a barrier to accessing research. Thank you for your continued support in championing open access for
+ all.
+ Have a free development cycle? Help support accessibility at arXiv! Our collaborators at LaTeXML maintain a list of packages that need conversion, and welcome developer contributions.
+ We gratefully acknowledge support from
+ our major funders,
+ member institutions, ,
+ and all contributors.
+ About
+ ·
+ Help
+ ·
+ Contact
+ ·
+ Subscribe
+ ·
+ Copyright
+ ·
+ Privacy
+ ·
+ Accessibility
+ ·
+ Operational Status (opens in new tab)
+ Major funding support from

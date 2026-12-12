@@ -1,0 +1,2671 @@
+                                        Journal of Machine Learning Research 25 (2024) 1-44                         Submitted 10/22; Published 12/24
+
+
+
+
+                                        Near-Optimal Algorithms for Making the Gradient Small in
+                                                   Stochastic Minimax Optimization
+
+                                        Lesi Chen                                                                chenlc23@mails.edu.cn
+                                        Institute for Interdisciplinary Information Sciences, Tsinghua University
+                                        Beijing, China
+                                        Luo Luo∗                                                                        luoluo@fudan.edu.cn
+
+
+
+
+arXiv:2208.05925v4 [cs.LG] 3 Feb 2025
+                                        School of Data Science, Fudan University
+                                        Shanghai, China
+                                        and
+                                        Shanghai Key Laboratory for Contemporary Applied Mathematics
+                                        Shanghai, China
+
+
+                                        Editor: Lam Nguyen
+
+
+                                                                                         Abstract
+                                             We study the problem of finding a near-stationary point for smooth minimax optimization.
+                                             The recently proposed extra anchored gradient (EAG) methods achieve the optimal conver-
+                                             gence rate for the convex-concave minimax problem in the deterministic setting. However,
+                                             the direct extension of EAG to stochastic optimization is not efficient. In this paper,
+                                             we design a novel stochastic algorithm called Recursive Anchored IteratioN (RAIN). We
+                                             show that the RAIN achieves near-optimal stochastic first-order oracle (SFO) complexity
+                                             for stochastic minimax optimization in both convex-concave and strongly-convex-strongly-
+                                             concave cases. In addition, we extend the idea of RAIN to solve structured nonconvex-
+                                             nonconcave minimax problem and it also achieves near-optimal SFO complexity.
+                                             Keywords: Stochastic minimax optimization, ǫ-stationary point, recursive anchoring
+
+
+                                        1 Introduction
+                                        This work studies the stochastic minimax problem of the form:
+
+                                                                            min max f (x, y) , E[f (x, y; ξ)],                                  (1)
+                                                                           x∈Rdx y∈Rdy
+
+
+                                        where the stochastic component f (x, y; ξ) is indexed by some random variable ξ; and the
+                                        objective function f (x, y) is L-smooth. This formulation has aroused great interest in ma-
+                                        chine learning community (Lin et al., 2020a; Liu and Orabona, 2022; Zhang et al., 2021;
+                                        Yang et al., 2020a; Xu et al., 2020; Xian et al., 2021; Zhang et al., 2022a,b) due to its wide
+                                        applications, including generative adversarial networks (GANs) (Goodfellow et al., 2014a,b;
+                                        Liu et al., 2020), AUC maximization (Guo et al., 2020; Yuan et al., 2021; Liu et al., 2019;
+                                        Yang and Ying, 2022), adversarial training (Madry et al., 2017) and multi-agent reinforce-
+                                        ment learning (Omidshafiei et al., 2017; Dai et al., 2018; Wai et al., 2018).
+
+                                        ∗. The corresponding author
+
+
+                                        ©2024 Lesi Chen and Luo Luo.
+                                        License: CC-BY 4.0, see https://creativecommons.org/licenses/by/4.0/. Attribution requirements are provided
+                                        at http://jmlr.org/papers/v25/22-1126.html .
+                                       Chen and Luo
+
+
+
+
+   We focus on using stochastic first-order oracle (SFO) algorithms to find an ǫ-stationary
+point of problem (1), that is, a point (x, y) where the gradient satisfies
+
+                                       k∇f (x, y)k ≤ ǫ.
+
+The norm of gradient is a generic metric to quantify the sub-optimality for solving smooth
+optimization problem. It is always well-defined for differentiable objective functions and
+helps us understand general minimax problems without convex-concave assumption. Some
+recent works consider making the gradient small in minimax optimization (Yoon and Ryu,
+2021; Cai et al., 2022; Diakonikolas et al., 2021; Lee and Kim, 2021), but the understanding
+of this task in stochastic setting is still limited.
+    For convex-concave minimax problems, a popular metric to quantify an approximate
+solution (x, y) on the domain X × Y is the duality gap, which is defined as
+
+                          Gap(x, y) , max f (x, y ′ ) − min f (x′ , y).
+                                       ′y ∈Y            x ∈X
+                                                        ′
+
+
+
+The optimal SFO algorithms in terms of duality gap have been established (Zhao, 2022;
+Alacaoglu and Malitsky, 2022), while the duality gap is difficult to be measured and it is not
+always well-defined. In contrast, the norm of gradient is a more general metric in optimiza-
+tion problems and it is easy to be measured in practice. Yoon and Ryu (2021) proposed
+the extra anchor gradient (EAG) method for finding ǫ-stationary point of deterministic
+(offline) convex-concave minimax problem. They showed that EAG is an optimal deter-
+ministic first-order algorithm to find an ǫ-stationary point and its exact first-order oracle
+upper bound complexity is O(Lǫ−1 ). For the stochastic convex-concave minimax problem,
+Lee and Kim (2021) proved the stochastic EAG (SEAG) can achieve an SFO complexity of
+O(σ 2 L2 ǫ−4 + Lǫ−1 ), where σ 2 is a bound on the variance of gradient estimates. Recently,
+Cai et al. (2022) proposed a variant of stochastic Halpern iteration, which has an SFO com-
+plexity of Õ(σ 2 Lǫ−3 + L3 ǫ−3 ) under the additional average-smooth assumption. However,
+the tightness of SFO complexity for finding ǫ-stationary points in stochastic convex-concave
+minimax optimization was hitherto unclear.
+     For nonconvex-nonconcave minimax problems, there exists the counter-example that all
+first-order algorithms will diverge (Lee and Kim, 2021). Hence, we are required to introduce
+additional assumptions. Grimmer et al. (2023) proposed the intersection dominant condi-
+tion to relax the convex-concave assumption and established the convergence guarantee of
+the exact proximal point method in such a setting. Later, Diakonikolas et al. (2021) con-
+sidered the negative comonotonicity condition as a relaxation of the common monotonicity
+property in the convex-concave setting. They proposed a variant of stochastic extragra-
+dient named as EG+ , which has SFO upper bound of O(σ 2 L2 ǫ−4 + L2 ǫ−2 ) for finding an
+ǫ-stationary point, matching the complexity of ordinary stochastic extragradient (SEG) in
+convex-concave case. In addition, Lee and Kim (2021) extend the idea of EAG to solve
+minimax problem under the negative comonotonicity condition, but their analysis does not
+contain the stochastic algorithms.
+     In this paper, we propose a novel stochastic algorithm called Recursive Anchored Itera-
+tioN (RAIN) to make the gradient small in stochastic minimax optimization. The algorithm
+solves a sequence of anchored sub-problems by the variant of the stochastic extragradient
+method, resulting the SFO upper bounds complexity of Õ(σ 2 ǫ−2 + Lǫ−1 ) and Õ(σ 2 ǫ−2 + κ)
+
+                                               2
+          Making the Gradient Small in Stochastic Minimax Optimization
+
+
+
+
+Table 1: We summarize the SFO complexities for finding an ǫ-stationary point in convex-
+         concave setting. We denote SCSC and CC as λ-strongly-convex-λ-strongly-concave
+         case and the general convex-concave case respectively. In the case of SCSC, we
+         define the condition number as κ , L/λ. We also define D , kz0 − z ∗ k, where z0
+         is the initial point of the algorithm. The dependency on D in the complexity
+         of PDHG and RAIN (the case of SCSC) is only contained in the logarithmic
+         term, which is omitted by using the notation Õ( · ). The results denoted by ∗
+         indicate the analysis Cai et al. (2022) requires the additional assumption of average
+         smoothness.
+
+     Setting     Algorithm              Complexity                        Reference
+                 Halpern        Õ(λ−2 κσ 2 ǫ−2 + κ3 D 2 ǫ−2 )∗       Cai et al. (2022)
+                 PDHG                 Õ(κσ 2 ǫ−2 + κ)                 Zhao (2022)
+      SCSC
+                  RAIN                 Õ(σ 2 ǫ−2 + κ)                 Theorem 4.1
+               Lower Bound             Ω̃(σ 2 ǫ−2 + κ)                 Theorem 6.1
+                   SEG           O(σ 2 L2 ǫ−4 + L2 D 2 ǫ−2 )      Diakonikolas et al. (2021)
+                  SEAG            O(σ 2 L2 ǫ−4 + LDǫ−1 )            Lee and Kim (2021)
+       CC        Halpern        Õ(σ 2 LDǫ−3 + L3 D 3 ǫ−3 )∗          Cai et al. (2022)
+                  RAIN             Õ(σ 2 ǫ−2 + LDǫ−1 )                 Theorem 4.2
+               Lower Bound         Ω̃(σ 2 ǫ−2 + LDǫ−1 )                 Theorem 6.2
+
+
+for finding an ǫ-stationary point in convex-concave and strongly-convex-strongly-concave
+settings respectively, where κ is the condition number. We also provide lower bounds to show
+the optimality of RAIN. We summarize our results for the convex-concave problem and com-
+pare them with prior work in Table 1. Additionally, we extend the idea of RAIN and propose
+the algorithm for solving stochastic nonconvex-nonconcave minimax problems. We prove
+that the SFO upper bound complexity of RAIN++ is near-optimal under both intersection
+dominant (Grimmer et al., 2023) and negative comonotonic conditions (Diakonikolas et al.,
+2021). We present the results for these structured nonconvex-nonconcave minimax in Table
+2. To the best of our knowledge, RAIN is the first near-optimal SFO algorithm for finding
+near-stationary points of the stochastic convex-concave minimax problem.
+
+2 Notation and Preliminaries
+We use k · k to present the Euclidean norm of matrix and vector respectively. For differ-
+entiable function f (x, y), we denote ∇x f (x, y) and ∇y f (x, y) as its partial gradients with
+respect to x and y respectively, and introduce the gradient operator
+                                                          
+                                               ∇x f (x, y)
+                                  F (x, y) ,                 .
+                                               −∇y f (x, y)
+
+For ease of presentation, we define z = (x, y) and also write the gradient operator at
+z = (x, y) as F (z).
+
+                                                3
+                                               Chen and Luo
+
+
+
+
+Table 2: We summarize the SFO complexities for finding an ǫ-stationary point in two spe-
+         cific nonconvex-nonconcave settings. We denote NC as the ρ-comonotonicity as-
+                                   1
+         sumption with ρ ∈ [− 2L     , 0) and denote ID as the (τ, α)-intersection-dominant
+         assumption with α > 0 and τ ≥ 2L. We also define D , kz0 − z ∗ k, where z0 is the
+         initial point of the algorithm. The dependency on D in the complexity of RAIN
+         (the case of ID) is only contained in the logarithmic term, which is omitted by
+         using the notation Õ( · ).
+
+        Setting      Algorithm                 Complexity                     Reference
+                        SEG+           O(σ 2 L2 ǫ−4 + L2 D 2 ǫ−2 )    Diakonikolas et al. (2021)
+          NC          RAIN++                Õ(σ 2 ǫ−2 + LDǫ−1 )            Theorem 5.4
+                   Lower Bound              Ω̃(σ 2 ǫ−2 + LDǫ−1 )           Corollary 6.1
+                     RAIN++                  Õ(σ 2 ǫ−2 + L/α)              Theorem 5.3
+          ID
+                   Lower Bound               Ω̃(σ 2 ǫ−2 + L/α)              Corollary 6.2
+
+
+    We consider the following assumptions for our stochastic minimax problems.
+
+Assumption 2.1 (stochastic first-order oracle) We suppose the stochastic first-order
+oracle F (z; ξ) is unbiased and has bounded variance such that E[F (z; ξ)] = F (z) and
+EkF (z; ξ) − F (z)k2 ≤ σ 2 for all z = (x, y) and random index ξ.
+
+Assumption 2.2 (smoothness) We suppose the function f (x, y) is L-smooth, that is
+there exists some L > 0 such that
+
+                                      kF (z) − F (z ′ )k ≤ Lkz − z ′ k
+
+for all z = (x, y) and z ′ = (x′ , y ′ ).
+
+Assumption 2.3 (convex-concave) We suppose the function f (x, y) is convex-concave
+(CC), that is the function f ( · , y) is convex for any given y and the function f (x, · ) is
+concave for any given x.
+
+Assumption 2.4 (strongly-convex-strongly-concave) We suppose the function f (x, y)
+is λ-strongly-convex-λ-concave for some λ > 0, that is the function f (x, y) + λ2 kxk2 − λ2 kyk2
+is convex-concave.
+
+For smooth and convex-concave objective function, the corresponding gradient operator F
+has the monotonicity properties Rockafellar (1970) as follows.
+
+Lemma 2.1 (monotonicity) Under Assumption 2.2 and 2.3, it holds that
+
+                                      (F (z) − F (z ′ ))⊤ (z − z ′ ) ≥ 0
+
+for all z = (x, y) and z ′ = (x′ , y ′ ).
+
+                                                      4
+            Making the Gradient Small in Stochastic Minimax Optimization
+
+
+
+
+Lemma 2.2 (strong monotonicity) Under Assumption 2.2 and 2.4, it holds that
+
+                                (F (z) − F (z ′ ))⊤ (z − z ′ ) ≥ λkz − z ′ k2
+
+for all z = (x, y) and z ′ = (x′ , y ′ ).
+
+   We are interested in finding an ǫ-stationary point of the differentiable function f (x, y),
+that is the point where the norm of its gradient (gradient operator) is small.
+
+Definition 2.1 (nearly-stationary point) We say ẑ = (x̂, ŷ) is an ǫ-stationary point of
+the differentiable function f (x, y) if it satisfies k∇f (ẑ)k ≤ ǫ, or equivalently kF (ẑ)k ≤ ǫ.
+
+Throughout this paper, we always assume there exists a stationary point for f (x, y) and
+the initial point z0 = (x0 , y0 ) of the considered algorithm is in a bounded set.
+
+Assumption 2.5 We suppose there exists some z ∗ = (x∗ , y ∗ ) such that ∇f (z ∗ ) = 0, or
+equivalently, F (z ∗ ) = 0.
+
+Assumption 2.6 We suppose the initial point z0 = (x0 , y0 ) satisfies kz0 − z ∗ k ≤ D for
+some D > 0, where z ∗ = (x∗ , y ∗ ) is a stationary point of f (x, y).
+
+3 The Recursive Anchored Iteration
+In this section, we focus on stochastic minimax optimization in the convex-concave setting.
+We propose the Recursive Anchored InteratioN (RAIN) method in Algorithm 1. The RAIN
+calls the subroutine Epoch-SEG (Algorithm 2) to find the point zs+1 = (xs+1 , ys+1 ) that is
+an approximate solution of the two-sided regularized minimax problem
+
+                                            min max f (s) (x, y),                            (2)
+                                            x∈Rdx y∈Rdy
+
+
+where f (s) (x, y) is defined as follows
+                              
+                              f (x, y),                                s = 0,
+               f (s) (x, y) ,    (s−1)         λ s       2 λs        2
+                                                                                             (3)
+                              f       (x, y) + kx − xs k − ky − ys k , s ≥ 1.
+                                               2           2
+We call the sequence {(xs , ys )}Ss=1 as the anchors of RAIN, which plays an important role
+in our convergence analysis.
+    For strongly-convex-strongly-concave objective function f (x, y), the corresponding gra-
+dient operator F (x, y) is strongly-monotone and the output of RAIN has the following
+property.
+
+Lemma 3.1 (recursively anchoring lemma) Suppose the function f (x, y) is L-smooth
+and λ-strongly-convex-λ-strongly-concave. Let zs∗ be the unique solution to sub-problem (2),
+then the output of RAIN (Algorithm 1) with γ = 1 holds that
+                                                  S
+                                                  X
+                             kF (zS )k ≤ 16λγ           (1 + γ)s−1 kzs−1
+                                                                     ∗
+                                                                         − zs k.
+                                                  s=1
+
+
+                                                        5
+                                           Chen and Luo
+
+
+
+
+Algorithm 1 RAIN (f, z0 , λ, L, {Ns }S−1        S−1
+                                     s=0 , {Ks }s=0 , γ)
+ 1: f0 , f, λ0 = λγ, S = ⌊log (1+γ) (L/λ)⌋
+ 2: for s = 0, 1, · · · , S − 1
+ 3:    zs+1 ← Epoch-SEG(fs , zs , λs , 2L, Ns , Ks )
+ 4:    λs+1 ← (1 + γ)λs
+ 5:   fs+1 (z) , fs (z) + λs+1           2 λs+1
+                            2 kx − xs+1 k − 2 ky − ys+1 k
+                                                         2
+
+ 6: return zS
+
+
+
+Remark 3.1 We directly set γ = 1 for the simplification of the proof. In fact, setting γ to
+be any positive constant would lead to the upper bound of the same order.
+
+Lemma 3.1 indicates we can make kF (zS )k small if the subroutine provide zs that is suffi-
+                   ∗
+ciently close to zs−1   at each round. The recursive definition of fs (x, y) means the condition
+numbers of the sub-problems is decreasing with the iteration of RAIN. Hence, achieving an
+accurate solution to sub-problem (2) will not be too expensive for large s. We will show
+that the total SFO complexity of RAIN could nearly match the lower bound by designing
+the sub-problem solver carefully.
+     For general convex-concave objective function f (x, y), we use the initial point z0 =
+(x0 , y0 ) as the additional anchor and then we apply RAIN to find an ǫ-stationary point of
+the following strongly-convex-strongly-concave function
+
+                                                 λ             λ
+                          g(x, y) , f (x, y) +     kx − x0 k2 − ky − y0 k2 .                         (4)
+                                                 2             2
+
+We denote the gradient operator of g(x, y) as G(x, y). Then the following lemma provides
+the connection between the norms of F (x, y) and G(x, y).
+
+Lemma 3.2 (anchoring lemma) Suppose the function f (x, y) is smooth and convex-
+concave. We define g(x, y) , f (x, y) + λ2 kx − x0 k2 − λ2 ky − y0 k2 for some (x0 , y0 ) and
+denote its gradient operator as
+                                                           
+                                                ∇x g(x, y)
+                                      G(x, y) ,               ,
+                                                −∇y g(x, y)
+
+then it holds that
+
+                                  kF (z̃)k ≤ 2kG(z̃)k + λkz0 − z ∗ k,
+
+for any z̃ = (x̃, ỹ), where z ∗ = (x∗ , y ∗ ) is the stationary point of f (x, y) and z0 = (x0 , y0 ).
+
+According to Assumption 2.6 and Lemma 3.2, setting λ = Θ(ǫ/D) leads to finding an ǫ-
+stationary point of f (x, y) can be reduced into finding an O(ǫ)-stationary point of g(x, y),
+which can be done by applying RAIN (Algorithm 1) on the strongly-convex-strongly-concave
+function g(x, y).
+
+                                                      6
+          Making the Gradient Small in Stochastic Minimax Optimization
+
+
+
+
+Connection to Related Work             We provide some discussion on comparing RAIN with
+related work.
+   • In convex optimization, Allen-Zhu (2018) proposed the recursive regularization tech-
+     nique for finding the nearly stationary point stochastically, which can be regarded as
+     a special case of our anchored framework. However, Allen-Zhu’s analysis depends on
+     the convexity of the objective function, which is not suitable for minimax problem.
+     In contrast, the analysis of RAIN is mainly based on the monotonicity of the gradient
+     operator, which is more general than convex optimization.
+
+   • In minimax optimization, Yoon and Ryu (2021); Lee and Kim (2021) considered vari-
+     ants of (stochastic) extragradient method by using initial point z0 as the fixed anchor.
+     In contrast, the proposed algorithm RAIN adjusts the anchoring point zs with iter-
+     ations, which leads to the sequence of anchoring points {zs } converges to z ∗ . As a
+     result, the RAIN achieves near-optimal SFO complexity in the stochastic setting (see
+     Table 1).
+
+   • Several existing methods (Lin et al., 2020b; Zhao, 2022; Kovalev and Gasnikov, 2022;
+     Luo et al., 2021; Yang et al., 2020b) introduce the proximal point iteration
+                                                                    β
+                       (xs+1 , ys+1 ) ≈ arg min max f (x, y) +        kx − xs k2 ,
+                                             x∈Rdx   y∈R   dy       2
+     which is useful to establish the near-optimal algorithms for unbalanced minimax op-
+     timization in the offline scenario. However, it is questionable whether the one-sided
+     regularization is helpful in finding near-stationary points in stochastic minimax prob-
+     lem (1).
+
+4 Complexity Analysis for RAIN
+In this section, we analyze the sub-problem solver Epoch Stochastic ExtraGradient (Epoch-
+SEG) and show our RAIN has near-optimal SFO upper bound for finding ǫ-stationary point
+of stochastic convex-concave minimax problem.
+    The procedure of Epoch-SEG (Algorithm 2) depends on the ordinary stochastic extra-
+gradient method (SEG, Algorithm 3), which has the following property.
+Lemma 4.1 (SEG) Suppose the function f (x, y) is L-smooth and λ-strongly-convex-λ-
+strongly-concave, and the SFO F (x, y; ξ) is unbiased and has variance bounded by σ 2 . Then
+SEG(Algorithm 3) holds that
+                                       1                               
+                λEkzt+1/2 − z ∗ k2 ≤     E kzt+1 − z ∗ k2 − kzt − z ∗ k2 + 16ησ 2        (5)
+                                       η
+for any 0 < η < 1/(4L).
+Taking the average on (5) over t = 0, . . . , T − 1 and applying Lemma 2.2, we know the
+output of SEG satisfies
+                                             1                  16ησ 2
+                          Ekz̄ − z ∗ k2 ≤       Ekz0 − z ∗ k2 +        ,
+                                            ληT                   λ
+
+                                                 7
+                                            Chen and Luo
+
+
+
+
+Algorithm 2 Epoch-SEG (f, z0 , λ, L, N, K)
+ 1: for k = 0, 1, · · · , N − 1 do
+                              1 8L
+                                    
+ 2:   zk+1 ← SEG f, zk , 4L     , λ
+ 3: for k = N, N + 1, · · · , N + K − 1 do
+                                 1      k−N+5 
+ 4:   zk+1 ← SEG f, zk , 2k−N+3     L
+                                      ,2 λ L
+ 5: return zN +K .
+
+
+Algorithm 3 SEG (f, z0 , η, T )
+ 1: for t = 0, 1, · · · , T − 1 do
+ 2:     ξi ← a random index
+ 3:     zt+1/2 ← zt − ηF (zt ; ξi )
+ 4:     ξj ← a random index
+ 5:     zt+1 ← zt − ηF (zt+1/2 ; ξj )
+                                                             T −1
+ 6: return z̄ by uniformly sampling from {zt+1/2 }t=0
+
+
+
+which means SEG is able to decrease the distance from the output z̄ to the optimal solution
+z ∗ with iterations. However, it only converges to a neighborhood of z ∗ by using the fixed
+stepsize.
+    Then we consider the epoch stochastic extragradient (Epoch-SEG, Algorithm 2), which
+consists of two phases and each of them calling SEG as subroutine by different parameters.
+The Epoch-SEG targets to reduce both the optimization error and statistical error in the
+iterations:
+      • In the first phase, we call SEG by fixed stepsize and fixed iteration numbers to decrease
+        the optimization error, which is related to the number κ , L/λ and the distance
+        kz0 − z ∗ k.
+      • In the second phase, the statistical error aroused from the variance of stochastic oracle
+        has accumulated. Hence, we call SEG by decreasing stepsizes and increasing iteration
+        numbers to reduce the statistical error.
+The formal theoretical guarantee of Epoch-SEG is shown in Lemma 4.2.
+
+Lemma 4.2 (Epoch-SEG) Suppose the function f (x, y) is L-smooth and λ-strongly-convex-
+λ-strongly-concave, and the stochastic first-order oracle F (x, y; ξ) is an unbiased estimator
+of F (x, y) and has variance bounded by σ 2 . Then Epoch-SEG (Algorithm 2) holds that
+                                                1                            8σ 2
+                       EkzN +K − z ∗ k2 ≤             Ekz0 − z ∗ k2 +             .
+                                            2N +2K
+                                            |          {z         }
+                                                                             K λL
+                                                                           |2 {z  }
+                                                optimization error      statistical error
+
+Additionally, the total number of SFO calls is no more than 16κN + 2K+6 κ, where κ = L/λ.
+
+   Combining the above results, we obtain the SFO upper bound complexity of RAIN
+(Algorithm 1) for the strongly-convex-strongly-concave case.
+
+                                                     8
+          Making the Gradient Small in Stochastic Minimax Optimization
+
+
+
+
+Theorem 4.1 (RAIN, SCSC) Suppose the function f (x, y) is L-smooth and λ-strongly-
+convex-λ-strongly-concave, and the stochastic first-order oracle F (x, y; ξ) is an unbiased
+estimator of F (x, y) and has variance bounded by σ 2 . If we run RAIN (Algorithm 1) with
+                     2 2 2
+                              
+         log 512λ S D            , s = 0,
+                                                                   
+                                                                      2048λs S 2 σ 2
+                                                                                     
+               2          2
+   N0 =                 ǫ                      and       Ks = log2                      , (6)
+                                                                          Lǫ2
+          3,                        s ≥ 1,
+
+then the output zS satisfies EkF (zS )k ≤ ǫ and the total number of SFO calls is no more
+than
+                                                         
+                         L L          λD      L       σ2       L
+                    O       + log        log        + 2 log3        .
+                         λ    λ        ǫ      λ        ǫ       λ
+We can find nearly stationary points for the general convex-concave case by introducing
+the regularized function g(x, y) defined in (4). Applying Theorem 4.1 and Theorem 3.2, we
+achieve the SFO upper bound complexity as follows.
+
+Theorem 4.2 (RAIN, CC) Suppose the function f (x, y) is L-smooth and convex-concave,
+and the stochastic first-order oracle F (x, y; ξ) is an unbiased estimator of F (x, y) and has
+variance bounded by σ 2 . Running RAIN (Algorithm 1) on function
+                                              λ             λ
+                       g(x, y) , f (x, y) +     kx − x0 k2 − ky − y0 k2
+                                              2             2
+with λ = min {ǫ/D, L} outputs a 3ε-stationary point in expectation, and the total number
+of SFO calls is no more than
+                                                            
+                        LD LD              LD      σ2    3 LD
+                    O       +    log log        + 2 log             .
+                          ǫ    ǫ            ǫ      ǫ          ǫ
+The comparison in Table 1 shows both the results of Theorem 4.1 and Theorem 4.2 are better
+than existing algorithms and nearly match the lower bound. Additionally, the theoretical
+results in this section are not limited to convex-concave minimax optimization. In fact, our
+analysis is mainly based on the Lipschitz continuity and the monotonicity of the gradient
+operator, which means the results are also applicable to more general problems of variational
+inequality with Lipschitz continuous and monotone operator (Rockafellar, 1970).
+
+5 Extension to Nonconvex-Nonconcave Settings
+In this section, we extend RAIN to solve nonconvex-nonconcave minimax problems. We
+focus on two settings of comonotone and intersection dominant conditions. The comono-
+tonicity is defined as follows.
+Definition 5.1 (comonotonicity) We say the operator F (·) is ρ-comonotone if there ex-
+ists some ρ ∈ R such that
+
+                        (F (z) − F (z ′ ))⊤ (z − z ′ ) ≥ ρkF (z) − F (z ′ )k2
+
+for all z and z ′ . We also say F (·) is a negative comonotonic operator when ρ < 0.
+
+                                                 9
+                                             Chen and Luo
+
+
+
+
+Remark 5.1 In the case of ρ = 0, the ρ-comonotonicity reduces to monotonicity shown
+in Lemma 2.1. In the case of ρ < 0, the ρ-comonotone gradient operator allow the ob-
+jective function be nonconvex-nonconcave. Typically, we additionally require ρ ≥ −O(1/L)
+in the convergence analysis for optimization algorithms in the negative comonotone set-
+ting (Diakonikolas et al., 2021; Lee and Kim, 2021).
+
+The intersection dominant condition (Grimmer et al., 2023) also allows the objective func-
+tion be nonconvex-nonconcave, which is defined as follows.
+
+Definition 5.2 (intersection dominant condition) For a twice differentiable function
+f (x, y), we say it satisfies the (τ, α)-intersection-dominant condition if there exist some
+τ > 0 and α > 0 such that
+
+                   ∇2xx f (x, y) + ∇2xy f (x, y)(τ I − ∇2yy f (x, y))−1 ∇2yx f (x, y)  αI
+
+and
+
+                  −∇2yy f (x, y) + ∇2yx f (x, y)(τ I + ∇2xx f (x, y))−1 ∇2xy f (x, y)  αI
+
+for all (x, y).
+
+Remark 5.2 Typically, we also require τ ≥ Ω(L) in conditions of intersection dominant
+for the analysis for minimax optimization (Grimmer et al., 2023; Lee and Kim, 2021).
+
+Remark 5.3 For smooth minimax optimization, the intersection dominant condition is
+stronger than negative comonotonicity. Concretely, the intersection dominant condition
+needs the function f (x, y) to be twice differentiable, which is unnecessary to negative comono-
+tonicity. Furthermore, if the function f (x, y) is L-smooth and satisfies the (τ, α)-intersection-
+dominant condition for some α > 0 and τ > L, then its gradient operator F (·) must satisfy
+the −1/τ -comonotonic condition (see Example 1 of Lee and Kim (2021)).
+
+    It turns out that both of these two conditions are related to the saddle envelope, which
+is a natural generalization of Moreau envelope for minimax problems.
+
+Definition 5.3 (saddle envelope) Given some τ > 0, we define the saddle envelope of
+function f (x, y) as
+                                                      τ           τ
+                   fτ (x, y) , min max f (x′ , y ′ ) + kx′ − xk2 − ky ′ − yk2 .
+                                  d      d
+                              x ∈R x y ∈R y
+                               ′      ′               2           2
+
+The saddle envelope has the following properties.
+
+Proposition 5.1 Suppose function f (x, y) is L-smooth and satisfies the (τ, α)-intersection
+dominant condition for τ ≥ 2L, then f2L (x, y) is λ-strongly-convex-λ-strongly-concave,
+where
+                                            
+                                     1     1 −1
+                            λ=          +        = Θ(α).                                (7)
+                                    2L α
+
+                                                     10
+           Making the Gradient Small in Stochastic Minimax Optimization
+
+
+
+
+Proposition 5.2 Suppose the function f (x, y) is L-smooth and convex-concave, and its
+gradient operator F (x, y) is −ρ-comonotonic with 0 < ρ ≤ 1/(2L), then its saddle envelope
+f2L (x, y) is convex-concave.
+
+    Based on the observation that the stationary points of f2L (x, y) are exactly the same
+as those of f (x, y) (Grimmer et al., 2023, Corollary 2.2), it is possible to apply RAIN on
+the saddle envelope f2L (x, y) for nonconvex-nonconcave minimax optimization. However,
+accessing the (stochastic) gradient operator of f2L (x, y) is non-trivial since it cannot be
+obtained by the gradient of f (x, y) directly. Hence, we maintain the stochastic estimator
+for the gradient operator of f2L (x, y) as follows:
+  1. We first denote the gradient operator of f2L (x, y) by
+                                                              
+                                                ∇x f2L (x, y)
+                                 F2L (x, y) =                    ,
+                                                −∇y f2L (x, y)
+
+      which also can be written as (Grimmer et al., 2023):
+
+                                      F2L (z) = F (z + ) = 2L(z − z + ),
+
+      where z = (x, y) and
+
+               z + = (x+ , y + ) = arg min max f (x′ , y ′ ) + Lkx′ − xk2 − Lky ′ − yk2 .
+                                        x′ ∈Rdx y ′ ∈Rdy
+
+
+  2. Then we estimate z + by ẑ + , which is obtained by solving the minimax problem:
+
+                             ẑ + = (x̂+ , ŷ + ) ≈ arg min max g(x′ , y ′ ; x, y),         (8)
+                                                       x′ ∈Rdx y ′ ∈Rdy
+
+
+      where g(x′ , y ′ ; x, y) , f (x′ , y ′ ) + Lkx′ − xk2 − Lky ′ − yk2 .
+
+  3. Finally, we construct F̂2L (z) = 2L(z − ẑ + ) as the estimator of F2L (z).
+    We would like to regard F̂2L ( · ) as the stochastic estimator of F2L ( · ), then it looks
+reasonable to run RAIN on the saddle envelope f2L (·) by using its approximate gradient
+operator F2L ( · ). Since the function g(x′ , y ′ ; x, y) is strongly-convex in x′ and strongly-
+concave in y ′ , it is desired to obtain ẑ + by Epoch-SEG efficiently. However, directly using
+Epoch-SEG on g only leads to Ekẑ + − z + k2 be small, while the output ẑ + may be a biased
+estimator of z + . Consequently, the constructed F̂2L (z) would also be biased, violating the
+assumption of unbiased stochastic oracle in RAIN. We address this issue by the following
+strategies:
+  1. We propose Epoch-SEG+ (Algorithm 4) by integrating the step of multilevel Monte-
+     Carlo (MLMC) (Asi et al., 2021) with Epoch-SEG, which makes the bias of ẑ + de-
+     crease exponentially. The formal theoretical result is described in Theorem 5.1.
+
+  2. We show that RAIN also works for stochastic oracles with low bias. Since the basic
+     component of RAIN is SEG, it is sufficient to analyze the complexity of SEG with low
+     biased stochastic oracle. The formal theoretical result is described in Theorem 5.2.
+
+                                                     11
+                                               Chen and Luo
+
+
+
+
+Algorithm 4 Epoch-SEG+ (f, z0 , λ, L, N, K, M )
+ 1: for m = 0, 1, · · · , M − 1 do
+ 2:   draw J ∼ Geom (1/2)
+ 3:   get zm,N , zm,N +J−1 , zm,N +J by Epoch-SEG(f, z0 , λ, L, N, J)
+ 4:   ẑm ← zm,N + 2J (zm,N +J − zm,N +J−1 )I [J ≤ K]
+                 1 PM −1
+ 5: return ẑ ← M    m=0 ẑm .
+
+
+
+Theorem 5.1 Suppose the function f (x, y) is L-smooth and λ-strongly-convex-λ-strongly-
+concave, and the stochastic first-order oracle F (x, y; ξ) is unbiased estimator of F (x, y) and
+has variance bounded with σ 2 , then Epoch-SEG+ (Algorithm 4) holds that
+
+                                                    1             ∗ 2    8σ 2
+                           kE[ẑ ∗ ] − z ∗ k2 ≤          Ekz0 − z  k  +
+                                                  2N +2K                2K λL
+and
+                                                   22                 112Kσ 2
+                         Ekẑ ∗ − E[ẑ ∗ ]k2 ≤         Ekz0 − z ∗ 2
+                                                                 k  +         .
+                                                  2N M                 M λL
+Additionally, the total number of SFO calls is no more than 16κM N + 64M KL/λ in ex-
+pectation.
+
+Theorem 5.2 (SEG with biased oracle) Suppose the function f (x, y) is L-smooth and
+λ-strongly-convex-λ-strongly-concave. We run SEG (Algorithm 3) on f (x, y) and denote
+
+          bt , kEF (zt ; ξi ) − F (zt )k,           bt+1/2 , kEF (zt+1/2 ; ξj ) − F (zt+1/2 )k,
+          σt2 , EkF (zt ; ξi ) − F (zt )k2 ,         2
+                                                    σt+1/2 , EkF (zt+1/2 ; ξj ) − F (zt+1/2 )k2 .
+
+Then it holds that
+                          1                                1
+       E λkzt+1/2 − z ∗ k2 ≤ E kzt − z ∗ k2 − kzt+1 − z ∗ k2 − Ekzt+1 − zt+1/2 k2
+                            η                                 2η
+                                                     2
+                                                   2bt+1/2
+                            + 6η(e2t + e2t+1/2 ) +
+                              |      {z       } | {z  λ }
+                                      mean square error             bias
+
+for any 0 < η < 1/(4L), where e2t , b2t + σt2 and e2t+1/2 , b2t+1/2 + σt+1/2
+                                                                       2     .
+
+The above theorem suggests that if it satisfies
+
+                         σ2                 σ2               σ2
+                 σt2 ≤      ,    2
+                                σt+1/2 ≤       ,    b2t ≤       ,      and b2t+1/2 ≤ 2λησ 2 ,       (9)
+                         2                  2                2
+we are able to obtain the result of (5) in Lemma 4.1. Then we can follow the complexity
+analysis of RAIN to establish the theoretical guarantee of applying RAIN on the saddle
+envelope.1 As a result, we can find an ǫ-stationary point of f2L (x, y):
+1. We only need to replace every L with 6L in Theorem 4.1 and Theorem 4.2 since f2L (x, y) is 6L-smooth.
+
+
+                                                        12
+            Making the Gradient Small in Stochastic Minimax Optimization
+
+
+
+
+Algorithm 5 RAIN++ (f, z0 , λ, L, {Ns }S−1        S−1
+                                       s=0 , {Ks }s=0 )
+ 1: λ0 = λγ, S = ⌊log (1+γ) (6L/λ)⌋, w0 ← z0
+ 2: for s = 0, 1, · · · , S − 1
+ 3:     zs,0 ← zs , ws,0 ← ws
+ 4:     for k = 0, 1, · · · , Ns − 1 do
+                                                                                       
+ 5:       (zs,k+1 , ws,k+1 ) ← SEG++ f, zs,k , ws,k , 48L
+                                                       1
+                                                          , 96L           s
+                                                             λs , s, {zi }i=0 , γ, λ
+ 6:     for k = Ns , Ns + 1, · · · , Ns + Ks + 1 do
+                                                                         k−Ns +5 ×12L                              
+ 7:       (zs,k+1 , ws,k+1 ) ← SEG++ f, zs,k , ws,k , 2k−Ns +3
+                                                            1
+                                                               ×12L
+                                                                    ,2        λs           , s, {zi }si=0 , γ, λ
+ 8:     end for
+ 9:     (zs+1 , ws+1 ) ← (zNs +Ks , wNs +Ks )
+10:     λs+1 ← (1 + γ)λs
+11: end for
+12: return zS
+
+
+
+      • For (τ, α)-intersection-dominant condition with τ ≥ 2L, it requires Õ(σ 2 ǫ−2 + L/α)
+        times evaluations of F̂2L ( · ).
+
+      • For −ρ-comonotone condition with ρ ≤ 1/(2L), it requires Õ(σ 2 ǫ−2 + L/ǫ) times
+        evaluations of F̂2L ( · ).
+
+  Based on the above ideas, we proposed RAIN++ in Algorithm 5 as an extension of
+RAIN. The iterations of RAIN++ consider the regularized function
+                        
+                        f2L (x, y),                                         s = 0,
+             (s)
+           f2L (x, y) ,    (s−1)          λ s           2   λs           2
+                                                                                    (10)
+                        f
+                           2L    (x, y) +     kx − x s k  −    ky − y s k  , s ≥ 1,
+                                          2                 2
+Compared with the iterations of RAIN applying SEG to solve the sub-problem
+
+                                           min max f (s) (x, y),
+                                          x∈Rdx y∈Rdy
+
+the iterations of RAIN++ apply SEG++ to solve the sub-problem
+                                                          (s)
+                                           min max f2L (x, y).
+                                          x∈Rdx y∈Rdy
+
+
+For SEG++ , we apply Epoch-SEG+ (Epoch-SEG with the debias step of MLMC) to achieve
+                                                              (s)
+the low-biased gradient estimation of the saddle envelope f2L (x, y). Note that the sub-
+problems solved by Epoch-SEG+ (Line 5 and 9 of Algorithm 6) are well-conditioned be-
+cause they are 3L-smooth and L-strongly-convex-L-strongly-concave. Therefore the SFO
+complexity for Epoch-SEG+ only require the complexity of Õ(1) to obtain a sufficiently
+accurate solution by carefully choosing the initialization and parameters. As a result, the
+total SFO complexity of RAIN++ would be Õ(1) times the one of RAIN.
+    Below, we present the theoretical result under the intersection-dominant condition.
+
+                                                     13
+                                        Chen and Luo
+
+
+
+
+Theorem 5.3 (RAIN++ , ID) Suppose the function f (x, y) is L-smooth and satisfies the
+(τ, α)-intersection-dominant condition with τ ≥ 2L, and the stochastic first-order oracle
+F (x, y; ξ) is unbiased and has variance bounded by σ 2 , then running RAIN++ with γ = 1,
+λ as defined in (7) and
+                       2 2 2
+                                 
+              log 512λ S D         , s = 0,
+                                                                      
+                                                                         1024λs S 2 σ 2
+                                                                                        
+                   2        2
+     Ns =                 ǫ                       and       Ks = log2
+                                                                           3Lǫ2
+               3,                      s ≥ 1,
+holds that EkF2L (zS )k ≤ ǫ, where λ is defined in (7). Additionally, the total number of SFO
+calls is no more than Õ(σ 2 ǫ−2 + L/α) in expectation.
+We can also use the regularization trick to obtain the theoretical guarantee in the negative
+comonotone setting. The idea is applying RAIN++ on
+                                                  λ               λ
+                      g2L (x, y) , f2L (x, y) +     kx − x0 k2 − ky − y0 k2
+                                                  2               2
+for some λ = Θ(ǫ/D). Note that the function g2L (x, y) is λ-strongly-convex-λ-strongly-
+concave and the algorithm solves the minimax sub-problems with objective functions
+                          
+                          f2L (x, y) + λ kx − x0 k − λ ky − y0 k2 ,
+                          
+                                                                            s = 0,
+               (s)                          2             2
+             f2L (x, y) ,                     λ                λ                   (11)
+                               (s−1)            s                s
+                          
+                          f2L       (x, y) + kx − xs k2 − ky − ys k2 , s ≥ 1,
+                                              2                 2
+which is similar to what we have done in the general convex-concave case. We formally
+present the result in the following theorem.
+Theorem 5.4 (RAIN++ , NC) Suppose the function f (x, y) is L-smooth and its gradient
+operator is −ρ-comonotone with ρ ≤ 1/(2L), and the stochastic first-order oracle F (x, y; ξ)
+is unbiased and has variance bounded by σ 2 . If we run RAIN++ (Algorithm 5) with γ = 1
+and λ = min{ǫ/D, 6L} then it holds that EkF2L (zS )k ≤ 3ǫ. Additionally, the total number
+of SFO calls is no more than Õ(σ 2 ǫ−2 + LDǫ−1 ).
+    Corollary 5.3 and Corollary 5.4 indicate RAIN++ can find an ǫ-stationary point of the
+envelope f2L (x, y) in corresponding settings, which easily leads to a nearly-stationary point
+of f (x, y) by the following proposition.
+Proposition 5.3 Suppose the function f (x, y) is L-smooth and the point ẑ = (x̂, ŷ) is an
+ǫ-stationary point of the function f2L (x, y), then we can find a 2ε-stationary point of f (x, y)
+within O(log(ǫ−1 ) + σ 2 ǫ−2 ) SFO complexity in expectation.
+
+
+6 The Lower Complexity Bounds
+We first provide the lower complexity bounds for finding near-stationary points of the
+stochastic convex-concave minimax problem. Combining the ideas of Luo et al. (2021);
+Foster et al. (2019) and Yoon and Ryu (2021), we obtain Theorem 6.2 and Theorem 6.1 for
+general convex-concave case and strongly-convex-strongly-concave case respectively, which
+nearly match the upper bounds shown in Theorem 4.1 and Theorem 4.2. Hence, the pro-
+posed RAIN (Algorithm 1) is near-optimal.
+
+                                                  14
+           Making the Gradient Small in Stochastic Minimax Optimization
+
+
+
+
+Algorithm 6 SEG++ (f, z0 , w0 , η, T, s, {z̃i }si=0 , γ, λ)
+ 1: let L be the smoothness coefficient of f (x, y)
+                                                          +
+ 2: set N, K, M according to equation (24) and ẑ−1/2 ← w0
+ 3: for t = 0, 1, · · · , T − 1 do
+ 4:    gt (x, y) , f (x, y) + Lkx − xt k2 − Lky − yt k2
+ 5:    ẑt+ ← Epoch-SEG+ (gt , ẑt−1/2
+                                     +
+                                          , L, 3L, N, K, M )
+                     (                      P
+          (s)           2L(zt − ẑt+ ) + λγ si=1 (1 + γ)i (zt − z̃i ), ID case
+ 6:    F̂2L (zt ) ←                         P
+                        2L(zt − ẑt+ ) + λγ si=0 (1 + γ)i (zt − z̃i ), NC case
+                          (s)
+ 7:   zt+1/2 ← zt − η F̂2L (zt )
+ 8:   gt+1/2 (x, y) , f (x, y) + Lkx − xt+1/2 k2 − Lky − yt+1/2 k2
+ 9:
+        +
+      ẑt+1/2 ← Epoch-SEG+ (gt+1/2 , ẑt+ , L, 3L, N, K, M )
+                       (                            P
+         (s)
+                                       +
+                         2L(zt+1/2 − ẑt+1/2 ) + λγ si=1 (1 + γ)i (zt+1/2 − z̃i ), ID case
+10:   F̂2L (zt+1/2 ) ←                              P
+                                       +
+                         2L(zt+1/2 − ẑt+1/2 ) + λγ si=0 (1 + γ)i (zt+1/2 − z̃i ), NC case
+                        (s)
+11:   zt+1 ← zt − η F̂2L (zt+1/2 )
+12: end for
+13: Draw J ∼ Unif([T ])
+14: return (zJ+1/2 , ẑJ+1/2 )
+
+
+
+Theorem 6.1 For any stochastic algorithm A based on stochastic first-order oracle (SFO)
+under Assumption 2.6 and parameters L ≥ 2, λ ≤ 1 and ǫ ≤ 0.01λ, there exist an L-smooth
+and λ-strongly-convex-λ-strongly-concave function f (x, y) that A needs at least
+                                                               
+                            Ω σ 2 ǫ−2 log(Lǫ−1 ) + κ log(λǫ−1 )
+SFO calls to find an ǫ-stationary point of f (x, y).
+Theorem 6.2 For any stochastic algorithm A based on stochastic first-order oracle (SFO)
+under Assumption 2.6 and parameters of L ≥ 2 and ǫ ≤ 0.01, there exists an L-smooth and
+convex-concave function f (x, y) such that A needs at least
+                                                            
+                               Ω σ 2 ǫ−2 log(Lǫ−1 ) + LDǫ−1
+SFO calls to find an ǫ-stationary point of f (x, y).
+   Since the gradient operator of any convex-concave function is negative comonotone,
+the lower bound shown in Theorem 6.1 is also valid for the problem under the negative
+comonotone condition.
+Corollary 6.1 For any stochastic algorithm A based on stochastic first-order oracle (SFO)
+under Assumption 2.6 and parameters of L ≥ 2 and ǫ ≤ 0.01, there exist an L-smooth
+function f (x, y) whose gradient operator is negative comonotone such that A needs at least
+                                                            
+                               Ω σ 2 ǫ−2 log(Lǫ−1 ) + LDǫ−1
+SFO calls to find an ǫ-stationary point of f (x, y).
+
+                                                 15
+                                                                                                  Chen and Luo
+
+
+
+
+                  102                                                                  102                                                                  102
+                                                          SEG                                                                  SEG                                                                  SEG
+                                                          R-SEG                                                                R-SEG                                                                R-SEG
+                                                          SEAG                                                                 SEAG                                                                 SEAG
+
+
+
+
+  Gradient Norm                                                        Gradient Norm                                                        Gradient Norm
+                                                          PDHG                                                                 PDHG                                                                 PDHG
+                                                          RAIN                                                                 RAIN                         100                                     RAIN
+                  100                                                                  100
+
+
+
+
+                                                                                                                                                            10-2
+
+                  10-2                                                                 10-2
+                         0   500    1000   1500   2000   2500   3000                          0   500    1000   1500   2000   2500   3000                          0   500    1000   1500   2000   2500   3000
+                                           #SFO                                                                 #SFO                                                                 #SFO
+
+                              (a) σ = 0.001                                                        (b) σ = 0.002                                                        (c) σ = 0.005
+
+Figure 1: The results of the number of SFO calls against gradient norm on problem (12).
+
+
+                  10-1                                    SEG                          10-1                                    SEG                                                                  SEG
+                                                          R-SEG                                                                R-SEG                        10-1                                    R-SEG
+                                                          SEAG                                                                 SEAG                                                                 SEAG
+
+
+
+
+  Gradient Norm                                                        Gradient Norm                                                        Gradient Norm
+                                                          PDHG                                                                 PDHG                                                                 PDHG
+                                                          RAIN                                                                 RAIN                                                                 RAIN
+
+                  10-2                                                                 10-2
+
+
+
+                                                                                                                                                            10-2
+
+
+                  10-3                                                                 10-3
+                         0   2000   4000   6000   8000   10000 12000                          0   2000   4000   6000   8000   10000 12000                          0   2000   4000   6000   8000   10000 12000
+                                           #SFO                                                                 #SFO                                                                 #SFO
+
+                              (a) σ = 0.001                                                        (b) σ = 0.002                                                        (c) σ = 0.005
+
+Figure 2: The results of the number of SFO calls against gradient norm on problem (13).
+          SEAG diverges in (c), which does not contradict its convergence guarantee as the
+          condition σk2 ≤ ǫ/(k + 1) in Theorem 6.1 (Lee and Kim, 2021) is unsatisfied.
+
+
+
+Similarly, Theorem 6.2 leads to the lower bound for intersection-dominant condition.
+
+Corollary 6.2 For any stochastic algorithm A based on stochastic first-order oracle (SFO)
+under Assumption 2.6 and parameters of L ≥ 2, α ≤ 1 and ǫ ≤ 0.01α, there exist an L-
+smooth function f (x, y) satisfying the (τ, α)-intersection-dominant condition with τ ≥ 2L
+such that A needs at least
+                                                                                                        
+                                                                  Ω σ 2 ǫ−2 log(Lǫ−1 ) + Lα−1 log(αǫ−1 )
+
+SFO calls to find an ǫ-stationary point of f (x, y).
+
+Corollary 6.1 and Corollary 6.2 suggest that the proposed RAIN++ (Algorithm 5) is also
+near-optimal in negative comonotone and intersection-dominant conditions respectively.
+
+7 Numerical Experiments
+In this section, we compare our algorithms with baselines on both convex-concave and
+nonconvex-nonconcave minimax problems.
+
+                                                                                                                16
+          Making the Gradient Small in Stochastic Minimax Optimization
+
+
+
+
+7.1 The Convex-Concave Case
+We conduct numerical experiments by comparing our RAIN with the following baselines:
+
+   • SEG: the ordinary stochastic extragradient;
+
+   • R-SEG: the stochastic extragradient with regularization trick (Nesterov, 2012);
+
+   • SEAG: the stochastic extra anchored gradient (Lee and Kim, 2021, Algorithm 3);
+
+   • PDHG: the primal-dual hybrid gradient (Zhao, 2022, Algorithm 1).
+
+The experiments consider two minimax problems as follows.
+
+   • The first one is the bilinear minimax problem:
+
+                                        min max fb (x, y) , x⊤ y,                           (12)
+                                        x∈Rd y∈Rd
+
+
+      which reveals some important issues in minimax optimization. For example, the
+      duality gap is not well defined except at its unique saddle point (0, 0); the classical
+      method stochastic gradient descent ascent diverges and other first-order algorithms
+      also converge slowly due to the cycling behaviors (Pethick et al., 2022).
+
+   • The second one is the hard case of convex-concave minimax problem
+
+                      min max fδ,ν (x, y) , (1 − δ)gν (x) + δx⊤ y − (1 − δ)gν (y),          (13)
+                     x∈Rd y∈Rd
+
+
+      where
+                                             (
+                                              ν|ui | − 12 ν 2 , |ui | ≥ ν,
+                                   gν (ui ) = 1 2
+                                               2 ui ,           |ui | < ν,
+
+      and we set ν = 5 × 10−5 and δ = 10−2 by following Yoon and Ryu (2021)’s setting.
+
+We use the stochastic first-order oracles
+
+              Fb (x, y; ξ) = Fb (x, y) + ξ     and       Fδ,ν (x, y; ξ) = Fδ,ν (x, y) + ξ
+
+for problems (12) and (13) respectively, where Fb (x, y) is the gradient operator of fb (x, y),
+Fδ,ν (x, y) is the gradient operator of fδ,ν (x, y) and ξ ∼ N (0, σ 2 I2d ). We set d = 1000 for
+problem (12) and d = 100 for problem (13). We provide the detailed implementation for the
+algorithms in Appendix E and the source code is available2 . We present the experimental
+results under different levels of noise in Figure 1 and Figure 2, which shows the proposed
+RAIN obviously performs better than baseline methods.
+
+2. https://github.com/TrueNobility303/RAIN
+
+
+                                                  17
+                                                                                        Chen and Luo
+
+
+
+
+                  102                                                        102                                                       102
+                                                  SEG+                                                      SEG+                                                     SEG+
+                                                  SFEG                                                      SFEG                                                     SFEG
+                                                  RAIN++                                                    RAIN++                                                   RAIN++
+
+
+
+
+  Gradient Norm                                              Gradient Norm                                             Gradient Norm
+                  100                                                        100                                                       100
+
+
+
+
+                                                                             10-2                                                      10-2
+                  10-2
+
+
+                         0    50   100      150        200                          0     50   100    150        200                          0    50   100    150        200
+                                   #SFO                                                        #SFO                                                     #SFO
+
+                             (a) σ = 0.001                                              (b) σ = 0.002                                             (c) σ = 0.005
+
+Figure 3: The results of the number√of SFO calls against gradient norm on problem (14)
+          with L = 1 and ρ = −1/(8 2).
+
+
+
+7.2 The Nonconvex-Nonconcave Case
+We also consider the nonconvex-nonconcave problem
+
+                                                                                         ρL2 2   p               ρL2 2
+                                          min max fρ,L (x, y) ,                             x + L 1 − ρ2 L2 xy −    y ,                                                       (14)
+                                          x∈R y∈R                                         2                       2
+
+where L, ρ > 0 such that ρL < 1. According to the verification of Lee and Kim (2021), the
+gradient operator of function fρ,L (x, y) is L-Lipschitz continuous and ρ-comonotone. We
+use the stochastic first-order oracles
+
+                                                             Fρ,L (x, y; ξ) = fρ,L (x, y) + ξ
+
+in our experiments, where ξ ∼ N (0, σ 2 I2 ).
+    We compare our proposed RAIN++ with the following baselines:
+
+                  • SEG+ : the extension of SEG under the negative comonotonicity assumption (Diakonikolas et al.,
+                    2021, Equation (EG+ p ));
+
+
+                  • SFEG: the stochastic fast extra gradient method (Lee and Kim, 2021, Algorithm 1),
+                    where we replace the exact gradient operator with the stochastic gradient operator.
+                                                                      √
+We test the algorithms on Problem (14) with L = 1 and ρ = −1/8 2 or −1/3, and the
+experimental results are shown in Figure 3 and 4, respectively. The implementation details
+of the algorithm are deferred to Appendix E. We can observe that our proposed RAIN++
+performs better than baselines. We remark that the convergence analysis of SFEG by
+Lee and Kim (2021) requires either ρ = 0 or σ = 0, while it also works on our stochastic
+nonconvex-nonconcave problem with ρ > 0 and σ > 0 in practice. Note that Figure 4
+shows that SEG+ diverges on Problem (14) with ρ = −1/3, which is also observed by the
+empirical results of Lee and Kim (2021). The reason is the convergence guarantee
+                                                                           √     of SEG+
+(Diakonikolas et al., 2021, Theorem 4.5)) requires the condition ρ ∈ [−1/(4 2L), 0), which
+is not satisfied in the setting of ρ = −1/3.
+
+                                                                                               18
+                               Making the Gradient Small in Stochastic Minimax Optimization
+
+
+
+
+                  104                                                      104                                                       104
+                                                SEG+                                                      SEG+                                                     SEG+
+                                                SFEG                                                      SFEG                                                     SFEG
+                  102                           RAIN++                     102                            RAIN++                     102                           RAIN++
+
+
+
+
+  Gradient Norm                                            Gradient Norm                                             Gradient Norm
+                  100                                                      100                                                       100
+
+
+
+                  10-2                                                     10-2                                                      10-2
+
+
+
+                  10-4                                                     10-4                                                      10-4
+                         0   100   200   300   400   500                          0   100   200    300   400   500                          0   100   200   300   400   500
+                                     #SFO                                                     #SFO                                                      #SFO
+
+                             (a) σ = 0.001                                            (b) σ = 0.002                                             (c) σ = 0.005
+
+Figure 4: The results of the number of SFO calls against gradient norm on problem (14)
+          with L = 1 and ρ = −1/3.
+
+
+
+8 Conclusion
+In this work, we propose the Recursive Anchor IteratioN (RAIN) algorithm for stochastic
+minimax optimization. The theoretical analysis has shown that the framework of RAIN
+with appropriate sub-problem solvers could achieve the near-optimal SFO complexity for
+finding nearly stationary points in convex-concave and strongly-convex-strongly-concave
+minimax optimization problems. We also extend the idea of RAIN to solve two specific
+nonconvex-nonconcave minimax problems and the proposed method RAIN++ also achieves
+the near-optimal SFO complexity in these settings.
+
+Acknowledgments
+This work was done while Lesi Chen was at Fudan University. This work is supported by
+National Natural Science Foundation of China (No. 62206058), Shanghai Sailing Program
+(22YF1402900), Shanghai Basic Research Program (23JC1401000), and the Major Key
+Project of Pengcheng Laboratory (No. PCL2024A06)
+
+
+
+
+                                                                                              19
+                                           Chen and Luo
+
+
+
+
+Appendix A. The Proofs in Section 3
+We first provide the non-expansiveness lemma, then give detailed proofs for results in Sec-
+tion 3.
+
+Lemma A.1 (non-expansiveness) Suppose the operator F ( · ) is monotone. We define
+G(z) , F (z) + λ(z − z0 ) for some λ > 0 and z0 ∈ Rd , then it holds that
+
+                  kw∗ − z0 k ≤ kz ∗ − z0 k          and        kw∗ − z ∗ k ≤ kz ∗ − z0 k,
+
+where z ∗ is the solution to F (z) = 0 and w∗ is the solution to G(w) = 0.
+Proof The monotonicity of F means G is λ-strongly monotone. Therefore, the operator
+G must has an unique solution w∗ . Then we have
+
+                           λkw∗ − z ∗ k2
+                         ≤G(z ∗ )⊤ (z ∗ − w∗ )
+                         =(F (z ∗ ) + λ(z ∗ − z0 ))⊤ (z ∗ − w∗ )
+                         =λ(z ∗ − z0 )⊤ (z ∗ − w∗ )
+                          λ                  λ          λ
+                         = kw∗ − z ∗ k2 + kz ∗ − z0 k2 − kw∗ − z0 k2 ,
+                          2                  2          2
+which implies the result of this lemma.
+
+
+
+A.1 The Proof of Lemma 3.1
+Proof Let F (s) (·) be the gradient operator of f (s) (x, y). It is clear that F (s) (·) is equivalent
+to the following definition:
+                                             s
+                                             X
+                     F (s) (z) , F (z) + λ         2i (z − zi ),     s = 0, · · · , S − 1.
+                                             i=1
+
+Based on the setting of S = ⌊log2 (L/λ)⌋, we have
+
+                                         λ2S ≤ L ≤ λ2S+1 ,
+
+then it holds that
+                                                   s
+                                                   X
+                                         λ+λ             2i > 2s λ
+                                                   i=1
+
+and
+                                                    S−1
+                                                    X
+                                           L+λ             2i ≤ 2L.
+                                                     i=1
+
+
+                                                     20
+          Making the Gradient Small in Stochastic Minimax Optimization
+
+
+
+
+Hence, we know that each F (s) is at least 2s λ-strongly monotone and 2L-smooth. Further,
+we have
+                                           S−1
+                                           X
+         kF (zS )k ≤ kF (S−1) (zS )k + λ         2i kzS − zi k
+                                           i=1
+                                           S−1
+                                           X                               S−1
+                                                                           X
+                  ≤ kF (S−1) (zS )k + λ          2i kzS − zS−1
+                                                           ∗
+                                                               k+λ               2i kzS−1
+                                                                                      ∗
+                                                                                          − zi k
+                                           i=1                             i=1
+                                            S−1
+                                            X
+                  ≤ 2kF (S−1) (zS )k + λ             2i kzS−1
+                                                          ∗
+                                                              − zi k
+                                               i=1
+                                               S−1
+                                               X                           S−1
+                                                                           X
+                  ≤ 2kF (S−1) (zS )k + λ             2i kzi−1
+                                                          ∗
+                                                              − zi k + λ         2i kzS−1
+                                                                                      ∗      ∗
+                                                                                          − zi−1 k
+                                               i=1                         i=1
+                                               S−1
+                                               X                           S−1
+                                                                           X          S−1
+                                                                                      X
+                          (S−1)                       i                           i
+                  ≤ 2kF           (zS )k + λ             ∗
+                                                     2 kzi−1 − zi k + λ          2          kzj∗ − zj−1
+                                                                                                    ∗
+                                                                                                        k
+                                               i=1                         i=1        j=i
+                                               S−1
+                                               X                           S−1
+                                                                           X                      j
+                                                                                                  X
+                  = 2kF   (S−1)
+                                  (zS )k + λ          i  ∗
+                                                     2 kzi−1 − zi k + λ          kzj∗ − zj−1
+                                                                                         ∗
+                                                                                             k          2i
+                                               i=1                         j=1                    i=1
+                                               S−1
+                                               X                           S−1
+                                                                           X
+                  ≤ 2kF (S−1) (zS )k + λ             2i kzi−1
+                                                          ∗
+                                                              − zi k + λ         2j+1 kzj∗ − zj−1
+                                                                                              ∗
+                                                                                                  k
+                                               i=1                         j=1
+                                               S−1
+                                               X                           S−1
+                                                                           X
+                  = 2kF (S−1) (zS )k + λ             2i kzi−1
+                                                          ∗
+                                                              − zi k + λ         2i+1 kzi∗ − zi−1
+                                                                                              ∗
+                                                                                                  k
+                                               i=1                         i=1
+                                                 S−1
+                                                 X
+                             ∗
+                  ≤ 4LkzS − zS−1 k + 3λ                2i kzi−1
+                                                            ∗
+                                                                − zi k
+                                                i=1
+                          S
+                          X
+                  ≤ 16λ         2i−1 kzi−1
+                                       ∗
+                                           − zi k.
+                          i=1
+                                                              P         
+Above, the third line follows from F (S−1) is at least λ S−1          i
+                                                                i=1 2 -strongly monotone; the
+second last line relies on the non-expansiveness after anchoring shown in Lemma A.1 such
+that kzi∗ − zi−1
+             ∗ k ≤ kz ∗                                       (S−1) is at most 2L-Lipschitz and
+                        i−1 − zi k; in the last line we use F
+L ≤ λ2 S+1 ; the other steps only requires triangle inequality and simple calculation.
+
+
+
+A.2 The Proof of Lemma 3.2
+Proof Let zg∗ = (x∗g , yg∗ ) be the unique stationary point of g(x, y) such that G(zg∗ ) = 0.
+Then we have
+                        kF (z̃)k ≤ kG(z̃)k + λkz̃ − z0 k
+                                    ≤ kG(z̃)k + λkz̃ − zg∗ k + λkzg∗ − z0 k
+                                    ≤ 2kG(z̃)k + λkz ∗ − z0 k,
+
+                                                       21
+                                        Chen and Luo
+
+
+
+
+where the last step we use G is λ-strongly-monotone and kzg∗ − z0 k ≤ kz ∗ − z0 k from
+Lemma A.1.
+
+
+
+Appendix B. The Proofs in Section 4
+We provide detailed proofs for results in Section 4 except Lemma 4.1. Note that Lemma 4.1
+is a special case of Theorem 5.2 with bt = bt+1/2 = 0 and σt = σt+1/2 = σ. Hence, it can be
+proved by directly using the analysis for Theorem 5.2 in Appendix C.4.
+
+B.1 The Proof of Lemma 4.2
+Proof Denote ηk and Tk be the step size and epoch length in the kth epoch. From
+Lemma 4.1 and strong monotone we know that
+
+                                              1                    16ηk σ 2
+                        Ekzk+1 − z ∗ k2 ≤          Ekzk − z ∗ k2 +          .                 (15)
+                                            ληk Tk                   λ
+
+Telescoping from k = 0, 1, · · · , N − 1, we obtain
+
+                                               1                8σ 2
+                            EkzN − z ∗ k2 ≤      Ekz0 − z ∗ 2
+                                                           k  +      .
+                                              2N                λL
+
+Then we can use induction from N, N +1, · · · , N +K −1 to show inequality in this theorem:
+suppose it is true for the case N + k, then for the case N + k + 1, we have
+
+                            EkzN +k+1 − z ∗ k2
+                            1                    2σ 2
+                          ≤ EkzN +k − z ∗ k2 + k
+                            4                  2 λL         
+                            1     1            ∗ 2     8σ 2       2σ 2
+                          ≤           Ekz0 − z   k  +          +
+                            4 2N +2k                  2k λL      2k λL
+                               1                        8σ 2
+                          ≤ N +2(k+1) Ekz0 − z ∗ k2 + k+1 ,
+                            2                         2 λL
+
+where the first inequality is by plugging ηk , Tk into (15) and the second one comes from the
+induction hypothesis.
+   In addition, as a side effect, it is clear that in this procedure, for any k = 0, 1, · · · , N +
+K − 1, we can always maintain the bound of
+
+                                                                 8σ 2
+                              Ekzk − z ∗ k2 ≤ Ekz0 − z ∗ k2 +         .                       (16)
+                                                                 λL
+
+For each iteration of SEG, we need to quest the stochastic operator twice. Then summing
+up all the iterations in every epoch yields the complexity as claimed.
+
+
+
+                                                 22
+           Making the Gradient Small in Stochastic Minimax Optimization
+
+
+
+
+B.2 The Proof of Theorem 4.1
+Proof By Lemma 3.1 and taking expectation, we know that to find zS such that EkF (zS )k ≤
+ǫ it is sufficient to guarantee
+
+                                   256λ2s S 2 Ekzs+1 − zs∗ k2 ≤ ǫ2 ,                       (17)
+
+for s = 0, 1, · · · , S − 1, where zs∗ denotes the solution to
+
+                                         min max fs (x, y).
+                                        x∈Rdx y∈Rdy
+
+    Then we prove (17) holds for s = 0, 1, · · · , S − 1 by induction. By the definition of λs ,
+we know that λs+1 = 2λs and each sub-problem fs (x, y) is at least λs -strongly-convex-λs -
+strongly-concave. Now we specify the parameters in Epoch-SEG by
+
+                           zs+1 ← Epoch-SEG(fs , zs , λs , 2L, Ns , Ks ).
+
+By results of (15), we know that
+
+                                Ekzs+1 − zs∗ k2
+                                   1                     4σ 2
+                              ≤ Ns +2Ks Ekzs − zs∗ k2 + Ks
+                               2                        2 λs L
+                                   1                       4σ 2
+                                                 ∗
+                              ≤ Ns +2Ks Ekzs − zs−1  k2 + Ks    ,
+                               2                         2 λs L
+                                                      ∗ k.
+where we use Lemma 3.2 to obtain kzs − zs∗ k ≤ kzs − zs−1
+   For the case of s = 0, we have
+                                              1                  4σ 2
+                           Ekz1 − z0∗ k2 ≤       Ekz0 − z ∗ 2
+                                                           k  +        ,
+                                             2N0                2K0 λL
+where we use w0∗ = z ∗ , λ0 = λ and K0 ≥ 1. Then we can let
+                                              
+                                 512λ2 S 2 D 2        K0    2048λS 2 σ 2
+                  N0 ≥ log2                      and 2   ≥
+                                     ǫ2                        Lǫ2
+
+to guarantee Ekz1 − z0∗ k2 meet our requirement.
+    Suppose we already have 256λ2s−1 S 2 Ekzs − zs−1
+                                                 ∗ k2 ≤ ǫ2 . By observing that
+
+
+                                              1              ∗ 2         4σ 2
+                     E[kzs+1 − zs∗ k2 ] ≤        E[kz  s − zs  k ] +
+                                        2Ns +2Ks                      2Ks λs L
+                                            1                              4σ 2
+                                       ≤ Ns +2Ks E[kzs − zs−1∗
+                                                                 k2 ] + Ks
+                                        2                                2 λs L
+                                          1         ǫ 2            4σ  2
+                                       ≤ Ks ×                 +            ,
+                                        2      256λ2s−1 S 2 2Ns λs L
+
+then let
+                                                            2048λs S 2 σ 2
+                            Ns ≥ 3          and     2Ks ≥
+                                                                Lǫ2
+
+                                                  23
+                                            Chen and Luo
+
+
+
+
+for all s ≥ 1 leads to
+
+                                   256λ2s S 2 Ekzs+1 − zs∗ k2 ≤ ǫ2 .
+
+The total SFO complexity is
+                             S−1
+                             X  2L                   
+                                   × 16Ns + 64 × 2Ks
+                                λ
+                             s=0 s
+                                      S−1           S−1
+                           2LN0 X 96L X 128L
+                         =     +      +      × 2Ks
+                             λ     λs    λs
+                                      s=1           s=0
+                                      S−1           S−1
+                             2LN0     X     96L     X   512L       2048λs S 2 σ 2
+                         ≤        +             +              ×
+                               λ             λs           λs           Lǫ2
+                                      s=1           s=0
+                             2LN0 96L 1048576S 3 σ 2
+                         ≤       +   +               .
+                               λ   λ       ǫ2
+Plugging the value of N0 and S into above equation completes the proof.
+
+
+
+B.3 The Proof of Theorem 4.2
+Proof Let w be the output of applying RAIN on the function g(x, y) and we define the
+operator G0 (z) , F (z) + λ(z − z0 ). By the anchoring lemma with any 0 < λ ≤ ǫ/D and
+taking expectation, we know that if we can make sure EkG0 (w)k ≤ ǫ, then we can obtain
+EkF (w)k ≤ 3ǫ . By Theorem 4.1, we can ensure EkG(w)k ≤ ǫ within a SFO complexity of
+                                                                 
+                 L+λ L+λ              λD       L+λ        σ2    3 L+λ
+            O          +       log       log            + 2 log           .
+                  λ        λ           ǫ        λ         ǫ        λ
+Then we complete the proof by plugging the value of λ into above equation.
+
+
+
+Appendix C. The Proofs in Section 5
+We provide the detailed proofs for results in Section 5.
+
+C.1 The Proof of Proposition 5.1
+Proof Since τ ≥ 2L, then we know
+
+               ∇2xx f (x, y) + ∇2xy f (x, y)(2LI − ∇2yy f (x, y))−1 ∇2yx f (x, y)  αI
+
+and
+
+              −∇2yy f (x, y) + ∇2yx f (x, y)(2LI + ∇2xx f (x, y))−1 ∇2xy f (x, y)  αI,
+
+which implies the desired result by Proposition 2.6 of Grimmer et al. (2023).
+
+
+
+                                                    24
+           Making the Gradient Small in Stochastic Minimax Optimization
+
+
+
+
+C.2 The Proof of Proposition 5.2
+Proof According to the proof of Example 1 from Lee and Kim (2021), we know that
+                                                                1
+                        (F (z) − F (z ′ ))⊤ (z − z ′ ) ≥ −        kF (z) − F (z ′ )k2
+                                                               2L
+for any z = (x, y) and z ′ = (x′ , y ′ ), which implies the gradient operator of f2L (x, y) is
+monotone. It further indicates the saddle envelope f2L (x, y) is convex-concave (Liu et al.,
+2021, Lemma 3).
+
+
+
+C.3 The Proof of Theorem 5.1
+Proof We know that
+
+                                 P(J = j) = 2−j ,         j = 1, · · · , K.
+
+Since ẑm is i.i.d for all m, we have
+                                         K
+                                         X
+            E[ẑ] = E[ẑ0 ] = E[zN ] +         P(J = j)2j E[zN +j − zN +j−1 ] = E[zN +K ].
+                                         j=1
+
+Using Lemma 4.2 and Jensen’s inequality, we obtain the upper bound for bias:
+                                                           1             ∗ 2    8σ 2
+              kEẑ − z ∗ k2 ≤ EkzN +K − z ∗ k2 ≤              × Ekz0 − z  k  +       ;
+                                                       2N +2K                  2K λL
+as well as the upper bound for variance:
+                Ekẑ − Eẑk2
+                 1
+               ≤ Ekẑ0 − Eẑ0 k2
+                M
+                 1
+               ≤ Ekẑ0 − z ∗ k2
+                M
+                 2               2
+               ≤ EkzN − z ∗ k2 +   Ek2J (zN +J − zN +J−1 )k2
+                M                M
+                                    K
+                 2               2 X
+               = EkzN − z ∗ k2 +      P(J = j)2j kzN +j − zN +j−1 k2
+                M                M
+                                           j=1
+                                               K
+                   2                 4 X j                                    
+               ≤     EkzN − z ∗ k2 +    2 kzN +j − z ∗ k2 + kzN +j−1 − z ∗ k2
+                   M                 M
+                                           j=1
+                                       K                                    
+                  2        ∗ 2      1 X       1                  ∗ 2   96σ 2
+               ≤ EkzN − z k +                       × 20Ekz0 − z k +
+                 M                M         2N +j                       λL
+                                      j=1
+                                                                          
+                  1   2         ∗ 2     16σ 2     20         ∗ 2    96Kσ 2
+               ≤        Ekz0 − z k +          + N Ekz0 − z k +
+                 M 2N                    λL       2                   λL
+                   22                 112Kσ   2
+               ≤ N E[kz0 − z ∗ k2 ] +           ,
+                 2 M                    M λL
+
+                                                     25
+                                            Chen and Luo
+
+
+
+
+where the second inequality follows from the fact that variance is always bounded by mean
+square error, i.e. it holds that
+
+                                      Ekẑ0 − Eẑ0 k2
+                                   =Ekẑ0 k2 − kEẑ0 k2
+                                   ≤Ekẑ0 k2 − 2hEẑ0 , z ∗ i + kz ∗ k2
+                                   =Ekẑ0 − z ∗ k2 ;
+
+where the third inequality is from the definition of ẑm ; the second last, third last and fourth
+last ones are all by Lemma 4.2; others are dependent on the Young’s inequality or simple
+algebra. The complexity in expectation can be derived by Lemma 4.2, which is
+                                                     
+                                   M × E 16κN + 64κ2J
+                                                         K
+                                                         X
+                                 =16κM N + 64κM                P(J = j)2j
+                                                         j=1
+
+                                 =16κM N + 64κM K,
+
+where κ = L/λ.
+
+
+
+C.4 The Proof of Theorem 5.2
+Proof We begin from the strong monotonicity and an identity:
+
+       2E[F (zt+1/2 )⊤ (zt+1/2 − z ∗ )]
+     =2E[(F (zt+1/2 ) − F (zt+1/2 ; ξj ))⊤ (zt+1/2 − z ∗ ) + F (zt+1/2 ; ξj )⊤ (zt+1 − z ∗ )]      (18)
+                                            ⊤                               ⊤
+       + 2E[(F (zt+1/2 ; ξj ) − F (zt ; ξi )) (zt+1/2 − zt+1 ) + F (zt ; ξi ) (zt+1/2 − zt+1 )].
+
+Note that we have
+
+                            2E[(F (zt+1/2 ) − F (zt+1/2 ; ξj ))⊤ (zt+1/2 − z ∗ )]
+                         =2E[F (zt+1/2 ) − F (zt+1/2 ; ξj )]⊤ E[zt+1/2 − z ∗ ]
+                                                                                                   (19)
+                                                  2bt+1/22
+                          λ
+                         ≤ E[kzt+1/2 − z ∗ k2 ] +         ,
+                          2                          λ
+
+where we use the independence and Young’s inequality. Also, we have
+
+                          2E[F (zt+1/2 ; ξj )⊤ (zt+1 − z ∗ )]
+                          2
+                         = E[(zt − zt+1 )⊤ (zt+1 − z ∗ )]                                          (20)
+                          η
+                          1
+                         = E[kzt − z ∗ k2 − kzt − zt+1 k2 − kzt+1 − z ∗ k2 ].
+                          η
+
+                                                    26
+          Making the Gradient Small in Stochastic Minimax Optimization
+
+
+
+
+and
+                    2E[F (zt ; ξi )⊤ (zt+1/2 − zt+1 )]
+                     2
+                   = E[(zt − zt+1/2 )⊤ (zt+1/2 − zt+1 )]                                        (21)
+                     η
+                     1
+                   = E[kzt − zt+1 k2 − kzt − zt+1/2 k2 − kzt+1/2 − zt+1 k2 ]
+                     η
+Using η ≤ 1/(4L) and Young’s inequality we obtain
+
+              2E[(F (zt+1/2 ; ξj ) − F (zt ; ξi ))⊤ (zt+1/2 − zt+1 )]
+                                                                           
+                                                      2    1              2
+             ≤ E 2ηkF (zt+1/2 ; ξj ) − F (zt ; ξi )k + kzt+1/2 − zt+1 k
+                                                          2η
+                                                                                 
+             ≤ E 6ηkF (zt+1/2 ) − F (zt+1/2 ; ξj )k + 6ηkF (zt ) − F (zt ; ξi )k2
+                                                        2
+                                                                       
+                                                  2     1             2                         (22)
+               + E 6ηkF (zt+1/2 ) − F (zt )k + kzt+1/2 − zt+1 k
+                                                       2η
+                                                                   1
+             ≤ 6η(e2t + e2t+1/2 ) + 6ηL2 E[kzt − zt+1/2 k2 ] + E[kzt+1/2 − zt+1 k2 ]
+                                                                  2η
+                                     1
+             ≤ 6η(e2t + e2t+1/2 ) + E[kzt − zt+1/2 k2 + kzt+1/2 − zt+1 k2 ],
+                                    2η
+where the second last inequality follows from L-Lipschitz property.
+   The final step is to plug (19) (20) (21) (22) into (18) and then apply the strongly
+monotonicity which implying the fact that
+
+                          F (zt+1/2 )⊤ (zt+1/2 − z ∗ ) ≥ λkzt+1/2 − z ∗ k2 .
+
+
+
+
+C.5 The Proof of Theorem 5.3 and Theorem 5.4
+First of all, we present some useful lemmas.
+Lemma C.1 (non-expansiveness of the resolvent) Denote
+   • z + = (x+ , y + ) as the solution to minx′ ∈Rdx maxy′ ∈Rdy f (x′ , y ′ )+Lkx′ −xk2 −Lky ′ −yk2 ;
+
+   • w+ = (u+ , v + ) as the solution to minx′ ∈Rdx maxy′ ∈Rdy f (x′ , y ′ )+Lkx′ −uk2 −Lky ′ −vk2 .
+Then it holds that kz + − w+ k ≤ 2kz − wk, where z = (x, y) and w = (u, v).
+Proof It follows from
+                                      1                                 1
+         kz + − w+ k ≤ kz − wk +        kF (z + ) − F (w+ )k ≤ kz − wk + kz + − w+ k,
+                                     2L                                 2
+where the relationship F (z + ) = 2L(z − z + ) and F (w+ ) = 2L(w − w+ ) and the triangle
+inequality is used.
+
+
+
+                                                 27
+                                            Chen and Luo
+
+
+
+
+Lemma C.2 If F is a L-Lipschitz continuous operator, then F2L is a 6L-Lipschitz contin-
+uous operator.
+
+Proof Note that we have the following relationship of
+
+                                   F2L (z) = F (z + ) = 2L(z − z + ).
+
+Hence we know that the F2L ( · ) is 6L-Lipschitz continuous by noting
+
+                kF (z + ) − F (w+ )k ≤ 2Lkz − wk + 2Lkz + − w+ k ≤ 6Lkz − wk
+
+where we use Lemma C.1 to obtain that kz + − w+ k ≤ 2kz − wk.
+
+
+   As we have mentioned, for given k, s, the key is to control the bias as well as the variance
+term of the estimated gradient operator on envelope in SEG++ (Algorithm 6) within Õ(1)
+SFO complexity. We present the details in the following theorem.
+
+Theorem C.1 Under the setting of both Theorem 5.3 and Theorem 5.4, if the input of
+SEG++ (Algorithm 6) holds that
+
+                                                                                     σ2
+            λη ≥ δmin ,    T ≤ Tmax ,    kzs∗ − z0 k ≤ Dmax ,      kw0 − z0+ k2 ≤       + D2     (23)
+                                                                                    4L2
+for some Dmax ≥ D, δmin > 0, and, Tmax > 0 and we set
+                                              2 L2
+                                                            
+               12                          2Tmax 8Dmax
+   K = log2           , N = log2 max             ,              ,                   M = 1792K,   (24)
+              δmin                          δmin   δmin σ 2
+
+then it guarantees
+                           1                                     1
+ λE[kzt+1/2 − zs∗ k2 ] ≤     E[kzt − zs∗ k2 − kzt+1 − zs∗ k2 ] − E[kzt+1 − zt+1/2 k2 ] + 16ησ 2 (25)
+                           η                                    2η
+for any s = 0, 1, · · · , S − 1, where zs∗ = (x∗s , ys∗ ) is the solution to
+                                                            (s)
+                                          min max f2L (x, y)
+                                         x∈Rdx         dy
+                                                 y∈R
+
+      (s)
+and f2L (x, y) is defined in (10) for ID case or (11) for NC case, respectively. Furthermore,
+the output holds that
+
+                                                 +                 σ2
+                                    EkẑJ+1/2 − zJ+1/2 k2 ≤           ,                          (26)
+                                                                  4L2
+where z + = (x+ , y + ) is the solution to minx′ ∈Rdx maxy′ ∈Rdy f (x, y)+Lkx′ −xk2 −Lky ′ −yk2 ;
+and each call of Epoch-SEG+ in SEG++ (line 6 and line 10 of Algorithm 6) can be finished
+within the SFO complexity of
+                                                2                    
+                                      Tmax          Dmax L2              1
+                   O max log                 , log               log            .           (27)
+                                      δmin           δmin σ 2           δmin
+
+                                                       28
+             Making the Gradient Small in Stochastic Minimax Optimization
+
+
+
+
+Proof We introduce the following notations for our proof:
+                            (s)                                       (s)
+   • We denote F2L as the gradient operator of f2L (x, y).
+   • We denote z + = (x+ , y + ) as the solution to the minimax problem
+                                   min max f (x′ , y ′ ) + Lkx′ − xk2 − Lky ′ − yk2 .
+                                  x′ ∈Rdx y ′ ∈Rdy
+
+   • In the procedure of Algorithm 5, we denote
+                               (               P
+                      (s)       2L(z − ẑ + ) + si=1 λi (z − zi ),                       ID case;
+                    F̂2L (z) =                 P
+                                2L(z − ẑ + ) + si=0 λi (z − zi ),                       NC case;
+                                                           (s)                                   (s)
+      for given z = (x, y) and s. Note that F̂2L is used to approximate F2L in our algorithm
+      and analysis.
+   • We denote
+       (s)            (s)           (s)                           (s) 2           (s)           (s)
+      bt     , kEF̂2L (zt ) − F2L (zt )k,                        σt    , E[kF̂2L (zt ) − EF̂2L (zt )k2 ],
+       (s)                  (s)              (s)                  (s)  2        (s)                 (s)
+      bt+1/2 , kEF̂2L (zt+1/2 ) − F2L (zt+1/2 )k,                σt+1/2 , E[kF̂2L (zt+1/2 ) − EF̂2L (zt+1/2 )k2 ].
+                                                                                                  (s)
+      for the bias and variance of the approximate gradient operator F2L .
+                                             (s)
+If the the bias and variance of F2L (·) satisfy
+
+               (s)                    (s)                        (s) 2       σ2           (s) 2          σ2
+             bt      ≤ 2λησ 2 ,      bt+1/2 ≤ 2λησ 2 ,       σt           ≤        and    σt+1         ≤      ,   (28)
+                                                                              2                            2
+                                             (s)
+then applying Theorem 5.2 on f2L leads to the result of (25). The Lipschitz continuity of
+F̂2L indicates the conditions (28) holds if we can prove the following claims:
+  Claim I : 4L2 kEẑt+ − zt+ k2 ≤ 2λησ 2 ,                            4L2 E[kẑt+ − Eẑt+ k2 ] ≤ σ 2 /2;
+                     +        +                                                +          +                       (29)
+  Claim II : 4L2 kEẑt+1/2 − zt+1/2 k2 ≤ 2λησ 2 ,                     4L2 E[kẑt+1/2 − Eẑt+1/2 k2 ] ≤ σ 2 /2;
+
+Now start to prove (29) holds for all t by induction, which implies the result of (25) in the
+theorem.
+Induction Base: For Claim I with t = 0, applying Theorem 5.1 and using the fact
+  +
+ẑ−1/2 = w0 , we have
+
+                                                       1                      8σ 2
+                              kEẑ0+ − z0+ k2 ≤             × kw0 − z0
+                                                                      + 2
+                                                                       k  +
+                                                     2N +2K                 2K × 3L2
+and
+                                                       1              + 2   112Kσ 2
+                            Ekẑ0+ − Eẑ0+ k2 ≤           × 22kw0 − z0 k  +         .
+                                                     2N M                   M × 3L2
+Plugging the setting of N, M and K as (24) into above inequalities and using the bound
+kw0 − z0+ k ≤ σ 2 /(4L2 ) + D 2 followed from the assumption, we obtain Claim I for t = 0.
+The next step should be showing Claim II holds for t = 0. We can prove this result by the
+same way as proving Claim I ⇒ Claim II, which will be detailed presented in upcoming
+paragraph.
+
+                                                            29
+                                         Chen and Luo
+
+
+
+
+Induction Step: Suppose the results of (29) hold for all t′ ≤ t, then we target to show
+Claim I and Claim II both hold for t + 1.
+    We first consider Claim I. Since we already have (29) for all t′ ≤ t, then it implies
+that (25) also holds for all t′ ≤ t by using Theorem 5.2. Telescoping the result of (25) for
+t′ = 0, · · · , t, we obtain
+
+                       Ekzt+1/2 − zt+1 k2 ≤ 2Ekz0 − zs∗ k2 + 32η 2 σ 2 Tmax            (30)
+
+and
+
+                         Ekzt+1 − zs∗ k2 ≤ Ekz0 − zs∗ k2 + 16η 2 σ 2 Tmax .            (31)
+
+Using the bias-variance decomposition, i.e.
+                +
+            Ekẑt+1/2    +
+                      − zt+1/2 k2 = kzt+1/2
+                                      +          +
+                                            − Eẑt+1/2 k2 + Ekẑt+1/2
+                                                                +          +
+                                                                      − Eẑt+1/2 k2
+
+and the induction hypothesis, we know that
+                                         +        +
+                                 4L2 Ekẑt+1/2 − zt+1/2 k2 ≤ σ 2 .
+
+Then we have
+                                        +
+                               +
+                           Ekẑt+1/2 − zt+1 k2
+                                +        +              +        +
+                         ≤ 2Ekẑt+1/2 − zt+1/2 k2 + 2Ekzt+1/2 − zt+1 k2
+                                +        +
+                         ≤ 2Ekẑt+1/2 − zt+1/2 k2 + 8Ekzt+1/2 − zt+1 k2
+                                                                                       (32)
+                            σ2
+                         ≤      + 16Ekz0 − zs∗ k2 + 256η 2 σ 2 Tmax
+                           2L2
+                           σ 2 Tmax
+                         ≤          + 16Ekz0 − zs∗ k2 ,
+                              L2
+                                 +      +
+where we use the bound for Ekẑt+1/2 − zt+1/2 k by induction hypothesis and the bound of
+                 2
+Ekzt+1/2 − zt+1 k shown in (30).
+   Note that the algorithm apply the update rule
+                      +                          +
+                    ẑt+1 ← Epoch-SEG+ (gt+1 , ẑt+1/2 , L, 3L, N, K, M ).
+
+Applying Theorem 5.1, we have
+                      +        +
+                    kzt+1 − Eẑt+1 k2
+                          1       +        +   2       8σ 2
+                   ≤       × Ekẑt+1/2 − zt+1 k  +
+                    2N +2K                          2K × 3L2
+                              2                           
+                       1      σ Tmax                   ∗ 2       8σ 2
+                   ≤ N +2K ×           +  16Ekz  0 − zs k    +          .
+                    2             L2                           2K × 3L2
+                    |                {z                    } | {z }
+                                          A1                             A2
+
+
+
+                                                 30
+           Making the Gradient Small in Stochastic Minimax Optimization
+
+
+
+
+and
+                            +        +
+                        Ekẑt+1 − Eẑt+1 k2
+                          1           +        +   2    112Kσ 2
+                       ≤     × 22Ekẑt+1/2 − zt+1 k  +
+                        2N M                            M × 3L2
+                                   2
+                                                                
+                          1      22σ Tmax                   ∗ 2     112Kσ 2
+                       ≤ N   ×              + 352Ekz  0 − zs k    +         .
+                        2 M         L2                              M × 3L2
+                        |                 {z                    } | {z }
+                                                  B1                              B2
+
+
+The parameters setting as (24) guarantees A1 , A2 , B1 and B2 are sufficient small, which
+leads to
+                                                                                               σ2
+           4L2 kEẑt+1
+                   +      +
+                       − zt+1 k2 ≤ 2λησ 2              and      4L2 E[kẑt+1
+                                                                         +        +
+                                                                             − Eẑt+1 k2 ] ≤      .    (33)
+                                                                                               2
+Then we finish the proof of Claim I for t + 1.
+   Now we show that Claim I ⇒ Claim II to finish our induction. We begin from
+
+                           Ekzt+3/2 − zt+1 k2
+                                    (s)
+                       = η 2 EkF̂2L (zt+1 )k2
+                                     (s)                      (s)           (s)
+                       ≤ 2η 2 EkF2L (zt+1 )k2 + 2η 2 EkF2L (zt+1 ) − F̂2L (zt+1 )k2                    (34)
+                       ≤ 1152η 2 L2 Ekzt+1 − zs∗ k2 + 2η 2 σ 2
+                                                                  
+                       ≤ 1152η 2 L2 Ekz0 − zs∗ k2 + 16η 2 σ 2 Tmax + 2η 2 σ 2 ,
+
+                                                                           (s)
+where the equality is based on the update zt+3/2 ← zt+1 − η F̂2L (zt+1 ); the inequalities use
+                 (s)
+the fact that F2L is 24L-Lipschitz continuous and the upper bound of Ekzt+1 − zs∗ k2 which
+we have shown in (31).3
+    Furthermore, the results of (33) imply
+                                                  +       +
+                                           4L2 Ekzt+1 − ẑt+1 k2 ≤ σ 2 .
+
+Combining Lemma C.1 with the bound of Ekzt+3/2 − zt+1 k2 as shown in (34), we obtain
+                                       +         +
+                                    Ekzt+3/2 − ẑt+1 k2
+                                     +       +            +        +
+                                ≤2Ekzt+1 − ẑt+1 k2 + 2Ekzt+3/2 − zt+1 k2
+                                     +       +
+                                ≤2Ekzt+1 − ẑt+1 k2 + 8Ekzt+3/2 − zt+1 k2
+                                    σ 2 Tmax
+                                ≤            + 16Ekz0 − zs∗ k2 ,
+                                       L2
+which is derived by the similar way to the proof of (32). Note that the algorithm use the
+update
+                             +                            +
+                           ẑt+3/2 ← Epoch-SEG+ (gt+1 , ẑt+1 , L, 3L, N, K, M ).
+
+3. Note that in the case of t = −1, bound of E[kzt+1 − zs∗ k2 ] is independent on the induction hypothesis.
+
+
+                                                        31
+                                           Chen and Luo
+
+
+
+
+Applying Theorem 5.1, we have
+                           +
+                       kEẑt+3/2    +
+                                 − zt+3/2 k2
+                        1                               8σ 2
+                                  +
+                    ≤ N +2K × Ekẑt+1     +
+                                      − zt+3/2 k2 + K
+                     2                              2 × 3L2
+                               2                           
+                        1       σ Tmax                  ∗ 2       8σ 2
+                    ≤ N +2K ×            +  16Ekz 0 − zs k    +          .
+                     2             L2                           2K × 3L2
+                     |                 {z                    } | {z }
+                                           A1                         A2
+
+and
+                         +          +
+                     Ekẑt+3/2 − Eẑt+3/2 k2
+                      1           +       +     2    112Kσ 2
+                   ≤     × 22Ekẑt+1 − ẑt+3/2 k  +
+                    2N M                             M × 3L2
+                               2
+                                                             
+                      1      22σ Tmax                    ∗ 2     112Kσ 2
+                   ≤ N   ×              +   352Ekz 0 − zs k    +         .
+                    2 M         L2                               M × 3L2
+                    |                {z                      } | {z }
+                                            B1                          B2
+
+The parameters setting of (24) guarantees
+
+                                                                                       σ2
+      4L2 kEẑt+3/2
+              +        +
+                    − zt+3/2 k2 ≤ 2λησ 2         and   4L2 Ekẑt+3/3
+                                                               +          +
+                                                                     − Eẑt+3/2 k2 ≤      ,   (35)
+                                                                                       2
+which is means Claim II holds. Hence, we have complete the induction.
+   We can verify the the condition number of sub-problem is no more than 3: since it is
+L-strongly-convex-L-strongly-concave and 3L-smooth. Then based on the setting of (24)
+and Theorem 5.1, it guarantees that the SFO complexity of each call of Epoch-SEG+ (line
+6 and line 10 of Algorithm 6) is no more than
+                                                       2                  
+                                            Tmax           Dmax L2            1
+         48M N + 192M K = O max log                 , log              log           .
+                                             δmin          δmin σ 2          δmin
+
+
+
+
+C.5.1 The Proof of Theorem 5.3 and Theorem 5.4
+Note that the parameters Ns and Ks in Theorem 5.3 follow (6) by replacing L with 6L. Our
+proof of Theorem 5.3 and Theorem 5.4 will be described by the notation of Algorithm 5.
+Proof The main steps of RAIN++ (Algorithm 5) are based on calling SEG++ with
+s = 0, 1, . . . , S − 1 and k = 0, 1, . . . , Ns + Ks − 1. By Theorem C.1, once the initial
+conditions of (23) hold for the call of SEG++ in RAIN++ (Algorithm 5), we achieve the
+                    (s)
+bound (25) on f2L (x, y) (which is defined in (10) for ID case and (11) for NC case) for any s
+(just like running SEG on fs ). Then the SFO complexity of each SEG++ call in RAIN++ is
+                                                   2                  
+                                      Tmax             Dmax L2            1
+                    l = O max log               , log              log           .        (36)
+                                      δmin             δmin σ 2          δmin
+
+                                                  32
+            Making the Gradient Small in Stochastic Minimax Optimization
+
+
+
+
+Note that RAIN++ can be regarded as the modification of RAIN by replacing the sub-
+routines SEG with SEG++ . Compared with SEG, SEG++ requires additional stochastic
+oracle calls to estimate F (·). Therefore, the total SFO complexity of RAIN++ is the total
+SFO complexity of RAIN (shown in Theorem 4.1) multiplying l, which implies the SFO
+complexity of Õ(σ 2 ǫ−2 + L/λ) we desired. Hence, the remains in the proof only need to
+verify there exist some Tmax , δmin and Dmax to guarantee the conditions of (23) hold for
+each call of SEG++ in RAIN++ (line 5 and line 7 in Algorithm 5).
+                                    + 2
+The upper bound of kws,k − zs,k       k : Consider the first time when SEG++ (Algorithm
+6) is called in Algorithm 5 (i.e. s = 0 and k = 0). Note that we have ws,k = zs,k = z0 , then
+Lemma C.1 means kz0+ − z ∗ k ≤ 2kz0 − z ∗ k and we achieve
+                                   1               1                        1
+          +
+ kws,k − zs,k k = kz0 − z0+ k =      kF (z0+ )k =    kF (z0+ ) − F (z ∗ )k ≤ kz0+ − z ∗ k ≤ kz0 − z ∗ k ≤ D.
+                                  2L              2L                        2
+ Now we consider the other cases (i.e. s > 0 or k > 0). In these rounds, SEG++ use
+(zs,k , ws,k ) as the initial point, which is the output of the previous call of SEG++ . Then it
+holds that
+                                             +                  σ2
+                                          Ekzs,k − ws,k k2 ≤
+                                                               4L2
+by the result of (26) in Theorem C.1. Therefore, combining above the two cases, it holds
+that
+                                         +                   σ2
+                                      Ekzs,k − ws,k k2 ≤        + D2
+                                                            4L2
+for all s and k.
+The settings of Tmax and 1/δmin : We present a simple bound for Tmax and 1/δmin from
+(6) and (17). For each stage of s in Algorithm 5, we run SEG++ for two phases, that is
+k = 0, . . . , Ns−1 and k = Ns . . . , Ns + Ks + 1.
+   • For k = 0, . . . , Ns−1 , we run SEG++ by the stepsize of 1/(48L) and the iteration
+     number of 96L/λs . Since λs ≥ λ, setting δmin and Tmax with
+                                     1        48L                            96L
+                                          ≤           and          Tmax ≤                               (37)
+                                   δmin        λ                              λ
+      satisfies the conditions in (23).
+   • For k = Ns . . . , Ns + Ks + 1, the stepsize of SEG++ is decreasing and the iteration
+     numbers of SEG++ is decreasing. So we only needs to consider the last time we call
+     SEG++ , whose stepsize and iteration numbers are 1/(96L×2Ks −Ns ) and 384×2Ks −Ns
+     respectively. Since we have λs ≤ 6L, setting
+                             Tmax ≤ 384 × 2KS−1 −NS−1 ≤ 786432S 2 σ 2 ǫ−2 ,                             (38)
+      and
+                           1                 1
+                               ≤                            ≤ 8192S 2 σ 2 ǫ−2 .                         (39)
+                          δmin   λS−1 /(96L × 2KS−1 −NS−1 )
+      satisfies the conditions in (23).
+
+                                                     33
+                                           Chen and Luo
+
+
+
+
+Combining the bounds of (37), (38) and (39), we obtain
+
+                              1       
+                                 ≤ max 48L/λ, 8192S 2 σ 2 ǫ−2   and
+                            δmin                                                            (40)
+                                      
+                            Tmax ≤ max 96L/λ, 786432S 2 σ 2 ǫ−2 .
+
+The setting of Dmax : This paragraph shows for all s and k, the term E[kzs,k − zs∗ k2 ] can
+                                      2 . Since Line 4-8 in Algorithm 5 can be regarded
+be bounded by some positive constant Dmax
+                           (s)
+as running Epoch-SEG on f2L , the result (16) in the proof of Lemma 4.2 means
+
+                                                                          8σ 2
+                                Ekzs,k − zs∗ k2 ≤ Ekzs,0 − zs∗ k2 +                         (41)
+                                                                          λL
+
+for any k = 0, 1, · · · , Ns + Ks − 1. Now we bound Ekzs,0 − zs∗ k2 .
+
+   • For s = 0, we have zs,0 = z0 and zs∗ = z ∗ , which directly implies Ekzs,0 − zs∗ k2 = D 2 .
+
+   • For s ≥ 1, the result of (17) guarantees
+
+                                     256λ2s−1 S 2 Ekzs,0 − zs−1
+                                                            ∗
+                                                                k2 ≤ ǫ2 .
+
+      Using the non-expansiveness after anchoring (Lemma A.1), we obtain
+
+                                                                               ǫ2
+                              Ekzs,0 − zs∗ k2 ≤ Ekzs,0 − zs−1
+                                                          ∗
+                                                              k2 ≤                    .
+                                                                            256λ2 S 2
+      for any s ≥ 1.
+
+Finally, combining above two cases and (41) means the setting
+                                                                 
+                                2                   2    ǫ2               8σ 2
+                               Dmax ≤ max         D ,                 +        .            (42)
+                                                      256λ2 S 2           λL
+
+satisfies the condition in (23).
+    In summary, we can set δmin , Tmax and Dmax by following (40) and (42) to guarantee
+the conditions in (23) hold, then the SFO complexity of each SEG++ call in RAIN++ is
+l = polylog(L/λ, 1/ǫ, D, σ) = Õ(1) and total SFO complexity of RAIN++ is Õ(σ 2 ǫ−2 +L/λ).
+Since Proposition 5.1 says λ = Θ(α), the SFO complexity is Õ(σ 2 ǫ−2 + L/α) for ID case.
+For the NC case, we takes λ = Θ(ǫ), which leads to the SFO complexity of Õ(σ 2 ǫ−2 +L/ǫ).
+
+
+
+C.6 The Proof of Proposition 5.3
+Proof We denote F2L as the gradient operator of f2L (x, y) and F as the gradient operator
+of f (x, y). Let z + = (x+ , y + ) be the solution to
+
+                   min max g(x, y) , f (x, y) + Lkx′ − xk2 − Lky − y ′ k2 .
+                  x′ ∈Rdx y ′ ∈Rdy
+
+
+
+                                                    34
+           Making the Gradient Small in Stochastic Minimax Optimization
+
+
+
+
+For any w = (u, v), we have
+
+                           kF (w)k ≤ kF (z + )k + kF (z + ) − F (w)k.
+
+Since it holds that F (z + ) = F2L (z) and we already have kF (z + )k ≤ ǫ, the smoothness of F
+means
+                                                      ǫ
+                                        Ekw − z + k ≤ ,                                   (43)
+                                                      L
+which can make sure that w = (u, v) is a 2ε-stationary point of f (x, y) in expectation.
+We can verify the condition number of g(x, y) is Θ(1), which means finding w = (u, b)
+that satisfies (43) can be finished within O(log(ǫ−1 ) + σ 2 ǫ−2 ) SFO complexity by running
+Epoch-SEG (Algorithm 2) and following the result of Lemma 4.2.
+
+
+
+Appendix D. The Proofs in Section 6
+Foster et al. (2019) showed that the lower bound complexity for finding a point with small
+gradient can be decomposed as the statistical complexity given by stochastic oracle and the
+optimization complexity with deterministic oracle. We following their ideas to construct
+our lower bounds for stochastic minimax optimization.
+
+D.1 The Proof of Theorem 6.1
+Proof We first consider the statistical complexity. There exists an L-smooth and convex
+function fsample such that any A needs at least an SFO complexity of Ω(σ 2 ǫ−2 log(Lǫ−1 )) to
+find its ǫ-stationary point (Foster et al., 2019, Theorem 2). The worst-case convex function
+for the sample complexity Foster et al. (2019) is given by its first-order derivative
+                    
+                    
+                    
+                     −2ǫ,                                   x < 0,
+                    
+   ′
+  fsample (x; Zt ) = 2ǫ,                                   x ≥ D,
+                    
+                     x − aj                  x − aj
+                    
+                            σZt,j+1 + 1 −             σZt,j x ∈ [aj , aj+1 ) for some j < N,
+                       D/N                     D/N
+where Zt,j ∈ {−1, 1} is drawn form the following distribution
+                                            (
+                                              1
+                                                − p, j ≤ j ∗ ,
+                             P (Zt,j = 1) = 12             ∗
+                                              2 + p, j > j .
+
+In above equations, the values of (a1 , · · · , aN ) and j ∗ is given by the lower bound for noisy
+binary search problem Foster et al. (2019). Setting N = LD/(4ǫ) with D = kx∗ − x0 k, we
+obtain the function
+
+                                  F (x) = EZt [fsample (x; Zt )],
+
+which is L-smooth and convex; and leads to a lower bound
+
+                                     Ω(σ 2 ǫ−2 log(LDǫ−1 ))                                  (44)
+
+                                                35
+                                            Chen and Luo
+
+
+
+
+for finding an ǫ-stationary point of F (x). For minimax optimization, we construct the
+function
+                                     H(x, y) = F (x) − F (y),
+that is L-smooth and convex-concave. Naturally, it provide the lower bound (44) for finding
+an ǫ-stationary point for H(x, y).
+   Then we consider the optimization complexity. We consider the strongly-convex-strongly-
+concave function Luo et al. (2021) as follows
+                                         λ′ r                         λ′ r
+                      fSCSC (x, y) =          kxk2 + λ′ x⊤ (By − c) −      kyk2 ,
+                                          2                            2
+where
+                                          
+            1                                                   
+                                                                ω
+          −1 1                            
+                                                               0                      √
+          
+              .. ..
+                                                                                           r2 + 4 − r
+                                            ∈ Rd×d ,
+                                                              
+        B=     .   .                                      c = .      and ω =                        .
+                                                              ..                           2
+                 −1            1          
+                                  √                              0
+                               −1  rω
+By setting
+                      s                                                         
+                              8             ′  λ                1            1
+                 r=        2
+                                     ,     λ =       and     d=   log                  − 4,
+                          L /λ′2 − 2           r                r            2ε
+we obtain the special case of the lower bound in Theorem 1 of Luo et al. (2021) with n = 1.
+It is shown that Luo et al. (2021) the function fSCSC (x, y) is L-smooth, λ-strongly-convex-
+λ-strongly-concave and any first-order algorithm requires at least Ω(κ log(1/ǫ)) number of
+gradient calls to obtain a point z such that kz − z ∗ k ≤ ǫ. Since it holds that k∇f (z)k ≥
+λkz − z ∗ k, any A needs at least an SFO complexity of
+                                            Ω(κ log(λǫ−1 ))                                                (45)
+to find an ǫ-stationary point of fSCSC (x, y).
+    Combining the statistical complexity of (44) and the optimization complexity of (45)
+completes the proof.
+
+
+
+D.2 The Proof of Theorem 6.2
+Proof The statistical complexity can be obtained by following the proof of Theorem 6.1.
+For the optimization complexity, Theorem 3 of Yoon and Ryu (2021) provide the convex-
+concave function of the form
+                                fCC (x, y) = (x − x∗ )⊤ A(y − x∗ ),
+where A ∈ Rd×d is symmetric and x∗ is the component of a stationary point z ∗ = (x∗ , y ∗ ).
+Yoon and Ryu (2021) showed that there exist some A and x∗ such that 0  A  L and find-
+ing an ǫ-stationary point of the corresponding fCC (x, y) requires at least Ω(LDǫ−1 ) gradient
+calls. We complete the proof by combining the optimization complexity in Theorem 6.1.
+
+
+
+                                                   36
+            Making the Gradient Small in Stochastic Minimax Optimization
+
+
+
+
+Algorithm 7 SEAG (f, z0 , η, T )
+ 1: for t = 0, 1, · · · , T − 1 do
+ 2:    ξi ← a random index
+                            
+                          1                     1
+ 3:    zt+1/2 ← zt − 1 − t+1   ηF (zt ; ξi ) + t+1 (z0 − zt )
+ 4:    ξj ← a random index
+                                        1
+ 5:    zt+1 ← zt − ηF (zt+1/2 ; ξj ) + t+1 (z0 − zt )
+ 6: end for
+ 7: return zT
+
+
+
+Algorithm 8 PDHG (f, x0 , y0 , , η, T )
+ 1: x̄0 = x0 , ȳ0 = y0
+ 2: ξy0 ← a random index
+ 3: s0 = ∇y f (x0 , y0 ; ξy0 )
+ 4: for t = 0, 1, · · · , T − 1 do
+ 5:    yt+1 → yt − ηst
+ 6:    ξxt ← a random index
+ 7:    xt+1 ← xt − η∇x f (xt , yt+1 ; ξxt )
+ 8:    ξyt ← a random index
+                                          t
+ 9:    st+1 ← t+2                  t                          t−1
+              t+1 ∇y f (xt , yt ; ξy ) − t+1 ∇y f (xt , yt ; ξy )
+               t−1        2
+10:    x̄t+1 ← t+1 x̄t + t+1 xt+1
+               t−1        2
+11:    ȳt+1 ← t+1 ȳt + t+1 yt+1
+12: end for
+13: return (x̄T , ȳT )
+
+
+
+
+D.3 The Proof of Corollary 6.1
+
+Proof Since the gradient operator of convex-concave function is monotone, it is also neg-
+ative comonotone. Hence, the lower bound in Theorem 6.2 is also applicable for negative
+comonotone setting and the result of this corollary is obtained.
+
+
+
+D.4 The Proof of Corollary 6.2
+
+Proof For τ ≥ 2L, the assumptions of L-smooth and α-strongly-convex-α-strongly-concave
+on f (x, y) directly means the function is (τ, α)-intersection-dominant. Hence, the lower
+bound in Theorem 6.1 is also applicable for (τ, α)-intersection-dominant setting and the
+result of this corollary is obtained.
+
+
+
+                                                     37
+                                          Chen and Luo
+
+
+
+
+Algorithm 9 A Single-Loop Variant of RAIN (f, z0 , η, T, λ, γ)
+ 1: for s = 0, 1, · · · , T − 1 do
+ 2:     ξi ← a random index
+                                         P
+ 3:     zt+1/2 ← zt − η(F (zt ; ξi ) + λγ t−1         j
+                                           j=0 (1 + γ) (zt − zj ))
+ 4:     ξj ← a random index
+                                           P
+ 5:     zt+1 ← zt − η(F (zt+1/2 ; ξj ) + λγ t−1         j
+                                             j=0 (1 + γ) (zt+1/2 − zj ))
+ 6: end for
+ 7: return zT
+
+
+
+Appendix E. Details for Numerical Experiments
+We give the details for the implementation of the algorithms in our experiments.
+
+E.1 The Concave-Concave Case
+The implementations of algorithms in convex-concave case:
+
+      • For ordinary stochastic extragradient method (Algorithm 3, SEG), we replace the
+        output from uniform sampling in all the history with the point in the last iteration
+        for better performance.
+
+      • For regularized SEG (R-SEG), we use the regularization trick of Nesterov (2012) for
+        minimax optimization, that is using SEG to solve the regularized minimax problem
+                                                        λ             λ
+                        min max g(x, y) , f (x, y) +      kx − x0 k2 − ky − y0 k2
+                       x∈Rdx   y∈R   dy                 2             2
+
+        for some small λ.
+
+      • For stochastic extra anchor gradient (SEAG), we follow the algorithm by Lee and Kim
+        (2021), which is described in Algorithm 7.
+
+      • For primal-dual hybrid gradient (PDHG), we follow the Algorithm 1 by Zhao (2022)
+        with αt = τt = η, which is described in Algorithm 8.
+
+      • For RAIN (Algorithm 1), we directly set Ns = 1 and Ks = 0. This simplified variant
+        yields a single-loop implementation described in Algorithm 9, and we observe it has
+        good performce in practice.
+
+E.2 The Nonconcave-Nonconcave Case
+The implementations of algorithms in nonconvex-nonconcave case:
+
+      • For SEG+ , we follow Equation (EG+p ) by Diakonikolas et al. (2021) with β = 1/2 and
+        αk = η, by but output the point in the last iteration for better performance.
+
+      • For SFEG, we follow Algorithm 1 by (Lee and Kim, 2021) by replacing the exact
+        gradient with the stochastic gradient.
+
+                                                 38
+            Making the Gradient Small in Stochastic Minimax Optimization
+
+
+
+
+Algorithm 10 RAIN (z0 , λ, L, {Ns }S−1        S−1
+                                   s=0 , {Ks }s=0 , γ)
+ 1: λ0 = γλ, S = ⌊log (1+γ) (L/λ)⌋
+ 2: for s = 0, 1, · · · , S − 1
+ 3:     zs,0 ← zs
+ 4:     for k = 0, 1, · · · , Ns − 1
+                                  1
+ 5:       zs,k,0 ← zs,k , η ← 8L    , T ← 16L
+                                           λs
+ 6:       for t = 0, 1, · · · , T − 1
+                                                             Ps−1
+ 7:          zs,k,t+1/2 = zs,k,t − η(F (zs,k,t ; ξs,k,t) +   j=0 λj (zs,k,t − zj ))
+                                                                 Ps−1
+ 8:          zs,k,t+1 = zs,k,t − η(F (zs,k,t+1/2 ; ξs,k,t+1/2 ) + j=0    λj (zs,k,t+1/2 − zj ))
+ 9:       end for
+10:       zs,k+1 ← uniformly samples from {zs,k,t+1/2 }Tt=0
+                                                         −1
+
+11:     end for
+12:     for k = Ns , Ns + 1, · · · , Ns + Ks − 1
+                                                  k−Ns +6
+13:       zs,k,0 ← zs,k , η ← 2k−N1s +4 ·L , T ← 2 λs ·
+14:       for t = 0, 1, · · · , T − 1
+                                                         Ps−1
+15:         zs,k,t+1/2 = zs,k,t − η(F (zs,k,t ; ξs,k,t) + j=0   λj (zs,k,t − zj ))
+                                                                Ps−1
+16:         zs,k,t+1 = zs,k,t − η(F (zs,k,t+1/2 ; ξs,k,t+1/2 ) + j=0    λj (zs,k,t+1/2 − zj ))
+17:       end for
+18:       zs,k+1 ← uniformly samples from {zs,k,t+1/2 }Tt=0
+                                                         −1
+
+19:     end for
+20:     zs+1 ← zs,Ns +Ks
+21:     λs+1 ← (1 + γ)λs
+22: end for
+23: return zS
+
+
+
+      • For RAIN++ , we follow the setting of Algorithm 9 (Ns = 1 and Ks = 0) for the
+        subroutine RAIN. For the steps of MLMC, we set N = 1, M = 1 and K = 1. This
+        simplified variant is easy to implement and performs well in practice.
+
+E.3 Hyperparameter Selection
+For each algorithm, we tune the parameters η from {0.005, 0.01, 0.05, 0.1, 1, 5, 10}, λ from
+{0.001, 0.01, 0.1, 1} and γ from {0.001, 0.01, 0.1, 1} and reports the best run.
+
+Appendix F. The Merged Algorithms for Easy Reference
+    In the main text, we present our algorithm by nested functions to facilitate the the-
+oretical analysis. In this section, we write all steps of RAIN in Algorithm 1 without the
+presentation of any subroutine call, which is easy to follow for readers who are interested in
+the implementation. We also provided a merged presentation for RAIN++ in Algorithm 11.
+
+                                                     39
+                                          Chen and Luo
+
+
+
+
+Algorithm 11 RAIN++ (z0 , λ, L, {Ns }S−1        S−1
+                                     s=0 , {Ks }s=0 , γ, N, K, M )
+ 1: λ0 = γλ, S = ⌊log (1+γ) (3L/λ)⌋
+ 2: for s = 0, 1, · · · , S − 1
+ 3:   zs,0 ← zs , ws,0 ← ws
+ 4:   for k = 0, 1, · · · , Ns − 1
+                                                1
+ 5:     zs,k,0 ← zs,k , ws,k,−1/2 ← ws,k , η ← 24L , T ← 48L
+                                                          λs
+ 6:     for t = 0, 1, · · · , T − 1
+ 7:        (F̂s,k,t , ws,k,t ) = EnvGradEst(zs,k,t , ws,k,t−1/2 , L, N, K, M )
+                                            Ps−1
+ 8:        zs,k,t+1/2 = zs,k,t − η(F̂s,k,t + j=0     λj (zs,k,t − zj ))
+ 9:        (F̂s,k,t+1/2 , ws,k,t+1/2 ) = EnvGradEst(zs,k,t , ws,k,t, L, N, K, M )
+                                              Ps−1
+10:        zs,k,t+1 = zs,k,t − η(F̂s,k,t+1/2 + j=0  λj (zs,k,t+1/2 − zj ))
+11:     end for
+12:     Draw J ∼ Unif([T ])
+13:     zs,k+1 ← zs,k,J+1/2 , ws,k+1 ← ws,k,J+1/2
+14:   end for
+15:   for k = Ns , Ns + 1, · · · , Ns + Ks − 1
+                                                                   k−Ns +6
+16:     zs,k,0 ← zs,k , ws,k,−1/2 ← ws,k , η ← 2k−Ns1+4 ·3L , T ← 2 λs ·3L
+17:     for t = 0, 1, · · · , T − 1
+18:       (F̂s,k,t , ws,k,t ) = EnvGradEst(zs,k,t , ws,k,t−1/2 , L, N, K, M )
+                                           Ps−1
+19:       zs,k,t+1/2 = zs,k,t − η(F̂s,k,t + j=0     λj (zs,k,t − zj ))
+20:        (F̂s,k,t+1/2 , ws,k,t+1/2 ) = EnvGradEst(zs,k,t , ws,k,t, L, N, K, M )
+                                              Ps−1
+21:        zs,k,t+1 = zs,k,t − η(F̂s,k,t+1/2 + j=0  λj (zs,k,t+1/2 − zj ))
+22:     end for
+23:     Draw J ∼ Unif([T ])
+24:     zs,k+1 ← zs,k,J+1/2 , ws,k+1 ← ws,k,J+1/2
+25:   end for
+26:   zs+1 ← zs,Ns +Ks , ws+1 ← ws,Ns +Ks
+27:   λs+1 ← (1 + γ)λs
+28: end for
+29: return zS
+
+
+
+
+Since the steps of RAIN++ is indeed complicated, it still includes one subroutine (Algorithm
+12) to present the evaluation for the gradient of the saddle envelope. Note that EnvGradEst
+(Algorithm 12) achieves a nearly unbiased gradient estimator of the saddle envelope and
+the initial point in the next subroutine call. In the main text, EnvGradEst is presented by
+
+                                                  40
+            Making the Gradient Small in Stochastic Minimax Optimization
+
+
+
+
+Algorithm 12 EnvGradEst(z̄, z0 , L, N, K, M )
+ 1: for m = 0, 1, · · · , M − 1 do
+ 2:    draw J ∼ Geom (1/2)
+ 3:    for k = 0, 1, · · · , N − 1
+                                 1
+ 4:      zm,k,0 ← z0 , η ← 12L     , T ← 24
+ 5:      for t = 0, 1, · · · , T − 1
+ 6:         zm,k,t+1/2 ← zm,k,t − η(F (zm,k,t ; ξm,k,t ) + 2L(zm,k,t − z̄))
+            zm,k,t+1 ← zm,k,t − η(F (zm,k,t+1/2 ; ξm,k,t+1/2 ) + 2L(zm,k,t+1/2 − z̄))
+         end for
+ 7:      zm,k+1 ← uniformly samples from {zm,k,t+1/2 }Tt=0
+                                                        −1
+
+ 8:    end for
+ 9:    for k = N, N + 1, · · · , N + J − 1
+                                     1
+10:      zm,k,0 ← zm,k , η ← 2k−N+3    ·3L
+                                           , T ← 2k−N +5 · 3L
+11:      for t = 0, 1, · · · , T − 1
+12:         zm,k,t+1/2 ← zm,k,t − η(F (zm,k,t ; ξm,k,t ) + 2L(zm,k,t − z̄))
+            zm,k,t+1 ← zm,k,t − η(F (zm,k,t+1/2 ; ξm,k,t+1/2 ) + 2L(zm,k,t+1/2 − z̄))
+         end for
+13:      zm,k+1 ← uniformly samples from {zm,k,t+1/2 }Tt=0
+                                                        −1
+
+14:    end for
+15:     ẑm = zm,N + 2J (zm,N +J − zm,N +J−1 )I [J ≤ K]
+16: end for
+             1 PM −1
+17: ẑ + ← M                              +
+                 m=0 ẑm , F̂ = 2L(z̄ − ẑ )
+18: return (F̂ , ẑ + )
+
+
+
+applying Epoch-SEG+ on the sub-problem
+
+            min max gt,s,k (x, y) := f (xt,s,k , yt,s,k ) + Lkx − xt,s,k k2 − Lky − yt,s,k k2
+           x∈Rdx y∈Rdy
+
+
+to output F̂s,k,t = 2L(zs,k,t − ws,k,t) and ws,k,t. We can verify they are equivalent.
+
+
+
+
+                                                  41
+                                     Chen and Luo
+
+
+
+
+References
+Ahmet Alacaoglu and Yura Malitsky. Stochastic variance reduction for variational inequality
+ methods. In COLT, 2022.
+
+Zeyuan Allen-Zhu. How to make the gradients small stochastically: Even faster convex and
+  nonconvex SGD. In NeurIPS, 2018.
+
+Hilal Asi, Yair Carmon, Arun Jambulapati, Yujia Jin, and Aaron Sidford. Stochastic bias-
+  reduced gradient methods. In NeurIPS, 2021.
+
+Xufeng Cai, Chaobing Song, Cristóbal Guzmán, and Jelena Diakonikolas. A stochastic
+ halpern iteration with variance reduction for stochastic monotone inclusion problems. In
+ NeurIPS, 2022.
+
+Bo Dai, Albert Shaw, Niao He, Lihong Li, and Le Song. Boosting the actor with dual critic.
+  In ICLR, 2018.
+
+Jelena Diakonikolas, Constantinos Daskalakis, and Michael I. Jordan. Efficient methods for
+  structured nonconvex-nonconcave min-max optimization. In AISTATS, 2021.
+
+Dylan J. Foster, Ayush Sekhari, Ohad Shamir, Nathan Srebro, Karthik Sridharan, and
+ Blake Woodworth. The complexity of making the gradient small in stochastic convex
+ optimization. In COLT, 2019.
+
+Ian Goodfellow, Jean Pouget-Abadie, Mehdi Mirza, Bing Xu, David Warde-Farley, Sherjil
+  Ozair, Aaron Courville, and Yoshua Bengio. Generative adversarial nets. In NIPS, 2014a.
+
+Ian J Goodfellow, Jonathon Shlens, and Christian Szegedy. Explaining and harnessing
+  adversarial examples. arXiv preprint arXiv:1412.6572, 2014b.
+
+Benjamin Grimmer, Haihao Lu, Pratik Worah, and Vahab Mirrokni. The landscape of the
+  proximal point method for nonconvex–nonconcave minimax optimization. Mathematical
+  Programming, 201(1):373–407, 2023.
+
+Zhishuai Guo, Zhuoning Yuan, Yan Yan, and Tianbao Yang. Fast objective & dual-
+  ity gap convergence for nonconvex-strongly-concave min-max problems. arXiv preprint
+  arXiv:2006.06889, 2020.
+
+Dmitry Kovalev and Alexander Gasnikov.          The first optimal algorithm for
+ smooth and strongly-convex-strongly-concave minimax optimization. arXiv preprint
+ arXiv:2205.05653, 2022.
+
+Sucheol Lee and Donghwan Kim. Fast extra gradient methods for smooth structured
+  nonconvex-nonconcave minimax problems. In NeurIPS, 2021.
+
+Tianyi Lin, Chi Jin, and Michael I. Jordan. On gradient descent ascent for nonconvex-
+  concave minimax problems. In ICML, 2020a.
+
+Tianyi Lin, Chi Jin, and Michael I. Jordan. Near-optimal algorithms for minimax optimiza-
+  tion. In COLT, 2020b.
+
+                                            42
+          Making the Gradient Small in Stochastic Minimax Optimization
+
+
+
+
+Mingrui Liu and Francesco Orabona. On the initialization for convex-concave min-max
+ problems. In International Conference on Algorithmic Learning Theory, 2022.
+Mingrui Liu, Zhuoning Yuan, Yiming Ying, and Tianbao Yang. Stochastic AUC maximiza-
+ tion with deep neural networks. arXiv preprint arXiv:1908.10831, 2019.
+Mingrui Liu, Wei Zhang, Youssef Mroueh, Xiaodong Cui, Jarret Ross, Tianbao Yang, and
+ Payel Das. A decentralized parallel algorithm for training generative adversarial nets. In
+ NeurIPS, 2020.
+Mingrui Liu, Hassan Rafique, Qihang Lin, and Tianbao Yang. First-order convergence the-
+ ory for weakly-convex-weakly-concave min-max problems. Journal of Machine Learning
+ Research, 2021.
+Luo Luo, Guangzeng Xie, Tong Zhang, and Zhihua Zhang. Near optimal stochastic algo-
+  rithms for finite-sum unbalanced convex-concave minimax optimization. arXiv preprint
+  arXiv:2106.01761, 2021.
+Aleksander Madry, Aleksandar Makelov, Ludwig Schmidt, Dimitris Tsipras, and Adrian
+  Vladu. Towards deep learning models resistant to adversarial attacks. arXiv preprint
+  arXiv:1706.06083, 2017.
+Yurii Nesterov. How to make the gradients small. Optima. Mathematical Optimization
+  Society Newsletter, 2012.
+Shayegan Omidshafiei, Jason Pazis, Christopher Amato, Jonathan P. How, and John Vian.
+  Deep decentralized multi-task multi-agent reinforcement learning under partial observ-
+  ability. In ICML, 2017.
+Thomas Pethick, Panagiotis Patrinos, Olivier Fercoq, Volkan Cevherå, et al. Escaping limit
+ cycles: Global convergence for constrained nonconvex-nonconcave minimax problems. In
+ ICLR, 2022.
+R. Tyrrell Rockafellar. Monotone operators associated with saddle-functions and minimax
+  problems. Nonlinear functional analysis, 18(part 1):397–407, 1970.
+Hoi-To Wai, Zhuoran Yang, Zhaoran Wang, and Mingyi Hong. Multi-agent reinforcement
+  learning via double averaging primal-dual optimization. In NeurIPS, 2018.
+Wenhan Xian, Feihu Huang, Yanfu Zhang, and Heng Huang. A faster decentralized algo-
+ rithm for nonconvex minimax problems. In NeurIPS, 2021.
+Tengyu Xu, Zhe Wang, Yingbin Liang, and H Vincent Poor. Enhanced first and zeroth order
+  variance reduced algorithms for min-max optimization. arXiv preprint arXiv:2006.09361,
+  2020.
+Junchi Yang, Negar Kiyavash, and Niao He. Global convergence and variance reduction for
+  a class of nonconvex-nonconcave minimax problems. In NeurIPS, 2020a.
+Junchi Yang, Siqi Zhang, Negar Kiyavash, and Niao He. A catalyst framework for minimax
+  optimization. NeurIPS, 2020b.
+
+                                            43
+                                      Chen and Luo
+
+
+
+
+Tianbao Yang and Yiming Ying. Auc maximization in the era of big data and ai: A survey.
+  ACM Computing Surveys, 2022.
+
+TaeHo Yoon and Ernest K. Ryu. Accelerated algorithms for smooth convex-concave mini-
+  max problems with O(1/k2 ) rate on squared gradient norm. In ICML, 2021.
+
+Zhuoning Yuan, Zhishuai Guo, Yi Xu, Yiming Ying, and Tianbao Yang. Federated deep
+  AUC maximization for heterogeneous data with a constant communication complexity.
+  arXiv preprint arXiv:2102.04635, 2021.
+
+Liang Zhang, Kiran Koshy Thekumparampil, Sewoong Oh, and Niao He. Bring your own al-
+  gorithm for optimal differentially private stochastic minimax optimization. arXiv preprint
+  arXiv:2206.00363, 2022a.
+
+Siqi Zhang, Junchi Yang, Cristóbal Guzmán, Negar Kiyavash, and Niao He. The complexity
+  of nonconvex-strongly-concave minimax optimization. In UAI, 2021.
+
+Siqi Zhang, Yifan Hu, Liang Zhang, and Niao He. Uniform convergence and generalization
+  for nonconvex stochastic minimax problems. arXiv preprint arXiv:2205.14278, 2022b.
+
+Renbo Zhao. Accelerated stochastic algorithms for convex-concave saddle-point problems.
+  Mathematics of Operations Research, 2022.
+
+
+
+
+                                            44
+
