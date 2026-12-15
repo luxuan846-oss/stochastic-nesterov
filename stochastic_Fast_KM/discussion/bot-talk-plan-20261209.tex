@@ -1,0 +1,224 @@
+% !TEX program = xelatex
+\documentclass[11pt]{ctexart}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage{hyperref}
+
+\newcommand{\E}{\mathbb{E}}
+
+\begin{document}
+
+\section*{与 Bo\c{t} 汇报：三个结论（2026-12-11）}
+
+We work throughout under the bounded-variance condition (BV).\\
+我们全程在有界方差条件 (BV) 下讨论。
+
+\subsection*{假设层：噪声的条件二阶矩由什么控制，决定对步长和 batch 的要求}
+
+The noise conditions differ in what controls the conditional second moment of the noise; the less this quantity decreases along the iterates, the stronger the requirement on the stepsizes $\lambda_k$ or the batch sizes $b_k$.\\
+各噪声条件的区别，在于噪声的条件二阶矩由什么量控制；这个量沿迭代减小得越少，对步长 $\lambda_k$ 或 batch $b_k$ 的要求就越强。
+
+We go through the spectrum of noise conditions --- (R), (BC), (BV), (I), (VS), (MSS).\\
+我们过一遍噪声条件谱系——(R)、(BC)、(BV)、(I)、(VS)、(MSS)。 
+
+For each condition, we explain what it controls in the KM setting, and how its strength is traded for conditions on $b_k$ and $\lambda_k$.\\
+对每个条件，讲清它在 KM 场景下控制什么，以及它的强弱如何换取 $b_k$ 与 $\lambda_k$ 上的条件。
+
+Each condition is paired with a KM example in which it genuinely holds.\\
+每个条件配一个真实成立的 KM 例子。
+
+\paragraph{一、起点：(BC) 就是 fixed-point 版本的 ABC 条件}
+在 SGD 里，ABC 条件（即 (ES)）把梯度二阶矩写成三项之和：函数值间隙 $A$ 项、梯度平方 $B$ 项和常数 $C$ 项。到了 fixed-point 问题 $T(x)=x$，没有目标函数 $f$，$A$ 项自然没有对应，剩下的就是 (BC)：
+\[
+\E_\xi\|M(x;\xi)\|^2 \le B\|x-T(x)\|^2 + C.
+\]
+它是用来统一现有条件的更宽框架：取 $C=0$ 得到 (R)（解处方差为零），取 $B=0$ 得到 (BV)（全局常数方差界）。
+
+\paragraph{二、为什么需要 (I)：线性问题自然长出仿射噪声}
+许多实际问题同时违反 (BV) 和 (R)，最典型的例子是二次函数最小化，对应线性系统 $Qx=h$（$Q$ 为 symmetric positive semidefinite，梯度 $\nabla f(x)=Qx-h$，一步梯度算子 $T(x)=x-\tau(Qx-h)$）。对矩阵和右端做 unbiased 采样时，噪声是关于 $x$ 的仿射函数：
+\[
+M(x;\xi)=-\tau\left(
+\underbrace{(Q_\xi-Q)x}_{\text{multiplicative noise}}
+-\underbrace{(h_\xi-h)}_{\text{additive noise}}
+\right).
+\]
+其中，$(Q_\xi-Q)x$ 是乘性噪声（multiplicative noise），$h_\xi-h$ 是加性噪声（additive noise）。乘性噪声（multiplicative noise）为何可能违反 (BV)，看稿中的符号噪声例子即可：令 $x\in\mathbb{R}$，$\xi$ 以相同概率取 $-1$ 和 $1$，且 $M(x;\xi)=\xi x$，则
+\[
+\E_\xi|M(x;\xi)|^2=\E_\xi|\xi x|^2=x^2.
+\]
+随着 $|x|$ 增大，这个二阶矩无界，因此不存在对所有 $x\in\mathbb{R}$ 都成立的常数方差上界，(BV) 不成立。线性 SA 中，只要矩阵采样误差在某个方向上的二阶矩非零，沿该方向增大 $x$，也会出现同样的问题。
+
+与之相对，加性噪声（additive noise）不随 $x$ 变化。在线性 SA 中，若矩阵固定为 $Q_\xi=Q$，只有右端随机，且 $\E_\xi\|h_\xi-h\|^2<\infty$，则
+\[
+\E_\xi\|M(x;\xi)\|^2=\tau^2\E_\xi\|h_\xi-h\|^2<\infty.
+\]
+右边与 $x$ 无关，所以 (BV) 成立。
+
+回到上述仿射噪声，当矩阵和右端采样误差的二阶矩均有限时，可得到常数加 $\|x\|^2$ 的上界，这就是 (I)。注意 (I) 比 (BC) 更弱：若 $Q$ 奇异，且矩阵采样误差在 $\ker Q$ 的某个方向上二阶矩非零，则沿该方向在解集 $x^*+\ker Q$ 中移动时，残差恒为 $0$，噪声二阶矩却无界增大，因而 (BC) 不成立，(I) 仍然成立。
+
+\paragraph{三、核心机制：方差会不会越迭代越放大？}
+把 (R) 和 (I) 代入 Lemma~1 的单步不等式，区别一眼就能看清：
+\[
+\E_k\|x_{k+1}-x^*\|^2 \le \|x_k-x^*\|^2 - \lambda_k(1-\lambda_k)r_k^2 + \lambda_k^2\,\E_k\|M_{k+1}\|^2.
+\]
+
+1. 在 (R) 下，$\E_k\|M_{k+1}\|^2\le\sigma^2r_k^2$，代入并合并残差项得到
+\[
+\E_k\|x_{k+1}-x^*\|^2
+\le \|x_k-x^*\|^2
+-\bigl[\lambda_k(1-\lambda_k)-\sigma^2\lambda_k^2\bigr]r_k^2
+=\|x_k-x^*\|^2-\lambda_k\bigl[1-(1+\sigma^2)\lambda_k\bigr]r_k^2.
+\]
+因此，对 $\lambda_k>0$，残差项前的下降系数严格为正，当且仅当
+\[
+1-(1+\sigma^2)\lambda_k>0
+\quad\Longleftrightarrow\quad
+0<\lambda_k<\frac{1}{1+\sigma^2}.
+\]
+任取此区间内的常数步长，单步不等式仍有残差下降项；残差趋于 $0$ 时，方差上界也跟着趋于 $0$。
+
+2. 在 (I) 下，先把方差上界中的 $\|x_k\|^2$ 写成到解的距离：由 $\|x_k\|^2\le2\|x_k-x^*\|^2+2\|x^*\|^2$，得到
+\[
+\E_k\|M_{k+1}\|^2
+\le 2\sigma^2\|x_k-x^*\|^2+\sigma^2(1+2\|x^*\|^2).
+\]
+因此，代入后的距离平方系数为 $1+2\sigma^2\lambda_k^2$。由 (I) 本身得不到用 $r_k^2$ 控制这个额外距离项的估计。
+
+下面以 (VT) 为例写出完整过程，并取 deterministic 步长 $0<\lambda_k<1$。此时方差界为
+\[
+\E_k\|M_{k+1}\|^2\le2\|x_k-x^*\|^2+2\sigma_*^2.
+\]
+把它代入 Lemma~1 的单步不等式，再合并距离项，得到
+\[
+\begin{aligned}
+\E_k\|x_{k+1}-x^*\|^2
+&\le\|x_k-x^*\|^2-\lambda_k(1-\lambda_k)r_k^2
+  +\lambda_k^2\bigl(2\|x_k-x^*\|^2+2\sigma_*^2\bigr)\\
+&=(1+2\lambda_k^2)\|x_k-x^*\|^2
+  -\lambda_k(1-\lambda_k)r_k^2+2\sigma_*^2\lambda_k^2.
+\end{aligned}
+\]
+如果步长平方和发散，这串大于 $1$ 的因子连乘就会发散，迭代点与方差一起放大。因此 (I) 下的分析必须要求步长平方可和：
+\[
+\sum_{k=0}^{\infty}\lambda_k^2 < \infty,
+\]
+这样连乘项和常数项之和都有限，再用 Robbins--Siegmund 引理锁死发散。
+
+\paragraph{四、(VS) 与 (MSS)：拿算子结构换单点噪声}
+(VS) 只要求在某一个不动点 $x^*$ 处方差有限，是所有噪声假设里最弱的一条；单靠它自己，离开 $x^*$ 后对噪声毫无控制。为了把方差界推广到整个 $\mathcal{H}$，必须在采样算子 $T(\cdot;\xi)$ 上加结构假设 (MSS)（均方 nonexpansive），才能推出 (VT) 并进一步得到 (I) 型的界。这里要注意蕴含方向是严格单向的：
+\[
+\text{(VS)}+\text{(MSS)} \implies \text{(I)} \implies \text{(VS)}.
+\]
+(I) 推不出 (MSS)（例如线性 SA 满足 (I)，单个采样算子却未必满足 (MSS)）。所以作为整套假设，(VS) 加 (MSS) 严格强于 (I)，只是两者给出的方差界形状相同。
+
+\paragraph{五、收束：为什么文献列这么多假设？}
+文献的假设沿两个维度区分：\textcolor{red}{解处噪声是否为零}，\textcolor{blue}{解外噪声受什么控制}。前一个维度区分 (R) 的更快速率与 (BV)、(I)、(VS) 的慢速率；后一个维度上，线性 SA、随机更新博弈、乘性噪声（multiplicative noise）这类问题使 (BV) 失效，所以文献取了不同的控制方式。
+
+两个维度对分析的作用如下：
+\begin{enumerate}
+\item \textcolor{red}{解处的底噪}无法吸收，累加成加权方差和；
+\item \textcolor{blue}{解外的控制方式}决定其余噪声被下降项吸收，还是被势函数吸收，后者要求步长平方可和。
+\end{enumerate}
+依据是 Lemma~1 的单步不等式：
+\[
+\E_k\|x_{k+1}-x^*\|^2 \le \|x_k-x^*\|^2 - \lambda_k(1-\lambda_k)r_k^2 + \lambda_k^2\,\E_k\|M_{k+1}\|^2.
+\]
+噪声项 $\lambda_k^2\E_k\|M_{k+1}\|^2$ 按来源分三部分：
+\begin{enumerate}
+\item 与 $\textcolor{blue}{r_k^2}$ 成正比的部分（(R)、(BC) 的 $B$ 项）：被下降项吸收，步长小于某个常数即可，没有额外要求；
+\item 与 $\textcolor{blue}{\|x_k-x^*\|^2}$ 成正比的部分（(I)、(VT)）：并入势函数，产生因子 $(1+2\lambda_k^2)$（以 (VT) 为例），要求步长平方可和；
+\item 常数部分，即\textcolor{red}{解处的底噪}（(BV) 的 $\textcolor{red}{\sigma^2}$、(BC) 的 $\textcolor{red}{C}$、(VT) 的 $\textcolor{red}{2\sigma_*^2}$）：无法吸收，累加成加权方差和 $\sum_k\frac{\lambda_k^2\sigma^2}{b_k}$。
+\end{enumerate}
+
+各条件在两个维度上的选择及其代价：
+\begin{enumerate}
+\item (R)：解处噪声为零，解外由残差控制；换来常数步长、单样本即可运行，速率更快；
+\item (BV) 与 $C>0$ 的 (BC)：解处允许底噪，解外由残差加常数控制；代价是步长衰减或 batch 增长；
+\item (I)：解处允许底噪，解外允许随 $\|x\|^2$ 增长；上述 Robbins--Siegmund 分析采用步长平方可和条件；
+\item (VS)：只控制一个解处的方差，解外不加控制；代价是在采样算子上补 (MSS)。
+\end{enumerate}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=6cm,y=3.2cm,font=\small]
+\draw[black!30] (0,0)--(1.02,0);
+\draw[->] (0,-1.12)--(1.08,-1.12) node[right]{$p$};
+\draw[->] (0,-1.12)--(0,0.45) node[above]{exponent of $K$};
+\foreach \x/\l in {0/{0},0.5/{\frac12},0.6667/{\frac23},1/{1}} \draw (\x,-1.09)--(\x,-1.15) node[below]{$\l$};
+\foreach \y/\l in {0/{0},-0.3333/{-\frac13},-0.5/{-\frac12},-1/{-1}} \draw (0.015,\y)--(-0.015,\y) node[left]{$\l$};
+\draw[black!80,thick] (0,-1)--(1,0) node[pos=0.9,below right]{$\frac{1}{W_K}$};
+\draw[black!80,thick,dashed] (0,0)--(1,-1) node[pos=0.15,above right]{$\lambda_K$ (TCS)};
+\draw[blue!70!black,line width=1.4pt] (0.3333,0.3333) node[right=3pt]{$\lambda_K W_K$ (ours)}--(1,-1);
+\draw[densely dotted,black!60] (0.5,-0.5)--(0.5,-1.12);
+\draw[densely dotted,black!60] (0.6667,-0.3333)--(0.6667,-1.12);
+\fill[black] (0.5,-0.5) circle (2pt);
+\fill[blue!70!black] (0.6667,-0.3333) circle (2pt);
+\end{tikzpicture}
+\caption{各项中 $K$ 的指数随 $p$ 的变化（忽略 $\log$ 因子）。实线为确定项 $\frac{1}{W_K}$，虚线为 TCS 的噪声项 $\lambda_K$，蓝线为我们的噪声项 $\lambda_K W_K$；速率由较高的线决定，最优 $p$ 在交点。我们的噪声线比 TCS 高出 $1-p$，即多乘了一个 $W_K$，交点因此右移并上升，速率从 $K^{-1/2}$ 变为 $K^{-1/3}$。}
+\end{figure}
+
+\subsection*{结论 1：调步长指数 $p$，就是用时间换噪声}
+
+取 $\lambda_k=\lambda_0(k+1)^{-p}$，它决定两个量：
+\[
+W_K\asymp\sum_{k<K}\lambda_k\asymp K^{1-p},\qquad \lambda_K\asymp K^{-p}.
+\]
+$W_K$ 是累计时间，表示无噪声的 KM 走了多远；$\lambda_K$ 是当前噪声水平。Theorem~1 的三项都由这两个量组合而成：
+\begin{enumerate}
+\item 确定项：$\frac{1}{W_K}\asymp K^{-(1-p)}$，即 1 除以时间；
+\item ergodic 噪声项：$\frac{\sum_k\lambda_k^2}{\sum_k\lambda_k}\asymp\lambda_K\asymp K^{-p}$，每步注入噪声 $\lambda_k^2$、走过时间 $\lambda_k$，单位时间的噪声约为 $\lambda_k$；
+\item last-iterate 噪声项：我们是 $\lambda_K\cdot W_K\asymp K^{1-2p}$，噪声在整段时间里累积、没有衰减；TCS 保留了耗散项，这一项只有 $\lambda_K\asymp K^{-p}$。
+\end{enumerate}
+对数坐标下乘积的指数相加，所以各项指数都是 $p$ 的直线。速率由最高的那条决定，最优 $p$ 在时间线与噪声线的交点：
+\[
+-(1-p)=-p\ \Rightarrow\ p=\tfrac12\ (\text{TCS}),\qquad -(1-p)=1-2p\ \Rightarrow\ p=\tfrac23\ (\text{ours}).
+\]
+
+\subsection*{结论 2：SKM 中，每步一个样本即可得到期望速率，a.s.\ 速率需要 batch 增长}
+
+Each of our bounds contains a noise term that is a weighted sum of the variances $\frac{\sigma^2}{b_k}$, with weights given by the stepsizes and the rate; the expectation rate only requires this sum to grow more slowly than the weight multiplying $r_K^2$ (such as $W_K$ or $(k+1)^2$), whereas the almost-sure rate requires it to be finite.\\
+第五段中无法吸收的底噪，在我们所有的界里都表现为一个加权方差累加和。期望速率只要求这个和增长得比 $r_K^2$ 前面的权重（如 $W_K$、$(k+1)^2$）慢；a.s.\ 速率要求这个和有限，所以 batch 必须增长。
+
+
+In stochastic KM, one sample per iteration suffices in expectation, but in our analysis the almost-sure rate needs a growing batch.\\
+随机 KM 里，每步一个样本就能拿到期望速率；a.s.\ 速率在我们的分析里需要 batch 增长。
+
+With $b_k\equiv1$, the decay of the stepsize $\lambda_k=\lambda_0(k+1)^{-p}$ alone drives the noise term to zero, and Theorem~1 gives a last-iterate bound in expectation, best at $p=\frac23$ with $\E[r_K^2]=\widetilde{O}(K^{-1/3})$; Tamizholi et al.\ obtain $\widetilde{O}(K^{-1/2})$ at $p=\frac12$.\\
+$b_k\equiv1$ 时，步长衰减本身就使噪声项趋于零；Theorem~1 在 $p=\frac23$ 时给出 $\widetilde{O}(K^{-1/3})$，TCS 在 $p=\frac12$ 时得到 $\widetilde{O}(K^{-1/2})$。
+
+For the almost-sure rate, Theorem~2 requires $\sum_k\frac{(k+1)^{2-3p}}{b_k}<\infty$, which rules out $b_k\equiv1$ for every $p\in[0,1)$.\\
+a.s.\ 速率方面，Theorem~2 要求这个加权方差和有限，这对任何 $p$ 都排除了 $b_k\equiv1$。
+
+\subsection*{结论 3：Fast KM 中，期望速率已需要 batch 增长，a.s.\ 速率所需的 $q$ 的临界值在 2 与 3 之间}
+
+For Fast KM, the batch must grow already in expectation, and the critical value of $q$ for the almost-sure rate lies in $[2,3]$.\\
+Fast KM 连期望速率都要求 batch 增长；a.s.\ 速率所需的 $q$ 的临界值在 2 与 3 之间。
+
+The coefficient $\frac{sk}{k+\alpha}$ of the noise term tends to $s$ and does not decay, so for $b_k\asymp k^q$ our expectation bound needs $q>1$; this is a requirement of our upper bound, and necessity in expectation is not proved.\\
+噪声项的系数 $\frac{sk}{k+\alpha}$ 趋于常数 $s$、不衰减，所以 $b_k\asymp k^q$ 时我们的期望界要求 $q>1$。这是上界的要求，期望意义下的必要性没有证明。
+
+For the almost-sure rate, $q>3$ suffices by the Corollary, and a Gaussian construction (prop:lb-as, proof not yet written) indicates that $q>2$ is necessary.\\
+a.s.\ 速率方面，Corollary 说明 $q>3$ 足够；一个 Gaussian 构造（prop:lb-as，证明还没写完）表明 $q>2$ 是必要的。
+
+% \subsection*{备用：被问到再讲}
+%
+% \paragraph{假设层.}
+% 各噪声条件的区别在于噪声的条件二阶矩受什么控制；被控制的量越不随迭代衰减，越需要步长衰减或 batch 增长来压噪声。
+% (R) 受残差控制，速率与无噪声 KM 同阶（TCS Thm~1）；(BC)/(BV) 受常数控制，最好 $p=\frac12$ 得 $\widetilde{O}(k^{-1/2})$（TCS Thm~2）；(I) 受迭代点范数控制，须 $p>\frac12$（TCS Thm~3、Prop~3）；(VS) 只控解处方差，另要求采样算子 nonexpansive（Cortild）；(MSS) 两篇原文未陈述，出处待验证。
+%
+% \paragraph{为什么 TCS 比我们快.}
+% TCS 在和无噪声轨道比较时保留了耗散项；我们的 (ghost-distance) 只用了 nonexpansive，丢掉了这一项。差别只在 last-iterate 噪声项：我们是 $K^{1-2p}$，TCS 是 $K^{-p}\log^2K$，与确定项 $K^{-(1-p)}$ 平衡分别得 $p=\frac23$ 与 $p=\frac12$。
+%
+% \paragraph{Fast KM 期望界细节.}
+% 稿中 Corollary 的期望界是
+% \[
+%   \E[r_k^2]\le\frac{C}{(k+1)^2}\Bigl(\E[\Psi_{k_0}]+\sigma^2\sum_{j\le k}(j+1)^2/b_j\Bigr);
+% \]
+% $b$ 为常数时右边 $\asymp k$ 发散；$b_k\asymp k^q$ 时界为 $k^{1-q}$（$1<q<3$），$q\ge3$ 封顶 $k^{-2}$。
+%
+% \paragraph{命题写法.}
+% Corollary 已是「先期望界，再 if $\sum(k+1)^2/b_k<\infty$ then $k\,r_k\to0$ a.s.」的形式；prop:lb-as 单独留作必要性。
+
+\end{document}

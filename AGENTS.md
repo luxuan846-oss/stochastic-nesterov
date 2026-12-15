@@ -82,7 +82,7 @@ Codex 不把单个 `$...$` 识别为公式，会原样显示美元符号。Codex
 ## 5. 论文写作约束
 
 - 起草或改写论文时，行文、用词、格式和叙述方式均以本项目参考文献中的同类内容为依据。这项要求覆盖全文，包括摘要、引言、问题设定、假设、算法、定理、证明、Remark、实验和结论；不得仅替换术语而保留助手默认的讲解或研究计划口吻。
-- 参考文献范围包括 `memory/meetings/bot-meeting/overleaf/refs.bib`、`paper/references.bib`、Zotero 中 fixed-point 一栏的论文（随机 iKM、Fast KM、Fast OGDA、G-EAG）以及用户在对话中新给的文献。用户指定的写作参照优先；其余按问题设定和段落功能的相近程度选择。
+- 参考文献范围包括 `memory/meetings/bot-meeting/overleaf/refs.bib`、`Stochastic_Fast_FBS/references.bib`、`stochastic_Fast_KM/refs.bib`、Zotero 中 fixed-point 一栏的论文（随机 iKM、Fast KM、Fast OGDA、G-EAG）以及用户在对话中新给的文献。用户指定的写作参照优先；其余按问题设定和段落功能的相近程度选择。
 - 起草前先查 `core/writing-phrasebook.md`，再阅读与当前内容同类的原文段落。除术语和固定表达外，还要核对段落组织、论述顺序、句式、衔接方式、详略程度，以及假设引入、定理陈述和证明展开的方式。
 - 数学写作格式也须参照原文，包括符号引入顺序、公式与正文的衔接、公式编号和引用、算法与定理环境、条件的排列，以及 almost-sure 速率和迭代点收敛的表述。用户指定的投稿模板和本文已有记号优先，全文保持一致。
 - 句子按本文的数学对象、假设和已证明结果重写，术语和必要固定表达沿用参考文献。不得照搬原文的贡献或结论，不得为模仿句式扩大本文结论；整段文字不直接复制。
