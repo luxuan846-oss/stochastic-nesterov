@@ -7,6 +7,16 @@
 适用于项目的研究、写作、代码、实验和文档任务。
 
 项目入口：开始任务前读 `core/PROJECT_STATUS.md`（进度、结果、待办）与 `core/定位.md`（研究问题、主线、调研口径），只读与问题相关的小节。讨论定下的结论并入这两个文件；`memory/notes/` 下的笔记只作留档。
+
+**本项目的跨会话协作**
+
+- 仅在续接上次讨论、询问进度或历史决定、提到另一端的结果时，按需只读查询本项目的相关记录。独立小问题直接答。
+- **Air 的 Codex App** 用工作目录 `~/Documents/My_Papers/5_stochastic_nesterov` 核对项目归属。`MP · 5 · Stochastic` 只是本地侧栏分组。从 Pro 仅通过已授权的方式（如 `ssh air`）查询。先确认可用的只读入口，按项目路径、题名或关键词筛选本地会话，先看摘要，再读必要片段。
+- 没有合适的会话工具时，在 Air 用 `~/.codex/session_index.jsonl` 的 `thread_name` 找到会话 ID，在 `~/.codex/sessions/` 中按 ID 找到对应文件，核对 `cwd` 属于本项目后，只读相关 `response_item` 中 user 和 assistant 的 message 正文，跳过工具日志和推理。
+- **Pro 的 Orca** 在 Air 运行 `ssh pro '/Users/liluxuan/.orca/cli/bin/orca bot item list --bot FastKM-Bot --all'`，在 Pro 直接用同一绝对路径运行 CLI。按相关编号用 `bot item show <编号>` 查看，按需在 Pro 读取返回的附件。例如查 T1 时，item 9 中有 `T1-iKM-20270101.md`。需要对话原文时，用 `bot chats --bot FastKM-Bot` 选定会话，再用 `agent read orca_session_id:<会话 UUID> --limit 5` 限量读取。
+- 历史记录仅作背景，以本次指令和用户最近的更正为准。核对版本，区分已证结论、待核事项和当前卡点。数学结论回查现稿和原文。无法访问时如实说明，不假定两端自动同步，不调整侧栏。
+- 默认用简洁中文回复。陪读时一次只讲一个关键步骤，用户未要求改稿时只读。
+
 ## 1. 基本要求
 
 - 使用中文输出。代码、命令、文件路径、包名、模型名、定理名、论文标题和 API 名称保留英文原文。
